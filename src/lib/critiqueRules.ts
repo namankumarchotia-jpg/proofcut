@@ -136,7 +136,9 @@ export function shouldPassToday(council: CouncilArgument[], strictMode: boolean)
   };
 }
 
-export function canApproveReel(run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus'>): {
+export function canApproveReel(
+  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId'>
+): {
   allowed: boolean;
   reason?: string;
 } {
@@ -153,6 +155,18 @@ export function canApproveReel(run: Pick<ReelRun, 'decision' | 'critique' | 'app
     return {
       allowed: false,
       reason: 'Failed Stranger Critique. A failed video is shown as failed and can never be approved.',
+    };
+  }
+  if (!run.hookScore) {
+    return {
+      allowed: false,
+      reason: 'Hook score (first 3 seconds) must be calculated and shown before approval.',
+    };
+  }
+  if (!run.selectedThumbnailId) {
+    return {
+      allowed: false,
+      reason: 'Select 1 of the 3 thumbnail options (First Frame, Best-Contrast, or Hook Moment) before approval.',
     };
   }
   return { allowed: true };

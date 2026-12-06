@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckSquare, Plus } from 'lucide-react';
-import type { CreatorWorkspace, PostOutcome, YardstickTestResult } from '../types/studio';
+import { Check, CheckSquare, Plus } from 'lucide-react';
+import type {
+  CreatorWorkspace,
+  PostOutcome,
+  ThumbnailOptionKind,
+  YardstickTestResult,
+} from '../types/studio';
 import {
   DEFAULT_COST_LIMITS,
   ESTIMATED_REEL_START_USD,
@@ -12,8 +17,14 @@ import {
   getKeySourceDisplayLabel,
   summarizeRunModels,
 } from '../lib/costCalculator';
+import { canApproveReel } from '../lib/critiqueRules';
 import { computeProofSummary, interpretPostOutcome } from '../lib/proofStats';
 import { computeLocalAnalytics } from '../lib/desktopFeatures';
+import {
+  buildThumbnailOptionsBlueprint,
+  computeHookScore,
+  computeRetentionRead,
+} from '../lib/hookScore';
 
 interface RunsResultsViewProps {
   workspace: CreatorWorkspace;
@@ -190,74 +201,90 @@ export function RunsResultsView({
     }
   }
 
+  async function handleSelectRunThumbnail(runId: string, selectedThumbnailId: ThumbnailOptionKind) {
+    try {
+      const resp = await fetch(`/api/creators/${workspace.id}/reels/${runId}/thumbnail-selection`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedThumbnailId }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data.workspace) {
+        onWorkspaceUpdated(data.workspace);
+      }
+    } catch {
+      // Keep UI responsive
+    }
+  }
+
   return (
     <div className="space-y-8">
       {/* SECTION 0: Local Analytics from Runs Ledger (Feature 10 — Zero Fake Platform Analytics) */}
-      <section className="border border-black p-5 bg-white space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-black pb-2">
+      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
           <div>
-            <h2 className="text-base font-semibold text-black">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Local Analytics — {workspace.handle} (Computed from Runs Ledger)
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Measured strictly from your local runs, Stranger Critique scores, token costs, and manual schedule/results entries. Never invents Instagram or YouTube numbers.
             </p>
           </div>
-          <span className="text-xs font-mono text-neutral-700">
+          <span className="text-xs font-mono text-[#8f8d85]">
             Live runs: {localAnalytics.liveRunsCount} (+{localAnalytics.calibrationFixturesCount} calibration fixture)
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs tabular-nums">
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Live Runs</p>
-            <p className="text-lg font-semibold">{localAnalytics.liveRunsCount}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Live Runs</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{localAnalytics.liveRunsCount}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Critique Pass Rate</p>
-            <p className="text-lg font-semibold">
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Critique Pass Rate</p>
+            <p className="text-lg font-semibold text-[#d9a441]">
               {localAnalytics.passRatePct !== null ? `${localAnalytics.passRatePct}%` : '—'}
             </p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Avg Critique Score</p>
-            <p className="text-lg font-semibold">
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Avg Critique Score</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">
               {localAnalytics.avgCritiqueScore !== null ? `${localAnalytics.avgCritiqueScore}/10` : '—'}
             </p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Avg Cost / Run</p>
-            <p className="text-lg font-semibold">
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Avg Cost / Run</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">
               {localAnalytics.avgCostPerLiveRunUsd !== null
                 ? formatUsd(localAnalytics.avgCostPerLiveRunUsd)
                 : '—'}
             </p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Manual Scheduled</p>
-            <p className="text-lg font-semibold">{localAnalytics.scheduledCount}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Manual Scheduled</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{localAnalytics.scheduledCount}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Logged Real Posts</p>
-            <p className="text-lg font-semibold">{localAnalytics.loggedOutcomesCount}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Logged Real Posts</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{localAnalytics.loggedOutcomesCount}</p>
           </div>
         </div>
 
         {localAnalytics.critiqueTrend.length > 0 && (
           <div className="space-y-1.5 text-xs">
-            <p className="font-semibold text-black">Critique Score Trend Over Time (7.2/10 Release Bar):</p>
+            <p className="font-semibold text-[#f3f2ee]">Critique Score Trend Over Time (7.2/10 Release Bar):</p>
             <div className="space-y-1.5">
               {localAnalytics.critiqueTrend.map((pt) => (
                 <div key={pt.runId} className="grid grid-cols-12 items-center gap-2 font-mono text-[11px]">
-                  <span className="col-span-4 truncate text-black">{pt.title}</span>
-                  <div className="col-span-5 h-2.5 border border-black bg-white">
+                  <span className="col-span-4 truncate text-[#e2e0d8]">{pt.title}</span>
+                  <div className="col-span-5 h-2.5 border border-[#2e2e38] bg-[#0e0e12]">
                     <div
-                      className="h-full bg-black"
+                      className="h-full bg-[#d9a441]"
                       style={{ width: `${Math.min(100, Math.round((pt.score / 10) * 100))}%` }}
                     />
                   </div>
-                  <span className="col-span-3 text-right whitespace-nowrap">
-                    {pt.score}/10 [{pt.verdict}] · {formatUsd(pt.costUsd)}
+                  <span className="col-span-3 text-right whitespace-nowrap text-[#a8a69e]">
+                    <span className="text-[#d9a441]">{pt.score}/10</span> [{pt.verdict}] · {formatUsd(pt.costUsd)}
                   </span>
                 </div>
               ))}
@@ -267,17 +294,17 @@ export function RunsResultsView({
       </section>
 
       {/* SECTION 1: Runs Ledger (Every run, step, duration, model, cost, error) */}
-      <section className="border border-black p-5 bg-white space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-black pb-2">
+      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
           <div>
-            <h2 className="text-base font-semibold text-black">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Runs Ledger ({workspace.reelRuns.length} run(s))
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Every run, stage timing, model used, measured cost, and failure/fallback reason.
             </p>
           </div>
-          <span className="text-xs font-mono text-black tabular-nums">
+          <span className="text-xs font-mono text-[#d9a441] tabular-nums">
             MTD ({spend.monthKey}): {formatUsd(spend.monthSpentUsd)} ({formatInr(spend.monthSpentInr)}) /{' '}
             {formatUsd(workspace.costLimits.maxMonthlyUsd)}
           </span>
@@ -285,10 +312,10 @@ export function RunsResultsView({
 
         {/* Month-to-Date & Today Spend Bars */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <div className="border border-neutral-300 bg-neutral-50 p-3 space-y-1.5">
+          <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1.5">
             <div className="flex items-baseline justify-between font-mono">
-              <span className="font-semibold text-black">Month-to-Date Spend ({spend.monthKey})</span>
-              <span className="tabular-nums">
+              <span className="font-semibold text-[#f3f2ee]">Month-to-Date Spend ({spend.monthKey})</span>
+              <span className="tabular-nums text-[#a8a69e]">
                 {formatUsd(spend.monthSpentUsd)} ({formatInr(spend.monthSpentInr)}) /{' '}
                 {formatUsd(workspace.costLimits.maxMonthlyUsd)} ({monthPct}%)
               </span>
@@ -299,16 +326,16 @@ export function RunsResultsView({
               aria-valuenow={monthPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="w-full h-2.5 border border-black bg-white"
+              className="w-full h-2.5 border border-[#2e2e38] bg-[#16161b]"
             >
-              <div className="h-full bg-black" style={{ width: `${monthPct}%` }} />
+              <div className="h-full bg-[#d9a441]" style={{ width: `${monthPct}%` }} />
             </div>
           </div>
 
-          <div className="border border-neutral-300 bg-neutral-50 p-3 space-y-1.5">
+          <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1.5">
             <div className="flex items-baseline justify-between font-mono">
-              <span className="font-semibold text-black">Today Spend ({spend.todayKey})</span>
-              <span className="tabular-nums">
+              <span className="font-semibold text-[#f3f2ee]">Today Spend ({spend.todayKey})</span>
+              <span className="tabular-nums text-[#a8a69e]">
                 {formatUsd(spend.todaySpentUsd)} ({formatInr(spend.todaySpentInr)}) /{' '}
                 {formatUsd(workspace.costLimits.maxDailyUsd)} ({dayPct}%)
               </span>
@@ -319,9 +346,9 @@ export function RunsResultsView({
               aria-valuenow={dayPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="w-full h-2.5 border border-black bg-white"
+              className="w-full h-2.5 border border-[#2e2e38] bg-[#16161b]"
             >
-              <div className="h-full bg-black" style={{ width: `${dayPct}%` }} />
+              <div className="h-full bg-[#d9a441]" style={{ width: `${dayPct}%` }} />
             </div>
           </div>
         </div>
@@ -329,14 +356,14 @@ export function RunsResultsView({
         {/* Hard Cost Cap Controls (Token-Count Estimates, Not a Payment) */}
         <form
           onSubmit={handleSaveCostLimits}
-          className="border border-neutral-300 bg-neutral-50 p-3 space-y-2.5 text-xs"
+          className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-2.5 text-xs"
         >
-          <p className="text-neutral-700">
-            <strong>Token-count cost caps (estimates, not a payment):</strong> Checked before calling Gemini for every stage and fallback. Defaults: $0.25/reel, $2.00/day, $5.00/month.
+          <p className="text-[#b5b3aa]">
+            <strong className="text-[#f3f2ee]">Token-count cost caps (estimates, not a payment):</strong> Checked before calling Gemini for every stage and fallback. Defaults: $0.25/reel, $2.00/day, $5.00/month.
           </p>
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label htmlFor="runs-cap-reel" className="block font-medium text-neutral-700 mb-1">
+              <label htmlFor="runs-cap-reel" className="block font-medium text-[#b5b3aa] mb-1">
                 Max Cost / Reel (USD)
               </label>
               <input
@@ -346,11 +373,11 @@ export function RunsResultsView({
                 min="0.01"
                 value={maxPerReelUsd}
                 onChange={(e) => setMaxPerReelUsd(Number(e.target.value))}
-                className="w-28 px-2 py-1 border border-neutral-400 bg-white font-mono tabular-nums"
+                className="w-28 px-2 py-1 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <div>
-              <label htmlFor="runs-cap-day" className="block font-medium text-neutral-700 mb-1">
+              <label htmlFor="runs-cap-day" className="block font-medium text-[#b5b3aa] mb-1">
                 Max Daily Cost (USD)
               </label>
               <input
@@ -360,11 +387,11 @@ export function RunsResultsView({
                 min="0.05"
                 value={maxDailyUsd}
                 onChange={(e) => setMaxDailyUsd(Number(e.target.value))}
-                className="w-28 px-2 py-1 border border-neutral-400 bg-white font-mono tabular-nums"
+                className="w-28 px-2 py-1 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <div>
-              <label htmlFor="runs-cap-month" className="block font-medium text-neutral-700 mb-1">
+              <label htmlFor="runs-cap-month" className="block font-medium text-[#b5b3aa] mb-1">
                 Max Monthly Cost (USD)
               </label>
               <input
@@ -374,13 +401,13 @@ export function RunsResultsView({
                 min="0.10"
                 value={maxMonthlyUsd}
                 onChange={(e) => setMaxMonthlyUsd(Number(e.target.value))}
-                className="w-28 px-2 py-1 border border-neutral-400 bg-white font-mono tabular-nums"
+                className="w-28 px-2 py-1 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <button
               type="submit"
               disabled={capSaving}
-              className="px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+              className="px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
             >
               {capSaving ? 'Saving...' : 'Update Cost Limits'}
             </button>
@@ -388,47 +415,47 @@ export function RunsResultsView({
               type="button"
               onClick={handleResetDefaultCaps}
               disabled={capSaving}
-              className="px-3 py-1.5 font-medium border border-black bg-white text-black hover:bg-neutral-100"
+              className="px-3 py-1.5 font-medium border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
             >
               Reset Defaults
             </button>
-            {capMsg && <span className="font-mono text-black">{capMsg}</span>}
+            {capMsg && <span className="font-mono text-[#d9a441]">{capMsg}</span>}
           </div>
-          {capErr && <p className="font-mono text-black">[ERROR] {capErr}</p>}
+          {capErr && <p className="font-mono text-[#d9a441]">[ERROR] {capErr}</p>}
           {!preflightCheck.allowed && (
-            <p role="alert" className="border border-black bg-white p-2 font-mono text-black">
-              [CAP WARNING] {preflightCheck.reason}
+            <p role="alert" className="border border-[#d9a441] bg-[#16161b] p-2 font-mono text-[#f3f2ee]">
+              <span className="text-[#d9a441]">[CAP WARNING]</span> {preflightCheck.reason}
             </p>
           )}
         </form>
 
         <div className="space-y-3">
           {workspace.reelRuns.map((run) => (
-            <div key={run.id} className="border border-neutral-400 p-3.5 space-y-2 text-xs">
+            <div key={run.id} className="border border-[#26262e] bg-[#0e0e12] p-3.5 space-y-2 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <span className="font-mono font-semibold mr-2">
+                  <span className="font-mono font-semibold mr-2 text-[#d9a441]">
                     [{run.approvalStatus.replace(/_/g, ' ').toUpperCase()}]
                   </span>
-                  <strong className="text-sm text-black">{run.title}</strong>
+                  <strong className="text-sm text-[#f3f2ee]">{run.title}</strong>
                 </div>
-                <div className="flex items-center gap-3 font-mono tabular-nums">
+                <div className="flex items-center gap-3 font-mono tabular-nums text-[#a8a69e]">
                   <span>{new Date(run.createdAt).toLocaleString()}</span>
                   <span>{run.durationMs ? `${(run.durationMs / 1000).toFixed(1)}s` : 'fixture'}</span>
-                  <span>
+                  <span className="text-[#f3f2ee]">
                     {formatUsd(run.totalCostUsd)} ({formatInr(run.totalCostInr)})
                   </span>
                   <button
                     type="button"
                     onClick={() => onOpenRunInStudio(run.id)}
-                    className="underline text-black"
+                    className="underline text-[#d9a441] hover:text-[#e5b354] cursor-pointer"
                   >
                     Open
                   </button>
                 </div>
               </div>
 
-              <p className="text-[11px] font-mono text-neutral-700">
+              <p className="text-[11px] font-mono text-[#8f8d85]">
                 Key Source: {run.keySourceLabel ?? getKeySourceDisplayLabel(run.keySource)} · Models:{' '}
                 {summarizeRunModels(run.costBreakdown)}
               </p>
@@ -452,107 +479,243 @@ export function RunsResultsView({
                       !/\.(mp3|wav|ogg|m4a|mp4|webm|mov)(\?|$)/i.test(m.mediaUrl)
                   );
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-neutral-50 border border-neutral-300 p-2.5 text-[11px] font-mono">
-                    <div className="flex items-start gap-2">
-                      {firstThumbAsset?.mediaUrl ? (
-                        <img
-                          src={firstThumbAsset.mediaUrl}
-                          alt={`Thumbnail for ${run.title}`}
-                          className="w-8 h-12 object-cover border border-black bg-black shrink-0"
-                        />
-                      ) : (
-                        <div className="w-8 h-12 border border-black bg-black text-white text-[8px] flex items-center justify-center shrink-0">
-                          9:16
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-[#16161b] border border-[#26262e] p-2.5 text-[11px] font-mono">
+                      <div className="flex items-start gap-2">
+                        {firstThumbAsset?.mediaUrl ? (
+                          <img
+                            src={firstThumbAsset.mediaUrl}
+                            alt={`Thumbnail for ${run.title}`}
+                            className="w-8 h-12 object-cover border border-[#2e2e38] bg-[#0a0a0b] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-8 h-12 border border-[#2e2e38] bg-[#0a0a0b] text-[#d9a441] text-[8px] flex items-center justify-center shrink-0">
+                            9:16
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#f3f2ee]">
+                            Clips: {run.scenes.length} scene(s) · {run.recommendedFormat}
+                          </p>
+                          <p className="text-[#a8a69e] truncate">
+                            Karaoke: {run.karaokeStyle ?? 'quiet_11pm'}
+                          </p>
+                          <p className="text-[#8f8d85] truncate">
+                            Kit: {run.brandKitSnapshot?.fontFamily ?? 'Inter'}
+                          </p>
                         </div>
-                      )}
+                      </div>
+
                       <div className="min-w-0">
-                        <p className="font-semibold text-black">
-                          Clips: {run.scenes.length} scene(s) · {run.recommendedFormat}
+                        <p className="font-semibold text-[#f3f2ee]">Captions ({run.captionOptions.length})</p>
+                        <p className="text-[#a8a69e] truncate">{run.caption || '—'}</p>
+                        <p className="text-[#8f8d85]">
+                          Tag: {run.hashtags[0] ?? 'none'} · SavedRefs: {run.savedReelsUsedCount ?? 0}
                         </p>
-                        <p className="text-neutral-700 truncate">
-                          Karaoke: {run.karaokeStyle ?? 'quiet_11pm'}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#f3f2ee]">Music &amp; BPM</p>
+                        <p className="text-[#a8a69e] truncate">
+                          {run.musicTrack
+                            ? `${run.musicTrack.title} (${run.musicTrack.bpm ? `${run.musicTrack.bpm} BPM` : 'timed'})`
+                            : 'No music attached'}
                         </p>
-                        <p className="text-neutral-600 truncate">
-                          Kit: {run.brandKitSnapshot?.fontFamily ?? 'Inter'}
+                        <p className="text-[#8f8d85]">
+                          {run.musicTrack?.beatSynced ? 'Beat-synced cuts' : 'Timed cuts'}
                         </p>
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#f3f2ee]">
+                          Critique:{' '}
+                          <span className="text-[#d9a441]">
+                            {run.critique
+                              ? `${run.critique.verdict} (${run.critique.overallScore}/10)`
+                              : 'N/A'}
+                          </span>
+                        </p>
+                        <p className="text-[#a8a69e]">
+                          Schedule:{' '}
+                          {sched
+                            ? `${sched.status.replace(/_/g, ' ')} (${sched.scheduledDateTimeIst})`
+                            : run.approvalStatus === 'posted_manually'
+                            ? 'Posted manually'
+                            : 'Unscheduled'}
+                        </p>
+                        {linkedOutcome && (
+                          <p className="text-[#f3f2ee]">
+                            Real IG/YT: {fmtBlank(linkedOutcome.views)} views · {fmtBlank(linkedOutcome.saves)} saves ·{' '}
+                            {fmtBlank(linkedOutcome.shares)} shares
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="min-w-0">
-                      <p className="font-semibold text-black">Captions ({run.captionOptions.length})</p>
-                      <p className="text-neutral-700 truncate">{run.caption || '—'}</p>
-                      <p className="text-neutral-600">
-                        Tag: {run.hashtags[0] ?? 'none'} · SavedRefs: {run.savedReelsUsedCount ?? 0}
-                      </p>
-                    </div>
+                    {run.decision !== 'nothing_worth_making' &&
+                      (() => {
+                        const hookScore =
+                          run.hookScore ??
+                          computeHookScore({
+                            hook: run.hook,
+                            scenes: run.scenes,
+                            audioWavBase64: run.audioWavBase64,
+                            eyesAndEars: run.eyesAndEars,
+                          });
+                        const retentionRead =
+                          run.retentionRead ?? computeRetentionRead(run.scenes, hookScore);
+                        const thumbOptions = run.thumbnailOptions?.length
+                          ? run.thumbnailOptions
+                          : buildThumbnailOptionsBlueprint({
+                              hook: run.hook,
+                              scenes: run.scenes,
+                              eyesAndEars: run.eyesAndEars,
+                            });
+                        const gate = canApproveReel(run);
 
-                    <div className="min-w-0">
-                      <p className="font-semibold text-black">Music & BPM</p>
-                      <p className="text-neutral-700 truncate">
-                        {run.musicTrack
-                          ? `${run.musicTrack.title} (${run.musicTrack.bpm ? `${run.musicTrack.bpm} BPM` : 'timed'})`
-                          : 'No music attached'}
-                      </p>
-                      <p className="text-neutral-600">
-                        {run.musicTrack?.beatSynced ? 'Beat-synced cuts' : 'Timed cuts'}
-                      </p>
-                    </div>
+                        return (
+                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 bg-[#16161b] border border-[#26262e] p-2.5 text-[11px]">
+                            {/* Column 1: First-3s Hook Score + Traceable Reasons */}
+                            <div className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1.5">
+                              <div className="flex items-baseline justify-between font-mono border-b border-[#22222a] pb-1">
+                                <span className="font-semibold text-[#f3f2ee]">
+                                  First-3s Hook Score
+                                </span>
+                                <span className="font-semibold text-[#d9a441] tabular-nums">
+                                  {hookScore.score}/10
+                                </span>
+                              </div>
+                              <p className="font-mono text-[10px] text-[#8f8d85]">
+                                Hook in 0–3s: {hookScore.hookAppearsInFirst3Sec ? 'YES' : 'NO'} · Transcript:{' '}
+                                {hookScore.transcriptAvailable ? 'Available' : 'Empty'}
+                              </p>
+                              <div className="space-y-1">
+                                {hookScore.reasons.map((r) => (
+                                  <div key={r.factor} className="text-[10px] leading-snug">
+                                    <span className="font-mono font-semibold text-[#f3f2ee]">
+                                      {r.label} ({r.points}/{r.maxPoints}):
+                                    </span>{' '}
+                                    <span className="text-[#b5b3aa]">{r.evidence}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
 
-                    <div className="min-w-0">
-                      <p className="font-semibold text-black">
-                        Critique:{' '}
-                        {run.critique
-                          ? `${run.critique.verdict} (${run.critique.overallScore}/10)`
-                          : 'N/A'}
-                      </p>
-                      <p className="text-neutral-700">
-                        Schedule:{' '}
-                        {sched
-                          ? `${sched.status.replace(/_/g, ' ')} (${sched.scheduledDateTimeIst})`
-                          : run.approvalStatus === 'posted_manually'
-                          ? 'Posted manually'
-                          : 'Unscheduled'}
-                      </p>
-                      {linkedOutcome && (
-                        <p className="text-black">
-                          Real IG/YT: {fmtBlank(linkedOutcome.views)} views · {fmtBlank(linkedOutcome.saves)} saves ·{' '}
-                          {fmtBlank(linkedOutcome.shares)} shares
-                        </p>
-                      )}
-                    </div>
+                            {/* Column 2: 3 Thumbnail Options Picker + Approval Gate Status */}
+                            <div className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1.5">
+                              <div className="flex items-baseline justify-between font-mono border-b border-[#22222a] pb-1">
+                                <span className="font-semibold text-[#f3f2ee]">
+                                  3 Thumbnail Options
+                                </span>
+                                <span className="text-[10px] text-[#d9a441]">
+                                  {run.selectedThumbnailId ? '1 PICKED' : 'PICK 1'}
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-1.5">
+                                {thumbOptions.map((opt) => {
+                                  const picked = run.selectedThumbnailId === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => handleSelectRunThumbnail(run.id, opt.id)}
+                                      className={`text-left border p-1.5 space-y-1 cursor-pointer transition-colors ${
+                                        picked
+                                          ? 'border-[#d9a441] bg-[#16161b]'
+                                          : 'border-[#26262e] bg-[#0a0a0b] hover:border-[#444450]'
+                                      }`}
+                                    >
+                                      {opt.imageDataUrl ? (
+                                        <img
+                                          src={opt.imageDataUrl}
+                                          alt={`${opt.label} at ${opt.frameTimeSec}s`}
+                                          className="w-full aspect-[9/16] object-cover border border-[#26262e] bg-black"
+                                        />
+                                      ) : (
+                                        <div className="w-full aspect-[9/16] border border-[#26262e] bg-[#16161b] flex items-center justify-center text-[9px] font-mono text-[#8f8d85] text-center px-1">
+                                          {opt.frameTimeSec}s · S{opt.sceneNumber}
+                                        </div>
+                                      )}
+                                      <p className={`text-[9px] font-mono font-semibold leading-tight ${picked ? 'text-[#d9a441]' : 'text-[#f3f2ee]'}`}>
+                                        {picked && <Check className="w-2.5 h-2.5 inline mr-0.5" />}
+                                        {opt.label}
+                                      </p>
+                                      <p className="text-[9px] font-mono text-[#8f8d85] truncate">
+                                        {opt.captionOverlay || '—'}
+                                      </p>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <p className="font-mono text-[10px] text-[#a8a69e] pt-0.5">
+                                <strong className="text-[#d9a441]">
+                                  {gate.allowed ? '[READY FOR APPROVAL]' : '[APPROVAL GATE]'}
+                                </strong>{' '}
+                                {gate.allowed
+                                  ? `Critique PASS · Hook ${hookScore.score}/10 · Thumbnail ${run.selectedThumbnailId?.replace(/_/g, ' ')}`
+                                  : gate.reason}
+                              </p>
+                            </div>
+
+                            {/* Column 3: Plain Retention Read (Estimate) */}
+                            <div className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1.5">
+                              <div className="flex items-baseline justify-between font-mono border-b border-[#22222a] pb-1">
+                                <span className="font-semibold text-[#f3f2ee]">Retention Read</span>
+                                <span className="text-[10px] text-[#d9a441]">ESTIMATE ONLY</span>
+                              </div>
+                              <p className="font-mono text-[10px] text-[#8f8d85]">
+                                {retentionRead.disclaimer}
+                              </p>
+                              <div className="space-y-1">
+                                {retentionRead.points.map((pt) => (
+                                  <div key={pt.stage} className="text-[10px] leading-snug">
+                                    <span className="font-mono font-semibold text-[#f3f2ee]">
+                                      {pt.label} ({pt.timeRangeSec}) [{pt.risk.toUpperCase()}]:
+                                    </span>{' '}
+                                    <span className="text-[#b5b3aa]">{pt.reason}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                   </div>
                 );
               })()}
 
               {run.costBreakdown.length > 0 && (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[11px] font-mono border-collapse border border-neutral-300">
+                  <table className="w-full text-[11px] font-mono border-collapse border border-[#26262e]">
                     <thead>
-                      <tr className="bg-neutral-100 text-left">
-                        <th className="border border-neutral-300 px-2 py-1">Step</th>
-                        <th className="border border-neutral-300 px-2 py-1">Model</th>
-                        <th className="border border-neutral-300 px-2 py-1">Tokens (In/Out/Th)</th>
-                        <th className="border border-neutral-300 px-2 py-1">Time</th>
-                        <th className="border border-neutral-300 px-2 py-1">Cost ($ / ₹)</th>
-                        <th className="border border-neutral-300 px-2 py-1">Status / Error</th>
+                      <tr className="bg-[#16161b] text-left text-[#a8a69e]">
+                        <th className="border border-[#26262e] px-2 py-1">Step</th>
+                        <th className="border border-[#26262e] px-2 py-1">Model</th>
+                        <th className="border border-[#26262e] px-2 py-1">Tokens (In/Out/Th)</th>
+                        <th className="border border-[#26262e] px-2 py-1">Time</th>
+                        <th className="border border-[#26262e] px-2 py-1">Cost ($ / ₹)</th>
+                        <th className="border border-[#26262e] px-2 py-1">Status / Error</th>
                       </tr>
                     </thead>
                     <tbody>
                       {run.costBreakdown.map((st, idx) => (
-                        <tr key={idx}>
-                          <td className="border border-neutral-300 px-2 py-1 align-top">{st.stage}</td>
-                          <td className="border border-neutral-300 px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
-                          <td className="border border-neutral-300 px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                        <tr key={idx} className="text-[#e2e0d8]">
+                          <td className="border border-[#26262e] px-2 py-1 align-top">{st.stage}</td>
+                          <td className="border border-[#26262e] px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
+                          <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                             {st.inputTokens}/{st.outputTokens}/{st.thoughtTokens}
                           </td>
-                          <td className="border border-neutral-300 px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                          <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                             {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : '—'}
                           </td>
-                          <td className="border border-neutral-300 px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                          <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                             {formatUsd(st.costUsd)} ({formatInr(st.costInr)})
                           </td>
-                          <td className="border border-neutral-300 px-2 py-1 align-top break-words">
-                            [{(st.status ?? 'ok').toUpperCase()}] {st.errorMessage ?? ''}
+                          <td className="border border-[#26262e] px-2 py-1 align-top break-words">
+                            <span className={(st.status ?? 'ok') === 'ok' ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
+                              [{(st.status ?? 'ok').toUpperCase()}]
+                            </span>{' '}
+                            {st.errorMessage ?? ''}
                           </td>
                         </tr>
                       ))}
@@ -566,55 +729,55 @@ export function RunsResultsView({
       </section>
 
       {/* SECTION 2: Real Results & Proof Ledger (Missing Stays Blank, Never Zero) */}
-      <section className="border border-black p-5 bg-white space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-black pb-2">
+      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
           <div>
-            <h2 className="text-base font-semibold text-black">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Real Results & Proof Ledger — {workspace.handle}
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Missing numbers stay blank (—), never 0. Instagram Insights lag up to 48 hours. No conclusions from fewer than 5 Reels.
             </p>
           </div>
-          <span className="text-xs font-mono font-semibold">
+          <span className="text-xs font-mono font-semibold text-[#d9a441]">
             Confidence: [{summary.sufficiency.toUpperCase()}] (n = {summary.reelsCount} Reels)
           </span>
         </div>
 
-        <p className="text-xs font-mono bg-neutral-50 border border-neutral-300 p-2.5 text-black">
+        <p className="text-xs font-mono bg-[#0e0e12] border border-[#26262e] p-2.5 text-[#e2e0d8]">
           {summary.sufficiencyNotice}
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs tabular-nums">
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Total Views</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.totalViews)}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Total Views</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.totalViews)}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Sends / Reach</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.sendsPerReachPct, '%')}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Sends / Reach</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.sendsPerReachPct, '%')}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Saves / Reach</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.savesPerReachPct, '%')}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Saves / Reach</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.savesPerReachPct, '%')}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Likes / Reach</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.likesPerReachPct, '%')}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Likes / Reach</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.likesPerReachPct, '%')}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Avg Watch (s)</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.avgWatchTimeSec, 's')}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Avg Watch (s)</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.avgWatchTimeSec, 's')}</p>
           </div>
-          <div className="border border-neutral-300 p-2.5">
-            <p className="text-neutral-600">Avg 3s Skip</p>
-            <p className="text-lg font-semibold">{fmtBlank(summary.avgSkipRatePct, '%')}</p>
+          <div className="border border-[#26262e] bg-[#0e0e12] p-2.5">
+            <p className="text-[#8f8d85]">Avg 3s Skip</p>
+            <p className="text-lg font-semibold text-[#f3f2ee]">{fmtBlank(summary.avgSkipRatePct, '%')}</p>
           </div>
         </div>
 
         {/* Log Real Manual Result Form */}
-        <form onSubmit={handleLogOutcome} className="border border-neutral-300 bg-neutral-50 p-3.5 space-y-2.5 text-xs">
-          <p className="font-semibold text-black">
+        <form onSubmit={handleLogOutcome} className="border border-[#26262e] bg-[#0e0e12] p-3.5 space-y-2.5 text-xs">
+          <p className="font-semibold text-[#f3f2ee]">
             Log Real Post Result (leave unavailable metrics blank — never type 0 unless Instagram truly reported 0):
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
@@ -627,7 +790,7 @@ export function RunsResultsView({
                 const found = workspace.reelRuns.find((r) => r.id === rid);
                 if (found && !title.trim()) setTitle(found.title);
               }}
-              className="px-2 py-1.5 border border-neutral-400 bg-white font-mono"
+              className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] font-mono focus:outline-none focus:border-[#d9a441]"
             >
               <option value="">Link to Reel Run (optional)</option>
               {workspace.reelRuns
@@ -643,12 +806,12 @@ export function RunsResultsView({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Post title"
-              className="sm:col-span-2 px-2.5 py-1.5 border border-neutral-400 bg-white"
+              className="sm:col-span-2 px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
             />
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value as PostOutcome['format'])}
-              className="px-2 py-1.5 border border-neutral-400 bg-white"
+              className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
             >
               <option value="reel">Reel</option>
               <option value="carousel">Carousel</option>
@@ -657,7 +820,7 @@ export function RunsResultsView({
             <select
               value={postedSlotIst}
               onChange={(e) => setPostedSlotIst(e.target.value as PostOutcome['postedSlotIst'])}
-              className="px-2 py-1.5 border border-neutral-400 bg-white"
+              className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
             >
               <option value="10:30 PM IST">10:30 PM IST</option>
               <option value="12:30 AM IST">12:30 AM IST</option>
@@ -666,24 +829,24 @@ export function RunsResultsView({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-            <input type="number" placeholder="Views" value={views} onChange={(e) => setViews(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" placeholder="Reach" value={reach} onChange={(e) => setReach(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" placeholder="Sends (DM)" value={shares} onChange={(e) => setShares(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" placeholder="Saves" value={saves} onChange={(e) => setSaves(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" placeholder="Likes" value={likes} onChange={(e) => setLikes(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" step="0.1" placeholder="Watch (s)" value={avgWatchTimeSec} onChange={(e) => setAvgWatchTimeSec(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" step="0.1" placeholder="3s Skip %" value={skipRatePct} onChange={(e) => setSkipRatePct(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="number" placeholder="Follower +/-" value={followerDelta} onChange={(e) => setFollowerDelta(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
+            <input type="number" placeholder="Views" value={views} onChange={(e) => setViews(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" placeholder="Reach" value={reach} onChange={(e) => setReach(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" placeholder="Sends (DM)" value={shares} onChange={(e) => setShares(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" placeholder="Saves" value={saves} onChange={(e) => setSaves(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" placeholder="Likes" value={likes} onChange={(e) => setLikes(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" step="0.1" placeholder="Watch (s)" value={avgWatchTimeSec} onChange={(e) => setAvgWatchTimeSec(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" step="0.1" placeholder="3s Skip %" value={skipRatePct} onChange={(e) => setSkipRatePct(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="number" placeholder="Follower +/-" value={followerDelta} onChange={(e) => setFollowerDelta(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <input type="date" value={postedDate} onChange={(e) => setPostedDate(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="url" placeholder="Live post URL (optional)" value={postedUrl} onChange={(e) => setPostedUrl(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
-            <input type="text" placeholder="Note (e.g., hook test A)" value={notes} onChange={(e) => setNotes(e.target.value)} className="px-2 py-1.5 border border-neutral-400 bg-white" />
+            <input type="date" value={postedDate} onChange={(e) => setPostedDate(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]" />
+            <input type="url" placeholder="Live post URL (optional)" value={postedUrl} onChange={(e) => setPostedUrl(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
+            <input type="text" placeholder="Note (e.g., hook test A)" value={notes} onChange={(e) => setNotes(e.target.value)} className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]" />
             <button
               type="submit"
               disabled={outcomeBusy || !title.trim()}
-              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Save Real Result
             </button>
@@ -691,41 +854,41 @@ export function RunsResultsView({
         </form>
 
         {workspace.outcomes.length === 0 ? (
-          <p className="text-xs text-neutral-600 font-mono">
+          <p className="text-xs text-[#8f8d85] font-mono">
             No published post results logged yet. (Baseline from {workspace.baseline.measuredDate}: {workspace.baseline.followers} followers, {workspace.baseline.carouselPosts} carousels, {workspace.baseline.reelsPublished} Reels, {workspace.baseline.views28d} views in 28d.)
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse border border-neutral-300 tabular-nums">
+            <table className="w-full text-xs border-collapse border border-[#26262e] tabular-nums">
               <thead>
-                <tr className="bg-neutral-100 text-left font-mono">
-                  <th className="border border-neutral-300 px-2 py-1.5">Post & Format</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Date / Slot</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Views</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Reach</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Sends</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Saves</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Watch / Skip</th>
-                  <th className="border border-neutral-300 px-2 py-1.5">Signal Note</th>
+                <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
+                  <th className="border border-[#26262e] px-2 py-1.5">Post & Format</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Date / Slot</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Views</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Reach</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Sends</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Saves</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Watch / Skip</th>
+                  <th className="border border-[#26262e] px-2 py-1.5">Signal Note</th>
                 </tr>
               </thead>
               <tbody>
                 {workspace.outcomes.map((o) => (
-                  <tr key={o.id}>
-                    <td className="border border-neutral-300 px-2 py-1.5">
+                  <tr key={o.id} className="text-[#e2e0d8]">
+                    <td className="border border-[#26262e] px-2 py-1.5 text-[#f3f2ee]">
                       <strong>{o.title}</strong> ({o.format})
                     </td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">
                       {o.postedDate} · {o.postedSlotIst ?? '—'}
                     </td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">{fmtBlank(o.views)}</td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">{fmtBlank(o.reach)}</td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">{fmtBlank(o.shares)}</td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">{fmtBlank(o.saves)}</td>
-                    <td className="border border-neutral-300 px-2 py-1.5 font-mono">
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">{fmtBlank(o.views)}</td>
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">{fmtBlank(o.reach)}</td>
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">{fmtBlank(o.shares)}</td>
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">{fmtBlank(o.saves)}</td>
+                    <td className="border border-[#26262e] px-2 py-1.5 font-mono">
                       {fmtBlank(o.avgWatchTimeSec, 's')} / {fmtBlank(o.skipRatePct, '%')}
                     </td>
-                    <td className="border border-neutral-300 px-2 py-1.5 text-neutral-700">
+                    <td className="border border-[#26262e] px-2 py-1.5 text-[#b5b3aa]">
                       {interpretPostOutcome(o)}
                     </td>
                   </tr>
@@ -737,13 +900,13 @@ export function RunsResultsView({
       </section>
 
       {/* SECTION 3: Calibration Yardstick (Section 21 & 24) */}
-      <section className="border border-black p-5 bg-white space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-300 pb-2">
+      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#26262e] pb-2">
           <div>
-            <h2 className="text-sm font-semibold text-black">
+            <h2 className="text-sm font-semibold text-[#f3f2ee]">
               Judge Calibration Yardstick (Fixed Good & Bad Reference Reels)
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Re-test the quality gate against fixed known-good and known-bad examples to confirm it still passes strong reels and fails weak hooks or generic slop.
             </p>
           </div>
@@ -751,7 +914,7 @@ export function RunsResultsView({
             type="button"
             onClick={handleRunYardstick}
             disabled={yardstickBusy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-black text-white border border-black hover:bg-neutral-800 shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] shrink-0 cursor-pointer"
           >
             <CheckSquare className="w-3.5 h-3.5" />
             {yardstickBusy ? 'Running Yardstick...' : 'Run Yardstick Test Now'}
@@ -760,16 +923,21 @@ export function RunsResultsView({
 
         {yardstick && (
           <div className="space-y-2 text-xs font-mono">
-            <p className="font-semibold text-black">
-              Result ({new Date(yardstick.ranAt).toLocaleTimeString()}): [
-              {yardstick.allPassed ? 'ALL CALIBRATION CASES MATCHED' : 'DRIFT DETECTED'}]
+            <p className="font-semibold text-[#f3f2ee]">
+              Result ({new Date(yardstick.ranAt).toLocaleTimeString()}):{' '}
+              <span className="text-[#d9a441]">
+                [{yardstick.allPassed ? 'ALL CALIBRATION CASES MATCHED' : 'DRIFT DETECTED'}]
+              </span>
             </p>
             {yardstick.cases.map((c) => (
-              <div key={c.id} className="border border-neutral-300 p-2.5 bg-neutral-50">
-                <p className="font-semibold text-black">
-                  [{c.matched ? 'OK' : 'MISMATCH'}] {c.label} — Expected {c.expected}, Got {c.actual}
+              <div key={c.id} className="border border-[#26262e] p-2.5 bg-[#0e0e12]">
+                <p className="font-semibold text-[#f3f2ee]">
+                  <span className={c.matched ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
+                    [{c.matched ? 'OK' : 'MISMATCH'}]
+                  </span>{' '}
+                  {c.label} — Expected {c.expected}, Got {c.actual}
                 </p>
-                <p className="text-neutral-700">{c.reasons.join(' | ')}</p>
+                <p className="text-[#a8a69e]">{c.reasons.join(' | ')}</p>
               </div>
             ))}
           </div>

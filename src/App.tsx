@@ -12,19 +12,17 @@ import { OverviewView } from './components/OverviewView';
 import { StudioView } from './components/StudioView';
 import { ProductionQueueView } from './components/ProductionQueueView';
 import { VoiceMaterialInboxView } from './components/VoiceMaterialInboxView';
-import { GoogleChatPanel } from './components/GoogleChatPanel';
 import { RunsResultsView } from './components/RunsResultsView';
 import { SetupHealthView } from './components/SetupHealthView';
 import { BriefMistakesView } from './components/BriefMistakesView';
 
-type TabId = 'overview' | 'studio' | 'production' | 'voice' | 'chat' | 'runs' | 'setup' | 'brief';
+type TabId = 'overview' | 'studio' | 'production' | 'voice' | 'runs' | 'setup' | 'brief';
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'studio', label: 'Studio & Handover' },
   { id: 'production', label: 'Production & Queue' },
   { id: 'voice', label: 'Voice, Material & Inbox' },
-  { id: 'chat', label: 'Google Chat' },
   { id: 'runs', label: 'Runs & Results' },
   { id: 'setup', label: 'Setup & Health' },
   { id: 'brief', label: 'Brief, Mistakes & Answers' },
@@ -168,16 +166,16 @@ export default function App() {
       .length ?? 0;
 
   return (
-    <div className="min-h-screen bg-white text-black">
-      {/* Top Plain Black-on-White Header */}
-      <header className="border-b-2 border-black bg-white">
+    <div className="min-h-screen bg-[#0a0a0b] text-[#f3f2ee]">
+      {/* Top Dark Studio Header */}
+      <header className="border-b border-[#26262e] bg-[#111114]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-black">
+              <h1 className="text-xl font-bold tracking-tight text-[#f3f2ee]">
                 AI NATIVE SOCIAL MEDIA AGENT TEAM
               </h1>
-              <p className="text-sm text-neutral-700 font-mono">
+              <p className="text-sm text-[#a8a69e] font-mono">
                 {workspace?.handle ?? '@dead_deeds'} — views first, then earning
               </p>
             </div>
@@ -190,7 +188,7 @@ export default function App() {
                   setActiveCreatorId(e.target.value);
                   setFocusedRunId(undefined);
                 }}
-                className="px-2.5 py-1.5 text-xs font-mono border border-black bg-white text-black"
+                className="px-2.5 py-1.5 text-xs font-mono border border-[#32323c] bg-[#0c0c0f] text-[#f3f2ee]"
               >
                 {creators.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -202,9 +200,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowNewModal(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-black bg-white text-black hover:bg-neutral-100"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" /> New Creator
+                <Plus className="w-3.5 h-3.5 text-[#d9a441]" /> New Creator
               </button>
 
               {workspace && (
@@ -212,10 +210,10 @@ export default function App() {
                   type="button"
                   onClick={handleTogglePause}
                   disabled={pauseBusy}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-black ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     workspace.systemPaused
-                      ? 'bg-black text-white hover:bg-neutral-800'
-                      : 'bg-white text-black hover:bg-neutral-100'
+                      ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] hover:bg-[#e2b354]'
+                      : 'bg-[#16161b] text-[#f3f2ee] border-[#32323c] hover:border-[#d9a441]'
                   }`}
                 >
                   {workspace.systemPaused ? (
@@ -233,13 +231,13 @@ export default function App() {
           </div>
 
           {workspace?.systemPaused && (
-            <div role="alert" className="border-2 border-black bg-neutral-100 px-3 py-2 text-xs font-mono font-semibold">
+            <div role="alert" className="border border-[#d9a441] bg-[#17171c] px-3 py-2 text-xs font-mono font-semibold text-[#d9a441]">
               [SYSTEM PAUSED] All video generation, edits, and inbox drafting are frozen until you click &ldquo;Resume System&rdquo;.
             </div>
           )}
 
           {/* Clean Single-Row Navigation */}
-          <nav aria-label="Primary navigation" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-neutral-300 pt-3">
+          <nav aria-label="Primary navigation" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[#222229] pt-3">
             {TABS.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -247,10 +245,10 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`pb-1.5 text-[13px] border-b-2 transition-colors whitespace-nowrap ${
+                  className={`pb-1.5 text-[13px] border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'border-black font-semibold text-black'
-                      : 'border-transparent text-neutral-600 hover:text-black'
+                      ? 'border-[#d9a441] font-semibold text-[#d9a441]'
+                      : 'border-transparent text-[#a8a69e] hover:text-[#f3f2ee]'
                   }`}
                 >
                   {tab.label}
@@ -265,14 +263,14 @@ export default function App() {
       {/* Main Content */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
         {loading ? (
-          <p className="text-sm font-mono text-neutral-600 py-8">Loading local workspace...</p>
+          <p className="text-sm font-mono text-[#8f8d85] py-8">Loading local workspace...</p>
         ) : loadError || !workspace ? (
-          <div role="alert" className="border-2 border-black p-5 space-y-2">
-            <p className="text-sm font-semibold">{loadError || 'Workspace unavailable'}</p>
+          <div role="alert" className="border border-[#3a3a45] bg-[#111114] p-5 space-y-2">
+            <p className="text-sm font-semibold text-[#f3f2ee]">{loadError || 'Workspace unavailable'}</p>
             <button
               type="button"
               onClick={() => fetchWorkspace(activeCreatorId)}
-              className="px-3 py-1.5 text-xs border border-black bg-white"
+              className="px-3 py-1.5 text-xs border border-[#d9a441] bg-[#16161b] text-[#d9a441] hover:bg-[#1e1e24]"
             >
               Retry
             </button>
@@ -327,15 +325,6 @@ export default function App() {
                 onWorkspaceUpdated={setWorkspace}
               />
             )}
-            {activeTab === 'chat' && (
-              <GoogleChatPanel
-                key={workspace.id}
-                workspace={workspace}
-                chatUser={chatUser}
-                onWorkspaceUpdated={setWorkspace}
-                onOpenInbox={() => setActiveTab('voice')}
-              />
-            )}
             {activeTab === 'runs' && (
               <RunsResultsView
                 key={workspace.id}
@@ -357,6 +346,7 @@ export default function App() {
                 setupChecks={setupChecks}
                 lastCheckedAt={setupCheckedAt}
                 keySources={keySources}
+                chatUser={chatUser}
                 onChecksUpdated={(checks, checkedAt, nextKeySources) => {
                   setSetupChecks(checks);
                   setSetupCheckedAt(checkedAt);
@@ -368,6 +358,7 @@ export default function App() {
                   refreshCreators();
                 }}
                 onDeleteWorkspace={handleDeleteWorkspace}
+                onOpenInbox={() => setActiveTab('voice')}
               />
             )}
             {activeTab === 'brief' && (
@@ -381,9 +372,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Plain Footer */}
-      <footer className="border-t border-neutral-300 mt-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap justify-between gap-2 text-xs font-mono text-neutral-600">
+      {/* Plain Dark Footer */}
+      <footer className="border-t border-[#26262e] mt-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap justify-between gap-2 text-xs font-mono text-[#7b7972]">
           <span>Local-first workspace · data/creators/{workspace?.id ?? 'dead_deeds'}/workspace.json</span>
           <span>Human approval required · Auto-publish disabled · No voice cloning</span>
         </div>
@@ -395,84 +386,89 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Create isolated creator workspace"
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md border-2 border-black bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-black pb-2">
-              <h2 className="text-sm font-semibold text-black">Create Isolated Creator Workspace</h2>
-              <button type="button" onClick={() => setShowNewModal(false)} aria-label="Close">
+          <div className="w-full max-w-md border border-[#3a3a45] bg-[#111114] p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#26262e] pb-2">
+              <h2 className="text-sm font-semibold text-[#f3f2ee]">Create Isolated Creator Workspace</h2>
+              <button
+                type="button"
+                onClick={() => setShowNewModal(false)}
+                aria-label="Close"
+                className="text-[#a8a69e] hover:text-[#f3f2ee]"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreateCreator} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Workspace Folder ID (lowercase)</label>
+                <label className="block font-medium text-[#d5d3cb] mb-1">Workspace Folder ID (lowercase)</label>
                 <input
                   type="text"
                   required
                   value={newId}
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="e.g., rohan_films"
-                  className="w-full px-2.5 py-1.5 border border-neutral-400 font-mono"
+                  className="w-full px-2.5 py-1.5 border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] font-mono focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-medium mb-1">Instagram Handle</label>
+                  <label className="block font-medium text-[#d5d3cb] mb-1">Instagram Handle</label>
                   <input
                     type="text"
                     required
                     value={newHandle}
                     onChange={(e) => setNewHandle(e.target.value)}
                     placeholder="@rohan_films"
-                    className="w-full px-2.5 py-1.5 border border-neutral-400"
+                    className="w-full px-2.5 py-1.5 border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Current Followers</label>
+                  <label className="block font-medium text-[#d5d3cb] mb-1">Current Followers</label>
                   <input
                     type="number"
                     min="0"
                     value={newFollowers}
                     onChange={(e) => setNewFollowers(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 font-mono"
+                    className="w-full px-2.5 py-1.5 border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block font-medium mb-1">Display Name</label>
+                <label className="block font-medium text-[#d5d3cb] mb-1">Display Name</label>
                 <input
                   type="text"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Rohan Mehta"
-                  className="w-full px-2.5 py-1.5 border border-neutral-400"
+                  className="w-full px-2.5 py-1.5 border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Niche</label>
+                <label className="block font-medium text-[#d5d3cb] mb-1">Niche</label>
                 <input
                   type="text"
                   value={newNiche}
                   onChange={(e) => setNewNiche(e.target.value)}
                   placeholder="Late-night indie music & student life"
-                  className="w-full px-2.5 py-1.5 border border-neutral-400"
+                  className="w-full px-2.5 py-1.5 border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
-              {createErr && <p className="font-mono text-black">[ERROR] {createErr}</p>}
+              {createErr && <p className="font-mono text-[#d9a441]">[ERROR] {createErr}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="px-3 py-1.5 border border-neutral-400"
+                  className="px-3 py-1.5 border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#a8a69e]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="px-4 py-1.5 font-semibold bg-black text-white border border-black"
+                  className="px-4 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354]"
                 >
                   {creating ? 'Creating...' : 'Create Workspace'}
                 </button>

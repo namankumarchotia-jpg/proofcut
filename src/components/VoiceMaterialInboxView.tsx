@@ -4,6 +4,7 @@ import type { AssetKind, AssetOrigin, CreatorWorkspace, InboxItem, OpenverseTrac
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { checkAsciBrandDisclosure, validateMaterialLicence } from '../lib/briefCrossCheck';
 import { validateSafeInboxDraft } from '../lib/inboxTriage';
+import { parseScreenplayFile } from '../lib/screenplayParser';
 
 interface VoiceMaterialInboxViewProps {
   workspace: CreatorWorkspace;
@@ -66,6 +67,24 @@ export function VoiceMaterialInboxView({
     const file = e.target.files?.[0];
     if (!file) return;
     setMatError(null);
+    if (/\.(fountain|fdx)$/i.test(file.name)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          if (typeof reader.result !== 'string') {
+            throw new Error('Could not read screenplay file.');
+          }
+          const parsed = parseScreenplayFile(file.name, reader.result);
+          setContentText(parsed.plainTextSummary.slice(0, 4000));
+          setKind('script_note');
+          if (!title) setTitle(parsed.title || file.name.replace(/\.[^.]+$/, ''));
+        } catch (err) {
+          setMatError(err instanceof Error ? err.message : 'Invalid screenplay file.');
+        }
+      };
+      reader.readAsText(file);
+      return;
+    }
     if (file.type.startsWith('text/') || /\.(txt|md|srt)$/i.test(file.name)) {
       const reader = new FileReader();
       reader.onload = () => {
@@ -350,22 +369,22 @@ export function VoiceMaterialInboxView({
   return (
     <div className="space-y-8">
       {/* SECTION A: Inbox Triage (Overnight status, Brand first, Safety blocked) */}
-      <section className="border border-black p-5 bg-white space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-black pb-2">
+      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
           <div>
-            <h2 className="text-base font-semibold text-black">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Inbox Triage & Safe Reply Drafts — {workspace.handle}
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Brand enquiries first. Threats, abuse, self-harm, and prompt injections are flagged for you and never answered by AI. Drafts never contain links, UPI/payments, price quotes, or OTPs. You send everything personally.
             </p>
           </div>
-          <span className="text-xs font-mono font-semibold shrink-0">
+          <span className="text-xs font-mono font-semibold text-[#d9a441] shrink-0">
             Overnight job: [{workspace.overnightInbox.status.toUpperCase()}]
           </span>
         </div>
 
-        <p className="text-xs font-mono bg-neutral-50 border border-neutral-300 p-2.5 text-neutral-800">
+        <p className="text-xs font-mono bg-[#0e0e12] border border-[#26262e] p-2.5 text-[#b5b3aa]">
           {workspace.overnightInbox.note}
         </p>
 
@@ -375,13 +394,13 @@ export function VoiceMaterialInboxView({
             value={senderHandle}
             onChange={(e) => setSenderHandle(e.target.value)}
             placeholder="@sender_handle"
-            className="md:col-span-3 px-2.5 py-2 text-xs border border-neutral-400"
+            className="md:col-span-3 px-2.5 py-2 text-xs border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
           />
           <select
             aria-label="Message channel"
             value={channel}
             onChange={(e) => setChannel(e.target.value as InboxItem['channel'])}
-            className="md:col-span-2 px-2 py-2 text-xs border border-neutral-400 bg-white"
+            className="md:col-span-2 px-2 py-2 text-xs border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
           >
             <option value="instagram_dm">Instagram DM</option>
             <option value="instagram_comment">IG Comment</option>
@@ -392,20 +411,20 @@ export function VoiceMaterialInboxView({
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Paste a real comment or DM to classify and draft..."
-            className="md:col-span-5 px-2.5 py-2 text-xs border border-neutral-400"
+            className="md:col-span-5 px-2.5 py-2 text-xs border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
           />
           <button
             type="submit"
             disabled={triaging || workspace.systemPaused}
-            className="md:col-span-2 px-3 py-2 text-xs font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+            className="md:col-span-2 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
           >
             {triaging ? 'Triaging...' : 'Triage & Draft'}
           </button>
         </form>
 
         {inboxError && (
-          <div role="alert" className="border border-black bg-neutral-100 p-2.5 text-xs font-mono">
-            [ERROR] {inboxError}
+          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]">
+            <span className="text-[#d9a441]">[ERROR]</span> {inboxError}
           </div>
         )}
 
@@ -424,44 +443,49 @@ export function VoiceMaterialInboxView({
               <div
                 key={item.id}
                 className={`border p-3.5 space-y-2 text-xs ${
-                  item.aiDraftBlocked ? 'border-2 border-black bg-neutral-100' : 'border-neutral-400 bg-white'
+                  item.aiDraftBlocked
+                    ? 'border-[#d9a441] bg-[#16161b]'
+                    : 'border-[#26262e] bg-[#0e0e12]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                  <span className="font-semibold text-black">
-                    [{item.category.replace(/_/g, ' ').toUpperCase()}] {item.senderHandle} ({item.channel})
+                  <span className="font-semibold text-[#f3f2ee]">
+                    <span className={item.category === 'brand_enquiry' || item.aiDraftBlocked ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
+                      [{item.category.replace(/_/g, ' ').toUpperCase()}]
+                    </span>{' '}
+                    {item.senderHandle} ({item.channel})
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-[#a8a69e]">
                     <span>[{item.status.replace(/_/g, ' ').toUpperCase()}]</span>
                     <button
                       type="button"
                       onClick={() => handleDeleteInboxItem(item)}
                       aria-label={`Delete permanently (DPDP) message from ${item.senderHandle}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-neutral-400 bg-white text-black hover:border-black"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" /> Delete (DPDP)
                     </button>
                   </div>
                 </div>
-                <p className="text-sm text-black">&ldquo;{item.rawText}&rdquo;</p>
-                <p className="text-neutral-700">{item.triageReasoning}</p>
+                <p className="text-sm text-[#f3f2ee]">&ldquo;{item.rawText}&rdquo;</p>
+                <p className="text-[#a8a69e]">{item.triageReasoning}</p>
 
                 {item.asciDisclosureReminder && (
-                  <p className="font-mono bg-neutral-50 border border-neutral-300 p-2 text-black">
+                  <p className="font-mono bg-[#16161b] border border-[#2e2e38] p-2 text-[#e2e0d8]">
                     {item.asciDisclosureReminder}
                   </p>
                 )}
 
                 {item.aiDraftBlocked ? (
                   <div className="flex items-center justify-between pt-1">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-black">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#d9a441]">
                       <ShieldAlert className="w-4 h-4" /> AI reply hard-blocked ({item.safetyFlag}). Handle personally.
                     </span>
                     {item.status !== 'dismissed' && (
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'dismiss')}
-                        className="px-2.5 py-1 border border-black bg-white hover:bg-neutral-200"
+                        className="px-2.5 py-1 border border-[#343440] bg-[#111114] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                       >
                         Mark Handled
                       </button>
@@ -474,20 +498,20 @@ export function VoiceMaterialInboxView({
                       rows={2}
                       value={replyVal}
                       onChange={(e) => setDraftEdits((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      className="w-full p-2 text-xs border border-neutral-400 bg-white"
+                      className="w-full p-2 text-xs border border-[#2e2e38] bg-[#111114] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                     />
                     {!liveAsciCheck.hasDisclosure && liveAsciCheck.warning && (
-                      <p role="alert" className="font-mono text-black bg-neutral-100 border border-black p-1.5">
-                        [ASCI WARNING] {liveAsciCheck.warning}
+                      <p role="alert" className="font-mono text-[#f3f2ee] bg-[#16161b] border border-[#d9a441] p-1.5">
+                        <span className="text-[#d9a441]">[ASCI WARNING]</span> {liveAsciCheck.warning}
                       </p>
                     )}
                     {liveSafetyCheck.warnings.length > 0 && (
-                      <p role="alert" className="font-mono text-black bg-neutral-100 border border-black p-1.5">
-                        [SAFETY GUARD] {liveSafetyCheck.warnings.join(' ')}
+                      <p role="alert" className="font-mono text-[#f3f2ee] bg-[#16161b] border border-[#d9a441] p-1.5">
+                        <span className="text-[#d9a441]">[SAFETY GUARD]</span> {liveSafetyCheck.warnings.join(' ')}
                       </p>
                     )}
                     {item.draftGuardWarnings && item.draftGuardWarnings.length > 0 && (
-                      <p className="font-mono text-black bg-neutral-100 border border-neutral-400 p-1.5">
+                      <p className="font-mono text-[#e2e0d8] bg-[#16161b] border border-[#343440] p-1.5">
                         Post-draft guard: {item.draftGuardWarnings.join(' ')}
                       </p>
                     )}
@@ -495,7 +519,7 @@ export function VoiceMaterialInboxView({
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] cursor-pointer"
                       >
                         {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedId === item.id ? 'Approved & Copied' : 'Approve & Copy (You Send Personally)'}
@@ -503,7 +527,7 @@ export function VoiceMaterialInboxView({
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'dismiss')}
-                        className="px-2.5 py-1.5 border border-neutral-400 bg-white hover:border-black"
+                        className="px-2.5 py-1.5 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -519,26 +543,26 @@ export function VoiceMaterialInboxView({
       {/* SECTION B: Material Library + Voice Rules (2-column clean split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Material Provenance Library */}
-        <section className="lg:col-span-7 border border-black p-5 bg-white space-y-4">
-          <div className="border-b border-black pb-2">
-            <h2 className="text-base font-semibold text-black">
+        <section className="lg:col-span-7 border border-[#26262e] p-5 bg-[#111114] space-y-4">
+          <div className="border-b border-[#26262e] pb-2">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Creator Material & Provenance Library ({workspace.materials.length})
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Creator footage, carousels, and transcripts come first. Every asset requires recorded source, credit, and commercial licence.
             </p>
           </div>
 
           {/* Openverse CC0 / CC-BY Real Commercial Music Finder (Item 4) */}
-          <div className="border-2 border-black p-3.5 bg-white space-y-3 text-xs">
-            <div className="flex items-baseline justify-between gap-2 border-b border-neutral-300 pb-2">
-              <h3 className="text-sm font-semibold text-black inline-flex items-center gap-1.5">
-                <Music className="w-4 h-4" />
+          <div className="border border-[#d9a441] p-3.5 bg-[#0e0e12] space-y-3 text-xs">
+            <div className="flex items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
+              <h3 className="text-sm font-semibold text-[#f3f2ee] inline-flex items-center gap-1.5">
+                <Music className="w-4 h-4 text-[#d9a441]" />
                 Openverse CC0 / CC-BY Music Finder (Free · Commercial OK · Real BPM Detection)
               </h3>
-              <span className="font-mono text-[11px] text-neutral-600 shrink-0">Zero synth loops</span>
+              <span className="font-mono text-[11px] text-[#8f8d85] shrink-0">Zero synth loops</span>
             </div>
-            <p className="text-neutral-700">
+            <p className="text-[#b5b3aa]">
               Searches live Openverse for commercial-allowed CC0 & CC-BY human-recorded tracks. Importing downloads the track locally, decodes PCM via FFmpeg, detects BPM for beat-synced scene cuts, and records creator credit + source page link.
             </p>
             <form onSubmit={handleSearchOpenverse} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -546,7 +570,7 @@ export function VoiceMaterialInboxView({
                 aria-label="Music mood"
                 value={ovMood}
                 onChange={(e) => setOvMood(e.target.value as 'phonk' | 'cinematic' | 'lo-fi' | 'upbeat')}
-                className="sm:col-span-3 px-2.5 py-1.5 border border-black bg-white text-black"
+                className="sm:col-span-3 px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               >
                 <option value="phonk">Mood: Phonk</option>
                 <option value="cinematic">Mood: Cinematic</option>
@@ -558,47 +582,47 @@ export function VoiceMaterialInboxView({
                 value={ovQuery}
                 onChange={(e) => setOvQuery(e.target.value)}
                 placeholder="Optional keyword (e.g., dark drum loop, night beat)"
-                className="sm:col-span-6 px-2.5 py-1.5 border border-neutral-400 bg-white text-black"
+                className="sm:col-span-6 px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <button
                 type="submit"
                 disabled={ovSearching}
-                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
               >
                 {ovSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                 {ovSearching ? 'Searching...' : 'Search Openverse'}
               </button>
             </form>
 
-            {ovMeta && <p className="font-mono text-[11px] text-neutral-700">{ovMeta}</p>}
+            {ovMeta && <p className="font-mono text-[11px] text-[#a8a69e]">{ovMeta}</p>}
             {ovSuccess && (
-              <p className="font-mono text-[11px] text-black border border-black bg-neutral-50 p-2">
-                [IMPORTED] {ovSuccess}
+              <p className="font-mono text-[11px] text-[#f3f2ee] border border-[#d9a441] bg-[#16161b] p-2">
+                <span className="text-[#d9a441]">[IMPORTED]</span> {ovSuccess}
               </p>
             )}
             {ovError && (
-              <p role="alert" className="font-mono text-[11px] text-black border border-black bg-neutral-100 p-2">
-                [ERROR] {ovError}
+              <p role="alert" className="font-mono text-[11px] text-[#f3f2ee] border border-[#d9a441] bg-[#16161b] p-2">
+                <span className="text-[#d9a441]">[ERROR]</span> {ovError}
               </p>
             )}
 
             {ovTracks.length > 0 && (
-              <div className="divide-y divide-neutral-300 border border-neutral-300 max-h-80 overflow-y-auto">
+              <div className="divide-y divide-[#22222a] border border-[#26262e] max-h-80 overflow-y-auto">
                 {ovTracks.map((tr) => (
-                  <div key={tr.id} className="p-2.5 space-y-1.5 bg-white">
+                  <div key={tr.id} className="p-2.5 space-y-1.5 bg-[#111114]">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <strong className="text-black">{tr.title}</strong>{' '}
-                        <span className="font-mono text-[11px] text-neutral-700">
+                        <strong className="text-[#f3f2ee]">{tr.title}</strong>{' '}
+                        <span className="font-mono text-[11px] text-[#a8a69e]">
                           by {tr.creator} · {tr.durationSec > 0 ? `${tr.durationSec}s` : 'len n/a'}
                         </span>
-                        <div className="font-mono text-[11px] text-neutral-700">
+                        <div className="font-mono text-[11px] text-[#8f8d85]">
                           Licence: {tr.licence} ·{' '}
                           <a
                             href={tr.sourcePageUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="underline text-black inline-flex items-center gap-0.5"
+                            className="underline text-[#d9a441] inline-flex items-center gap-0.5"
                           >
                             Source Page <ExternalLink className="w-3 h-3" />
                           </a>
@@ -608,7 +632,7 @@ export function VoiceMaterialInboxView({
                         type="button"
                         onClick={() => handleImportOpenverseTrack(tr)}
                         disabled={ovImportingId === tr.id}
-                        className="px-2.5 py-1 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40 shrink-0"
+                        className="px-2.5 py-1 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0 cursor-pointer"
                       >
                         {ovImportingId === tr.id ? 'Downloading & Detecting BPM...' : 'Import & Detect BPM'}
                       </button>
@@ -620,20 +644,20 @@ export function VoiceMaterialInboxView({
             )}
           </div>
 
-          <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-neutral-300 p-3.5 bg-neutral-50 text-xs">
+          <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-[#26262e] p-3.5 bg-[#0e0e12] text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Asset title (e.g., Midnight Desk Clip #1)"
-                className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                className="px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <select
                 aria-label="Asset origin"
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value as AssetOrigin)}
-                className="px-2 py-1.5 border border-neutral-400 bg-white"
+                className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               >
                 <option value="creator_original">Creator Original (Priority #1)</option>
                 <option value="licensed_stock">Licensed Stock (Flagged Originality Risk)</option>
@@ -646,7 +670,7 @@ export function VoiceMaterialInboxView({
               value={contentText}
               onChange={(e) => setContentText(e.target.value)}
               placeholder="Paste creator notes, carousel copy, or long-video transcript..."
-              className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+              className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
@@ -654,25 +678,25 @@ export function VoiceMaterialInboxView({
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="Source"
-                className="px-2 py-1.5 border border-neutral-400 bg-white"
+                className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <input
                 type="text"
                 value={creatorCredit}
                 onChange={(e) => setCreatorCredit(e.target.value)}
                 placeholder="Creator credit"
-                className="px-2 py-1.5 border border-neutral-400 bg-white"
+                className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <input
                 type="text"
                 value={licence}
                 onChange={(e) => setLicence(e.target.value)}
                 placeholder="Commercial licence"
-                className="px-2 py-1.5 border border-neutral-400 bg-white"
+                className="px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
             </div>
 
-            <label className="flex items-start gap-2 pt-0.5 text-xs text-black cursor-pointer">
+            <label className="flex items-start gap-2 pt-0.5 text-xs text-[#e2e0d8] cursor-pointer">
               <input
                 type="checkbox"
                 checked={commercialAllowed}
@@ -680,17 +704,17 @@ export function VoiceMaterialInboxView({
                 className="mt-0.5"
               />
               <span>
-                <strong>Commercial Rights Confirmed</strong> — required before this asset can be used in generated Reels (unchecked assets are stored as reference only and excluded from generation).
+                <strong className="text-[#f3f2ee]">Commercial Rights Confirmed</strong> — required before this asset can be used in generated Reels (unchecked assets are stored as reference only and excluded from generation).
               </span>
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-black bg-white cursor-pointer hover:bg-neutral-100">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#343440] bg-[#16161b] text-[#f3f2ee] cursor-pointer hover:border-[#d9a441] hover:text-[#d9a441]">
                 <Upload className="w-3.5 h-3.5" />
-                <span>Import Image / Transcript (.txt/.srt) / Real Music (.mp3/.wav)</span>
+                <span>Import Image / Script (.fountain/.fdx/.txt/.srt) / Music (.mp3/.wav)</span>
                 <input
                   type="file"
-                  accept="image/*,audio/*,.txt,.md,.srt"
+                  accept="image/*,audio/*,.txt,.md,.srt,.fountain,.fdx"
                   onChange={handleFileImport}
                   className="hidden"
                 />
@@ -698,47 +722,47 @@ export function VoiceMaterialInboxView({
               <button
                 type="submit"
                 disabled={matBusy}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Asset
               </button>
             </div>
             {matError && (
-              <p role="alert" className="font-mono text-black bg-neutral-100 border border-black p-2">
-                [ERROR] {matError}
+              <p role="alert" className="font-mono text-[#f3f2ee] bg-[#16161b] border border-[#d9a441] p-2">
+                <span className="text-[#d9a441]">[ERROR]</span> {matError}
               </p>
             )}
           </form>
 
-          <div className="divide-y divide-neutral-300">
+          <div className="divide-y divide-[#22222a]">
             {workspace.materials.map((m) => (
               <div key={m.id} className="py-3 space-y-1.5 text-xs">
                 {editingId === m.id ? (
-                  <div className="space-y-2 bg-neutral-50 border border-black p-2.5">
+                  <div className="space-y-2 bg-[#0e0e12] border border-[#d9a441] p-2.5">
                     <input
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-400 bg-white"
+                      className="w-full px-2 py-1 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                     />
                     <textarea
                       rows={3}
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-400 bg-white"
+                      className="w-full px-2 py-1 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleSaveMaterialEdit(m.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-black text-white"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#d9a441] text-[#0a0a0b] font-semibold cursor-pointer"
                       >
                         <Save className="w-3 h-3" /> Save
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-neutral-400"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#343440] bg-[#16161b] text-[#f3f2ee] cursor-pointer"
                       >
                         <X className="w-3 h-3" /> Cancel
                       </button>
@@ -748,8 +772,8 @@ export function VoiceMaterialInboxView({
                   <>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono font-semibold mr-2">[{m.origin}]</span>
-                        <strong className="text-black">{m.title}</strong>
+                        <span className="font-mono font-semibold mr-2 text-[#d9a441]">[{m.origin}]</span>
+                        <strong className="text-[#f3f2ee]">{m.title}</strong>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -760,7 +784,7 @@ export function VoiceMaterialInboxView({
                             setEditTitle(m.title);
                             setEditText(m.contentText ?? '');
                           }}
-                          className="p-1 border border-neutral-300 hover:border-black"
+                          className="p-1 border border-[#2e2e38] bg-[#16161b] text-[#a8a69e] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -768,18 +792,18 @@ export function VoiceMaterialInboxView({
                           type="button"
                           title="Delete material"
                           onClick={() => handleDeleteMaterial(m.id)}
-                          className="p-1 border border-neutral-300 hover:border-black"
+                          className="p-1 border border-[#2e2e38] bg-[#16161b] text-[#a8a69e] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
-                    {m.contentText && <p className="text-neutral-800 leading-relaxed">{m.contentText}</p>}
+                    {m.contentText && <p className="text-[#b5b3aa] leading-relaxed">{m.contentText}</p>}
                     {m.kind === 'licensed_music_track' && m.mediaUrl && (
                       <div className="space-y-1 pt-1">
                         <audio controls preload="none" src={m.mediaUrl} className="w-full h-8" />
-                        <p className="font-mono text-[11px] text-black">
-                          BPM: <strong>{m.bpm ? `${m.bpm} BPM` : 'Not detected (timed cuts)'}</strong>
+                        <p className="font-mono text-[11px] text-[#e2e0d8]">
+                          BPM: <strong className="text-[#d9a441]">{m.bpm ? `${m.bpm} BPM` : 'Not detected (timed cuts)'}</strong>
                           {m.durationSec ? ` · Duration: ${m.durationSec}s` : ''}
                           {m.sourcePageUrl && (
                             <>
@@ -788,7 +812,7 @@ export function VoiceMaterialInboxView({
                                 href={m.sourcePageUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline text-black"
+                                className="underline text-[#d9a441]"
                               >
                                 Verify Source Page Licence
                               </a>
@@ -797,9 +821,11 @@ export function VoiceMaterialInboxView({
                         </p>
                       </div>
                     )}
-                    <p className="font-mono text-[11px] text-neutral-600">
+                    <p className="font-mono text-[11px] text-[#8f8d85]">
                       Source: {m.source} · Credit: {m.creatorCredit} · Licence: {m.licence} ·{' '}
-                      {m.commercialAllowed ? '[COMMERCIAL OK]' : '[REFERENCE ONLY — EXCLUDED FROM REELS]'}
+                      <span className={m.commercialAllowed ? 'text-[#d9a441]' : 'text-[#8f8d85]'}>
+                        {m.commercialAllowed ? '[COMMERCIAL OK]' : '[REFERENCE ONLY — EXCLUDED FROM REELS]'}
+                      </span>
                     </p>
                   </>
                 )}
@@ -809,38 +835,38 @@ export function VoiceMaterialInboxView({
         </section>
 
         {/* Voice Profile, Explicit Proposals & Rollback */}
-        <section className="lg:col-span-5 border border-black p-5 bg-white space-y-4">
-          <div className="border-b border-black pb-2">
-            <h2 className="text-base font-semibold text-black">
+        <section className="lg:col-span-5 border border-[#26262e] p-5 bg-[#111114] space-y-4">
+          <div className="border-b border-[#26262e] pb-2">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Creator Voice Rules & Off-Limits Topics
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Your edits never rewrite voice rules silently — the system asks your Yes/No first and keeps rollback snapshots.
             </p>
           </div>
 
           {/* Pending Voice Proposals (Section 4 & 10) */}
           {pendingProposals.length > 0 && (
-            <div className="border-2 border-black p-3 bg-neutral-50 space-y-2.5 text-xs">
-              <p className="font-semibold text-black">
+            <div className="border border-[#d9a441] p-3 bg-[#16161b] space-y-2.5 text-xs">
+              <p className="font-semibold text-[#d9a441]">
                 Pending Voice Change Proposals ({pendingProposals.length}) — Confirm Before Applying:
               </p>
               {pendingProposals.map((p) => (
-                <div key={p.id} className="border border-neutral-400 bg-white p-2.5 space-y-1.5">
-                  <p className="text-black font-medium">{p.proposedValue}</p>
-                  <p className="text-neutral-600">{p.reason}</p>
+                <div key={p.id} className="border border-[#2e2e38] bg-[#0e0e12] p-2.5 space-y-1.5">
+                  <p className="text-[#f3f2ee] font-medium">{p.proposedValue}</p>
+                  <p className="text-[#8f8d85]">{p.reason}</p>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => handleProposalDecision(p.id, 'approve')}
-                      className="px-2.5 py-1 font-semibold bg-black text-white"
+                      className="px-2.5 py-1 font-semibold bg-[#d9a441] text-[#0a0a0b] cursor-pointer"
                     >
                       Yes, Update Voice Rules
                     </button>
                     <button
                       type="button"
                       onClick={() => handleProposalDecision(p.id, 'reject')}
-                      className="px-2.5 py-1 border border-black bg-white"
+                      className="px-2.5 py-1 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] cursor-pointer"
                     >
                       No, Keep One-Off
                     </button>
@@ -852,30 +878,30 @@ export function VoiceMaterialInboxView({
 
           <form onSubmit={handleSaveVoice} className="space-y-3 text-xs">
             <div>
-              <label className="block font-medium text-neutral-700 mb-1">Tone & Rhythm</label>
+              <label className="block font-medium text-[#b5b3aa] mb-1">Tone & Rhythm</label>
               <textarea
                 rows={2}
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
-                className="w-full p-2 border border-neutral-400"
+                className="w-full p-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-neutral-700 mb-1">Language Mix</label>
+                <label className="block font-medium text-[#b5b3aa] mb-1">Language Mix</label>
                 <input
                   type="text"
                   value={languageMix}
                   onChange={(e) => setLanguageMix(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-400"
+                  className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-neutral-700 mb-1">Prebuilt AI Voice (Never Cloned)</label>
+                <label className="block font-medium text-[#b5b3aa] mb-1">Prebuilt AI Voice (Never Cloned)</label>
                 <select
                   value={ttsVoiceName}
                   onChange={(e) => setTtsVoiceName(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 >
                   {GEMINI_TTS_VOICES.map((v) => (
                     <option key={v.name} value={v.name}>
@@ -887,11 +913,11 @@ export function VoiceMaterialInboxView({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-neutral-700 mb-1">Safety / Edgy Setting</label>
+                <label className="block font-medium text-[#b5b3aa] mb-1">Safety / Edgy Setting</label>
                 <select
                   value={safetyLevel}
                   onChange={(e) => setSafetyLevel(e.target.value as 'cautious' | 'balanced' | 'direct')}
-                  className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 >
                   <option value="cautious">Cautious</option>
                   <option value="balanced">Balanced</option>
@@ -899,59 +925,59 @@ export function VoiceMaterialInboxView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-neutral-700 mb-1">Weekly Cadence Target</label>
+                <label className="block font-medium text-[#b5b3aa] mb-1">Weekly Cadence Target</label>
                 <input
                   type="number"
                   min={1}
                   max={14}
                   value={weeklyTargetReels}
                   onChange={(e) => setWeeklyTargetReels(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 border border-neutral-400 tabular-nums"
+                  className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] tabular-nums focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
             </div>
             <div>
-              <label className="block font-medium text-neutral-700 mb-1">Off-Limits Topics (Never Touched)</label>
+              <label className="block font-medium text-[#b5b3aa] mb-1">Off-Limits Topics (Never Touched)</label>
               <textarea
                 rows={3}
                 value={offLimitsText}
                 onChange={(e) => setOffLimitsText(e.target.value)}
-                className="w-full p-2 border border-neutral-400"
+                className="w-full p-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <div>
-              <label className="block font-medium text-neutral-700 mb-1">Forbidden Clichés & Boundaries</label>
+              <label className="block font-medium text-[#b5b3aa] mb-1">Forbidden Clichés & Boundaries</label>
               <textarea
                 rows={3}
                 value={dontsText}
                 onChange={(e) => setDontsText(e.target.value)}
-                className="w-full p-2 border border-neutral-400"
+                className="w-full p-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800"
+              className="px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] cursor-pointer"
             >
               Save Voice Rules
             </button>
-            {voiceMsg && <p className="font-mono text-black">{voiceMsg}</p>}
+            {voiceMsg && <p className="font-mono text-[#d9a441]">{voiceMsg}</p>}
           </form>
 
           {/* Voice Rollback History (Section 21) */}
           {workspace.voiceProfile.historySnapshots.length > 0 && (
-            <div className="pt-3 border-t border-neutral-300 space-y-1.5 text-xs">
-              <p className="font-semibold text-black inline-flex items-center gap-1">
-                <RotateCcw className="w-3.5 h-3.5" /> Voice Profile Rollback Snapshots
+            <div className="pt-3 border-t border-[#26262e] space-y-1.5 text-xs">
+              <p className="font-semibold text-[#f3f2ee] inline-flex items-center gap-1">
+                <RotateCcw className="w-3.5 h-3.5 text-[#d9a441]" /> Voice Profile Rollback Snapshots
               </p>
               {workspace.voiceProfile.historySnapshots.slice(0, 4).map((snap) => (
                 <div key={snap.id} className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                  <span className="text-neutral-700 truncate">
+                  <span className="text-[#a8a69e] truncate">
                     {snap.savedAt.slice(0, 16)} · {snap.reason}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleVoiceRollback(snap.id)}
-                    className="underline text-black shrink-0"
+                    className="underline text-[#d9a441] hover:text-[#e5b354] shrink-0 cursor-pointer"
                   >
                     Rollback
                   </button>

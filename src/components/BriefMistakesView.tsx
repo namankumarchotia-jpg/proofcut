@@ -122,7 +122,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-black pb-3 text-xs font-mono">
+      <div className="flex flex-wrap gap-2 border-b border-[#26262e] pb-3 text-xs font-mono">
         {[
           {
             id: 's23',
@@ -140,8 +140,8 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
             onClick={() => setActiveSubtab(t.id as typeof activeSubtab)}
             className={`px-3 py-1.5 border ${
               activeSubtab === t.id
-                ? 'bg-black text-white border-black font-semibold'
-                : 'bg-white text-black border-neutral-400 hover:border-black'
+                ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
+                : 'bg-[#16161b] text-[#b5b3aa] border-[#2e2e38] hover:border-[#d9a441] hover:text-[#f3f2ee]'
             }`}
           >
             {t.label}
@@ -153,13 +153,13 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
       {activeSubtab === 's23' && (
         <div className="space-y-6">
           {/* LIVE 10-POINT EXECUTABLE BRIEF CROSS-CHECK */}
-          <section className="border-2 border-black p-5 bg-white space-y-4">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-black pb-3">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-[#26262e] pb-3">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-black">
+                <h2 className="text-base font-semibold text-[#f3f2ee]">
                   Live 10-Point Brief Cross-Check (Section 23 &amp; 26) — {workspace.handle}
                 </h2>
-                <p className="text-xs text-neutral-700 leading-relaxed">
+                <p className="text-xs text-[#a8a69e] leading-relaxed">
                   Executed directly on the server against live workspace state, per-creator disk isolation, commercial licence metadata, deterministic safety &amp; prompt-injection self-tests, cost-cap guards, and Calibration Yardstick. External accounts/keys, legal review, and exhausted API quotas are never faked as PASS.
                 </p>
               </div>
@@ -168,7 +168,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                   type="button"
                   onClick={() => runCrossCheck(false)}
                   disabled={runningCrossCheck || runningLiveProbe}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40"
                 >
                   {runningCrossCheck ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -181,7 +181,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                   type="button"
                   onClick={() => runCrossCheck(true)}
                   disabled={runningCrossCheck || runningLiveProbe}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-black bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40"
                 >
                   {runningLiveProbe ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -194,7 +194,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
             </div>
 
             {crossCheckErr && (
-              <div role="alert" className="border border-black bg-neutral-100 p-3 text-xs font-mono text-black">
+              <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-3 text-xs font-mono text-[#f3f2ee]">
                 [ERROR] {crossCheckErr}
               </div>
             )}
@@ -203,38 +203,38 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
               <div className="space-y-4">
                 {/* Scoreboard */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-                  <div className="border-2 border-black p-3 bg-neutral-50">
-                    <p className="text-neutral-600 uppercase text-[11px]">Passed (Code &amp; Config Verified)</p>
-                    <p className="text-xl font-bold text-black tabular-nums mt-0.5">
+                  <div className="border border-[#d9a441] p-3 bg-[#0e0e12]">
+                    <p className="text-[#a8a69e] uppercase text-[11px]">Passed (Code &amp; Config Verified)</p>
+                    <p className="text-xl font-bold text-[#d9a441] tabular-nums mt-0.5">
                       {crossCheck.passedCount} / {crossCheck.totalChecks} PASS
                     </p>
                   </div>
-                  <div className="border border-black p-3 bg-white">
-                    <p className="text-neutral-600 uppercase text-[11px]">Partial (Needs External Account / Legal / Quota)</p>
-                    <p className="text-xl font-bold text-black tabular-nums mt-0.5">
+                  <div className="border border-[#26262e] p-3 bg-[#0e0e12]">
+                    <p className="text-[#8f8d85] uppercase text-[11px]">Partial (Needs External Account / Legal / Quota)</p>
+                    <p className="text-xl font-bold text-[#f3f2ee] tabular-nums mt-0.5">
                       {crossCheck.partialCount} / {crossCheck.totalChecks} PARTIAL
                     </p>
                   </div>
-                  <div className="border border-black p-3 bg-white">
-                    <p className="text-neutral-600 uppercase text-[11px]">Code / Config Failures</p>
-                    <p className="text-xl font-bold text-black tabular-nums mt-0.5">
+                  <div className="border border-[#26262e] p-3 bg-[#0e0e12]">
+                    <p className="text-[#8f8d85] uppercase text-[11px]">Code / Config Failures</p>
+                    <p className="text-xl font-bold text-[#f3f2ee] tabular-nums mt-0.5">
                       {crossCheck.failedCount} / {crossCheck.totalChecks} FAIL
                     </p>
                   </div>
                 </div>
 
-                <p className="text-xs font-mono text-neutral-600">
+                <p className="text-xs font-mono text-[#8f8d85]">
                   Last live cross-check run: {new Date(crossCheck.ranAt).toLocaleString()} · Workspace:{' '}
                   {crossCheck.workspaceHandle} ({crossCheck.workspaceId})
                 </p>
 
                 {/* Creator Publishing Policy Control (resolves Check #1 cleanly) */}
-                <div className="border border-neutral-400 bg-neutral-50 p-3.5 space-y-2 text-xs">
+                <div className="border border-[#26262e] bg-[#0e0e12] p-3.5 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-black">
+                    <p className="font-semibold text-[#f3f2ee]">
                       Check #1 Creator Decision — Publishing Policy (autoPublishEnabled is hard-locked false):
                     </p>
-                    <span className="font-mono font-semibold text-black">
+                    <span className="font-mono font-semibold text-[#d9a441]">
                       Current: [{workspace.publishingPolicyDecision}]
                     </span>
                   </div>
@@ -245,8 +245,8 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                       onClick={() => handleSavePublishingPolicy('manual_handover_only')}
                       className={`px-3 py-1.5 border text-xs ${
                         workspace.publishingPolicyDecision === 'manual_handover_only'
-                          ? 'bg-black text-white border-black font-semibold'
-                          : 'bg-white text-black border-neutral-400 hover:border-black'
+                          ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
+                          : 'bg-[#16161b] text-[#b5b3aa] border-[#2e2e38] hover:border-[#d9a441] hover:text-[#f3f2ee]'
                       }`}
                     >
                       Manual Handover Permanently (Stage 1 &amp; 2)
@@ -257,34 +257,34 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                       onClick={() => handleSavePublishingPolicy('stage2_official_api_after_review')}
                       className={`px-3 py-1.5 border text-xs ${
                         workspace.publishingPolicyDecision === 'stage2_official_api_after_review'
-                          ? 'bg-black text-white border-black font-semibold'
-                          : 'bg-white text-black border-neutral-400 hover:border-black'
+                          ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
+                          : 'bg-[#16161b] text-[#b5b3aa] border-[#2e2e38] hover:border-[#d9a441] hover:text-[#f3f2ee]'
                       }`}
                     >
                       Manual Now; Defer Official Meta API to Stage 2 After App Review
                     </button>
                   </div>
-                  {policyMsg && <p className="font-mono text-black">[SAVED] {policyMsg}</p>}
+                  {policyMsg && <p className="font-mono text-[#d9a441]">[SAVED] {policyMsg}</p>}
                 </div>
 
                 {/* 10-Point Detailed Results */}
-                <div className="divide-y divide-neutral-300 border border-neutral-400 text-xs">
+                <div className="divide-y divide-[#26262e] border border-[#26262e] text-xs">
                   {crossCheck.items.map((item) => (
-                    <div key={item.id} className="p-3.5 space-y-2 bg-white">
+                    <div key={item.id} className="p-3.5 space-y-2 bg-[#0e0e12]">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-black">
+                        <h3 className="text-sm font-semibold text-[#f3f2ee]">
                           {item.title}{' '}
-                          <span className="font-mono text-[11px] font-normal text-neutral-600">
+                          <span className="font-mono text-[11px] font-normal text-[#8f8d85]">
                             ({item.sectionRef})
                           </span>
                         </h3>
                         <span
                           className={`font-mono font-semibold px-2 py-0.5 border ${
                             item.status === 'PASS'
-                              ? 'border-black bg-black text-white'
+                              ? 'border-[#d9a441] bg-[#d9a441] text-[#0a0a0b]'
                               : item.status === 'FAIL'
-                              ? 'border-2 border-black bg-neutral-200 text-black'
-                              : 'border-black bg-white text-black'
+                              ? 'border-[#d9a441] bg-[#16161b] text-[#d9a441]'
+                              : 'border-[#343440] bg-[#16161b] text-[#a8a69e]'
                           }`}
                         >
                           [{item.status === 'PARTIAL' ? 'PARTIAL · EXTERNAL BLOCKER' : item.status}]
@@ -292,7 +292,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                       </div>
 
                       {item.codeChecksPassed.length > 0 && (
-                        <ul className="list-disc pl-5 space-y-0.5 text-neutral-900">
+                        <ul className="list-disc pl-5 space-y-0.5 text-[#e2e0d8]">
                           {item.codeChecksPassed.map((ok, i) => (
                             <li key={i}>{ok}</li>
                           ))}
@@ -300,8 +300,8 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                       )}
 
                       {item.gapsOrExternalBlockers.length > 0 && (
-                        <div className="border border-neutral-400 bg-neutral-100 p-2.5 space-y-1 font-mono text-[11px] text-black">
-                          <p className="font-semibold">
+                        <div className="border border-[#26262e] bg-[#16161b] p-2.5 space-y-1 font-mono text-[11px] text-[#e2e0d8]">
+                          <p className="font-semibold text-[#d9a441]">
                             {item.status === 'FAIL'
                               ? 'Code / Config Failure:'
                               : 'Remaining External Requirement (Cannot Fake in Code):'}
@@ -312,7 +312,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                         </div>
                       )}
 
-                      <p className="font-mono text-[11px] text-neutral-600 break-words">
+                      <p className="font-mono text-[11px] text-[#8f8d85] break-words">
                         Live Evidence: {item.verifiedEvidence}
                       </p>
                     </div>
@@ -320,37 +320,37 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                 </div>
               </div>
             ) : (
-              <p className="text-xs font-mono text-neutral-600">Running live 10-point cross-check...</p>
+              <p className="text-xs font-mono text-[#8f8d85]">Running live 10-point cross-check...</p>
             )}
           </section>
 
           {/* Reference Notes: Section 23 Findings & Sources */}
-          <div className="border border-black p-5 bg-white space-y-4">
-            <h2 className="text-base font-semibold text-black border-b border-black pb-2">
+          <div className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <h2 className="text-base font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Section 23 — Reference Research, Findings &amp; Sources (5 Dec 2026)
             </h2>
-            <div className="divide-y divide-neutral-300 text-xs">
+            <div className="divide-y divide-[#26262e] text-xs">
               {SECTION_23_REPORT.map((item) => (
                 <div key={item.id} className="py-3.5 space-y-1.5">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-black">{item.topic}</h3>
-                    <span className="font-mono font-semibold">[{item.status}]</span>
+                    <h3 className="text-sm font-semibold text-[#f3f2ee]">{item.topic}</h3>
+                    <span className="font-mono font-semibold text-[#d9a441]">[{item.status}]</span>
                   </div>
-                  <p className="text-black leading-relaxed">
-                    <strong>Findings:</strong> {item.findings}
+                  <p className="text-[#e2e0d8] leading-relaxed">
+                    <strong className="text-[#f3f2ee]">Findings:</strong> {item.findings}
                   </p>
-                  <p className="text-neutral-800">
-                    <strong>What it means:</strong> {item.meaningForProduct}
+                  <p className="text-[#b5b3aa]">
+                    <strong className="text-[#f3f2ee]">What it means:</strong> {item.meaningForProduct}
                   </p>
-                  <p className="text-neutral-800">
-                    <strong>What was done in code:</strong> {item.whatWasDone}
+                  <p className="text-[#b5b3aa]">
+                    <strong className="text-[#f3f2ee]">What was done in code:</strong> {item.whatWasDone}
                   </p>
                   {item.unverifiedGap && (
-                    <p className="font-mono bg-neutral-100 border border-neutral-400 p-2 text-black">
+                    <p className="font-mono bg-[#0e0e12] border border-[#26262e] p-2 text-[#e2e0d8]">
                       External / Open Note: {item.unverifiedGap}
                     </p>
                   )}
-                  <p className="font-mono text-[11px] text-neutral-600">
+                  <p className="font-mono text-[11px] text-[#8f8d85]">
                     Sources: {item.sources.join(' · ')}
                   </p>
                 </div>
@@ -358,29 +358,30 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
             </div>
           </div>
 
-          <div className="border border-black p-5 bg-white space-y-3">
-            <h2 className="text-base font-semibold text-black border-b border-black pb-2">
+          <div className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+            <h2 className="text-base font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Section 26 — Policy Re-Check Table (4 Dec 2026 Notes vs 5 Dec 2026 Verification)
             </h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse border border-neutral-400">
+              <table className="w-full text-xs border-collapse border border-[#26262e]">
                 <thead>
-                  <tr className="bg-neutral-100 text-left font-mono">
-                    <th className="border border-neutral-400 px-2.5 py-1.5">Topic</th>
-                    <th className="border border-neutral-400 px-2.5 py-1.5">Prior Note</th>
-                    <th className="border border-neutral-400 px-2.5 py-1.5">Re-Check (5 Dec 2026)</th>
+                  <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
+                    <th className="border border-[#26262e] px-2.5 py-1.5">Topic</th>
+                    <th className="border border-[#26262e] px-2.5 py-1.5">Prior Note</th>
+                    <th className="border border-[#26262e] px-2.5 py-1.5">Re-Check (5 Dec 2026)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {SECTION_26_RECHECK.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="border border-neutral-300 px-2.5 py-2 font-semibold align-top">
-                        {row.item} {row.changed ? '[UPDATED]' : ''}
+                    <tr key={idx} className="bg-[#0e0e12]">
+                      <td className="border border-[#26262e] px-2.5 py-2 font-semibold align-top text-[#f3f2ee]">
+                        {row.item}{' '}
+                        {row.changed && <span className="font-mono text-[#d9a441]">[UPDATED]</span>}
                       </td>
-                      <td className="border border-neutral-300 px-2.5 py-2 text-neutral-700 align-top">
+                      <td className="border border-[#26262e] px-2.5 py-2 text-[#a8a69e] align-top">
                         {row.priorNote}
                       </td>
-                      <td className="border border-neutral-300 px-2.5 py-2 text-black align-top">
+                      <td className="border border-[#26262e] px-2.5 py-2 text-[#e2e0d8] align-top">
                         {row.recheck5Dec2026}
                       </td>
                     </tr>
@@ -395,22 +396,22 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
       {/* Living Section 24 Mistakes & Fixes Ledger */}
       {activeSubtab === 'mistakes' && (
         <div className="space-y-5">
-          <div className="border border-black p-4 bg-white space-y-3">
-            <h2 className="text-base font-semibold text-black">
+          <div className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               Living Record of Mistakes &amp; Verified Fixes (Section 24)
             </h2>
-            <p className="text-xs text-neutral-700">
+            <p className="text-xs text-[#a8a69e]">
               Every real failure encountered while building and running this system is logged with its root cause, fix, and verification evidence.
             </p>
 
             <form
               onSubmit={handleAddMistake}
-              className="grid grid-cols-1 md:grid-cols-12 gap-2 border border-neutral-300 bg-neutral-50 p-3 text-xs"
+              className="grid grid-cols-1 md:grid-cols-12 gap-2 border border-[#26262e] bg-[#0e0e12] p-3 text-xs"
             >
               <select
                 value={area}
                 onChange={(e) => setArea(e.target.value as MistakeRecord['area'])}
-                className="md:col-span-2 px-2 py-1.5 border border-neutral-400 bg-white"
+                className="md:col-span-2 px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
               >
                 <option value="content">Content</option>
                 <option value="thinking">Thinking</option>
@@ -422,48 +423,54 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                 value={mistake}
                 onChange={(e) => setMistake(e.target.value)}
                 placeholder="What went wrong?"
-                className="md:col-span-3 px-2 py-1.5 border border-neutral-400 bg-white"
+                className="md:col-span-3 px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <input
                 type="text"
                 value={rootCause}
                 onChange={(e) => setRootCause(e.target.value)}
                 placeholder="Root cause"
-                className="md:col-span-3 px-2 py-1.5 border border-neutral-400 bg-white"
+                className="md:col-span-3 px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <input
                 type="text"
                 value={fixApplied}
                 onChange={(e) => setFixApplied(e.target.value)}
                 placeholder="Fix applied"
-                className="md:col-span-2 px-2 py-1.5 border border-neutral-400 bg-white"
+                className="md:col-span-2 px-2 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <button
                 type="submit"
                 disabled={saving}
-                className="md:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-1.5 font-semibold bg-black text-white"
+                className="md:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40"
               >
                 <Plus className="w-3.5 h-3.5" /> Record
               </button>
             </form>
 
-            <div className="divide-y divide-neutral-300 text-xs">
+            <div className="divide-y divide-[#26262e] text-xs">
               {workspace.mistakesLog.map((m) => (
                 <div key={m.id} className="py-3 space-y-1">
                   <div className="flex flex-wrap justify-between font-mono">
-                    <span className="font-semibold text-black">
+                    <span className="font-semibold text-[#f3f2ee]">
                       [{m.area.toUpperCase()}] {m.date}
                     </span>
-                    <span className="font-semibold">[{m.verifiedStatus.toUpperCase()}]</span>
+                    <span
+                      className={`font-semibold ${
+                        m.verifiedStatus.toLowerCase() === 'verified' ? 'text-[#d9a441]' : 'text-[#a8a69e]'
+                      }`}
+                    >
+                      [{m.verifiedStatus.toUpperCase()}]
+                    </span>
                   </div>
-                  <p className="text-sm font-medium text-black">{m.mistake}</p>
-                  <p className="text-neutral-700">
-                    <strong>Root cause:</strong> {m.rootCause}
+                  <p className="text-sm font-medium text-[#f3f2ee]">{m.mistake}</p>
+                  <p className="text-[#a8a69e]">
+                    <strong className="text-[#f3f2ee]">Root cause:</strong> {m.rootCause}
                   </p>
-                  <p className="text-neutral-900">
-                    <strong>Fix applied:</strong> {m.fixApplied}
+                  <p className="text-[#e2e0d8]">
+                    <strong className="text-[#f3f2ee]">Fix applied:</strong> {m.fixApplied}
                   </p>
-                  <p className="font-mono text-[11px] text-neutral-600">
+                  <p className="font-mono text-[11px] text-[#8f8d85]">
                     Evidence: {m.verificationEvidence}
                   </p>
                 </div>
@@ -475,19 +482,19 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
 
       {/* Section 29 All 18 Questions */}
       {activeSubtab === 's29' && (
-        <div className="border border-black p-5 bg-white space-y-4">
-          <h2 className="text-base font-semibold text-black border-b border-black pb-2">
+        <div className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+          <h2 className="text-base font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
             Section 29 — Direct Answers &amp; Blunt Market Check (18 Questions)
           </h2>
-          <div className="divide-y divide-neutral-300 text-xs">
+          <div className="divide-y divide-[#26262e] text-xs">
             {SECTION_29_ANSWERS.map((qa) => (
               <div key={qa.number} className="py-3.5 space-y-1.5">
-                <p className="font-mono text-[11px] text-neutral-600 uppercase">
+                <p className="font-mono text-[11px] text-[#d9a441] uppercase">
                   Q{qa.number} · {qa.group}
                 </p>
-                <h3 className="text-sm font-semibold text-black">{qa.question}</h3>
-                <p className="text-black leading-relaxed">{qa.answer}</p>
-                <p className="font-mono text-[11px] text-neutral-600">
+                <h3 className="text-sm font-semibold text-[#f3f2ee]">{qa.question}</h3>
+                <p className="text-[#e2e0d8] leading-relaxed">{qa.answer}</p>
+                <p className="font-mono text-[11px] text-[#8f8d85]">
                   Evidence &amp; Confidence: {qa.evidenceAndConfidence}
                 </p>
               </div>
@@ -498,27 +505,27 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
 
       {/* Section 22 Value Check */}
       {activeSubtab === 's22' && (
-        <div className="border border-black p-5 bg-white space-y-3">
-          <h2 className="text-base font-semibold text-black border-b border-black pb-2">
+        <div className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+          <h2 className="text-base font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
             Section 22 — Feature Evaluation (Build First vs Wait vs Trap)
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse border border-neutral-400">
+            <table className="w-full text-xs border-collapse border border-[#26262e]">
               <thead>
-                <tr className="bg-neutral-100 text-left font-mono">
-                  <th className="border border-neutral-400 px-3 py-2">Idea</th>
-                  <th className="border border-neutral-400 px-3 py-2">Verdict</th>
-                  <th className="border border-neutral-400 px-3 py-2">Blunt Reasoning</th>
+                <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
+                  <th className="border border-[#26262e] px-3 py-2">Idea</th>
+                  <th className="border border-[#26262e] px-3 py-2">Verdict</th>
+                  <th className="border border-[#26262e] px-3 py-2">Blunt Reasoning</th>
                 </tr>
               </thead>
               <tbody>
                 {SECTION_22_EVALUATION.map((ev, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-neutral-300 px-3 py-2 font-medium text-black">{ev.idea}</td>
-                    <td className="border border-neutral-300 px-3 py-2 font-mono font-semibold whitespace-nowrap">
+                  <tr key={idx} className="bg-[#0e0e12]">
+                    <td className="border border-[#26262e] px-3 py-2 font-medium text-[#f3f2ee]">{ev.idea}</td>
+                    <td className="border border-[#26262e] px-3 py-2 font-mono font-semibold whitespace-nowrap text-[#d9a441]">
                       [{ev.verdict}]
                     </td>
-                    <td className="border border-neutral-300 px-3 py-2 text-neutral-800">{ev.reason}</td>
+                    <td className="border border-[#26262e] px-3 py-2 text-[#b5b3aa]">{ev.reason}</td>
                   </tr>
                 ))}
               </tbody>

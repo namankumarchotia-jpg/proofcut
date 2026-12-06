@@ -191,15 +191,15 @@ export function ProductionQueueView({
       ctx.fillRect(rx, 0, rw, ry);
       ctx.fillRect(rx, ry + rh, rw, ch - (ry + rh));
 
-      // Crisp 9:16 crop frame
-      ctx.strokeStyle = '#FFFFFF';
+      // Crisp 9:16 crop frame in Proof Gold
+      ctx.strokeStyle = '#d9a441';
       ctx.lineWidth = 2;
       ctx.strokeRect(rx, ry, rw, rh);
 
       // Subject focal-point crosshair
       const fx = (subjectX / 100) * cw;
       const fy = (subjectY / 100) * ch;
-      ctx.strokeStyle = '#FFFFFF';
+      ctx.strokeStyle = '#d9a441';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(fx, fy, 10, 0, Math.PI * 2);
@@ -209,7 +209,7 @@ export function ProductionQueueView({
       ctx.lineTo(fx, fy + 15);
       ctx.stroke();
 
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#d9a441';
       ctx.font = '11px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
       ctx.fillText(
@@ -518,12 +518,12 @@ export function ProductionQueueView({
   return (
     <div className="space-y-6">
       {/* Sub-navigation bar */}
-      <div className="border-b border-black pb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-[#26262e] pb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-black">
+          <h2 className="text-base font-semibold text-[#f3f2ee]">
             Production & Queue — {workspace.handle}
           </h2>
-          <p className="text-xs text-neutral-700">
+          <p className="text-xs text-[#a8a69e]">
             Sequential batch processing, FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
           </p>
         </div>
@@ -543,8 +543,10 @@ export function ProductionQueueView({
                 key={item.id}
                 type="button"
                 onClick={() => setSubTab(item.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border border-black ${
-                  active ? 'bg-black text-white' : 'bg-white text-black hover:bg-neutral-100'
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
+                    : 'bg-[#16161b] text-[#f3f2ee] border-[#2e2e38] hover:border-[#d9a441] hover:text-[#d9a441]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -558,24 +560,24 @@ export function ProductionQueueView({
       {/* ── SUB-TAB 1: BATCH QUEUE ───────────────────────────────────────────── */}
       {subTab === 'batch' && (
         <div className="space-y-6">
-          <section className="border border-black p-5 bg-white space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-neutral-300 pb-2">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
               <div>
-                <h3 className="text-sm font-semibold text-black">
+                <h3 className="text-sm font-semibold text-[#f3f2ee]">
                   Add Multiple Topics or Long-Video Notes to Batch Queue
                 </h3>
-                <p className="text-xs text-neutral-700">
+                <p className="text-xs text-[#a8a69e]">
                   Jobs run one at a time under your workspace cost caps ({formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · {formatUsd(workspace.costLimits.maxDailyUsd)}/day). Pauses cleanly on HTTP 429 quota or cap hits — never drops a job or fakes a clip.
                 </p>
               </div>
-              <span className="text-xs font-mono text-neutral-700">
+              <span className={`text-xs font-mono ${workspace.batchQueuePaused ? 'text-[#a8a69e]' : 'text-[#d9a441]'}`}>
                 Queue: {workspace.batchQueuePaused ? '[PAUSED]' : '[READY]'} · {queuedCount} queued
               </span>
             </div>
 
             <form onSubmit={handleAddBatchJobs} className="space-y-3 text-xs">
               <div>
-                <label htmlFor="batch-topics-input" className="block font-medium text-black mb-1">
+                <label htmlFor="batch-topics-input" className="block font-medium text-[#f3f2ee] mb-1">
                   Topics / long-video moments (one job per line)
                 </label>
                 <textarea
@@ -586,13 +588,13 @@ export function ProductionQueueView({
                   placeholder={
                     'Why checking your phone at 1:15 AM resets your whole brain\nStarting from 3 followers without pretending to be an expert\nHostel corridor silence after everyone finally sleeps'
                   }
-                  className="w-full px-3 py-2 border border-neutral-400 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] font-mono text-xs focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label htmlFor="batch-source-type" className="block font-medium text-neutral-700 mb-1">
+                  <label htmlFor="batch-source-type" className="block font-medium text-[#b5b3aa] mb-1">
                     Input Type
                   </label>
                   <select
@@ -601,7 +603,7 @@ export function ProductionQueueView({
                     onChange={(e) =>
                       setBatchSourceType(e.target.value as 'topic_prompt' | 'long_video_transcript')
                     }
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="topic_prompt">Topic / Short Brief</option>
                     <option value="long_video_transcript">Long Video Transcript / Note</option>
@@ -609,14 +611,14 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="batch-music-select" className="block font-medium text-neutral-700 mb-1">
+                  <label htmlFor="batch-music-select" className="block font-medium text-[#b5b3aa] mb-1">
                     Openverse Music (Beat-Synced)
                   </label>
                   <select
                     id="batch-music-select"
                     value={batchMusicId}
                     onChange={(e) => setBatchMusicId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="">None (voice-only / text-led)</option>
                     {licensedTracks.map((t) => (
@@ -628,14 +630,14 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="batch-karaoke-style" className="block font-medium text-neutral-700 mb-1">
+                  <label htmlFor="batch-karaoke-style" className="block font-medium text-[#b5b3aa] mb-1">
                     Karaoke Caption Style
                   </label>
                   <select
                     id="batch-karaoke-style"
                     value={batchCaptionStyle}
                     onChange={(e) => setBatchCaptionStyle(e.target.value as KaraokeCaptionStyleId)}
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     {KARAOKE_STYLE_LIST.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -646,7 +648,7 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="batch-voice-select" className="block font-medium text-neutral-700 mb-1">
+                  <label htmlFor="batch-voice-select" className="block font-medium text-[#b5b3aa] mb-1">
                     Gemini TTS Voice
                   </label>
                   <div className="flex items-center gap-2">
@@ -655,7 +657,7 @@ export function ProductionQueueView({
                       value={batchVoiceName}
                       disabled={!batchVoiceover}
                       onChange={(e) => setBatchVoiceName(e.target.value)}
-                      className="flex-1 px-2 py-1.5 border border-neutral-400 bg-white disabled:opacity-40"
+                      className="flex-1 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] disabled:opacity-40 focus:outline-none focus:border-[#d9a441]"
                     >
                       {GEMINI_TTS_VOICES.map((v) => (
                         <option key={v.name} value={v.name}>
@@ -663,7 +665,7 @@ export function ProductionQueueView({
                         </option>
                       ))}
                     </select>
-                    <label className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <label className="inline-flex items-center gap-1 whitespace-nowrap text-[#e2e0d8]">
                       <input
                         type="checkbox"
                         checked={batchVoiceover}
@@ -679,7 +681,7 @@ export function ProductionQueueView({
                 <button
                   type="submit"
                   disabled={batchBusy || !batchTopicsText.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {batchBusy ? 'Adding...' : 'Add to Batch Queue'}
@@ -688,7 +690,7 @@ export function ProductionQueueView({
                   type="button"
                   onClick={() => handleProcessNextJob()}
                   disabled={Boolean(processingJobId) || queuedCount === 0 || workspace.systemPaused}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold border border-black bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer"
                 >
                   {processingJobId ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -700,7 +702,7 @@ export function ProductionQueueView({
                 <button
                   type="button"
                   onClick={handleToggleQueuePause}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-neutral-400 bg-white text-black hover:border-black"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                 >
                   {workspace.batchQueuePaused ? (
                     <>
@@ -716,38 +718,38 @@ export function ProductionQueueView({
             </form>
 
             {batchNotice && (
-              <p className="text-xs font-mono border border-black bg-neutral-50 p-2.5 text-black">
+              <p className="text-xs font-mono border border-[#343440] bg-[#0e0e12] p-2.5 text-[#f3f2ee]">
                 {batchNotice}
               </p>
             )}
             {batchError && (
-              <p role="alert" className="text-xs font-mono border-2 border-black bg-neutral-100 p-2.5 text-black">
-                [QUEUE PAUSED / NOTICE] {batchError}
+              <p role="alert" className="text-xs font-mono border border-[#d9a441] bg-[#16161b] p-2.5 text-[#f3f2ee]">
+                <span className="text-[#d9a441]">[QUEUE PAUSED / NOTICE]</span> {batchError}
               </p>
             )}
           </section>
 
           {/* Queue Job List */}
-          <section className="border border-black p-5 bg-white space-y-3">
-            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+            <h3 className="text-sm font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Batch Jobs ({batchQueue.length})
             </h3>
             {batchQueue.length === 0 ? (
-              <p className="text-xs font-mono text-neutral-600">
+              <p className="text-xs font-mono text-[#8f8d85]">
                 No batch jobs queued yet. Paste 2 or more topics above to queue them.
               </p>
             ) : (
               <div className="space-y-2.5">
                 {batchQueue.map((job) => (
-                  <div key={job.id} className="border border-neutral-400 p-3 text-xs space-y-2">
+                  <div key={job.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
-                        <span className="font-mono font-semibold mr-2">
+                        <span className="font-mono font-semibold mr-2 text-[#d9a441]">
                           [{job.status.replace(/_/g, ' ').toUpperCase()}]
                         </span>
-                        <strong className="text-black">{job.title}</strong>
+                        <strong className="text-[#f3f2ee]">{job.title}</strong>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 font-mono">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[#a8a69e]">
                         <span>Attempts: {job.attempts}</span>
                         <span>
                           Cost: {formatUsd(job.costUsd)} ({formatInr(job.costInr)})
@@ -765,7 +767,7 @@ export function ProductionQueueView({
                                 ? handleProcessNextJob(job.id)
                                 : handleRetryBatchJob(job.id)
                             }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 border border-black bg-white hover:bg-neutral-100 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer"
                           >
                             <RefreshCw className="w-3 h-3" />
                             {job.status === 'queued' ? 'Run' : 'Retry'}
@@ -775,23 +777,23 @@ export function ProductionQueueView({
                           type="button"
                           onClick={() => handleDeleteBatchJob(job.id)}
                           aria-label={`Remove batch job ${job.title}`}
-                          className="p-1 border border-neutral-400 hover:border-black"
+                          className="p-1 border border-[#2e2e38] text-[#a8a69e] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
                       </div>
                     </div>
 
-                    <p className="text-neutral-700">{job.statusMessage}</p>
+                    <p className="text-[#b5b3aa]">{job.statusMessage}</p>
                     {job.lastError && (
-                      <p className="font-mono text-[11px] bg-neutral-100 border border-neutral-300 p-2 text-black break-words">
+                      <p className="font-mono text-[11px] bg-[#16161b] border border-[#343440] p-2 text-[#e2e0d8] break-words">
                         {job.lastError}
                       </p>
                     )}
 
                     {job.generatedRunIds.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <span className="font-mono text-neutral-600">Generated clips:</span>
+                        <span className="font-mono text-[#8f8d85]">Generated clips:</span>
                         {job.generatedRunIds.map((rid) => {
                           const runObj = workspace.reelRuns.find((r) => r.id === rid);
                           return (
@@ -799,7 +801,7 @@ export function ProductionQueueView({
                               key={rid}
                               type="button"
                               onClick={() => onOpenRunInStudio(rid)}
-                              className="inline-flex items-center gap-1 px-2 py-1 font-mono border border-black bg-neutral-50 hover:bg-neutral-200"
+                              className="inline-flex items-center gap-1 px-2 py-1 font-mono border border-[#d9a441] bg-[#16161b] text-[#d9a441] hover:bg-[#d9a441] hover:text-[#0a0a0b] cursor-pointer"
                             >
                               {runObj ? `${runObj.title} (${runObj.critique?.verdict ?? runObj.decision})` : rid}
                               <ExternalLink className="w-3 h-3" />
@@ -819,13 +821,13 @@ export function ProductionQueueView({
       {/* ── SUB-TAB 2: 9:16 VIDEO REFRAME ────────────────────────────────────── */}
       {subTab === 'reframe' && (
         <div className="space-y-6">
-          <section className="border border-black p-5 bg-white space-y-4">
-            <div className="border-b border-neutral-300 pb-2 space-y-1">
-              <h3 className="text-sm font-semibold text-black">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <div className="border-b border-[#26262e] pb-2 space-y-2">
+              <h3 className="text-sm font-semibold text-[#f3f2ee]">
                 9:16 Vertical Reframe (FFmpeg 4.4.2 + Manual Subject Focal Point)
               </h3>
-              <p className="text-xs font-mono text-neutral-700 bg-neutral-50 border border-neutral-300 p-2">
-                <strong>Honest Tracking Label:</strong> Automated ML face detection is not installed in this AI Studio preview container. Subject position is controlled manually via the X/Y focal-point sliders below, and local FFmpeg 4.4.2 executes an exact 9:16 crop & scale (540×960) centered on your focal point.
+              <p className="text-xs font-mono text-[#b5b3aa] bg-[#0e0e12] border border-[#26262e] p-2">
+                <strong className="text-[#d9a441]">Honest Tracking Label:</strong> Automated ML face detection is not installed in this AI Studio preview container. Subject position is controlled manually via the X/Y focal-point sliders below, and local FFmpeg 4.4.2 executes an exact 9:16 crop & scale (540×960) centered on your focal point.
               </p>
             </div>
 
@@ -835,16 +837,16 @@ export function ProductionQueueView({
                   ref={reframeCanvasRef}
                   width={560}
                   height={315}
-                  className="w-full h-auto border border-black bg-black block"
+                  className="w-full h-auto border border-[#2e2e38] bg-[#0a0a0b] block"
                 />
-                <p className="text-[11px] font-mono text-neutral-600">
-                  White box = exact 9:16 output region · Crosshair = chosen subject focal point.
+                <p className="text-[11px] font-mono text-[#8f8d85]">
+                  Proof Gold box = exact 9:16 output region · Crosshair = chosen subject focal point.
                 </p>
               </div>
 
               <div className="lg:col-span-5 space-y-3 text-xs">
                 <div>
-                  <label htmlFor="reframe-file-input" className="block font-medium text-black mb-1">
+                  <label htmlFor="reframe-file-input" className="block font-medium text-[#f3f2ee] mb-1">
                     Upload landscape or square video / image (max 12 MB)
                   </label>
                   <input
@@ -852,14 +854,14 @@ export function ProductionQueueView({
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
                     onChange={handleReframeFileChange}
-                    className="w-full text-xs border border-neutral-400 p-1.5 bg-white"
+                    className="w-full text-xs border border-[#2e2e38] p-1.5 bg-[#0e0e12] text-[#f3f2ee]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="reframe-subject-x" className="flex justify-between font-mono mb-1">
+                  <label htmlFor="reframe-subject-x" className="flex justify-between font-mono mb-1 text-[#e2e0d8]">
                     <span>Subject Horizontal Position (X)</span>
-                    <strong>{subjectX}%</strong>
+                    <strong className="text-[#d9a441]">{subjectX}%</strong>
                   </label>
                   <input
                     id="reframe-subject-x"
@@ -868,14 +870,14 @@ export function ProductionQueueView({
                     max={100}
                     value={subjectX}
                     onChange={(e) => setSubjectX(Number(e.target.value))}
-                    className="w-full accent-black"
+                    className="w-full accent-[#d9a441]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="reframe-subject-y" className="flex justify-between font-mono mb-1">
+                  <label htmlFor="reframe-subject-y" className="flex justify-between font-mono mb-1 text-[#e2e0d8]">
                     <span>Subject Vertical Position (Y)</span>
-                    <strong>{subjectY}%</strong>
+                    <strong className="text-[#d9a441]">{subjectY}%</strong>
                   </label>
                   <input
                     id="reframe-subject-y"
@@ -884,7 +886,7 @@ export function ProductionQueueView({
                     max={100}
                     value={subjectY}
                     onChange={(e) => setSubjectY(Number(e.target.value))}
-                    className="w-full accent-black"
+                    className="w-full accent-[#d9a441]"
                   />
                 </div>
 
@@ -892,60 +894,60 @@ export function ProductionQueueView({
                   type="button"
                   onClick={handleRunFfmpegReframe}
                   disabled={reframeBusy || !reframeFile}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
                 >
                   {reframeBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crop className="w-3.5 h-3.5" />}
                   {reframeBusy ? 'Reframing via FFmpeg...' : 'Reframe to 9:16 via FFmpeg'}
                 </button>
 
                 {reframeNotice && (
-                  <p className="font-mono border border-black bg-neutral-50 p-2 text-black">{reframeNotice}</p>
+                  <p className="font-mono border border-[#343440] bg-[#0e0e12] p-2 text-[#f3f2ee]">{reframeNotice}</p>
                 )}
                 {reframeError && (
-                  <p role="alert" className="font-mono border-2 border-black bg-neutral-100 p-2 text-black">
-                    [ERROR] {reframeError}
+                  <p role="alert" className="font-mono border border-[#d9a441] bg-[#16161b] p-2 text-[#f3f2ee]">
+                    <span className="text-[#d9a441]">[ERROR]</span> {reframeError}
                   </p>
                 )}
               </div>
             </div>
           </section>
 
-          <section className="border border-black p-5 bg-white space-y-3">
-            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+            <h3 className="text-sm font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Reframed 9:16 Clips ({reframedClips.length})
             </h3>
             {reframedClips.length === 0 ? (
-              <p className="text-xs font-mono text-neutral-600">
+              <p className="text-xs font-mono text-[#8f8d85]">
                 No reframed clips yet. Upload any landscape video or frame above to run FFmpeg 9:16 reframe.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {reframedClips.map((clip) => (
-                  <div key={clip.id} className="border border-neutral-400 p-3 text-xs space-y-2">
+                  <div key={clip.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-2">
                     <div className="flex items-start gap-3">
                       {clip.mimeType.startsWith('image/') ? (
                         <img
                           src={clip.mediaUrl}
                           alt={clip.sourceFilename}
-                          className="w-20 h-36 object-cover border border-black bg-black shrink-0"
+                          className="w-20 h-36 object-cover border border-[#2e2e38] bg-[#0a0a0b] shrink-0"
                         />
                       ) : (
                         <video
                           src={clip.mediaUrl}
                           controls
-                          className="w-24 h-40 border border-black bg-black shrink-0"
+                          className="w-24 h-40 border border-[#2e2e38] bg-[#0a0a0b] shrink-0"
                         />
                       )}
                       <div className="space-y-1 min-w-0 flex-1">
-                        <p className="font-semibold text-black truncate">{clip.sourceFilename}</p>
-                        <p className="font-mono text-[11px] text-neutral-700">
+                        <p className="font-semibold text-[#f3f2ee] truncate">{clip.sourceFilename}</p>
+                        <p className="font-mono text-[11px] text-[#d9a441]">
                           {clip.sourceWidth}×{clip.sourceHeight} → {clip.outputWidth}×{clip.outputHeight} (9:16)
                         </p>
-                        <p className="text-[11px] text-neutral-700">{clip.trackingHonestNote}</p>
+                        <p className="text-[11px] text-[#a8a69e]">{clip.trackingHonestNote}</p>
                         <a
                           href={clip.mediaUrl}
                           download={clip.outputFilename}
-                          className="inline-flex items-center gap-1 px-2 py-1 border border-black bg-white text-black hover:bg-neutral-100 mt-1"
+                          className="inline-flex items-center gap-1 px-2 py-1 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] mt-1"
                         >
                           <Download className="w-3 h-3" /> Download 9:16 File
                         </a>
@@ -963,12 +965,12 @@ export function ProductionQueueView({
       {subTab === 'brand' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Per-Creator Brand Kit */}
-          <section className="lg:col-span-6 border border-black p-5 bg-white space-y-4">
-            <div className="border-b border-neutral-300 pb-2">
-              <h3 className="text-sm font-semibold text-black">
+          <section className="lg:col-span-6 border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <div className="border-b border-[#26262e] pb-2">
+              <h3 className="text-sm font-semibold text-[#f3f2ee]">
                 Per-Creator Brand Kit — {workspace.handle}
               </h3>
-              <p className="text-xs text-neutral-700">
+              <p className="text-xs text-[#a8a69e]">
                 Saved locally per creator workspace and applied automatically to Studio previews, karaoke captions, and new reels.
               </p>
             </div>
@@ -976,7 +978,7 @@ export function ProductionQueueView({
             <form onSubmit={handleSaveBrandKit} className="space-y-3 text-xs">
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label htmlFor="kit-bg" className="block font-medium mb-1">
+                  <label htmlFor="kit-bg" className="block font-medium text-[#b5b3aa] mb-1">
                     Canvas Base Hex
                   </label>
                   <input
@@ -984,11 +986,11 @@ export function ProductionQueueView({
                     type="text"
                     value={kitForm.backgroundHex}
                     onChange={(e) => setKitForm({ ...kitForm, backgroundHex: e.target.value })}
-                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="kit-text" className="block font-medium mb-1">
+                  <label htmlFor="kit-text" className="block font-medium text-[#b5b3aa] mb-1">
                     Primary Text Hex
                   </label>
                   <input
@@ -996,11 +998,11 @@ export function ProductionQueueView({
                     type="text"
                     value={kitForm.textHex}
                     onChange={(e) => setKitForm({ ...kitForm, textHex: e.target.value })}
-                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="kit-accent" className="block font-medium mb-1">
+                  <label htmlFor="kit-accent" className="block font-medium text-[#b5b3aa] mb-1">
                     Highlight Accent
                   </label>
                   <input
@@ -1008,14 +1010,14 @@ export function ProductionQueueView({
                     type="text"
                     value={kitForm.accentHex}
                     onChange={(e) => setKitForm({ ...kitForm, accentHex: e.target.value })}
-                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="kit-font" className="block font-medium mb-1">
+                  <label htmlFor="kit-font" className="block font-medium text-[#b5b3aa] mb-1">
                     Font Family
                   </label>
                   <select
@@ -1024,7 +1026,7 @@ export function ProductionQueueView({
                     onChange={(e) =>
                       setKitForm({ ...kitForm, fontFamily: e.target.value as BrandKit['fontFamily'] })
                     }
-                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="Inter">Inter (Clean Sans)</option>
                     <option value="JetBrains Mono">JetBrains Mono (Notes / Raw)</option>
@@ -1034,7 +1036,7 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="kit-safezone" className="block font-medium mb-1">
+                  <label htmlFor="kit-safezone" className="block font-medium text-[#b5b3aa] mb-1">
                     Safe-Zone Preset
                   </label>
                   <select
@@ -1046,7 +1048,7 @@ export function ProductionQueueView({
                         safeZonePreset: e.target.value as BrandKit['safeZonePreset'],
                       })
                     }
-                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="instagram_reels_standard">Instagram Reels Standard</option>
                     <option value="extra_margin_night">Extra Margin Night-Phone</option>
@@ -1056,7 +1058,7 @@ export function ProductionQueueView({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="kit-caption-style" className="block font-medium mb-1">
+                  <label htmlFor="kit-caption-style" className="block font-medium text-[#b5b3aa] mb-1">
                     Default Karaoke Caption Style
                   </label>
                   <select
@@ -1068,7 +1070,7 @@ export function ProductionQueueView({
                         defaultCaptionStyle: e.target.value as KaraokeCaptionStyleId,
                       })
                     }
-                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     {KARAOKE_STYLE_LIST.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -1079,7 +1081,7 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="kit-music-mood" className="block font-medium mb-1">
+                  <label htmlFor="kit-music-mood" className="block font-medium text-[#b5b3aa] mb-1">
                     Default Music Mood
                   </label>
                   <select
@@ -1091,7 +1093,7 @@ export function ProductionQueueView({
                         defaultMusicMood: e.target.value as BrandKit['defaultMusicMood'],
                       })
                     }
-                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="phonk">Phonk</option>
                     <option value="cinematic">Cinematic</option>
@@ -1102,9 +1104,9 @@ export function ProductionQueueView({
               </div>
 
               <div>
-                <label htmlFor="kit-scrim" className="flex justify-between font-mono mb-1">
+                <label htmlFor="kit-scrim" className="flex justify-between font-mono mb-1 text-[#e2e0d8]">
                   <span>Night Readability Scrim Opacity</span>
-                  <strong>{Math.round(kitForm.scrimOpacity * 100)}%</strong>
+                  <strong className="text-[#d9a441]">{Math.round(kitForm.scrimOpacity * 100)}%</strong>
                 </label>
                 <input
                   id="kit-scrim"
@@ -1114,13 +1116,13 @@ export function ProductionQueueView({
                   step={0.01}
                   value={kitForm.scrimOpacity}
                   onChange={(e) => setKitForm({ ...kitForm, scrimOpacity: Number(e.target.value) })}
-                  className="w-full accent-black"
+                  className="w-full accent-[#d9a441]"
                 />
               </div>
 
               {/* Live Swatch Preview */}
               <div
-                className="border border-black p-4 space-y-1"
+                className="border border-[#2e2e38] p-4 space-y-1"
                 style={{
                   backgroundColor: kitForm.backgroundHex,
                   color: kitForm.textHex,
@@ -1137,31 +1139,31 @@ export function ProductionQueueView({
               <button
                 type="submit"
                 disabled={kitBusy}
-                className="px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                className="px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
               >
                 {kitBusy ? 'Saving Brand Kit...' : 'Save Brand Kit'}
               </button>
-              {kitNotice && <p className="font-mono text-black">{kitNotice}</p>}
+              {kitNotice && <p className="font-mono text-[#d9a441]">{kitNotice}</p>}
             </form>
           </section>
 
           {/* Saved-Reels Reference Library + Strict OFF-by-Default Toggle */}
-          <section className="lg:col-span-6 border border-black p-5 bg-white space-y-4">
-            <div className="border-b border-neutral-300 pb-2 space-y-1">
+          <section className="lg:col-span-6 border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <div className="border-b border-[#26262e] pb-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-black">
+                <h3 className="text-sm font-semibold text-[#f3f2ee]">
                   Saved-Reels Style Reference (Opt-In Only)
                 </h3>
-                <span className="text-xs font-mono font-semibold">
+                <span className={`text-xs font-mono font-semibold ${savedReelsEnabled ? 'text-[#d9a441]' : 'text-[#8f8d85]'}`}>
                   [{savedReelsEnabled ? 'ON — USED AS STYLE REF' : 'OFF (DEFAULT)'}]
                 </span>
               </div>
-              <p className="text-xs text-neutral-700">
+              <p className="text-xs text-[#a8a69e]">
                 No Instagram login or scraping is connected. Add style notes manually below. When OFF, zero saved-reel data is ever passed to the AI pipeline.
               </p>
             </div>
 
-            <label className="flex items-start gap-2.5 border border-black bg-neutral-50 p-3 text-xs cursor-pointer">
+            <label className="flex items-start gap-2.5 border border-[#2e2e38] bg-[#0e0e12] p-3 text-xs text-[#e2e0d8] cursor-pointer">
               <input
                 id="saved-reels-toggle"
                 type="checkbox"
@@ -1171,28 +1173,28 @@ export function ProductionQueueView({
                 className="mt-0.5"
               />
               <span>
-                <strong>Allow saved Instagram reel notes as style reference</strong> (OFF by default). Only when switched ON may these local notes influence pacing/rhythm — never copies text or imitates another creator.
+                <strong className="text-[#f3f2ee]">Allow saved Instagram reel notes as style reference</strong> (OFF by default). Only when switched ON may these local notes influence pacing/rhythm — never copies text or imitates another creator.
               </span>
             </label>
 
-            {savedNotice && <p className="text-xs font-mono text-black">{savedNotice}</p>}
+            {savedNotice && <p className="text-xs font-mono text-[#d9a441]">{savedNotice}</p>}
 
-            <form onSubmit={handleAddSavedReel} className="space-y-2 text-xs border border-neutral-300 p-3 bg-neutral-50">
-              <p className="font-semibold text-black">Add Manual Saved-Reel Reference</p>
+            <form onSubmit={handleAddSavedReel} className="space-y-2 text-xs border border-[#26262e] p-3 bg-[#0e0e12]">
+              <p className="font-semibold text-[#f3f2ee]">Add Manual Saved-Reel Reference</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
                   placeholder="Reference title (e.g., 2s pause hostel reel)"
                   value={refTitle}
                   onChange={(e) => setRefTitle(e.target.value)}
-                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                 />
                 <input
                   type="text"
                   placeholder="Creator handle (optional)"
                   value={refHandle}
                   onChange={(e) => setRefHandle(e.target.value)}
-                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
               <input
@@ -1200,7 +1202,7 @@ export function ProductionQueueView({
                 placeholder="Hook / opening rhythm note (required)"
                 value={refHookNote}
                 onChange={(e) => setRefHookNote(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
@@ -1208,45 +1210,45 @@ export function ProductionQueueView({
                   placeholder="Pacing note (e.g., 4 cuts in 15s)"
                   value={refPacingNote}
                   onChange={(e) => setRefPacingNote(e.target.value)}
-                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                 />
                 <input
                   type="url"
                   placeholder="Reel URL (optional, manual only)"
                   value={refUrl}
                   onChange={(e) => setRefUrl(e.target.value)}
-                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="px-2.5 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={savedBusy || !refTitle.trim() || !refHookNote.trim()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Saved-Reel Reference
               </button>
             </form>
 
             {savedReels.length === 0 ? (
-              <p className="text-xs font-mono text-neutral-600">
+              <p className="text-xs font-mono text-[#8f8d85]">
                 No local saved-reel references added yet.
               </p>
             ) : (
               <div className="space-y-2 text-xs">
                 {savedReels.map((r) => (
-                  <div key={r.id} className="border border-neutral-400 p-2.5 flex items-start justify-between gap-2">
+                  <div key={r.id} className="border border-[#26262e] bg-[#0e0e12] p-2.5 flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <p className="font-semibold text-black">
-                        {r.title} <span className="font-mono font-normal text-neutral-600">({r.creatorHandle})</span>
+                      <p className="font-semibold text-[#f3f2ee]">
+                        {r.title} <span className="font-mono font-normal text-[#8f8d85]">({r.creatorHandle})</span>
                       </p>
-                      <p className="text-neutral-700">Hook: {r.hookNote}</p>
-                      <p className="font-mono text-[11px] text-neutral-600">Pacing: {r.pacingNote}</p>
+                      <p className="text-[#b5b3aa]">Hook: {r.hookNote}</p>
+                      <p className="font-mono text-[11px] text-[#8f8d85]">Pacing: {r.pacingNote}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteSavedReel(r.id)}
                       aria-label={`Delete saved reel ${r.title}`}
-                      className="p-1 border border-neutral-400 hover:border-black shrink-0"
+                      className="p-1 border border-[#2e2e38] text-[#a8a69e] hover:border-[#d9a441] hover:text-[#d9a441] shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -1261,42 +1263,44 @@ export function ProductionQueueView({
       {/* ── SUB-TAB 4: BUFFER / MANUAL HANDOVER SCHEDULING ───────────────────── */}
       {subTab === 'schedule' && (
         <div className="space-y-6">
-          <section className="border-2 border-black bg-neutral-50 p-4 text-xs space-y-1.5">
+          <section className="border border-[#26262e] bg-[#111114] p-4 text-xs space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono font-semibold text-black">
+              <p className="font-mono font-semibold text-[#f3f2ee]">
                 Buffer Scheduling API:{' '}
-                {bufferStatus?.status === 'Working'
-                  ? '[Working]'
-                  : '[Not connected — add your own Buffer key in Setup to enable auto-scheduling]'}
+                <span className={bufferStatus?.status === 'Working' ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
+                  {bufferStatus?.status === 'Working'
+                    ? '[Working]'
+                    : '[Not connected — add your own Buffer key in Setup to enable auto-scheduling]'}
+                </span>
               </p>
               <button
                 type="button"
                 onClick={() => onNavigateTab('setup')}
-                className="underline font-mono text-black"
+                className="underline font-mono text-[#d9a441] hover:text-[#e5b354] cursor-pointer"
               >
                 Open Setup & Health →
               </button>
             </div>
-            <p className="text-neutral-700">
+            <p className="text-[#a8a69e]">
               Manual handover scheduling works locally right now without a Buffer key. Auto-publish remains OFF — nothing is posted to Instagram or Buffer automatically.
             </p>
           </section>
 
-          <section className="border border-black p-5 bg-white space-y-4">
-            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
+            <h3 className="text-sm font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Schedule Manual Handover Slot
             </h3>
             <form onSubmit={handleCreateScheduleItem} className="space-y-3 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="sched-run-select" className="block font-medium mb-1">
+                  <label htmlFor="sched-run-select" className="block font-medium text-[#b5b3aa] mb-1">
                     Select Reel Clip
                   </label>
                   <select
                     id="sched-run-select"
                     value={schedRunId}
                     onChange={(e) => setSchedRunId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     {workspace.reelRuns.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -1307,7 +1311,7 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="sched-platform" className="block font-medium mb-1">
+                  <label htmlFor="sched-platform" className="block font-medium text-[#b5b3aa] mb-1">
                     Platform
                   </label>
                   <select
@@ -1316,7 +1320,7 @@ export function ProductionQueueView({
                     onChange={(e) =>
                       setSchedPlatform(e.target.value as 'Instagram Reels' | 'YouTube Shorts')
                     }
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                   >
                     <option value="Instagram Reels">Instagram Reels (Manual Handover)</option>
                     <option value="YouTube Shorts">YouTube Shorts (Manual Handover)</option>
@@ -1324,7 +1328,7 @@ export function ProductionQueueView({
                 </div>
 
                 <div>
-                  <label htmlFor="sched-datetime" className="block font-medium mb-1">
+                  <label htmlFor="sched-datetime" className="block font-medium text-[#b5b3aa] mb-1">
                     Date & Time (IST)
                   </label>
                   <input
@@ -1333,13 +1337,13 @@ export function ProductionQueueView({
                     value={schedDateTime}
                     onChange={(e) => setSchedDateTime(e.target.value)}
                     placeholder="2026-12-07 22:30 IST"
-                    className="w-full px-2.5 py-1.5 border border-neutral-400 font-mono bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] font-mono bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="sched-caption" className="block font-medium mb-1">
+                <label htmlFor="sched-caption" className="block font-medium text-[#b5b3aa] mb-1">
                   Handover Caption (11 PM Friend voice · max 1 hashtag)
                 </label>
                 <textarea
@@ -1347,7 +1351,7 @@ export function ProductionQueueView({
                   rows={2}
                   value={schedCaption}
                   onChange={(e) => setSchedCaption(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
                 />
               </div>
 
@@ -1357,58 +1361,58 @@ export function ProductionQueueView({
                   placeholder="Optional note (e.g., test 10:30 PM IST slot A)"
                   value={schedNotes}
                   onChange={(e) => setSchedNotes(e.target.value)}
-                  className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] focus:outline-none focus:border-[#d9a441]"
                 />
                 <button
                   type="submit"
                   disabled={schedBusy || !schedRunId || !schedDateTime.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
                 >
                   <Calendar className="w-3.5 h-3.5" />
                   {schedBusy ? 'Scheduling...' : 'Schedule Manual Handover'}
                 </button>
               </div>
-              {schedNotice && <p className="font-mono text-black">{schedNotice}</p>}
-              {schedError && <p className="font-mono text-black">[ERROR] {schedError}</p>}
+              {schedNotice && <p className="font-mono text-[#d9a441]">{schedNotice}</p>}
+              {schedError && <p className="font-mono text-[#d9a441]">[ERROR] {schedError}</p>}
             </form>
           </section>
 
-          <section className="border border-black p-5 bg-white space-y-3">
-            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+          <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
+            <h3 className="text-sm font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
               Scheduled Queue ({scheduledPosts.length})
             </h3>
             {scheduledPosts.length === 0 ? (
-              <p className="text-xs font-mono text-neutral-600">
+              <p className="text-xs font-mono text-[#8f8d85]">
                 No scheduled posts yet. Schedule a reel for manual handover above.
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse border border-neutral-300">
+                <table className="w-full text-xs border-collapse border border-[#26262e]">
                   <thead>
-                    <tr className="bg-neutral-100 text-left font-mono">
-                      <th className="border border-neutral-300 px-2 py-1.5">Clip & Platform</th>
-                      <th className="border border-neutral-300 px-2 py-1.5">Scheduled Slot</th>
-                      <th className="border border-neutral-300 px-2 py-1.5">Caption</th>
-                      <th className="border border-neutral-300 px-2 py-1.5">Status</th>
-                      <th className="border border-neutral-300 px-2 py-1.5">Actions</th>
+                    <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
+                      <th className="border border-[#26262e] px-2 py-1.5">Clip & Platform</th>
+                      <th className="border border-[#26262e] px-2 py-1.5">Scheduled Slot</th>
+                      <th className="border border-[#26262e] px-2 py-1.5">Caption</th>
+                      <th className="border border-[#26262e] px-2 py-1.5">Status</th>
+                      <th className="border border-[#26262e] px-2 py-1.5">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {scheduledPosts.map((item) => (
-                      <tr key={item.id}>
-                        <td className="border border-neutral-300 px-2 py-1.5">
-                          <strong>{item.reelTitle}</strong>
-                          <div className="font-mono text-[11px] text-neutral-600">
+                      <tr key={item.id} className="text-[#e2e0d8]">
+                        <td className="border border-[#26262e] px-2 py-1.5">
+                          <strong className="text-[#f3f2ee]">{item.reelTitle}</strong>
+                          <div className="font-mono text-[11px] text-[#8f8d85]">
                             {item.platform} · Manual handover
                           </div>
                         </td>
-                        <td className="border border-neutral-300 px-2 py-1.5 font-mono whitespace-nowrap">
+                        <td className="border border-[#26262e] px-2 py-1.5 font-mono whitespace-nowrap text-[#d9a441]">
                           {item.scheduledDateTimeIst}
                         </td>
-                        <td className="border border-neutral-300 px-2 py-1.5 max-w-xs truncate">
+                        <td className="border border-[#26262e] px-2 py-1.5 max-w-xs truncate">
                           {item.caption}
                         </td>
-                        <td className="border border-neutral-300 px-2 py-1.5 font-mono">
+                        <td className="border border-[#26262e] px-2 py-1.5 font-mono">
                           <select
                             aria-label={`Schedule status for ${item.reelTitle}`}
                             value={item.status}
@@ -1418,25 +1422,25 @@ export function ProductionQueueView({
                                 e.target.value as ScheduledPostItem['status']
                               )
                             }
-                            className="border border-neutral-400 bg-white px-1.5 py-0.5 text-[11px]"
+                            className="border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] px-1.5 py-0.5 text-[11px] focus:outline-none focus:border-[#d9a441]"
                           >
                             <option value="manual_handover_scheduled">Manual handover scheduled</option>
                             <option value="posted">Posted</option>
                             <option value="cancelled">Cancelled</option>
                           </select>
                         </td>
-                        <td className="border border-neutral-300 px-2 py-1.5 font-mono whitespace-nowrap space-x-2">
+                        <td className="border border-[#26262e] px-2 py-1.5 font-mono whitespace-nowrap space-x-2">
                           <button
                             type="button"
                             onClick={() => onOpenRunInStudio(item.reelRunId)}
-                            className="underline"
+                            className="underline text-[#d9a441] hover:text-[#e5b354] cursor-pointer"
                           >
                             Studio
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteScheduleItem(item.id)}
-                            className="underline"
+                            className="underline text-[#a8a69e] hover:text-[#f3f2ee] cursor-pointer"
                           >
                             Remove
                           </button>

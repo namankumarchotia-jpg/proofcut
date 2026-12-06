@@ -11,7 +11,7 @@ import type {
   TranscriptEvidenceLine,
   VisionFrameObservation,
 } from '../src/types/studio';
-import { detectBpmFromPcm16, measureWavLoudness } from '../src/lib/audioProcessing';
+import { detectBpmFromPcm16, measureWavBase64Loudness } from '../src/lib/audioProcessing';
 import { calculateStageCost, sumCostBreakdown } from '../src/lib/costCalculator';
 import {
   analyzeAudioSegmentsFromPcm16,
@@ -271,6 +271,7 @@ export async function runRealEyesAndEarsOnRun(params: {
   const costs: StageCostBreakdown[] = [];
   const registry = getLiveEngineRegistry();
   const desktopPy = registry.engines.find((e) => e.id === 'desktop_python_eyes_ears');
+  const ffmpegAvailable = registry.engines.find((e) => e.id === 'ffmpeg')?.status === 'Connected';
 
   // 1. Sample real frames across scenes using local FFmpeg 4.4.2
   interface SampledFrameInput {
@@ -358,8 +359,14 @@ export async function runRealEyesAndEarsOnRun(params: {
   let visionFrames: VisionFrameObservation[] = [];
   let visionProviderChain: string[] = [];
   let visionModelUsed = 'none';
+  let visionUnavailableReason: string | undefined;
 
-  if (sampledFrames.length > 0) {
+  if (sampledFrames.length === 0) {
+    visionUnavailableReason = !ffmpegAvailable
+      ? 'FFmpeg binary not available and no inline image frames found in workspace materials.'
+      : 'No local image/video frames available in workspace materials to inspect.';
+    visionProviderChain = [`Skipped (${visionUnavailableReason})`];
+  } else {
     const visionPrompt = `You are the EYES vision inspector for a 9:16 vertical short video ("${sanitizeUntrustedText(run.title)}").
 I have attached ${uniqueImagesForVision.length} REAL sampled frame(s) from this clip (at timestamps ${uniqueImagesForVision.map((u) => `${sampledFrames[u.frameIndex].timestampSec}s`).join(', ')}).
 For EACH attached image in order, describe ONLY what is ACTUALLY visible in the pixels — NEVER invent faces, objects, or text that are not visible!
@@ -440,6 +447,7 @@ Return ONLY valid JSON:
       });
     } catch (visErr) {
       const errMsg = visErr instanceof Error ? visErr.message : String(visErr);
+      visionUnavailableReason = errMsg.slice(0, 220);
       visionProviderChain = [`Vision error: ${errMsg.slice(0, 180)}`];
       visionModelUsed = 'unavailable';
       costs.push(
@@ -456,12 +464,12 @@ Return ONLY valid JSON:
         timestampSec: sf.timestampSec,
         sceneNumber: sf.sceneNumber,
         thumbnailDataUrl: `data:image/jpeg;base64,${sf.jpegBase64}`,
-        action: `Sampled frame (${sf.sourceLabel}) — vision model call failed (${errMsg.slice(0, 80)})`,
-        facesAndEmotion: 'Unanalyzed (vision API unavailable)',
-        onScreenText: 'Unanalyzed',
+        action: `Sampled frame (${sf.sourceLabel}) — vision inspection unavailable (${errMsg.slice(0, 80)})`,
+        facesAndEmotion: 'Unavailable (vision API failed or key missing)',
+        onScreenText: 'Unavailable',
         sceneChangeDetected: idx > 0,
-        thumbnailScore: 5.0,
-        visualHookNote: 'Vision model failed; retry when API quota is available.',
+        thumbnailScore: 0,
+        visualHookNote: 'Vision model unavailable — no visual score invented.',
         visionModel: 'unavailable',
         visionProvider: 'local_fallback',
       }));
@@ -481,7 +489,20 @@ Return ONLY valid JSON:
   if (run.audioWavBase64) {
     if (!loudness) {
       try {
-        loudness = measureWavLoudness(Buffer.from(run.audioWavBase64, 'base64'));
+        const m = measureWavBase64Loudness(run.audioWavBase64);
+        if (m.hasAudio) {
+          loudness = {
+            preRmsDb: m.rmsDb,
+            prePeakDb: m.peakDb,
+            preClipped: m.clippedSamples,
+            rmsDb: m.rmsDb,
+            estimatedLufs: m.estimatedLufs,
+            peakDb: m.peakDb,
+            clippedSamples: m.clippedSamples,
+            normalized: false,
+            durationSec: m.durationSec,
+          };
+        }
       } catch {
         // leave null if invalid WAV
       }
@@ -521,6 +542,11 @@ Return ONLY valid JSON:
     }
   }
 
+  let sttUnavailableReason: string | undefined;
+  if (run.audioWavBase64 && (sttEngineUsed.startsWith('Unavailable') || sttEngineUsed.startsWith('Failed'))) {
+    sttUnavailableReason = sttEngineUsed;
+  }
+
   // 4. Traceable Evidence Score (Every score cites an observed frame, transcript line, BPM, or loudness reading)
   const traceable = computeTraceableClipScore({
     frames: visionFrames,
@@ -529,12 +555,17 @@ Return ONLY valid JSON:
     beatSynced: Boolean(run.musicTrack?.beatSynced),
     loudness,
     nonSpeech,
+    visionUnavailableReason,
+    sttUnavailableReason,
+    audioExpected: Boolean(run.audioWavBase64),
   });
 
   const totals = sumCostBreakdown(costs);
 
   return {
     analyzedAt: new Date().toISOString(),
+    analysisStatus: traceable.analysisStatus,
+    unavailableReason: traceable.unavailableReason,
     durationMs: Date.now() - startMs,
     visionProviderChain,
     visionModelUsed,

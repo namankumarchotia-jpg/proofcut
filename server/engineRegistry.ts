@@ -77,6 +77,22 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
     '/opt/resolve/bin/resolve',
   ]);
 
+  const cardboardConnected = Boolean(
+    process.env.CARDBOARD_ACCESS_TOKEN?.trim() ||
+      process.env.CARDBOARD_OAUTH_TOKEN?.trim()
+  );
+  const descriptConnected = Boolean(
+    process.env.DESCRIPT_API_TOKEN?.trim() ||
+      process.env.DESCRIPT_OAUTH_TOKEN?.trim()
+  );
+  const googleDocsConnected = Boolean(
+    process.env.GOOGLE_DOCS_ACCESS_TOKEN?.trim()
+  );
+  const notionConnected = Boolean(
+    process.env.NOTION_API_KEY?.trim() ||
+      process.env.NOTION_TOKEN?.trim()
+  );
+
   const data = buildEngineRegistrySnapshot({
     ffmpegVersion,
     ffprobeVersion,
@@ -92,6 +108,10 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
     chatcutDesktopAvailable,
     capcutDetected,
     davinciDetected,
+    cardboardConnected,
+    descriptConnected,
+    googleDocsConnected,
+    notionConnected,
     isAiStudioPreview,
   });
 

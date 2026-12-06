@@ -39,9 +39,16 @@ import {
   sanitizeBrandKit,
 } from '../src/lib/desktopFeatures';
 import { computeWorkspaceDaySpendUsd, computeWorkspaceMonthSpendUsd } from './store';
-import type { AudioLoudnessReport, KaraokeCaptionStyleId, ReelMusicTrackInfo, VoicePathId } from '../src/types/studio';
+import type { AudioLoudnessReport, ClipEyesAndEarsReport, KaraokeCaptionStyleId, ReelMusicTrackInfo, VoicePathId } from '../src/types/studio';
+import { hasRealEyesAndEarsEvidence } from '../src/lib/eyesAndEars';
 import { callMultiLlmChain } from './multiLlm';
 import { generateVoiceoverWithChain } from './voiceChain';
+import { runRealEyesAndEarsOnRun } from './eyesAndEars';
+import {
+  buildThumbnailOptionsBlueprint,
+  computeHookScore,
+  computeRetentionRead,
+} from '../src/lib/hookScore';
 
 export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
@@ -1495,7 +1502,7 @@ Return structured JSON matching the exact schema.`;
     });
   }
 
-  // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
+  // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
   const usedMaterials = workspace.materials.filter(
     (m) =>
       (stage2Data.usedCreatorMaterialIds ?? []).includes(m.id) ||
@@ -1510,6 +1517,146 @@ Return structured JSON matching the exact schema.`;
     usedMaterials,
   });
 
+  const candidateRunForInspection: ReelRun = {
+    id: runId,
+    creatorId: workspace.id,
+    createdAt: new Date().toISOString(),
+    durationMs: Date.now() - runStartMs,
+    decision: recommendedFormat === 'reel' ? 'made' : 'recommend_non_reel',
+    recommendedFormat,
+    formatReason: stage2Data.formatReason || 'Short vertical reel fits the pacing.',
+    title: stage2Data.title,
+    hook: stage2Data.hook,
+    caption: primaryCaption?.text ?? '',
+    selectedCaptionId: primaryCaption?.id,
+    captionOptions,
+    hashtags: primaryHashtags,
+    suggestedPostTimeIst: slotSuggestion,
+    trendsChecked,
+    trendFreshnessNote,
+    council: normalizedCouncil,
+    usedCreatorMaterialIds: Array.from(new Set(usedMaterials.map((m) => m.id))),
+    scenes: normalizedScenes,
+    audioWavBase64,
+    audioMimeType,
+    audioVoiceName,
+    audioVoicePath,
+    audioVoicePathDetail,
+    audioLoudness,
+    audioTrackNote: technicalChecks.musicNote,
+    licensedMusicAssetId: musicAsset?.id,
+    musicTrack,
+    aiDisclosure: {
+      usesAiVisuals: normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference'),
+      usesAiVoice: Boolean(audioWavBase64),
+      voiceCloned: false,
+      disclosureText: '',
+      platformFlags: [],
+    },
+    technicalChecks,
+    versions: [],
+    costBreakdown: costs,
+    totalCostUsd: 0,
+    totalCostInr: 0,
+    keySource,
+    keySourceLabel,
+    approvalStatus: 'pending_creator_approval',
+  };
+
+  let eyesAndEars: ClipEyesAndEarsReport;
+  const budgetForEyes = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
+  if (!budgetForEyes.allowed) {
+    eyesAndEars = {
+      analyzedAt: new Date().toISOString(),
+      analysisStatus: 'unavailable',
+      unavailableReason: budgetForEyes.reason ?? 'Cost limit reached before Eyes & Ears inspection.',
+      durationMs: 0,
+      visionProviderChain: [],
+      visionModelUsed: 'unavailable',
+      sttEngineUsed: 'Unavailable (cost limit reached)',
+      desktopEngineStatus: 'Skipped — workspace cost cap reached before Eyes & Ears.',
+      frames: [],
+      recommendedThumbnailFrameIndex: 0,
+      transcriptLines: [],
+      measuredBpm: musicTrack?.bpm ?? null,
+      beatSynced: Boolean(musicTrack?.beatSynced),
+      beatGridNote: musicTrack?.beatSyncNote ?? 'No music track attached.',
+      loudness: audioLoudness ?? null,
+      nonSpeechSegments: [],
+      nonSpeechSummary: 'Unavailable — cost limit reached.',
+      silenceRatioPct: 100,
+      speechRatioPct: 0,
+      musicRatioPct: 0,
+      emphasisPeaksCount: 0,
+      traceableOverallScore: 0,
+      scoreCitations: [],
+      costBreakdown: [],
+      totalCostUsd: 0,
+      totalCostInr: 0,
+    };
+  } else {
+    try {
+      eyesAndEars = await runRealEyesAndEarsOnRun({
+        workspace,
+        run: candidateRunForInspection,
+      });
+      for (const ec of eyesAndEars.costBreakdown) {
+        costs.push(ec);
+      }
+      logStage(
+        runId,
+        '3B. Eyes & Ears Inspection',
+        hasRealEyesAndEarsEvidence(eyesAndEars) ? 'OK' : 'FALLBACK',
+        {
+          analysisStatus: eyesAndEars.analysisStatus,
+          visionModelUsed: eyesAndEars.visionModelUsed,
+          sttEngineUsed: eyesAndEars.sttEngineUsed,
+          traceableOverallScore: eyesAndEars.traceableOverallScore,
+          framesCount: eyesAndEars.frames.length,
+          transcriptLinesCount: eyesAndEars.transcriptLines.length,
+        }
+      );
+    } catch (eyesErr) {
+      const reason = eyesErr instanceof Error ? eyesErr.message : 'Eyes & Ears inspection failed.';
+      eyesAndEars = {
+        analyzedAt: new Date().toISOString(),
+        analysisStatus: 'unavailable',
+        unavailableReason: reason,
+        durationMs: 0,
+        visionProviderChain: [`Error: ${reason}`],
+        visionModelUsed: 'unavailable',
+        sttEngineUsed: 'Unavailable',
+        desktopEngineStatus: reason,
+        frames: [],
+        recommendedThumbnailFrameIndex: 0,
+        transcriptLines: [],
+        measuredBpm: musicTrack?.bpm ?? null,
+        beatSynced: Boolean(musicTrack?.beatSynced),
+        beatGridNote: musicTrack?.beatSyncNote ?? 'No music track attached.',
+        loudness: audioLoudness ?? null,
+        nonSpeechSegments: [],
+        nonSpeechSummary: `Unavailable: ${reason}`,
+        silenceRatioPct: 100,
+        speechRatioPct: 0,
+        musicRatioPct: 0,
+        emphasisPeaksCount: 0,
+        traceableOverallScore: 0,
+        scoreCitations: [],
+        costBreakdown: [],
+        totalCostUsd: 0,
+        totalCostInr: 0,
+      };
+      logStage(runId, '3B. Eyes & Ears Inspection', 'FAIL', { error: reason });
+    }
+  }
+
+  const eyesSummaryForCritique = hasRealEyesAndEarsEvidence(eyesAndEars)
+    ? `Eyes & Ears (${eyesAndEars.analysisStatus}, score ${eyesAndEars.traceableOverallScore}/10): ${eyesAndEars.scoreCitations
+        .map((c) => `${c.dimension}: ${c.status === 'unavailable' ? `Unavailable (${c.unavailableReason})` : `${c.score}/10 — ${c.observedFact}`}`)
+        .join(' | ')}`
+    : `Eyes & Ears analysis unavailable: ${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'}.`;
+
+  // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `You are a blunt, independent stranger scrolling Instagram Reels at 12:30 AM in India (age 18-28). You do NOT know or care about the creator.
 Judge picture and sound separately and together. You MUST fail generic hooks, weak sound-off readability, stock/AI slop, or robotic voice lines.
 
@@ -1529,6 +1676,7 @@ CANDIDATE VIDEO:
   }
 - Creator-owned assets used: ${usedMaterials.filter((m) => m.origin === 'creator_original').length}
 - Technical checks summary: ${technicalChecks.checks.map((c) => `${c.label}=${c.status} (${c.measuredValue})`).join('; ')}
+- Real Eyes & Ears evidence: ${eyesSummaryForCritique}
 - Scenes:
 ${normalizedScenes.map((s) => `  S${s.sceneNumber} (${s.durationSec}s${s.beatSynced ? `, ${s.beatCount} beats` : ''}, ${s.visualSourceType}): SCREEN="${s.onScreenCaption}" | ${audioWavBase64 ? `VOICE="${s.voiceoverLine}"` : 'VOICE=none (text-led)'}`).join('\n')}
 
@@ -1710,12 +1858,26 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
         : 'Only creator text/footage used (YouTube production-assist exemption applies).',
   };
 
+  const hookScore = computeHookScore({
+    hook: stage2Data.hook,
+    scenes: normalizedScenes,
+    audioWavBase64,
+    eyesAndEars,
+  });
+  const retentionRead = computeRetentionRead(normalizedScenes, hookScore);
+  const thumbnailOptions = buildThumbnailOptionsBlueprint({
+    hook: stage2Data.hook,
+    scenes: normalizedScenes,
+    eyesAndEars,
+  });
+
   const totals = sumCostBreakdown(costs);
   logStage(runId, 'Pipeline', 'OK', {
     durationMs: Date.now() - runStartMs,
     title: stage2Data.title,
     verdict: critique.verdict,
     overallScore: critique.overallScore,
+    hookScore: hookScore.score,
     totalCostUsd: totals.totalCostUsd,
   });
 
@@ -1761,6 +1923,10 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
     youtubeHandover,
     technicalChecks,
     critique,
+    eyesAndEars,
+    hookScore,
+    retentionRead,
+    thumbnailOptions,
     karaokeStyle: effectiveKaraokeStyle,
     brandKitSnapshot: activeBrandKit,
     savedReelsUsedCount,
@@ -1936,6 +2102,22 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     musicTrack: updatedRun.musicTrack,
     usedMaterials,
   });
+
+  updatedRun.hookScore = computeHookScore({
+    hook: updatedRun.hook,
+    scenes: updatedRun.scenes,
+    audioWavBase64: updatedRun.audioWavBase64,
+    eyesAndEars: updatedRun.eyesAndEars,
+  });
+  updatedRun.retentionRead = computeRetentionRead(updatedRun.scenes, updatedRun.hookScore);
+  updatedRun.thumbnailOptions = buildThumbnailOptionsBlueprint({
+    hook: updatedRun.hook,
+    scenes: updatedRun.scenes,
+    eyesAndEars: updatedRun.eyesAndEars,
+  });
+  if (affectedPart === 'hook' || affectedPart === 'scenes') {
+    updatedRun.selectedThumbnailId = undefined;
+  }
 
   const nextVer = (updatedRun.versions?.length ?? 0) + 1;
   updatedRun.versions = [

@@ -173,6 +173,8 @@ export function analyzeAudioSegmentsFromPcm16(
 /**
  * Computes a strictly traceable 0–10 Eyes & Ears evidence score.
  * EVERY single point or penalty MUST cite an exact observed frame, transcript line, BPM beat, or loudness reading.
+ * Dimensions that could not be analyzed (missing binary, key, or media) are marked 'unavailable' with their reason
+ * and NEVER receive invented scores.
  */
 export function computeTraceableClipScore(params: {
   frames: VisionFrameObservation[];
@@ -181,42 +183,58 @@ export function computeTraceableClipScore(params: {
   beatSynced: boolean;
   loudness: AudioLoudnessReport | null;
   nonSpeech: NonSpeechAudioAnalysis | null;
+  visionUnavailableReason?: string;
+  sttUnavailableReason?: string;
+  audioExpected?: boolean;
 }): {
   overallScore: number;
+  analysisStatus: 'available' | 'partial' | 'unavailable';
+  unavailableReason?: string;
   recommendedThumbnailFrameIndex: number;
   citations: TraceableScoreCitation[];
 } {
   const citations: TraceableScoreCitation[] = [];
   let weightedSum = 0;
   let weightTotal = 0;
+  let measuredDimensions = 0;
+  let unavailableDimensions = 0;
+  const unavailableReasons: string[] = [];
 
   // 1. Visual Hook & Frame Evidence (Eyes)
-  if (params.frames.length > 0) {
-    const firstFrame = params.frames[0];
+  const validFrames = params.frames.filter((f) => f.visionModel !== 'unavailable');
+  if (validFrames.length > 0) {
+    const firstFrame = validFrames[0];
     const avgThumbScore =
-      params.frames.reduce((s, f) => s + Math.max(0, Math.min(10, f.thumbnailScore)), 0) /
-      params.frames.length;
-    const sceneChanges = params.frames.filter((f) => f.sceneChangeDetected).length;
+      validFrames.reduce((s, f) => s + Math.max(0, Math.min(10, f.thumbnailScore)), 0) /
+      validFrames.length;
+    const sceneChanges = validFrames.filter((f) => f.sceneChangeDetected).length;
     const visualScore = Number(
       Math.min(10, Math.max(1, avgThumbScore * 0.75 + Math.min(2.5, sceneChanges * 0.8 + 0.5))).toFixed(1)
     );
     weightedSum += visualScore * 0.35;
     weightTotal += 0.35;
+    measuredDimensions++;
 
     citations.push({
       dimension: 'Eyes: Frame 0 Hook & Visual Clarity',
       score: visualScore,
+      status: 'measured',
       evidenceSource: `Frame @ ${firstFrame.timestampSec}s (${firstFrame.visionModel})`,
-      observedFact: `Action: "${firstFrame.action.slice(0, 110)}" | Faces/Emotion: "${firstFrame.facesAndEmotion.slice(0, 70)}" | Text seen: "${firstFrame.onScreenText.slice(0, 70)}" | ${sceneChanges} scene change(s) across ${params.frames.length} sampled frame(s).`,
+      observedFact: `Action: "${firstFrame.action.slice(0, 110)}" | Faces/Emotion: "${firstFrame.facesAndEmotion.slice(0, 70)}" | Text seen: "${firstFrame.onScreenText.slice(0, 70)}" | ${sceneChanges} scene change(s) across ${validFrames.length} sampled frame(s).`,
     });
   } else {
-    weightedSum += 2.0 * 0.35;
-    weightTotal += 0.35;
+    unavailableDimensions++;
+    const reason =
+      params.visionUnavailableReason ||
+      'No sampled visual frames or Vision LLM response available.';
+    unavailableReasons.push(`Eyes: ${reason}`);
     citations.push({
       dimension: 'Eyes: Frame 0 Hook & Visual Clarity',
-      score: 2.0,
-      evidenceSource: 'No sampled visual frames available',
-      observedFact: '0 local image/video frames were available to sample — visual evidence missing.',
+      score: 0,
+      status: 'unavailable',
+      unavailableReason: reason,
+      evidenceSource: 'Unavailable',
+      observedFact: `Visual frame inspection unavailable: ${reason}`,
     });
   }
 
@@ -231,21 +249,39 @@ export function computeTraceableClipScore(params: {
     const sttScore = wordCount >= 12 && wordCount <= 95 ? 8.2 : wordCount >= 6 ? 7.0 : 5.5;
     weightedSum += sttScore * 0.25;
     weightTotal += 0.25;
+    measuredDimensions++;
 
     citations.push({
       dimension: 'Ears: Spoken Transcript & Hook Delivery',
       score: sttScore,
+      status: 'measured',
       evidenceSource: `Transcript @ ${firstLine.startSec}s–${firstLine.endSec}s (${firstLine.sttEngine})`,
       observedFact: `Heard ${params.transcriptLines.length} line(s) (${wordCount} words). Opening heard: "${firstLine.text.slice(0, 120)}"`,
     });
+  } else if (params.sttUnavailableReason || params.audioExpected) {
+    unavailableDimensions++;
+    const reason =
+      params.sttUnavailableReason || 'Speech-to-text unavailable or returned empty transcript.';
+    unavailableReasons.push(`Ears STT: ${reason}`);
+    citations.push({
+      dimension: 'Ears: Spoken Transcript & Hook Delivery',
+      score: 0,
+      status: 'unavailable',
+      unavailableReason: reason,
+      evidenceSource: 'Unavailable',
+      observedFact: `Speech transcription unavailable: ${reason}`,
+    });
   } else {
+    // Legitimate sound-off / text-led clip with no speech audio track
     weightedSum += 5.0 * 0.25;
     weightTotal += 0.25;
+    measuredDimensions++;
     citations.push({
       dimension: 'Ears: Spoken Transcript & Hook Delivery',
       score: 5.0,
+      status: 'measured',
       evidenceSource: 'No speech track present (text-led / sound-off)',
-      observedFact: '0 spoken lines transcribed — clip relies strictly on on-screen captions.',
+      observedFact: '0 spoken lines — clip is intentionally text-led / sound-off.',
     });
   }
 
@@ -254,13 +290,26 @@ export function computeTraceableClipScore(params: {
     const beatScore = params.beatSynced ? 8.6 : 6.4;
     weightedSum += beatScore * 0.2;
     weightTotal += 0.2;
+    measuredDimensions++;
     citations.push({
       dimension: 'Ears: Tempo & Beat-Sync Grid',
       score: beatScore,
+      status: 'measured',
       evidenceSource: `PCM Onset DSP (${params.bpm} BPM)`,
       observedFact: params.beatSynced
         ? `Measured ${params.bpm} BPM (1 beat = ${(60 / params.bpm).toFixed(3)}s); scene cuts locked to beat grid.`
         : `Measured ${params.bpm} BPM, but scene cuts are not snapped to the beat grid yet.`,
+    });
+  } else if (measuredDimensions === 0 && !params.loudness && !params.nonSpeech) {
+    unavailableDimensions++;
+    const reason = 'No music track or decoded audio PCM available for BPM detection.';
+    citations.push({
+      dimension: 'Ears: Tempo & Beat-Sync Grid',
+      score: 0,
+      status: 'unavailable',
+      unavailableReason: reason,
+      evidenceSource: 'Unavailable',
+      observedFact: reason,
     });
   } else {
     weightedSum += 5.2 * 0.2;
@@ -268,6 +317,7 @@ export function computeTraceableClipScore(params: {
     citations.push({
       dimension: 'Ears: Tempo & Beat-Sync Grid',
       score: 5.2,
+      status: 'measured',
       evidenceSource: 'PCM Onset DSP (no music track)',
       observedFact: 'No licensed music track attached; timed visual cuts only.',
     });
@@ -290,9 +340,11 @@ export function computeTraceableClipScore(params: {
     );
     weightedSum += loudScore * 0.2;
     weightTotal += 0.2;
+    measuredDimensions++;
     citations.push({
       dimension: 'Ears: Loudness Gate & Sound Texture',
       score: loudScore,
+      status: 'measured',
       evidenceSource: `Loudness DSP (${params.loudness.durationSec}s audio)`,
       observedFact: `RMS ${params.loudness.rmsDb} dBFS (~${params.loudness.estimatedLufs} LUFS), Peak ${params.loudness.peakDb} dBFS, ${params.loudness.clippedSamples} clipped sample(s). ${params.nonSpeech?.summary ?? ''}`.trim(),
     });
@@ -300,38 +352,59 @@ export function computeTraceableClipScore(params: {
     const score = params.nonSpeech.silenceRatioPct > 55 ? 4.8 : 7.0;
     weightedSum += score * 0.2;
     weightTotal += 0.2;
+    measuredDimensions++;
     citations.push({
       dimension: 'Ears: Sound Texture & Silence Ratio',
       score,
+      status: 'measured',
       evidenceSource: 'PCM Non-Speech Classifier',
       observedFact: params.nonSpeech.summary,
     });
   } else {
-    weightedSum += 4.5 * 0.2;
-    weightTotal += 0.2;
+    unavailableDimensions++;
+    const reason = 'No voiceover or music waveform present to measure loudness.';
+    unavailableReasons.push(`Loudness: ${reason}`);
     citations.push({
       dimension: 'Ears: Loudness Gate & Sound Texture',
-      score: 4.5,
-      evidenceSource: 'No audio waveform measured',
-      observedFact: 'No voiceover or music waveform present to measure loudness.',
+      score: 0,
+      status: 'unavailable',
+      unavailableReason: reason,
+      evidenceSource: 'Unavailable',
+      observedFact: reason,
     });
   }
 
-  // Pick thumbnail frame with highest vision thumbnailScore
+  // Pick thumbnail frame with highest vision thumbnailScore among real inspected frames
   let bestIdx = 0;
   let bestThumb = -1;
   params.frames.forEach((f, i) => {
-    if (f.thumbnailScore > bestThumb) {
+    if (f.visionModel !== 'unavailable' && f.thumbnailScore > bestThumb) {
       bestThumb = f.thumbnailScore;
       bestIdx = i;
     }
   });
 
+  const hasAnyRealSignal =
+    validFrames.length > 0 ||
+    params.transcriptLines.length > 0 ||
+    params.loudness !== null ||
+    Boolean(params.bpm && params.bpm > 0) ||
+    Boolean(params.nonSpeech && params.nonSpeech.segments.length > 0);
+
+  const analysisStatus: 'available' | 'partial' | 'unavailable' = !hasAnyRealSignal
+    ? 'unavailable'
+    : unavailableDimensions > 0
+    ? 'partial'
+    : 'available';
+
   const overallScore =
-    weightTotal > 0 ? Number((weightedSum / weightTotal).toFixed(1)) : 0;
+    hasAnyRealSignal && weightTotal > 0 ? Number((weightedSum / weightTotal).toFixed(1)) : 0;
 
   return {
     overallScore,
+    analysisStatus,
+    unavailableReason:
+      unavailableReasons.length > 0 ? unavailableReasons.join(' | ') : undefined,
     recommendedThumbnailFrameIndex: bestIdx,
     citations,
   };
@@ -339,9 +412,16 @@ export function computeTraceableClipScore(params: {
 
 export function hasRealEyesAndEarsEvidence(report?: ClipEyesAndEarsReport | null): boolean {
   if (!report) return false;
+  if (report.analysisStatus === 'unavailable') return false;
+  const hasRealVision = report.frames.some((f) => f.visionModel !== 'unavailable');
+  const hasRealAudio =
+    report.transcriptLines.length > 0 ||
+    report.loudness !== null ||
+    report.measuredBpm !== null ||
+    report.nonSpeechSegments.length > 0;
   return (
-    report.frames.length > 0 &&
-    report.scoreCitations.length > 0 &&
-    Boolean(report.analyzedAt)
+    Boolean(report.analyzedAt) &&
+    (hasRealVision || hasRealAudio) &&
+    report.scoreCitations.length > 0
   );
 }

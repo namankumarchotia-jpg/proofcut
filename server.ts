@@ -35,9 +35,23 @@ import {
   setCachedProviderProbe,
 } from './server/providers';
 import { reframeUploadedMediaTo916 } from './server/videoReframe';
+import { getLiveEngineRegistry } from './server/engineRegistry';
+import { runRealEyesAndEarsOnRun } from './server/eyesAndEars';
+import { hasRealEyesAndEarsEvidence } from './src/lib/eyesAndEars';
 import { alignScenesToBeatGrid, sanitizeGeminiVoiceName } from './src/lib/audioProcessing';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
-import { DEFAULT_COST_LIMITS, checkCostLimits, getKeySourceDisplayLabel } from './src/lib/costCalculator';
+import {
+  buildThumbnailOptionsBlueprint,
+  computeHookScore,
+  computeRetentionRead,
+  truncateHookCaptionOverlay,
+} from './src/lib/hookScore';
+import {
+  DEFAULT_COST_LIMITS,
+  checkCostLimits,
+  getKeySourceDisplayLabel,
+  sumCostBreakdown,
+} from './src/lib/costCalculator';
 import {
   createDefaultBrandKit,
   parseBatchTopicsInput,
@@ -68,6 +82,8 @@ import type {
   SavedReelReference,
   ScheduledPostItem,
   SetupServiceCheck,
+  ThumbnailOption,
+  ThumbnailOptionKind,
 } from './src/types/studio';
 
 function safeExecFirstLine(cmd: string): string | null {
@@ -127,7 +143,7 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
   const hasPexels = Boolean(process.env.PEXELS_API_KEY);
   const hasPixabay = Boolean(process.env.PIXABAY_API_KEY);
   const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
-  const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY);
+  const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY);
 
   return [
     {
@@ -138,8 +154,17 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
       checkedAt,
       detail: hasSecondProvider
         ? 'Secondary provider key detected.'
-        : 'Only Gemini is configured. Council and Stranger Critique still run with distinct roles, but cross-provider review is weaker and labelled as such.',
-      missingRequirement: hasSecondProvider ? undefined : 'Optional: add OPENAI_API_KEY or ANTHROPIC_API_KEY in local secrets for multi-provider council checks.',
+        : 'Only Gemini is configured (Council uses Gemini → OpenAI → Grok → OpenRouter; Anthropic is intentionally skipped).',
+      missingRequirement: hasSecondProvider ? undefined : 'Optional: add OPENAI_API_KEY in local secrets for multi-provider council checks (Anthropic is intentionally skipped).',
+    },
+    {
+      id: 'anthropic-api',
+      name: 'Anthropic Claude API',
+      category: 'model',
+      status: 'Not set — intentionally skipped',
+      checkedAt,
+      detail: 'Not set — intentionally skipped (paid model; not in multi-LLM council: Gemini → OpenAI → Grok → OpenRouter).',
+      missingRequirement: undefined,
     },
     {
       id: 'instagram-api',
@@ -156,17 +181,13 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
     },
     {
       id: 'google-chat-oauth',
-      name: 'Google Chat API (Workspace Team Review & Handover)',
+      name: 'Google Chat API (Optional — Workspace Team Review)',
       category: 'platform',
-      status: fs.existsSync(path.resolve(process.cwd(), 'firebase-applet-config.json'))
-        ? 'Waiting'
-        : 'Not connected yet',
+      status: 'Optional / Not connected',
+      optional: true,
       checkedAt,
-      detail: fs.existsSync(path.resolve(process.cwd(), 'firebase-applet-config.json'))
-        ? 'Client-side OAuth provisioned (project gen-lang-client-0076676028). Sign in via the Google Chat tab with a Business/Enterprise Google Workspace account.'
-        : 'Not connected yet.',
-      missingRequirement:
-        'Requires a Business/Enterprise Google Workspace account plus one-time Google Chat App configuration in Google Cloud Console (Google Chat API > Configuration) for project gen-lang-client-0076676028.',
+      detail:
+        'Optional integration — not connected. Requires a Business or Enterprise Google Workspace account (does not work on consumer @gmail.com) and is not needed for Setup, Reel generation, or manual handover. Connect optionally in the Google Chat card below if your team uses Google Workspace.',
     },
     {
       id: 'youtube-api',
@@ -183,12 +204,10 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
       id: 'pexels-api',
       name: 'Pexels Stock Footage API',
       category: 'media',
-      status: hasPexels ? 'Waiting' : 'Not connected yet',
+      status: 'Not set — intentionally skipped',
       checkedAt,
-      detail: hasPexels
-        ? 'PEXELS_API_KEY configured.'
-        : 'Not connected yet. Creator-owned material is always Priority #1; upload phone frames or transcripts in Voice & Material.',
-      missingRequirement: hasPexels ? undefined : 'Optional: set PEXELS_API_KEY (note: stock-only accounts risk Instagram unoriginal penalties).',
+      detail: 'Not set — intentionally skipped (stock footage covered by Openverse and Pixabay; Pexels API key is not required).',
+      missingRequirement: undefined,
     },
     {
       id: 'pixabay-api',
@@ -393,6 +412,72 @@ async function startServer() {
       checks,
       providers: getAllProvidersStatus(requestedKeySource),
     });
+  });
+
+  // ── Live Engine & Script Sources Registry ──────────────────────────────────
+  app.get('/api/engines', (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === 'true';
+      const snapshot = getLiveEngineRegistry(forceRefresh);
+      res.json(snapshot);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to inspect engine registry.' });
+    }
+  });
+
+  app.post('/api/creators/:id/script-sources/pull', (req, res) => {
+    const source = typeof req.body?.source === 'string' ? req.body.source : '';
+    const refId = typeof req.body?.resourceId === 'string' ? req.body.resourceId.trim() : '';
+
+    if (source === 'descript') {
+      const token = process.env.DESCRIPT_API_TOKEN?.trim() || process.env.DESCRIPT_OAUTH_TOKEN?.trim();
+      if (!token) {
+        res.status(401).json({
+          connected: false,
+          status: 'Not connected — sign in / add API key',
+          fallback: "ProofCut's built-in script step + FFmpeg 4.4.2",
+          error:
+            "Not connected — sign in / add API key. No live call made to Descript; use ProofCut's built-in script step or import a .fountain/.fdx file.",
+        });
+        return;
+      }
+      res.json({ connected: true, source: 'descript', resourceId: refId });
+      return;
+    }
+
+    if (source === 'google_docs') {
+      const token = process.env.GOOGLE_DOCS_ACCESS_TOKEN?.trim();
+      if (!token) {
+        res.status(401).json({
+          connected: false,
+          status: 'Not connected — sign in with Google',
+          fallback: "ProofCut's built-in script step",
+          error:
+            "Not connected — sign in with Google (documents.readonly scope needed for GET https://docs.googleapis.com/v1/documents/{documentId}). No live call made; paste or import your script in ProofCut's built-in script step.",
+        });
+        return;
+      }
+      res.json({ connected: true, source: 'google_docs', resourceId: refId });
+      return;
+    }
+
+    if (source === 'notion') {
+      const token = process.env.NOTION_API_KEY?.trim() || process.env.NOTION_TOKEN?.trim();
+      if (!token) {
+        res.status(401).json({
+          connected: false,
+          status: 'Not connected — add Notion integration',
+          fallback: "ProofCut's built-in script step",
+          error:
+            "Not connected — add Notion integration (Authorization: Bearer + Notion-Version required for /v1/blocks/{block_id}/children). No live call made; use ProofCut's built-in script step.",
+        });
+        return;
+      }
+      res.json({ connected: true, source: 'notion', resourceId: refId });
+      return;
+    }
+
+    res.status(400).json({ error: 'Unsupported live script source requested.' });
   });
 
   // ── Provider Settings, Live Probes, TTS Play Test & Openverse CC0 Music ────
@@ -1443,6 +1528,19 @@ async function startServer() {
       run.caption = snap.caption;
       run.captionOptions = snap.captionOptions;
       run.scenes = snap.scenes;
+      run.hookScore = computeHookScore({
+        hook: run.hook,
+        scenes: run.scenes,
+        audioWavBase64: run.audioWavBase64,
+        eyesAndEars: run.eyesAndEars,
+      });
+      run.retentionRead = computeRetentionRead(run.scenes, run.hookScore);
+      run.thumbnailOptions = buildThumbnailOptionsBlueprint({
+        hook: run.hook,
+        scenes: run.scenes,
+        eyesAndEars: run.eyesAndEars,
+      });
+      run.selectedThumbnailId = undefined;
       appendAuditEvent(ws, {
         stage: 'Version Restore',
         action: `Restored v${snap.version} on "${run.title}"`,
@@ -2523,6 +2621,24 @@ async function startServer() {
         usedMaterials,
       });
       run.audioTrackNote = run.technicalChecks.musicNote;
+      run.hookScore = computeHookScore({
+        hook: run.hook,
+        scenes: run.scenes,
+        audioWavBase64: run.audioWavBase64,
+        eyesAndEars: run.eyesAndEars,
+      });
+      run.retentionRead = computeRetentionRead(run.scenes, run.hookScore);
+      const prevThumbMap = new Map((run.thumbnailOptions ?? []).map((t) => [t.id, t]));
+      run.thumbnailOptions = buildThumbnailOptionsBlueprint({
+        hook: run.hook,
+        scenes: run.scenes,
+        eyesAndEars: run.eyesAndEars,
+      }).map((t) => {
+        const prev = prevThumbMap.get(t.id);
+        return prev?.imageDataUrl
+          ? { ...t, imageDataUrl: prev.imageDataUrl, contrastScore: prev.contrastScore }
+          : t;
+      });
 
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
@@ -2554,6 +2670,209 @@ async function startServer() {
       res.json({ run, workspace: ws });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update karaoke style' });
+    }
+  });
+
+  app.put('/api/creators/:id/reels/:runId/thumbnails', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+
+      const allowedIds: ThumbnailOptionKind[] = ['first_frame', 'best_contrast', 'hook_moment'];
+      const incoming = Array.isArray(req.body?.thumbnailOptions) ? req.body.thumbnailOptions : [];
+      if (incoming.length === 0) {
+        res.status(400).json({ error: 'Provide thumbnailOptions array.' });
+        return;
+      }
+
+      const blueprint = buildThumbnailOptionsBlueprint({
+        hook: run.hook,
+        scenes: run.scenes,
+        eyesAndEars: run.eyesAndEars,
+      });
+      const existingMap = new Map((run.thumbnailOptions ?? []).map((t) => [t.id, t]));
+
+      const merged: ThumbnailOption[] = blueprint.map((base) => {
+        const match = incoming.find((item: Partial<ThumbnailOption>) => item?.id === base.id);
+        const existing = existingMap.get(base.id);
+        const safeUrl =
+          typeof match?.imageDataUrl === 'string' &&
+          /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(match.imageDataUrl) &&
+          match.imageDataUrl.length < 750_000
+            ? match.imageDataUrl
+            : existing?.imageDataUrl;
+        const frameTime =
+          typeof match?.frameTimeSec === 'number' && Number.isFinite(match.frameTimeSec) && match.frameTimeSec >= 0
+            ? Math.round(match.frameTimeSec * 100) / 100
+            : base.frameTimeSec;
+        const sceneNumber =
+          typeof match?.sceneNumber === 'number' && Number.isFinite(match.sceneNumber) && match.sceneNumber >= 1
+            ? Math.round(match.sceneNumber)
+            : base.sceneNumber;
+        const contrastScore =
+          typeof match?.contrastScore === 'number' && Number.isFinite(match.contrastScore)
+            ? Math.round(match.contrastScore * 100) / 100
+            : existing?.contrastScore;
+        const reason =
+          typeof match?.reason === 'string' && match.reason.trim()
+            ? match.reason.trim().slice(0, 220)
+            : base.reason;
+        const captionOverlay = truncateHookCaptionOverlay(
+          typeof match?.captionOverlay === 'string' && match.captionOverlay.trim()
+            ? match.captionOverlay
+            : base.captionOverlay || run.hook,
+          6
+        );
+        return {
+          ...base,
+          frameTimeSec: frameTime,
+          sceneNumber,
+          contrastScore,
+          reason,
+          captionOverlay,
+          imageDataUrl: safeUrl,
+        };
+      });
+
+      run.thumbnailOptions = merged;
+      const requestedSel = req.body?.selectedThumbnailId as ThumbnailOptionKind | undefined;
+      if (requestedSel && allowedIds.includes(requestedSel)) {
+        run.selectedThumbnailId = requestedSel;
+      }
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save thumbnails' });
+    }
+  });
+
+  app.put('/api/creators/:id/reels/:runId/thumbnail-selection', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+
+      const allowedIds: ThumbnailOptionKind[] = ['first_frame', 'best_contrast', 'hook_moment'];
+      const selectedId = req.body?.selectedThumbnailId as ThumbnailOptionKind;
+      if (!allowedIds.includes(selectedId)) {
+        res.status(400).json({
+          error: 'selectedThumbnailId must be first_frame, best_contrast, or hook_moment.',
+        });
+        return;
+      }
+
+      if (!run.thumbnailOptions || run.thumbnailOptions.length === 0) {
+        run.thumbnailOptions = buildThumbnailOptionsBlueprint({
+          hook: run.hook,
+          scenes: run.scenes,
+          eyesAndEars: run.eyesAndEars,
+        });
+      }
+      run.selectedThumbnailId = selectedId;
+
+      const chosen = run.thumbnailOptions.find((t) => t.id === selectedId);
+      appendAuditEvent(ws, {
+        stage: 'Thumbnail Selection',
+        action: `Picked "${chosen?.label ?? selectedId}" thumbnail for "${run.title}"`,
+        why: 'Creator must pick 1 of 3 real-frame thumbnail options before approval.',
+        evidence: `${chosen?.frameTimeSec ?? 0}s · Overlay: "${chosen?.captionOverlay ?? ''}"`,
+        costUsd: 0,
+        costInr: 0,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to select thumbnail' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/eyes-ears', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+
+      const spentToday = computeWorkspaceDaySpendUsd(ws);
+      const spentMonth = computeWorkspaceMonthSpendUsd(ws);
+      const limitCheck = checkCostLimits({
+        spentTodayUsd: spentToday,
+        spentThisMonthUsd: spentMonth,
+        currentRunSpentUsd: run.totalCostUsd,
+        estimatedNextStepUsd: 0.005,
+        limits: ws.costLimits,
+      });
+      if (!limitCheck.allowed) {
+        res.status(402).json({ error: limitCheck.reason || 'Cost limit reached.' });
+        return;
+      }
+
+      const report = await runRealEyesAndEarsOnRun({ workspace: ws, run });
+      run.eyesAndEars = report;
+      run.hookScore = computeHookScore({
+        hook: run.hook,
+        scenes: run.scenes,
+        audioWavBase64: run.audioWavBase64,
+        eyesAndEars: report,
+      });
+      run.retentionRead = computeRetentionRead(run.scenes, run.hookScore);
+      const prevThumbMap = new Map((run.thumbnailOptions ?? []).map((t) => [t.id, t]));
+      run.thumbnailOptions = buildThumbnailOptionsBlueprint({
+        hook: run.hook,
+        scenes: run.scenes,
+        eyesAndEars: report,
+      }).map((t) => {
+        const prev = prevThumbMap.get(t.id);
+        return prev?.imageDataUrl
+          ? { ...t, imageDataUrl: prev.imageDataUrl, contrastScore: prev.contrastScore }
+          : t;
+      });
+      if (report.costBreakdown.length > 0) {
+        run.costBreakdown = [...(run.costBreakdown ?? []), ...report.costBreakdown];
+        const totals = sumCostBreakdown(run.costBreakdown);
+        run.totalCostUsd = totals.totalCostUsd;
+        run.totalCostInr = totals.totalCostInr;
+      }
+
+      appendAuditEvent(ws, {
+        stage: 'Eyes & Ears Inspection',
+        action: hasRealEyesAndEarsEvidence(report)
+          ? `Inspected "${run.title}" (${report.analysisStatus ?? 'available'}, traceable score ${report.traceableOverallScore}/10)`
+          : `Eyes & Ears inspection unavailable for "${run.title}": ${report.unavailableReason ?? 'missing binary, frames, or key'}`,
+        why: 'Ground clip scores strictly in sampled visual frames, speech-to-text, BPM, and loudness DSP.',
+        evidence: `Vision: ${report.visionModelUsed} · STT: ${report.sttEngineUsed} · Frames: ${report.frames.length}`,
+        model: report.visionModelUsed,
+        costUsd: report.totalCostUsd,
+        costInr: report.totalCostInr,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, eyesAndEars: report, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Eyes & Ears inspection failed' });
     }
   });
 

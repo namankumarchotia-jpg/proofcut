@@ -242,6 +242,55 @@ export type ReelApprovalStatus =
   | 'passed_no_reel'
   | 'stopped_cost_limit';
 
+export type ThumbnailOptionKind = 'first_frame' | 'best_contrast' | 'hook_moment';
+
+export interface ThumbnailOption {
+  id: ThumbnailOptionKind;
+  label: 'First Frame' | 'Best-Contrast Frame' | 'Hook Moment';
+  frameTimeSec: number;
+  sceneNumber: number;
+  captionOverlay: string;
+  contrastScore?: number;
+  reason: string;
+  imageDataUrl?: string;
+}
+
+export interface HookScoreReason {
+  factor: 'on_screen' | 'spoken_audio' | 'hook_in_first_3s' | 'pacing';
+  label: string;
+  points: number;
+  maxPoints: number;
+  evidence: string;
+}
+
+export interface HookScore {
+  score: number;
+  maxScore: 10;
+  first3SecWindowSec: number;
+  hookAppearsInFirst3Sec: boolean;
+  transcriptAvailable: boolean;
+  screenSummary: string;
+  audioSummary: string;
+  pacingSummary: string;
+  reasons: HookScoreReason[];
+}
+
+export interface RetentionPointRead {
+  stage: 'hook' | 'mid' | 'end';
+  label: string;
+  timeRangeSec: string;
+  risk: 'low' | 'moderate' | 'high';
+  reason: string;
+}
+
+export interface RetentionRead {
+  isEstimate: true;
+  disclaimer: string;
+  totalDurationSec: number;
+  points: [RetentionPointRead, RetentionPointRead, RetentionPointRead];
+  summary: string;
+}
+
 export interface ReelRun {
   id: string;
   creatorId: string;
@@ -283,6 +332,10 @@ export interface ReelRun {
   technicalChecks?: TechnicalCheckReport;
   critique?: StrangerCritique;
   eyesAndEars?: ClipEyesAndEarsReport;
+  hookScore?: HookScore;
+  retentionRead?: RetentionRead;
+  thumbnailOptions?: ThumbnailOption[];
+  selectedThumbnailId?: ThumbnailOptionKind;
   versions: ReelVersionSnapshot[];
   costBreakdown: StageCostBreakdown[];
   estimatedCostBeforeUsd?: number;
@@ -478,7 +531,8 @@ export interface SetupServiceCheck {
   id: string;
   name: string;
   category: 'model' | 'platform' | 'media' | 'local_tool';
-  status: 'Working' | 'Waiting' | 'Failed' | 'Not connected yet';
+  status: 'Working' | 'Waiting' | 'Failed' | 'Not connected yet' | 'Optional / Not connected' | 'Not set — intentionally skipped';
+  optional?: boolean;
   checkedAt: string;
   detail: string;
   missingRequirement?: string;
@@ -637,8 +691,8 @@ export interface SceneRetentionPoint {
 export interface ProviderProbeResult {
   id: string;
   name: string;
-  category: 'voice' | 'music' | 'stock' | 'platform' | 'storage' | 'scheduling' | 'llm';
-  status: 'Working' | 'Not connected yet' | 'Failed';
+  category: 'voice' | 'music' | 'stock' | 'platform' | 'storage' | 'scheduling' | 'editing' | 'script_source' | 'llm';
+  status: 'Working' | 'Not connected yet' | 'Failed' | 'File import only' | 'Not set — intentionally skipped';
   envVar: string;
   configured: boolean;
   maskedKey: string | null;
@@ -661,6 +715,13 @@ export interface ProviderKeyPresence {
 
 export type EngineId =
   | 'ffmpeg'
+  | 'cardboard'
+  | 'descript'
+  | 'google_docs'
+  | 'notion'
+  | 'writerduet'
+  | 'celtx'
+  | 'final_draft'
   | 'zylcut'
   | 'chatcut'
   | 'remotion'
@@ -674,14 +735,25 @@ export type EngineAvailabilityStatus =
   | 'Connected'
   | 'Detected'
   | 'Desktop only — not available in AI Studio preview'
+  | 'Not connected — sign in / add API key'
+  | 'Not connected — sign in with Google'
+  | 'Not connected — add Notion integration'
+  | 'File import only'
   | 'Unavailable';
 
-export type EditOperationKind = 'reframe' | 'captions' | 'beat_sync' | 'colour' | 'transitions';
+export type EditOperationKind = 'reframe' | 'captions' | 'beat_sync' | 'colour' | 'transitions' | 'script_edit';
 
 export interface EngineRegistryEntry {
   id: EngineId;
   name: string;
-  category: 'core_media' | 'mcp_editor' | 'programmatic_video' | 'handover_nle' | 'eyes_ears_local';
+  category:
+    | 'core_media'
+    | 'mcp_editor'
+    | 'script_editing_engine'
+    | 'script_source'
+    | 'programmatic_video'
+    | 'handover_nle'
+    | 'eyes_ears_local';
   status: EngineAvailabilityStatus;
   versionOrDetail: string;
   integrationMode: string;
@@ -694,6 +766,7 @@ export interface McpTransportSpec {
   name: string;
   transport: string;
   endpointOrCommand: string;
+  auth?: string;
   desktopOnly: boolean;
   concurrencyRule: string;
 }
@@ -752,12 +825,16 @@ export interface AudioActivitySegment {
 export interface TraceableScoreCitation {
   dimension: string;
   score: number;
+  status?: 'measured' | 'unavailable';
+  unavailableReason?: string;
   evidenceSource: string;
   observedFact: string;
 }
 
 export interface ClipEyesAndEarsReport {
   analyzedAt: string;
+  analysisStatus?: 'available' | 'partial' | 'unavailable';
+  unavailableReason?: string;
   durationMs: number;
   visionProviderChain: string[];
   visionModelUsed: string;

@@ -11,13 +11,14 @@ import {
 } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
+import { ScriptSourcesPanel } from './ScriptSourcesPanel';
 
 interface OverviewViewProps {
   workspace: CreatorWorkspace;
   setupChecks: SetupServiceCheck[];
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
   onNavigate: (
-    tab: 'overview' | 'studio' | 'voice' | 'chat' | 'runs' | 'setup' | 'brief',
+    tab: 'overview' | 'studio' | 'voice' | 'runs' | 'setup' | 'brief',
     runId?: string
   ) => void;
 }
@@ -250,19 +251,19 @@ export function OverviewView({
   return (
     <div className="space-y-8">
       {/* One Clear Next Step */}
-      <section className="border-2 border-black p-5 bg-white">
+      <section className="border border-[#d9a441]/60 p-5 bg-[#111114]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-mono uppercase tracking-wider text-neutral-600">
+            <p className="text-xs font-mono tracking-wider text-[#d9a441]">
               Next Step
             </p>
-            <h2 className="text-lg font-semibold text-black">{nextStep.label}</h2>
-            <p className="text-sm text-neutral-700">{nextStep.detail}</p>
+            <h2 className="text-lg font-semibold text-[#f3f2ee]">{nextStep.label}</h2>
+            <p className="text-sm text-[#a8a69e]">{nextStep.detail}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate(nextStep.targetTab, nextStep.runId)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-black bg-white text-black hover:bg-neutral-100 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-[#d9a441] bg-[#16161b] text-[#d9a441] hover:bg-[#1d1d24] transition-colors shrink-0 whitespace-nowrap"
           >
             {nextStep.cta}
             <ArrowRight className="w-4 h-4" />
@@ -271,13 +272,13 @@ export function OverviewView({
       </section>
 
       {/* One-Button Agent Team Run */}
-      <section className="border border-black p-5 bg-neutral-50 space-y-4">
+      <section className="border border-[#2a2a33] p-5 bg-[#131317] space-y-4">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-black">
+            <h2 className="text-base font-semibold text-[#f3f2ee]">
               One-Button Daily Run — {workspace.handle}
             </h2>
-            <p className="text-sm text-neutral-700 mt-0.5">
+            <p className="text-sm text-[#a8a69e] mt-0.5">
               No uploads or questions midway. Checks US trends (or states honestly if unavailable), debates 3 viewpoints, produces a storyboard, playable 9:16 reel, cover, 3 captions, measurable technical checks, and independent Stranger Critique. Stops honestly with &ldquo;Nothing worth making today&rdquo; when warranted.
             </p>
           </div>
@@ -285,7 +286,7 @@ export function OverviewView({
             type="button"
             onClick={handleOneButtonRun}
             disabled={running || workspace.systemPaused}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40 shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354] disabled:opacity-40 transition-colors shrink-0 whitespace-nowrap"
           >
             {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             {running ? 'Running Agent Team...' : 'Run Agent Team Now'}
@@ -294,7 +295,7 @@ export function OverviewView({
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
           <div className="md:col-span-5">
-            <label htmlFor="overview-focus" className="block text-xs font-medium text-neutral-700 mb-1">
+            <label htmlFor="overview-focus" className="block text-xs font-medium text-[#a8a69e] mb-1">
               Optional direction (leave blank for full auto from creator material)
             </label>
             <input
@@ -303,19 +304,19 @@ export function OverviewView({
               value={focusPrompt}
               onChange={(e) => setFocusPrompt(e.target.value)}
               placeholder="e.g., Late-night hostel silence or build-in-public update..."
-              className="w-full px-3 py-1.5 text-sm border border-neutral-400 bg-white text-black focus:outline-none focus:border-black"
+              className="w-full px-3 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] placeholder:text-[#63615b] focus:outline-none focus:border-[#d9a441]"
             />
           </div>
 
           <div className="md:col-span-3">
-            <label htmlFor="overview-music" className="block text-xs font-medium text-neutral-700 mb-1">
+            <label htmlFor="overview-music" className="block text-xs font-medium text-[#a8a69e] mb-1">
               Licensed human music (beat-synced)
             </label>
             <select
               id="overview-music"
               value={licensedMusicAssetId}
               onChange={(e) => setLicensedMusicAssetId(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-neutral-400 bg-white text-black focus:outline-none focus:border-black"
+              className="w-full px-2.5 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
             >
               <option value="">None (voice-only / add in IG)</option>
               {licensedTracks.map((t) => (
@@ -328,7 +329,7 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('voice')}
-                className="text-[11px] font-mono underline text-neutral-700 hover:text-black mt-1"
+                className="text-[11px] font-mono underline text-[#d9a441] hover:text-[#f3f2ee] mt-1"
               >
                 Import free Openverse CC0 track →
               </button>
@@ -336,7 +337,7 @@ export function OverviewView({
           </div>
 
           <div className="md:col-span-2">
-            <label htmlFor="overview-voice" className="block text-xs font-medium text-neutral-700 mb-1">
+            <label htmlFor="overview-voice" className="block text-xs font-medium text-[#a8a69e] mb-1">
               Gemini TTS Voice
             </label>
             <select
@@ -344,7 +345,7 @@ export function OverviewView({
               value={ttsVoiceName}
               disabled={!includeVoiceover}
               onChange={(e) => setTtsVoiceName(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-neutral-400 bg-white text-black focus:outline-none focus:border-black disabled:opacity-40"
+              className="w-full px-2.5 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441] disabled:opacity-40"
             >
               {GEMINI_TTS_VOICES.map((v) => (
                 <option key={v.name} value={v.name}>
@@ -354,7 +355,7 @@ export function OverviewView({
             </select>
           </div>
 
-          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-black">
+          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-[#f3f2ee]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -374,15 +375,23 @@ export function OverviewView({
           </div>
         </div>
 
-        <p className="text-xs font-mono text-neutral-600">
+        <p className="text-xs font-mono text-[#8f8d85] tabular-nums">
           Cost caps (token estimates, not a payment): max {formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · max{' '}
           {formatUsd(workspace.costLimits.maxDailyUsd)}/day · max {formatUsd(workspace.costLimits.maxMonthlyUsd)}/month · MTD:{' '}
           {formatUsd(spendTotals.monthSpentUsd)} · Key: {getKeySourceDisplayLabel(workspace.geminiKeySource)} · Auto-publish: OFF
         </p>
 
+        <ScriptSourcesPanel
+          workspace={workspace}
+          currentScriptPrompt={focusPrompt}
+          latestRun={latestRun}
+          onApplyScriptPrompt={(text) => setFocusPrompt(text)}
+          onWorkspaceUpdated={onWorkspaceUpdated}
+        />
+
         {!preflightCap.allowed && (
-          <div role="alert" className="border-2 border-black bg-white p-3 text-xs font-mono text-black space-y-2">
-            <p className="font-semibold">
+          <div role="alert" className="border border-[#d9a441] bg-[#0c0c0f] p-3 text-xs font-mono text-[#f3f2ee] space-y-2">
+            <p className="font-semibold text-[#d9a441]">
               [PRE-RUN CAP WARNING — GENERATION WILL STOP BEFORE SPENDING]
             </p>
             <p>{preflightCap.reason}</p>
@@ -390,14 +399,14 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('setup')}
-                className="px-2.5 py-1 border border-black bg-black text-white font-semibold"
+                className="px-2.5 py-1 border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] font-semibold"
               >
                 Adjust Caps in Setup & Health
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('runs')}
-                className="px-2.5 py-1 border border-black bg-white text-black"
+                className="px-2.5 py-1 border border-[#32323c] bg-[#16161b] text-[#f3f2ee]"
               >
                 Open Runs & Results
               </button>
@@ -406,7 +415,7 @@ export function OverviewView({
         )}
 
         {runError && (
-          <div role="alert" className="border border-black bg-white p-3 text-sm text-black font-mono">
+          <div role="alert" className="border border-[#d9a441]/70 bg-[#0c0c0f] p-3 text-sm text-[#f3f2ee] font-mono">
             [ERROR] {runError}
           </div>
         )}
@@ -414,9 +423,9 @@ export function OverviewView({
 
       {/* Six Operational Areas */}
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between border-b border-black pb-2">
-          <h2 className="text-base font-semibold text-black">Six Agent Areas — Live Status</h2>
-          <span className="text-xs font-mono text-neutral-600">
+        <div className="flex items-baseline justify-between border-b border-[#26262e] pb-2">
+          <h2 className="text-base font-semibold text-[#f3f2ee]">Six Agent Areas — Live Status</h2>
+          <span className="text-xs font-mono text-[#8f8d85]">
             Real state from local disk · Old data (&gt;24h) is labelled [Old data]
           </span>
         </div>
@@ -424,30 +433,35 @@ export function OverviewView({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {areas.map((area) => {
             const old = isOlderThan24h(area.lastWhen);
+            const isWorking = area.status === 'Working';
             return (
               <div
                 key={area.name}
-                className="border border-neutral-400 p-4 bg-white flex flex-col justify-between gap-3"
+                className="border border-[#26262e] p-4 bg-[#111114] flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-black">{area.name}</h3>
-                    <span className="text-xs font-mono font-semibold text-black whitespace-nowrap">
+                    <h3 className="text-sm font-semibold text-[#f3f2ee]">{area.name}</h3>
+                    <span
+                      className={`text-xs font-mono font-semibold whitespace-nowrap ${
+                        isWorking ? 'text-[#d9a441]' : 'text-[#a8a69e]'
+                      }`}
+                    >
                       [{area.status}]
                     </span>
                   </div>
-                  <p className="text-xs text-neutral-600">{area.role}</p>
-                  <p className="text-xs text-black leading-relaxed">{area.lastAction}</p>
+                  <p className="text-xs text-[#8f8d85]">{area.role}</p>
+                  <p className="text-xs text-[#e5e3dc] leading-relaxed">{area.lastAction}</p>
                 </div>
 
-                <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs font-mono text-neutral-600">
+                <div className="pt-2 border-t border-[#222229] flex items-center justify-between text-xs font-mono text-[#8f8d85]">
                   <span>
                     {formatShortTime(area.lastWhen)} {old ? '[Old data]' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={() => onNavigate(area.targetTab)}
-                    className="underline text-black hover:text-neutral-600"
+                    className="underline text-[#d9a441] hover:text-[#f3f2ee]"
                   >
                     Open
                   </button>
@@ -459,43 +473,43 @@ export function OverviewView({
       </section>
 
       {/* Baseline & First-30-Days Reality Check */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-neutral-400 p-4 space-y-3">
-          <div className="flex items-baseline justify-between border-b border-neutral-300 pb-2">
-            <h2 className="text-sm font-semibold text-black">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <div className="border border-[#26262e] bg-[#111114] p-4 space-y-3">
+          <div className="flex items-baseline justify-between border-b border-[#222229] pb-2">
+            <h2 className="text-sm font-semibold text-[#f3f2ee]">
               Recorded Baseline — {workspace.handle}
             </h2>
-            <span className="text-xs font-mono text-neutral-600">
+            <span className="text-xs font-mono text-[#8f8d85]">
               Typed {workspace.baseline.measuredDate} (Not live API)
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm tabular-nums">
             <div>
-              <p className="text-xs text-neutral-600">Followers</p>
-              <p className="text-xl font-semibold text-black">{workspace.baseline.followers}</p>
+              <p className="text-xs text-[#8f8d85]">Followers</p>
+              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.followers}</p>
             </div>
             <div>
-              <p className="text-xs text-neutral-600">Carousels</p>
-              <p className="text-xl font-semibold text-black">{workspace.baseline.carouselPosts}</p>
+              <p className="text-xs text-[#8f8d85]">Carousels</p>
+              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.carouselPosts}</p>
             </div>
             <div>
-              <p className="text-xs text-neutral-600">Reels</p>
-              <p className="text-xl font-semibold text-black">{workspace.baseline.reelsPublished}</p>
+              <p className="text-xs text-[#8f8d85]">Reels</p>
+              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.reelsPublished}</p>
             </div>
             <div>
-              <p className="text-xs text-neutral-600">Views (28d)</p>
-              <p className="text-xl font-semibold text-black">{workspace.baseline.views28d}</p>
+              <p className="text-xs text-[#8f8d85]">Views (28d)</p>
+              <p className="text-xl font-semibold text-[#d9a441]">{workspace.baseline.views28d}</p>
             </div>
           </div>
-          <p className="text-xs text-neutral-700">{workspace.baseline.sourceNote}</p>
+          <p className="text-xs text-[#a8a69e]">{workspace.baseline.sourceNote}</p>
         </div>
 
-        <div className="border border-neutral-400 p-4 space-y-2.5">
-          <div className="flex items-baseline justify-between border-b border-neutral-300 pb-2">
-            <h2 className="text-sm font-semibold text-black">First 30 Days & Account Status</h2>
-            <span className="text-xs font-mono text-neutral-600">Milestone: 200 followers</span>
+        <div className="border border-[#26262e] bg-[#111114] p-4 space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-[#222229] pb-2">
+            <h2 className="text-sm font-semibold text-[#f3f2ee]">First 30 Days & Account Status</h2>
+            <span className="text-xs font-mono text-[#d9a441]">Milestone: 200 followers</span>
           </div>
-          <ul className="text-xs text-black space-y-1.5 list-disc pl-4">
+          <ul className="text-xs text-[#e5e3dc] space-y-1.5 list-disc pl-4">
             <li>
               <strong>Cadence test:</strong> Start modest ({workspace.voiceProfile.weeklyTargetReels} posts/week) and test{' '}
               <strong>10:30 PM IST</strong> vs <strong>12:30 AM IST</strong>.

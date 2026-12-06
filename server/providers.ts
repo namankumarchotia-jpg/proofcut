@@ -298,6 +298,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const openaiVal = getEnvValue('OPENAI_API_KEY');
   const grokVal = getEnvValue('XAI_API_KEY') ?? getEnvValue('GROK_API_KEY');
   const openrouterVal = getEnvValue('OPENROUTER_API_KEY');
+  const anthropicVal = getEnvValue('ANTHROPIC_API_KEY');
   const edgeInstalled = isEdgeTtsInstalled();
 
   const defaults: ProviderProbeResult[] = [
@@ -339,16 +340,16 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       id: 'pexels',
       name: 'Pexels Stock Footage & Photos API',
       category: 'stock',
-      status: pexelsVal ? (providerProbeCache.get('pexels')?.status ?? 'Not connected yet') : 'Not connected yet',
+      status: pexelsVal ? (providerProbeCache.get('pexels')?.status ?? 'Not connected yet') : 'Not set — intentionally skipped',
       envVar: 'PEXELS_API_KEY',
       configured: Boolean(pexelsVal),
-      maskedKey: maskEnvKey(pexelsVal ?? undefined),
-      commercialNote: 'Optional stock B-roll fallback. Creator-owned material is always Priority #1 (stock-only reels risk Instagram unoriginality penalties).',
+      maskedKey: pexelsVal ? maskEnvKey(pexelsVal) : 'Not set — intentionally skipped',
+      commercialNote: 'Intentionally skipped (stock covered by Openverse and Pixabay; Pexels key not needed). Creator-owned material is always Priority #1.',
       detail:
         providerProbeCache.get('pexels')?.detail ??
         (pexelsVal
           ? 'PEXELS_API_KEY detected locally. Click Test to verify live API access.'
-          : 'Not connected yet. Set PEXELS_API_KEY in local .env to enable stock B-roll search.'),
+          : 'Not set — intentionally skipped. Stock B-roll is fully covered by Openverse and Pixabay.'),
       httpStatus: providerProbeCache.get('pexels')?.httpStatus,
       latencyMs: providerProbeCache.get('pexels')?.latencyMs,
       checkedAt: providerProbeCache.get('pexels')?.checkedAt ?? now,
@@ -504,6 +505,24 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       checkedAt: providerProbeCache.get('openrouter')?.checkedAt ?? now,
     },
     {
+      id: 'anthropic',
+      name: 'Anthropic Claude API',
+      category: 'llm',
+      status: anthropicVal ? (providerProbeCache.get('anthropic')?.status ?? 'Not connected yet') : 'Not set — intentionally skipped',
+      envVar: 'ANTHROPIC_API_KEY',
+      configured: Boolean(anthropicVal),
+      maskedKey: anthropicVal ? maskEnvKey(anthropicVal) : 'Not set — intentionally skipped',
+      commercialNote: 'Intentionally skipped (paid model; not in multi-LLM council: Gemini → OpenAI → Grok → OpenRouter).',
+      detail:
+        providerProbeCache.get('anthropic')?.detail ??
+        (anthropicVal
+          ? 'ANTHROPIC_API_KEY detected locally. Click Test to verify live API access.'
+          : 'Not set — intentionally skipped. Anthropic is paid and not in the multi-LLM council (Gemini → OpenAI → Grok → OpenRouter).'),
+      httpStatus: providerProbeCache.get('anthropic')?.httpStatus,
+      latencyMs: providerProbeCache.get('anthropic')?.latencyMs,
+      checkedAt: providerProbeCache.get('anthropic')?.checkedAt ?? now,
+    },
+    {
       id: 'edge-tts',
       name: 'edge-tts (Free Local Voiceover Fallback)',
       category: 'voice',
@@ -537,6 +556,94 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       httpStatus: providerProbeCache.get('buffer')?.httpStatus,
       latencyMs: providerProbeCache.get('buffer')?.latencyMs,
       checkedAt: providerProbeCache.get('buffer')?.checkedAt ?? now,
+    },
+    {
+      id: 'cardboard',
+      name: 'Cardboard Remote MCP (Streamable HTTP · OAuth)',
+      category: 'editing',
+      status: getEnvValue('CARDBOARD_ACCESS_TOKEN')
+        ? (providerProbeCache.get('cardboard')?.status ?? 'Not connected yet')
+        : 'Not connected yet',
+      envVar: 'OAuth (cardboard.ai) / CARDBOARD_ACCESS_TOKEN',
+      configured: Boolean(getEnvValue('CARDBOARD_ACCESS_TOKEN')),
+      maskedKey: maskEnvKey(getEnvValue('CARDBOARD_ACCESS_TOKEN') ?? undefined),
+      commercialNote:
+        'Not connected — sign in at cardboard.ai. Remote MCP at https://mcp.cardboard.ai/mcp (Streamable HTTP, OAuth); FFmpeg runs as built-in fallback when disconnected.',
+      detail:
+        providerProbeCache.get('cardboard')?.detail ??
+        (getEnvValue('CARDBOARD_ACCESS_TOKEN')
+          ? 'CARDBOARD_ACCESS_TOKEN present in server env. Click Test to verify Cardboard MCP tools/list.'
+          : 'Not connected — sign in at cardboard.ai. Built-in FFmpeg handles all edits until connected.'),
+      httpStatus: providerProbeCache.get('cardboard')?.httpStatus,
+      latencyMs: providerProbeCache.get('cardboard')?.latencyMs,
+      checkedAt: providerProbeCache.get('cardboard')?.checkedAt ?? now,
+    },
+    {
+      id: 'descript',
+      name: 'Descript Script-Driven Editor (REST v1 · Remote MCP)',
+      category: 'editing',
+      status:
+        getEnvValue('DESCRIPT_API_TOKEN') ?? getEnvValue('DESCRIPT_OAUTH_TOKEN')
+          ? (providerProbeCache.get('descript')?.status ?? 'Not connected yet')
+          : 'Not connected yet',
+      envVar: 'DESCRIPT_API_TOKEN or Descript MCP OAuth',
+      configured: Boolean(getEnvValue('DESCRIPT_API_TOKEN') ?? getEnvValue('DESCRIPT_OAUTH_TOKEN')),
+      maskedKey: maskEnvKey(
+        (getEnvValue('DESCRIPT_API_TOKEN') ?? getEnvValue('DESCRIPT_OAUTH_TOKEN')) ?? undefined
+      ),
+      commercialNote:
+        "Not connected — sign in / add API key. Fallback: ProofCut's built-in script step + FFmpeg 4.4.2.",
+      detail:
+        providerProbeCache.get('descript')?.detail ??
+        (getEnvValue('DESCRIPT_API_TOKEN') ?? getEnvValue('DESCRIPT_OAUTH_TOKEN')
+          ? 'Descript credential detected locally. Click Test to verify https://descriptapi.com/v1/status.'
+          : "Not connected — sign in / add API key. Fallback: ProofCut's built-in script step + FFmpeg."),
+      httpStatus: providerProbeCache.get('descript')?.httpStatus,
+      latencyMs: providerProbeCache.get('descript')?.latencyMs,
+      checkedAt: providerProbeCache.get('descript')?.checkedAt ?? now,
+    },
+    {
+      id: 'google-docs',
+      name: 'Google Docs API v1 (Live Script Source)',
+      category: 'script_source',
+      status: getEnvValue('GOOGLE_DOCS_ACCESS_TOKEN')
+        ? (providerProbeCache.get('google-docs')?.status ?? 'Not connected yet')
+        : 'Not connected yet',
+      envVar: 'Google OAuth (documents.readonly) / GOOGLE_DOCS_ACCESS_TOKEN',
+      configured: Boolean(getEnvValue('GOOGLE_DOCS_ACCESS_TOKEN')),
+      maskedKey: maskEnvKey(getEnvValue('GOOGLE_DOCS_ACCESS_TOKEN') ?? undefined),
+      commercialNote:
+        "Not connected — sign in with Google. Endpoint: GET https://docs.googleapis.com/v1/documents/{documentId}. Fallback: ProofCut's built-in script step.",
+      detail:
+        providerProbeCache.get('google-docs')?.detail ??
+        (getEnvValue('GOOGLE_DOCS_ACCESS_TOKEN')
+          ? 'GOOGLE_DOCS_ACCESS_TOKEN detected locally.'
+          : "Not connected — sign in with Google. Fallback: ProofCut's built-in script step."),
+      httpStatus: providerProbeCache.get('google-docs')?.httpStatus,
+      latencyMs: providerProbeCache.get('google-docs')?.latencyMs,
+      checkedAt: providerProbeCache.get('google-docs')?.checkedAt ?? now,
+    },
+    {
+      id: 'notion',
+      name: 'Notion API v1 (Live Script Source)',
+      category: 'script_source',
+      status:
+        getEnvValue('NOTION_API_KEY') ?? getEnvValue('NOTION_TOKEN')
+          ? (providerProbeCache.get('notion')?.status ?? 'Not connected yet')
+          : 'Not connected yet',
+      envVar: 'NOTION_API_KEY / NOTION_TOKEN (+ Notion-Version header)',
+      configured: Boolean(getEnvValue('NOTION_API_KEY') ?? getEnvValue('NOTION_TOKEN')),
+      maskedKey: maskEnvKey((getEnvValue('NOTION_API_KEY') ?? getEnvValue('NOTION_TOKEN')) ?? undefined),
+      commercialNote:
+        "Not connected — add Notion integration. Endpoints: GET /v1/blocks/{block_id}/children, GET /v1/pages/{page_id}. Fallback: ProofCut's built-in script step.",
+      detail:
+        providerProbeCache.get('notion')?.detail ??
+        (getEnvValue('NOTION_API_KEY') ?? getEnvValue('NOTION_TOKEN')
+          ? 'Notion integration token detected locally. Click Test to verify https://api.notion.com/v1/users/me.'
+          : "Not connected — add Notion integration. Fallback: ProofCut's built-in script step."),
+      httpStatus: providerProbeCache.get('notion')?.httpStatus,
+      latencyMs: providerProbeCache.get('notion')?.latencyMs,
+      checkedAt: providerProbeCache.get('notion')?.checkedAt ?? now,
     },
   ];
 
@@ -602,48 +709,26 @@ export async function probeSingleProvider(
     }
   }
 
+  if (providerId === 'anthropic') {
+    const result: ProviderProbeResult = {
+      ...template,
+      status: 'Not set — intentionally skipped',
+      detail: 'ANTHROPIC_API_KEY is intentionally skipped (paid model; not in multi-LLM council: Gemini → OpenAI → Grok → OpenRouter).',
+      checkedAt,
+    };
+    providerProbeCache.set(providerId, result);
+    return result;
+  }
+
   if (providerId === 'pexels') {
-    const key = getEnvValue('PEXELS_API_KEY');
-    if (!key) {
-      const result: ProviderProbeResult = {
-        ...template,
-        status: 'Not connected yet',
-        detail: 'PEXELS_API_KEY is not set in local server .env. Not connected yet.',
-        checkedAt,
-      };
-      providerProbeCache.set(providerId, result);
-      return result;
-    }
-    const t0 = Date.now();
-    try {
-      const resp = await fetch('https://api.pexels.com/v1/search?query=night&per_page=1', {
-        headers: { Authorization: key },
-        signal: AbortSignal.timeout(8000),
-      });
-      const latencyMs = Date.now() - t0;
-      const result: ProviderProbeResult = {
-        ...template,
-        status: resp.ok ? 'Working' : 'Failed',
-        httpStatus: resp.status,
-        latencyMs,
-        detail: resp.ok
-          ? `Pexels API live probe succeeded (HTTP 200) in ${latencyMs}ms.`
-          : `Pexels API rejected key (HTTP ${resp.status}).`,
-        checkedAt,
-      };
-      providerProbeCache.set(providerId, result);
-      return result;
-    } catch (err) {
-      const result: ProviderProbeResult = {
-        ...template,
-        status: 'Failed',
-        latencyMs: Date.now() - t0,
-        detail: `Pexels probe error: ${err instanceof Error ? err.message : 'network error'}`,
-        checkedAt,
-      };
-      providerProbeCache.set(providerId, result);
-      return result;
-    }
+    const result: ProviderProbeResult = {
+      ...template,
+      status: 'Not set — intentionally skipped',
+      detail: 'PEXELS_API_KEY is intentionally skipped (covered by Openverse and Pixabay).',
+      checkedAt,
+    };
+    providerProbeCache.set(providerId, result);
+    return result;
   }
 
   if (providerId === 'pixabay') {
@@ -963,6 +1048,194 @@ export async function probeSingleProvider(
         status: 'Failed',
         latencyMs: Date.now() - t0,
         detail: `Buffer probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'cardboard') {
+    const token = getEnvValue('CARDBOARD_ACCESS_TOKEN') ?? getEnvValue('CARDBOARD_OAUTH_TOKEN');
+    if (!token) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Not connected yet',
+        detail:
+          'Not connected — sign in at cardboard.ai (requires OAuth sign-in for https://mcp.cardboard.ai/mcp). Built-in FFmpeg handles all edits.',
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://mcp.cardboard.ai/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Failed',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `Cardboard MCP verified (HTTP ${resp.status}) in ${latencyMs}ms.`
+          : `Cardboard MCP returned HTTP ${resp.status}. Not connected — sign in at cardboard.ai; built-in FFmpeg remains active.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Failed',
+        latencyMs: Date.now() - t0,
+        detail: `Cardboard MCP probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'descript') {
+    const token = getEnvValue('DESCRIPT_API_TOKEN') ?? getEnvValue('DESCRIPT_OAUTH_TOKEN');
+    if (!token) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Not connected yet',
+        detail:
+          "Not connected — sign in / add API key. No live call made. Fallback: ProofCut's built-in script step + FFmpeg.",
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://descriptapi.com/v1/status', {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Failed',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `Descript API verified (HTTP ${resp.status}) in ${latencyMs}ms.`
+          : `Descript API returned HTTP ${resp.status}. Not connected — sign in / add API key.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Failed',
+        latencyMs: Date.now() - t0,
+        detail: `Descript API probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'google-docs') {
+    const token = getEnvValue('GOOGLE_DOCS_ACCESS_TOKEN');
+    if (!token) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Not connected yet',
+        detail:
+          "Not connected — sign in with Google (requires documents.readonly scope). No live call made. Fallback: ProofCut's built-in script step.",
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=' + encodeURIComponent(token), {
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Failed',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `Google Docs OAuth token verified (HTTP 200) in ${latencyMs}ms.`
+          : `Google Docs token check returned HTTP ${resp.status}. Not connected — sign in with Google.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Failed',
+        latencyMs: Date.now() - t0,
+        detail: `Google Docs probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'notion') {
+    const token = getEnvValue('NOTION_API_KEY') ?? getEnvValue('NOTION_TOKEN');
+    if (!token) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Not connected yet',
+        detail:
+          "Not connected — add Notion integration (Bearer token + Notion-Version header). No live call made. Fallback: ProofCut's built-in script step.",
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://api.notion.com/v1/users/me', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Notion-Version': '2026-12-01',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Failed',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `Notion API verified (HTTP 200) in ${latencyMs}ms.`
+          : `Notion API returned HTTP ${resp.status}. Not connected — add Notion integration.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Failed',
+        latencyMs: Date.now() - t0,
+        detail: `Notion API probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
       providerProbeCache.set(providerId, result);

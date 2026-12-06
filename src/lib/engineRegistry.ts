@@ -23,6 +23,10 @@ export interface EngineProbeInputs {
   chatcutDesktopAvailable: boolean;
   capcutDetected: boolean;
   davinciDetected: boolean;
+  cardboardConnected?: boolean;
+  descriptConnected?: boolean;
+  googleDocsConnected?: boolean;
+  notionConnected?: boolean;
   isAiStudioPreview: boolean;
 }
 
@@ -80,8 +84,29 @@ export const PORTABLE_MCP_SPECS: McpTransportSpec[] = [
     name: 'Buffer Remote MCP',
     transport: 'remote HTTP MCP',
     endpointOrCommand: 'https://mcp.buffer.com/mcp',
+    auth: 'API token (BUFFER_ACCESS_TOKEN)',
     desktopOnly: false,
     concurrencyRule: 'Requires BUFFER_ACCESS_TOKEN; Manual Handover Scheduling runs locally without it (auto-publish OFF).',
+  },
+  {
+    id: 'cardboard',
+    name: 'Cardboard Remote MCP',
+    transport: 'Streamable HTTP',
+    endpointOrCommand: 'https://mcp.cardboard.ai/mcp',
+    auth: 'OAuth',
+    desktopOnly: false,
+    concurrencyRule:
+      'Not connected — sign in at cardboard.ai (requires OAuth sign-in at https://mcp.cardboard.ai/mcp). Built-in FFmpeg handles edits when disconnected.',
+  },
+  {
+    id: 'descript',
+    name: 'Descript Remote MCP & REST API',
+    transport: 'Remote (HTTP) & REST v1',
+    endpointOrCommand: 'https://api.descript.com/v2/mcp (REST: https://descriptapi.com/v1)',
+    auth: 'Descript login (MCP) / Bearer API token (REST)',
+    desktopOnly: false,
+    concurrencyRule:
+      'Not connected — sign in / add API key. Built-in ProofCut script step + FFmpeg handle script-to-edit & captions when disconnected.',
   },
 ];
 
@@ -153,6 +178,87 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       integrationMode: 'Direct local binary + portable MCP stdio',
       fallbackUsedWhenMissing: 'Browser Canvas 9:16 renderer (without CLI transcode)',
       supports: ['reframe', 'beat_sync', 'colour', 'transitions', 'eyes_frames', 'ears_pcm'],
+    },
+    {
+      id: 'cardboard',
+      name: 'Cardboard',
+      category: 'mcp_editor',
+      status: probe.cardboardConnected ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.cardboardConnected
+        ? 'Connected to Cardboard remote MCP (https://mcp.cardboard.ai/mcp, Streamable HTTP, OAuth).'
+        : 'Not connected — sign in at cardboard.ai. Remote MCP at https://mcp.cardboard.ai/mcp (Streamable HTTP, OAuth) has no active sign-in; built-in FFmpeg handles edits.',
+      integrationMode: 'Remote MCP server (Streamable HTTP · https://mcp.cardboard.ai/mcp · OAuth)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Studio 9:16 timeline',
+      supports: ['reframe', 'captions', 'beat_sync', 'colour', 'transitions'],
+    },
+    {
+      id: 'descript',
+      name: 'Descript',
+      category: 'script_editing_engine',
+      status: probe.descriptConnected ? 'Connected' : 'Not connected — sign in / add API key',
+      versionOrDetail: probe.descriptConnected
+        ? 'Connected to Descript API (https://descriptapi.com/v1) / Remote MCP (https://api.descript.com/v2/mcp).'
+        : 'Not connected yet — requires Descript account sign-in or personal API token (Bearer auth at https://descriptapi.com/v1: POST /jobs/import/project_media, POST /jobs/agent, POST /export/transcript, GET /projects, or Remote MCP https://api.descript.com/v2/mcp). No live call is made without your key.',
+      integrationMode: 'Script-driven editing engine (REST https://descriptapi.com/v1 · MCP https://api.descript.com/v2/mcp)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step + FFmpeg 4.4.2",
+      supports: ['script_edit', 'captions', 'transcription'],
+    },
+    {
+      id: 'google_docs',
+      name: 'Google Docs',
+      category: 'script_source',
+      status: probe.googleDocsConnected ? 'Connected' : 'Not connected — sign in with Google',
+      versionOrDetail: probe.googleDocsConnected
+        ? 'Connected to Google Docs API v1 (documents.get).'
+        : 'Not connected yet — requires Google sign-in. Verified read endpoint: GET https://docs.googleapis.com/v1/documents/{documentId} with read-only scope https://www.googleapis.com/auth/documents.readonly. No live call is made without Google sign-in.',
+      integrationMode: 'Live script source (Google Docs API v1 · documents.readonly)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step",
+      supports: ['script_source'],
+    },
+    {
+      id: 'notion',
+      name: 'Notion',
+      category: 'script_source',
+      status: probe.notionConnected ? 'Connected' : 'Not connected — add Notion integration',
+      versionOrDetail: probe.notionConnected
+        ? 'Connected to Notion API v1 (Bearer + Notion-Version).'
+        : 'Not connected yet — requires Notion integration token (Authorization: Bearer + Notion-Version header). Verified read endpoints: GET https://api.notion.com/v1/blocks/{block_id}/children, GET /v1/pages/{page_id}, POST /v1/data_sources/{data_source_id}/query. No live call is made without your integration.',
+      integrationMode: 'Live script source (Notion API https://api.notion.com/v1)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step",
+      supports: ['script_source'],
+    },
+    {
+      id: 'writerduet',
+      name: 'WriterDuet',
+      category: 'script_source',
+      status: 'File import only',
+      versionOrDetail:
+        'No public API suitable for live connection. Export your script from WriterDuet as Fountain (.fountain) and import it into ProofCut, or export ProofCut scripts back out as .fountain.',
+      integrationMode: 'File import/export only (.fountain)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step",
+      supports: ['script_import_fountain', 'script_export_fountain'],
+    },
+    {
+      id: 'celtx',
+      name: 'Celtx',
+      category: 'script_source',
+      status: 'File import only',
+      versionOrDetail:
+        'No public API suitable for live connection. Export your script from Celtx as Fountain (.fountain) and import it into ProofCut, or export ProofCut scripts back out as .fountain.',
+      integrationMode: 'File import/export only (.fountain)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step",
+      supports: ['script_import_fountain', 'script_export_fountain'],
+    },
+    {
+      id: 'final_draft',
+      name: 'Final Draft',
+      category: 'script_source',
+      status: 'File import only',
+      versionOrDetail:
+        'No public live API connection. Import Final Draft (.fdx) XML scripts directly into ProofCut, and export ProofCut scripts out as Fountain (.fountain).',
+      integrationMode: 'File import (.fdx) + export (.fountain)',
+      fallbackUsedWhenMissing: "ProofCut's built-in script step",
+      supports: ['script_import_fdx', 'script_export_fountain'],
     },
     {
       id: 'zylcut',
@@ -294,6 +400,7 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
     resolveEditEngineRoute('beat_sync', engines),
     resolveEditEngineRoute('colour', engines),
     resolveEditEngineRoute('transitions', engines),
+    resolveEditEngineRoute('script_edit', engines),
   ];
 
   return {
@@ -325,11 +432,12 @@ export function resolveEditEngineRoute(
   const isReady = (id: EngineId) => byId.get(id)?.status === 'Connected';
 
   const preferenceOrder: Record<EditOperationKind, EngineId[]> = {
-    reframe: ['zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
-    captions: ['remotion', 'zylcut', 'chatcut', 'hyperframes', 'ffmpeg'],
-    beat_sync: ['zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
-    colour: ['davinci_resolve', 'chatcut', 'hyperframes', 'ffmpeg'],
-    transitions: ['remotion', 'hyperframes', 'zylcut', 'chatcut', 'manim', 'ffmpeg'],
+    reframe: ['cardboard', 'zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
+    captions: ['cardboard', 'descript', 'remotion', 'zylcut', 'chatcut', 'hyperframes', 'ffmpeg'],
+    beat_sync: ['cardboard', 'zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
+    colour: ['cardboard', 'davinci_resolve', 'chatcut', 'hyperframes', 'ffmpeg'],
+    transitions: ['cardboard', 'remotion', 'hyperframes', 'zylcut', 'chatcut', 'manim', 'ffmpeg'],
+    script_edit: ['descript', 'ffmpeg'],
   };
 
   const builtinFallbacks: Record<EditOperationKind, string> = {
@@ -338,6 +446,7 @@ export function resolveEditEngineRoute(
     beat_sync: 'Built-in FFmpeg PCM onset BPM detector + beat-grid scene cutter',
     colour: 'Built-in Brand Kit scrim & contrast profile + FFmpeg grading',
     transitions: 'Built-in Studio beat-locked scene cuts & FFmpeg transitions',
+    script_edit: "ProofCut's built-in script step + FFmpeg 4.4.2",
   };
 
   const order = preferenceOrder[operation];

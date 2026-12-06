@@ -9,6 +9,7 @@ import {
 import {
   analyzeAudioSegmentsFromPcm16,
   computeTraceableClipScore,
+  hasRealEyesAndEarsEvidence,
 } from './eyesAndEars';
 
 test('buildEngineRegistrySnapshot honestly marks desktop tools as Desktop only in AI Studio preview and CapCut as no-API handover', () => {
@@ -31,12 +32,15 @@ test('buildEngineRegistrySnapshot honestly marks desktop tools as Desktop only i
   });
 
   const ffmpeg = snap.engines.find((e) => e.id === 'ffmpeg');
+  const cardboard = snap.engines.find((e) => e.id === 'cardboard');
   const zylcut = snap.engines.find((e) => e.id === 'zylcut');
   const chatcut = snap.engines.find((e) => e.id === 'chatcut');
   const capcut = snap.engines.find((e) => e.id === 'capcut');
   const manim = snap.engines.find((e) => e.id === 'manim');
 
   assert.equal(ffmpeg?.status, 'Connected');
+  assert.equal(cardboard?.status, 'Unavailable');
+  assert.match(cardboard?.versionOrDetail ?? '', /Not connected — sign in at cardboard\.ai/);
   assert.equal(zylcut?.status, 'Desktop only — not available in AI Studio preview');
   assert.equal(chatcut?.status, 'Desktop only — not available in AI Studio preview');
   assert.match(chatcut?.versionOrDetail ?? '', /single-writer/i);
@@ -44,11 +48,35 @@ test('buildEngineRegistrySnapshot honestly marks desktop tools as Desktop only i
   assert.match(capcut?.versionOrDetail ?? '', /no official public API/i);
   assert.equal(manim?.status, 'Unavailable');
 
+  // Verify all 6 script tools appear with honest statuses & built-in script step / FFmpeg fallbacks
+  const descript = snap.engines.find((e) => e.id === 'descript');
+  const googleDocs = snap.engines.find((e) => e.id === 'google_docs');
+  const notion = snap.engines.find((e) => e.id === 'notion');
+  const writerduet = snap.engines.find((e) => e.id === 'writerduet');
+  const celtx = snap.engines.find((e) => e.id === 'celtx');
+  const finalDraft = snap.engines.find((e) => e.id === 'final_draft');
+
+  assert.equal(descript?.status, 'Not connected — sign in / add API key');
+  assert.match(descript?.fallbackUsedWhenMissing ?? '', /script step/i);
+  assert.equal(googleDocs?.status, 'Not connected — sign in with Google');
+  assert.match(googleDocs?.fallbackUsedWhenMissing ?? '', /script step/i);
+  assert.equal(notion?.status, 'Not connected — add Notion integration');
+  assert.match(notion?.fallbackUsedWhenMissing ?? '', /script step/i);
+  assert.equal(writerduet?.status, 'File import only');
+  assert.equal(celtx?.status, 'File import only');
+  assert.equal(finalDraft?.status, 'File import only');
+
   // Verify portable MCP transports and skill directories exist
   assert.ok(PORTABLE_MCP_SPECS.some((m) => m.id === 'zylcut'));
   assert.ok(PORTABLE_MCP_SPECS.some((m) => m.id === 'chatcut_desktop'));
   assert.ok(PORTABLE_MCP_SPECS.some((m) => m.endpointOrCommand.includes('http://localhost:8000/mcp')));
   assert.ok(PORTABLE_MCP_SPECS.some((m) => m.endpointOrCommand.includes('https://mcp.buffer.com/mcp')));
+  const cardboardMcp = PORTABLE_MCP_SPECS.find((m) => m.id === 'cardboard');
+  assert.equal(cardboardMcp?.endpointOrCommand, 'https://mcp.cardboard.ai/mcp');
+  assert.equal(cardboardMcp?.transport, 'Streamable HTTP');
+  assert.equal(cardboardMcp?.auth, 'OAuth');
+  const descriptMcp = PORTABLE_MCP_SPECS.find((m) => m.id === 'descript');
+  assert.ok(descriptMcp?.endpointOrCommand.includes('https://api.descript.com/v2/mcp'));
   assert.deepEqual([...PORTABLE_SKILL_PATHS], ['.gemini/config/skills', '.agents/skills', '.claude/skills']);
 });
 
@@ -68,13 +96,43 @@ test('resolveEditEngineRoute falls back cleanly to FFmpeg when desktop MCP edito
     chatcutDesktopAvailable: false,
     capcutDetected: false,
     davinciDetected: false,
+    cardboardConnected: false,
+    descriptConnected: false,
     isAiStudioPreview: true,
   });
 
   const reframeRoute = resolveEditEngineRoute('reframe', snap.engines);
   assert.equal(reframeRoute.selectedEngineId, 'ffmpeg');
   assert.equal(reframeRoute.usedFallback, true);
-  assert.match(reframeRoute.reason, /Zylcut/i);
+  assert.match(reframeRoute.reason, /Cardboard/i);
+
+  const scriptEditRoute = resolveEditEngineRoute('script_edit', snap.engines);
+  assert.equal(scriptEditRoute.selectedEngineId, 'ffmpeg');
+  assert.equal(scriptEditRoute.usedFallback, true);
+  assert.match(scriptEditRoute.reason, /Descript/i);
+
+  // When Cardboard OAuth is connected, edits route directly through Cardboard
+  const connectedSnap = buildEngineRegistrySnapshot({
+    ffmpegVersion: 'ffmpeg version 4.4.2',
+    ffprobeVersion: 'ffprobe version 4.4.2',
+    python3Version: 'Python 3.10.12',
+    edgeTtsAvailable: false,
+    fasterWhisperAvailable: false,
+    openCvYuNetAvailable: false,
+    numpyAvailable: false,
+    remotionAvailable: false,
+    manimAvailable: false,
+    hyperframesAvailable: false,
+    zylcutMcpAvailable: false,
+    chatcutDesktopAvailable: false,
+    capcutDetected: false,
+    davinciDetected: false,
+    cardboardConnected: true,
+    isAiStudioPreview: true,
+  });
+  const connectedReframe = resolveEditEngineRoute('reframe', connectedSnap.engines);
+  assert.equal(connectedReframe.selectedEngineId, 'cardboard');
+  assert.equal(connectedReframe.usedFallback, false);
 });
 
 test('analyzeAudioSegmentsFromPcm16 detects silence, speech/music activity, and emphasis bursts deterministically', () => {
@@ -162,4 +220,67 @@ test('computeTraceableClipScore ties every score dimension to observed frame, tr
   assert.match(res.citations[1].evidenceSource, /Transcript @ 0s/);
   assert.match(res.citations[2].evidenceSource, /161 BPM/);
   assert.match(res.citations[3].observedFact, /0 clipped/);
+});
+
+test('computeTraceableClipScore and hasRealEyesAndEarsEvidence report Unavailable honestly without inventing scores', () => {
+  const unavailableFrames = [
+    {
+      frameIndex: 0,
+      timestampSec: 0,
+      action: 'Vision inspection unavailable',
+      facesAndEmotion: 'Unavailable',
+      onScreenText: 'Unavailable',
+      sceneChangeDetected: false,
+      thumbnailScore: 0,
+      visualHookNote: 'Vision model unavailable',
+      visionModel: 'unavailable',
+      visionProvider: 'local_fallback' as const,
+    },
+  ];
+  const scoreRes = computeTraceableClipScore({
+    frames: unavailableFrames,
+    transcriptLines: [],
+    bpm: null,
+    beatSynced: false,
+    loudness: null,
+    nonSpeech: null,
+    visionUnavailableReason: 'Missing GEMINI_API_KEY',
+    sttUnavailableReason: 'Missing GEMINI_API_KEY',
+    audioExpected: true,
+  });
+
+  assert.equal(scoreRes.analysisStatus, 'unavailable');
+  assert.equal(scoreRes.overallScore, 0);
+  assert.match(scoreRes.unavailableReason ?? '', /Missing GEMINI_API_KEY/);
+  assert.ok(scoreRes.citations.every((c) => c.status === 'unavailable'));
+
+  const fakeReport = {
+    analyzedAt: new Date().toISOString(),
+    analysisStatus: scoreRes.analysisStatus,
+    unavailableReason: scoreRes.unavailableReason,
+    durationMs: 10,
+    visionProviderChain: [],
+    visionModelUsed: 'unavailable',
+    sttEngineUsed: 'Unavailable',
+    desktopEngineStatus: 'Unavailable',
+    frames: unavailableFrames,
+    recommendedThumbnailFrameIndex: 0,
+    transcriptLines: [],
+    measuredBpm: null,
+    beatSynced: false,
+    beatGridNote: 'No music',
+    loudness: null,
+    nonSpeechSegments: [],
+    nonSpeechSummary: 'Unavailable',
+    silenceRatioPct: 100,
+    speechRatioPct: 0,
+    musicRatioPct: 0,
+    emphasisPeaksCount: 0,
+    traceableOverallScore: scoreRes.overallScore,
+    scoreCitations: scoreRes.citations,
+    costBreakdown: [],
+    totalCostUsd: 0,
+    totalCostInr: 0,
+  };
+  assert.equal(hasRealEyesAndEarsEvidence(fakeReport), false);
 });

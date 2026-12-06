@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Eye, FileJson, Image as ImageIcon, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import type { AssetProvenance, BrandKit, KaraokeCaptionStyleId, ReelRun } from '../types/studio';
+import { Check, Download, Eye, FileJson, Image as ImageIcon, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import type {
+  AssetProvenance,
+  BrandKit,
+  KaraokeCaptionStyleId,
+  ReelRun,
+  ThumbnailOption,
+  ThumbnailOptionKind,
+} from '../types/studio';
 import { buildReelDisclosureManifest } from '../lib/briefCrossCheck';
+import { buildThumbnailOptionsBlueprint, truncateHookCaptionOverlay } from '../lib/hookScore';
 import {
   KARAOKE_STYLES,
   KARAOKE_STYLE_LIST,
   computeWordTimings,
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
+import { type HumanVoiceTake, isValidHumanVoiceTake } from '../lib/humanVoice';
 
 interface ReelCanvasPlayerProps {
   run: ReelRun;
@@ -15,8 +24,12 @@ interface ReelCanvasPlayerProps {
   creatorHandle: string;
   brandKit?: BrandKit;
   karaokeStyle?: KaraokeCaptionStyleId;
+  selectedThumbnailId?: ThumbnailOptionKind;
+  humanVoiceTake?: HumanVoiceTake | null;
   onKaraokeStyleChange?: (style: KaraokeCaptionStyleId) => void;
   onCoverReady?: (coverDataUrl: string | null) => void;
+  onSelectThumbnail?: (id: ThumbnailOptionKind) => void;
+  onThumbnailsCaptured?: (options: ThumbnailOption[]) => void;
 }
 
 const CANVAS_W = 540;
@@ -45,14 +58,19 @@ export function ReelCanvasPlayer({
   creatorHandle,
   brandKit,
   karaokeStyle,
+  selectedThumbnailId,
+  humanVoiceTake,
   onKaraokeStyleChange,
   onCoverReady,
+  onSelectThumbnail,
+  onThumbnailsCaptured,
 }: ReelCanvasPlayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const loadedImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const lastCapturedSigRef = useRef<string>('');
 
   const activeBrandKit = useMemo(
     () => brandKit ?? run.brandKitSnapshot ?? createDefaultBrandKit(),
@@ -62,14 +80,19 @@ export function ReelCanvasPlayer({
     karaokeStyle ?? run.karaokeStyle ?? activeBrandKit.defaultCaptionStyle;
   const activeStyleSpec = KARAOKE_STYLES[activeStyleId] ?? KARAOKE_STYLES.quiet_11pm;
 
+  const isHumanVoiceActive = Boolean(humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake));
+  const hasVoiceoverAudio = isHumanVoiceActive || Boolean(run.audioWavBase64);
+
   const [isPlaying, setIsPlaying] = useState(false);
-  const [soundOn, setSoundOn] = useState(Boolean(run.audioWavBase64 || run.licensedMusicAssetId));
-  const [showSafeZone, setShowSafeZone] = useState(false);
+  const [soundOn, setSoundOn] = useState(Boolean(hasVoiceoverAudio || run.licensedMusicAssetId));
+  const [showSafeZone, setShowSafeZone] = useState(true);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
-  const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
-  const [coverSceneIdx, setCoverSceneIdx] = useState(0);
+  const [includeHookOverlay, setIncludeHookOverlay] = useState(true);
+  const [capturedThumbnails, setCapturedThumbnails] = useState<ThumbnailOption[]>(
+    () => run.thumbnailOptions ?? []
+  );
 
   const assetMap = useMemo(() => {
     const map = new Map<string, AssetProvenance>();
@@ -99,9 +122,12 @@ export function ReelCanvasPlayer({
   );
 
   const audioUrl = useMemo(() => {
+    if (humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)) {
+      return humanVoiceTake.audioDataUrl;
+    }
     if (!run.audioWavBase64) return null;
     return `data:${run.audioMimeType || 'audio/wav'};base64,${run.audioWavBase64}`;
-  }, [run.audioWavBase64, run.audioMimeType]);
+  }, [humanVoiceTake, run.audioWavBase64, run.audioMimeType]);
 
   // Preload visual assets
   useEffect(() => {
@@ -117,7 +143,7 @@ export function ReelCanvasPlayer({
         if (active) {
           loadedImagesRef.current.set(url, img);
           drawFrame(currentTimeSec, undefined, showSafeZone);
-          captureCoverThumbnail(coverSceneIdx);
+          captureThreeThumbnails(true);
         }
       };
       img.src = url;
@@ -132,11 +158,12 @@ export function ReelCanvasPlayer({
     setIsPlaying(false);
     setCurrentTimeSec(0);
     setExportMessage(null);
-    setCoverSceneIdx(0);
-    setSoundOn(Boolean(run.audioWavBase64 || run.licensedMusicAssetId));
+    setCapturedThumbnails(run.thumbnailOptions ?? []);
+    lastCapturedSigRef.current = '';
+    setSoundOn(Boolean(hasVoiceoverAudio || run.licensedMusicAssetId));
     stopAudio();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id]);
+  }, [run.id, hasVoiceoverAudio]);
 
   function stopAudio() {
     if (audioRef.current) {
@@ -152,7 +179,8 @@ export function ReelCanvasPlayer({
   function drawFrame(
     timeSec: number,
     displayClock?: { elapsedSec: number; totalSec: number },
-    overlaySafeZone = showSafeZone
+    overlaySafeZone = showSafeZone,
+    thumbnailCaptionOverlay?: string
   ) {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -319,36 +347,179 @@ export function ReelCanvasPlayer({
       ctx.fillText('AI Info: Disclosed synthetic media · No voice cloning', 38, CANVAS_H - 168);
     }
 
-    // Optional Instagram UI Safe-Zone Guide (preview only, never exported)
+    // Instagram Reels Safe-Zone Guide (preview only, never exported)
     if (overlaySafeZone) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      // Subtle tint outside primary IG safe frame so creator sees true unobstructed area
+      ctx.fillStyle = 'rgba(217, 164, 65, 0.06)';
+      ctx.fillRect(0, 0, CANVAS_W, 108); // Top Reels header / status bar margin
+      ctx.fillRect(CANVAS_W - 96, 410, 96, 395); // Right IG action rail
+      ctx.fillRect(0, CANVAS_H - 165, CANVAS_W, 165); // Bottom IG caption, handle & audio bar
+
+      ctx.strokeStyle = 'rgba(217, 164, 65, 0.88)';
       ctx.setLineDash([6, 4]);
       ctx.lineWidth = 1.5;
-      // Right button rail (approx right 90px)
-      ctx.strokeRect(CANVAS_W - 92, 430, 84, 340);
-      // Bottom caption & handle tray (bottom 150px)
-      ctx.strokeRect(12, CANVAS_H - 150, CANVAS_W - 24, 138);
+      // Top IG Reels status / header zone
+      ctx.strokeRect(12, 12, CANVAS_W - 24, 96);
+      // Right IG action button rail
+      ctx.strokeRect(CANVAS_W - 94, 410, 82, 392);
+      // Bottom IG caption, handle & audio tray
+      ctx.strokeRect(12, CANVAS_H - 160, CANVAS_W - 24, 148);
       ctx.setLineDash([]);
-      ctx.font = '500 11px "JetBrains Mono", monospace';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.fillText('IG BUTTONS', CANVAS_W - 86, 450);
-      ctx.fillText('IG CAPTION / HANDLE SAFE MARGIN', 22, CANVAS_H - 130);
+
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#d9a441';
+      ctx.textAlign = 'left';
+      ctx.fillText('IG HEADER / STATUS SAFE MARGIN', 22, 98);
+      ctx.fillText('IG', CANVAS_W - 60, 430);
+      ctx.fillText('ACTIONS', CANVAS_W - 76, 444);
+      ctx.fillText('IG CAPTION / HANDLE / AUDIO SAFE MARGIN', 22, CANVAS_H - 140);
+    }
+
+    // Optional plain caption overlay banner rendered cleanly during thumbnail capture
+    if (thumbnailCaptionOverlay && thumbnailCaptionOverlay.trim()) {
+      ctx.save();
+      ctx.font = `700 22px "${activeBrandKit.fontFamily}", sans-serif`;
+      const overlayLines = wrapCanvasText(ctx, thumbnailCaptionOverlay.trim(), CANVAS_W - 88).slice(0, 2);
+      const boxH = overlayLines.length * 30 + 22;
+      const boxY = CANVAS_H - boxH - 54;
+      ctx.fillStyle = 'rgba(10, 10, 11, 0.88)';
+      ctx.fillRect(32, boxY, CANVAS_W - 64, boxH);
+      ctx.strokeStyle = '#d9a441';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(32, boxY, CANVAS_W - 64, boxH);
+      ctx.fillStyle = '#f3f2ee';
+      ctx.textAlign = 'center';
+      overlayLines.forEach((ln, idx) => {
+        ctx.fillText(ln, CANVAS_W / 2, boxY + 30 + idx * 30);
+      });
+      ctx.restore();
     }
   }
 
-  function captureCoverThumbnail(sceneIdx: number) {
-    const seg = sceneTimeline[sceneIdx] ?? sceneTimeline[0];
-    if (!seg || !canvasRef.current) return;
-    // Draw clean moment without safe-zone dashed boxes, grab real PNG cover, then restore
-    drawFrame(seg.start + Math.min(1.2, seg.scene.durationSec * 0.45), undefined, false);
+  function measureFrameContrast(ctx: CanvasRenderingContext2D): number {
     try {
-      const url = canvasRef.current.toDataURL('image/png');
-      setCoverDataUrl(url);
-      onCoverReady?.(url);
+      const { data } = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+      let sum = 0;
+      let sumSq = 0;
+      let n = 0;
+      // Sample every 24 pixels for fast deterministic luminance std-dev contrast measure
+      for (let i = 0; i < data.length; i += 96) {
+        const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        sum += lum;
+        sumSq += lum * lum;
+        n += 1;
+      }
+      if (n === 0) return 0;
+      const mean = sum / n;
+      const variance = Math.max(0, sumSq / n - mean * mean);
+      return Math.round(Math.sqrt(variance) * 100) / 100;
     } catch {
-      // Ignore tainted canvas if cross-origin
+      return 0;
     }
+  }
+
+  function captureScaledThumbnailDataUrl(sourceCanvas: HTMLCanvasElement): string {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = 270;
+    offscreen.height = 480;
+    const octx = offscreen.getContext('2d');
+    if (!octx) return sourceCanvas.toDataURL('image/png');
+    octx.drawImage(sourceCanvas, 0, 0, 270, 480);
+    return offscreen.toDataURL('image/jpeg', 0.86);
+  }
+
+  function captureThreeThumbnails(forcePersist = false) {
+    const canvas = canvasRef.current;
+    if (!canvas || sceneTimeline.length === 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const sig = `${run.id}|${activeStyleId}|${activeBrandKit.fontFamily}|${includeHookOverlay}|${loadedImagesRef.current.size}|${run.hook}|${run.scenes.length}`;
+    if (!forcePersist && lastCapturedSigRef.current === sig) return;
+
+    const blueprint = buildThumbnailOptionsBlueprint({
+      hook: run.hook,
+      scenes: run.scenes,
+      eyesAndEars: run.eyesAndEars,
+    });
+    const captionOverlay = truncateHookCaptionOverlay(run.hook || run.scenes[0]?.onScreenCaption || '', 6);
+
+    const firstOpt = blueprint.find((b) => b.id === 'first_frame') ?? blueprint[0];
+    const hookOpt = blueprint.find((b) => b.id === 'hook_moment') ?? blueprint[2] ?? blueprint[0];
+
+    // Scan real candidate timestamps across the reel's own frames to find Best-Contrast Frame
+    const candidates = new Set<number>();
+    sceneTimeline.forEach((seg) => {
+      candidates.add(Math.round((seg.start + Math.min(0.4, seg.scene.durationSec * 0.2)) * 100) / 100);
+      candidates.add(Math.round((seg.start + seg.scene.durationSec * 0.5) * 100) / 100);
+      candidates.add(Math.round((seg.start + Math.max(0.2, seg.scene.durationSec * 0.78)) * 100) / 100);
+    });
+    const bestBase = blueprint.find((b) => b.id === 'best_contrast');
+    if (bestBase) candidates.add(bestBase.frameTimeSec);
+
+    let bestTime = bestBase?.frameTimeSec ?? Math.min(totalDuration - 0.25, totalDuration * 0.65);
+    let bestContrast = -1;
+    for (const ts of candidates) {
+      const tooCloseToFirst = Math.abs(ts - firstOpt.frameTimeSec) < 0.35 && totalDuration > 1.5;
+      const tooCloseToHook = Math.abs(ts - hookOpt.frameTimeSec) < 0.35 && totalDuration > 2.2;
+      if (tooCloseToFirst || tooCloseToHook) continue;
+      drawFrame(ts, undefined, false);
+      const contrast = measureFrameContrast(ctx);
+      if (contrast > bestContrast) {
+        bestContrast = contrast;
+        bestTime = ts;
+      }
+    }
+    if (bestContrast < 0) {
+      drawFrame(bestTime, undefined, false);
+      bestContrast = measureFrameContrast(ctx);
+    }
+
+    const bestSeg =
+      sceneTimeline.find((s) => bestTime >= s.start && bestTime < s.end) ??
+      sceneTimeline[sceneTimeline.length - 1];
+
+    const overlayArg = includeHookOverlay ? captionOverlay : undefined;
+    const finalized: ThumbnailOption[] = [];
+
+    for (const opt of blueprint) {
+      const targetTime = opt.id === 'best_contrast' ? bestTime : opt.frameTimeSec;
+      const targetScene =
+        opt.id === 'best_contrast' ? bestSeg.scene.sceneNumber : opt.sceneNumber;
+      drawFrame(targetTime, undefined, false, overlayArg);
+      let dataUrl = '';
+      try {
+        dataUrl = captureScaledThumbnailDataUrl(canvas);
+      } catch {
+        dataUrl = '';
+      }
+      finalized.push({
+        ...opt,
+        frameTimeSec: targetTime,
+        sceneNumber: targetScene,
+        captionOverlay,
+        contrastScore: opt.id === 'best_contrast' ? bestContrast : undefined,
+        reason:
+          opt.id === 'best_contrast'
+            ? `Measured canvas luminance contrast ${bestContrast.toFixed(1)} at ${targetTime}s (Scene ${targetScene}).`
+            : opt.reason,
+        imageDataUrl: dataUrl || opt.imageDataUrl,
+      });
+    }
+
+    // Restore live preview canvas immediately
     drawFrame(currentTimeSec, undefined, showSafeZone);
+
+    setCapturedThumbnails(finalized);
+    const activeSel =
+      finalized.find((t) => t.id === (selectedThumbnailId ?? run.selectedThumbnailId)) ??
+      finalized[0];
+    onCoverReady?.(activeSel?.imageDataUrl ?? null);
+
+    if (finalized.some((t) => Boolean(t.imageDataUrl))) {
+      lastCapturedSigRef.current = sig;
+      onThumbnailsCaptured?.(finalized);
+    }
   }
 
   useEffect(() => {
@@ -357,10 +528,10 @@ export function ReelCanvasPlayer({
   }, [currentTimeSec, sceneTimeline, showSafeZone, activeStyleId, activeBrandKit]);
 
   useEffect(() => {
-    const timer = setTimeout(() => captureCoverThumbnail(coverSceneIdx), 250);
+    const timer = setTimeout(() => captureThreeThumbnails(false), 260);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id, coverSceneIdx, sceneTimeline, activeStyleId, activeBrandKit]);
+  }, [run.id, sceneTimeline, activeStyleId, activeBrandKit, includeHookOverlay, run.hook]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -441,7 +612,7 @@ export function ReelCanvasPlayer({
       let exportDurationSec = totalDuration;
       let audioMuxed = false;
 
-      const hasVoice = Boolean(run.audioWavBase64);
+      const hasVoice = Boolean((humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)) || run.audioWavBase64);
       const hasMusic = Boolean(includeMusic && licensedMusicAsset?.mediaUrl);
 
       if (hasVoice || hasMusic) {
@@ -452,7 +623,20 @@ export function ReelCanvasPlayer({
           exportAudioCtx = new AudioCtx();
           const dest = exportAudioCtx.createMediaStreamDestination();
 
-          if (run.audioWavBase64) {
+          if (humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)) {
+            const resp = await fetch(humanVoiceTake.audioDataUrl);
+            const arrayBuf = await resp.arrayBuffer();
+            const decoded = await exportAudioCtx.decodeAudioData(arrayBuf);
+            exportDurationSec = Math.max(totalDuration, Math.ceil(decoded.duration));
+            const voiceSource = exportAudioCtx.createBufferSource();
+            voiceSource.buffer = decoded;
+            const voiceGain = exportAudioCtx.createGain();
+            voiceGain.gain.value = 0.95;
+            voiceSource.connect(voiceGain);
+            voiceGain.connect(dest);
+            voiceSource.start(0);
+            audioMuxed = true;
+          } else if (run.audioWavBase64) {
             const binaryStr = atob(run.audioWavBase64);
             const bytes = new Uint8Array(binaryStr.length);
             for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
@@ -571,11 +755,21 @@ export function ReelCanvasPlayer({
   }
 
   function handleDownloadCover() {
-    if (!coverDataUrl) return;
-    const a = document.createElement('a');
-    a.href = coverDataUrl;
-    a.download = `${creatorHandle.replace('@', '')}-${run.id}-cover.png`;
-    a.click();
+    const chosenId = selectedThumbnailId ?? run.selectedThumbnailId;
+    const chosen =
+      capturedThumbnails.find((t) => t.id === chosenId) ?? capturedThumbnails[0];
+    if (!chosen || !canvasRef.current) return;
+    const overlayArg = includeHookOverlay ? chosen.captionOverlay : undefined;
+    drawFrame(chosen.frameTimeSec, undefined, false, overlayArg);
+    try {
+      const fullPng = canvasRef.current.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = fullPng;
+      a.download = `${creatorHandle.replace('@', '')}-${run.id}-${chosen.id}.png`;
+      a.click();
+    } finally {
+      drawFrame(currentTimeSec, undefined, showSafeZone);
+    }
   }
 
   function handleDownloadDisclosureManifest() {
@@ -595,13 +789,40 @@ export function ReelCanvasPlayer({
   return (
     <div className="space-y-4">
       {/* 9:16 Night-Safe Video Preview Frame */}
-      <div className="border border-black bg-black mx-auto max-w-[300px]">
+      <div className="border border-[#32323c] bg-[#060607] mx-auto max-w-[310px]">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
           className="w-full h-auto block aspect-[9/16]"
         />
+        <div className="border-t border-[#26262e] bg-[#0e0e12] px-2.5 py-2 space-y-1">
+          <input
+            aria-label="Scrub reel timeline"
+            type="range"
+            min={0}
+            max={totalDuration}
+            step={0.05}
+            value={Math.min(totalDuration, currentTimeSec)}
+            onChange={(e) => {
+              const nextTime = Number(e.target.value);
+              setCurrentTimeSec(nextTime);
+              if (audioRef.current && audioUrl) {
+                audioRef.current.currentTime = Math.min(nextTime, audioRef.current.duration || nextTime);
+              }
+              if (musicAudioRef.current && licensedMusicAsset?.mediaUrl) {
+                const md = musicAudioRef.current.duration;
+                musicAudioRef.current.currentTime = Number.isFinite(md) && md > 0 ? nextTime % md : nextTime;
+              }
+            }}
+            className="w-full h-1.5 cursor-pointer"
+          />
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#a8a69e] tabular-nums">
+            <span>{currentTimeSec.toFixed(1)}s</span>
+            <span className="text-[#d9a441]">{showSafeZone ? 'IG SAFE ZONES ON' : '9:16 MONITOR'}</span>
+            <span>{totalDuration.toFixed(1)}s</span>
+          </div>
+        </div>
       </div>
 
       {audioUrl && <audio ref={audioRef} src={audioUrl} preload="auto" />}
@@ -610,12 +831,12 @@ export function ReelCanvasPlayer({
       )}
 
       {/* Playback & Safe-Zone Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-w-[300px] mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-w-[310px] mx-auto">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={togglePlay}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-black text-white border border-black hover:bg-neutral-800"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354]"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {isPlaying ? 'Pause' : 'Play'}
@@ -624,7 +845,7 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={handleReset}
             aria-label="Restart"
-            className="p-1.5 border border-neutral-400 text-black hover:bg-neutral-100"
+            className="p-1.5 border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -635,10 +856,10 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={() => setSoundOn((s) => !s)}
             disabled={!audioUrl && !licensedMusicAsset?.mediaUrl}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs border border-neutral-400 text-black hover:bg-neutral-100 disabled:opacity-40"
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40"
           >
             {soundOn && (audioUrl || licensedMusicAsset?.mediaUrl) ? (
-              <Volume2 className="w-3.5 h-3.5" />
+              <Volume2 className="w-3.5 h-3.5 text-[#d9a441]" />
             ) : (
               <VolumeX className="w-3.5 h-3.5" />
             )}
@@ -659,8 +880,10 @@ export function ReelCanvasPlayer({
           <button
             type="button"
             onClick={() => setShowSafeZone((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs border ${
-              showSafeZone ? 'bg-black text-white border-black' : 'border-neutral-400 text-black hover:bg-neutral-100'
+            className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs border transition-colors ${
+              showSafeZone
+                ? 'bg-[#d9a441]/15 text-[#d9a441] border-[#d9a441]'
+                : 'border-[#32323c] bg-[#16161b] text-[#a8a69e] hover:border-[#d9a441]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -670,10 +893,10 @@ export function ReelCanvasPlayer({
       </div>
 
       {/* Karaoke Caption Style Switcher (4+ Styles · Word-by-Word Timing) */}
-      <div className="max-w-[300px] mx-auto border border-neutral-300 bg-white p-2 space-y-1.5">
+      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1.5">
         <div className="flex items-center justify-between text-[11px] font-mono">
-          <strong className="text-black">Karaoke Captions</strong>
-          <span className="text-neutral-600">{activeStyleSpec.label}</span>
+          <strong className="text-[#f3f2ee]">Karaoke Captions</strong>
+          <span className="text-[#d9a441]">{activeStyleSpec.label}</span>
         </div>
         <div className="grid grid-cols-2 gap-1">
           {KARAOKE_STYLE_LIST.map((st) => {
@@ -683,10 +906,10 @@ export function ReelCanvasPlayer({
                 key={st.id}
                 type="button"
                 onClick={() => onKaraokeStyleChange?.(st.id)}
-                className={`px-2 py-1 text-[11px] font-mono border text-left ${
+                className={`px-2 py-1 text-[11px] font-mono border text-left transition-colors ${
                   active
-                    ? 'bg-black text-white border-black font-semibold'
-                    : 'bg-white text-black border-neutral-400 hover:border-black'
+                    ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
+                    : 'bg-[#16161b] text-[#d5d3cb] border-[#2c2c35] hover:border-[#d9a441]'
                 }`}
               >
                 {st.label}
@@ -694,16 +917,18 @@ export function ReelCanvasPlayer({
             );
           })}
         </div>
-        <p className="text-[10px] font-mono text-neutral-600">
+        <p className="text-[10px] font-mono text-[#8f8d85]">
           Brand Kit: {activeBrandKit.fontFamily} · {activeBrandKit.backgroundHex}/{activeBrandKit.accentHex} · {activeBrandKit.safeZonePreset.replace(/_/g, ' ')}
         </p>
       </div>
 
       {/* Honest Audio & Beat-Sync Summary */}
-      <div className="max-w-[300px] mx-auto border border-neutral-300 bg-neutral-50 p-2.5 space-y-1 text-[11px] font-mono text-black leading-relaxed">
+      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1 text-[11px] font-mono text-[#d5d3cb] leading-relaxed">
         <p>
-          <strong>Voiceover:</strong>{' '}
-          {run.audioWavBase64
+          <strong className="text-[#f3f2ee]">Voiceover:</strong>{' '}
+          {humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)
+            ? `Human take (recorded, ${Math.round(humanVoiceTake.durationSeconds)}s)`
+            : run.audioWavBase64
             ? `${run.audioVoiceName || 'Charon'} (normalized${
                 run.audioLoudness
                   ? ` · RMS ${run.audioLoudness.rmsDb} dBFS · ~${run.audioLoudness.estimatedLufs} LUFS · Peak ${run.audioLoudness.peakDb} dBFS · ${run.audioLoudness.clippedSamples} clipped`
@@ -712,11 +937,11 @@ export function ReelCanvasPlayer({
             : 'Off (text-led)'}
         </p>
         <p>
-          <strong>Music:</strong>{' '}
+          <strong className="text-[#f3f2ee]">Music:</strong>{' '}
           {run.musicTrack ? (
             <>
               {run.musicTrack.title} by {run.musicTrack.creatorCredit} ({run.musicTrack.licence}) ·{' '}
-              <strong>
+              <strong className="text-[#d9a441]">
                 {run.musicTrack.bpm
                   ? `${run.musicTrack.bpm} BPM (${run.musicTrack.beatSynced ? 'beat-synced' : 'timed'})`
                   : 'BPM not detected (timed cuts)'}
@@ -728,7 +953,7 @@ export function ReelCanvasPlayer({
                     href={run.musicTrack.sourcePageUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline"
+                    className="underline text-[#d9a441]"
                   >
                     Source
                   </a>
@@ -742,14 +967,14 @@ export function ReelCanvasPlayer({
       </div>
 
       {/* Download Video (+ No-Music version if licensed music attached) */}
-      <div className="max-w-[300px] mx-auto space-y-2">
+      <div className="max-w-[310px] mx-auto space-y-2">
         <button
           type="button"
           onClick={() => handleExportWebm(Boolean(licensedMusicAsset))}
           disabled={exporting || run.scenes.length === 0}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-black bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-3.5 h-3.5 text-[#d9a441]" />
           {exporting ? 'Rendering 9:16 WebM...' : 'Download Video (.webm)'}
         </button>
 
@@ -758,7 +983,7 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={() => handleExportWebm(false)}
             disabled={exporting || run.scenes.length === 0}
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-neutral-400 bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#111114] text-[#d5d3cb] hover:border-[#d9a441] disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
             Download No-Music Version (.webm)
@@ -768,7 +993,7 @@ export function ReelCanvasPlayer({
         <button
           type="button"
           onClick={handleDownloadDisclosureManifest}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-neutral-400 bg-white text-black hover:border-black"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#111114] text-[#d5d3cb] hover:border-[#d9a441]"
         >
           <FileJson className="w-3.5 h-3.5" />
           Download AI Disclosure & Provenance (.json)
@@ -778,59 +1003,108 @@ export function ReelCanvasPlayer({
           <a
             href={audioUrl}
             download={`${creatorHandle.replace('@', '')}-${run.id}-voiceover.wav`}
-            className="block w-full text-center text-xs underline text-neutral-700 hover:text-black"
+            className="block w-full text-center text-xs underline text-[#a8a69e] hover:text-[#d9a441]"
           >
             Download voiceover track (.wav · prebuilt AI voice)
           </a>
         )}
 
         {exportMessage && (
-          <p className="text-xs font-mono text-black bg-neutral-100 border border-neutral-300 p-2">
+          <p className="text-xs font-mono text-[#f3f2ee] bg-[#0c0c0f] border border-[#2c2c35] p-2">
             {exportMessage}
           </p>
         )}
       </div>
 
-      {/* Real Cover Frame Extracted from Video (Section 7 & 13) */}
+      {/* 3 Real-Frame Thumbnail Options (First / Best-Contrast / Hook Moment) */}
       {run.scenes.length > 0 && (
-        <div className="max-w-[300px] mx-auto border border-neutral-300 p-3 space-y-2 bg-neutral-50">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-black inline-flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5" />
-              Real Video Cover
+        <div className="max-w-[310px] mx-auto border border-[#26262e] p-3 space-y-2.5 bg-[#0e0e12]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#f3f2ee] inline-flex items-center gap-1.5">
+              <ImageIcon className="w-3.5 h-3.5 text-[#d9a441]" />
+              3 Thumbnail Options
             </span>
-            <select
-              aria-label="Choose cover scene moment"
-              value={coverSceneIdx}
-              onChange={(e) => setCoverSceneIdx(Number(e.target.value))}
-              className="text-xs border border-neutral-400 bg-white px-1.5 py-0.5"
-            >
-              {run.scenes.map((sc, idx) => (
-                <option key={sc.sceneNumber} value={idx}>
-                  Scene {sc.sceneNumber}
-                </option>
-              ))}
-            </select>
+            <span className="text-[10px] font-mono text-[#d9a441]">
+              {(selectedThumbnailId ?? run.selectedThumbnailId)
+                ? '1 PICKED'
+                : 'PICK 1 TO APPROVE'}
+            </span>
           </div>
-          <div className="flex items-center gap-3">
-            {coverDataUrl ? (
-              <img
-                src={coverDataUrl}
-                alt="Extracted video cover thumbnail"
-                className="w-16 h-28 object-cover border border-black bg-black shrink-0"
-              />
-            ) : (
-              <div className="w-16 h-28 border border-neutral-300 bg-neutral-200 shrink-0" />
-            )}
-            <div className="space-y-1.5 text-xs text-neutral-700">
-              <p>Taken from a real frame of this video and checked at thumbnail size.</p>
+
+          <label className="flex items-center gap-2 text-[11px] font-mono text-[#b5b3aa] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeHookOverlay}
+              onChange={(e) => setIncludeHookOverlay(e.target.checked)}
+              className="accent-[#d9a441]"
+            />
+            <span>Show hook caption overlay (max 6 words)</span>
+          </label>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {(capturedThumbnails.length > 0
+              ? capturedThumbnails
+              : buildThumbnailOptionsBlueprint({
+                  hook: run.hook,
+                  scenes: run.scenes,
+                  eyesAndEars: run.eyesAndEars,
+                })
+            ).map((opt) => {
+              const activeSelId = selectedThumbnailId ?? run.selectedThumbnailId;
+              const isSelected = activeSelId === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectThumbnail?.(opt.id);
+                    onCoverReady?.(opt.imageDataUrl ?? null);
+                  }}
+                  className={`text-left border p-1.5 space-y-1 cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'border-[#d9a441] bg-[#16161b]'
+                      : 'border-[#26262e] bg-[#0a0a0b] hover:border-[#444450]'
+                  }`}
+                >
+                  {opt.imageDataUrl ? (
+                    <img
+                      src={opt.imageDataUrl}
+                      alt={`${opt.label} at ${opt.frameTimeSec}s`}
+                      className="w-full aspect-[9/16] object-cover border border-[#26262e] bg-black"
+                    />
+                  ) : (
+                    <div className="w-full aspect-[9/16] border border-[#26262e] bg-[#16161b] flex items-center justify-center text-[10px] font-mono text-[#8f8d85]">
+                      {opt.frameTimeSec}s
+                    </div>
+                  )}
+                  <div className="space-y-0.5">
+                    <p className={`text-[10px] font-mono font-semibold leading-tight ${isSelected ? 'text-[#d9a441]' : 'text-[#f3f2ee]'}`}>
+                      {isSelected && <Check className="w-2.5 h-2.5 inline mr-0.5" />}
+                      {opt.label}
+                    </p>
+                    <p className="text-[9px] font-mono text-[#8f8d85]">
+                      {opt.frameTimeSec}s · S{opt.sceneNumber}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-[10px] font-mono text-[#a8a69e] space-y-1 border-t border-[#26262e] pt-2">
+            <p>
+              <strong className="text-[#f3f2ee]">Hook overlay:</strong>{' '}
+              {truncateHookCaptionOverlay(run.hook || run.scenes[0]?.onScreenCaption || '', 6) || '—'}
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <span>Captured from this reel&apos;s own canvas frames only.</span>
               <button
                 type="button"
                 onClick={handleDownloadCover}
-                disabled={!coverDataUrl}
-                className="px-2.5 py-1 text-xs font-medium border border-black bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+                disabled={capturedThumbnails.length === 0}
+                className="px-2 py-1 text-[10px] font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40 shrink-0 cursor-pointer"
               >
-                Download Cover (.png)
+                Download (.png)
               </button>
             </div>
           </div>
