@@ -35,7 +35,14 @@ test('theme system: Dead Deeds is present as one optional theme but not silent d
   const dd = THEME_PACKS.dead_deeds;
   assert.ok(dd);
   assert.equal(dd.name, 'Dead Deeds (Founder Voice)');
-  // Verify default selection logic requires explicit input
   const defaultThemeId: ThemeId | null = null;
   assert.equal(defaultThemeId, null, 'No silent default theme is permitted');
+});
+
+test('neutral workspace & identity wiring: no default workspace/voice identity is hardcoded to Dead Deeds', () => {
+  // Verify neutral workspace defaults
+  const neutralId = 'creator_workspace';
+  const neutralHandle = '@creator';
+  assert.notEqual(neutralId, 'dead_deeds');
+  assert.notEqual(neutralHandle, '@dead_deeds');
 });

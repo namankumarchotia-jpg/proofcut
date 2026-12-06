@@ -208,11 +208,11 @@ function createDeadDeedsSeed(): CreatorWorkspace {
   };
 
   return {
-    id: 'dead_deeds',
-    handle: '@dead_deeds',
-    displayName: 'Naman Kumar Chotia (@dead_deeds)',
-    roleLabel: 'Stage 1 Proof Account (Founder)',
-    niche: 'Late-night Indian 18–28 reflections, quiet honesty, building in public',
+    id: 'creator_workspace',
+    handle: '@creator',
+    displayName: 'Independent Creator',
+    roleLabel: 'Independent Content Creator',
+    niche: 'Creator-led social media content, explainers, and audience engagement',
     autoPublishEnabled: false,
     publishingPolicyDecision: 'manual_handover_only',
     systemPaused: false,
@@ -244,20 +244,17 @@ function createDeadDeedsSeed(): CreatorWorkspace {
       sourceNote: 'Typed directly by Naman Kumar Chotia on 5 Dec 2026 (not live Instagram API data).',
     },
     voiceProfile: {
-      tone: 'Quiet, direct, honest, zero-hype. Like texting a close friend at 11 PM — short lines, lowercase where natural, fragments fine.',
-      languageMix: 'English + natural Hindi/Hinglish mix (no forced slang)',
-      pacing: 'Short 5–9 word lines readable in 1 second on a dim phone at night',
-      audience: 'India, ages 18–28, scrolling alone at night (10:30 PM – 1:30 AM IST)',
-      activeHours: '22:30 – 01:30 IST (testing 10:30 PM vs 12:30 AM IST)',
+      tone: 'Clear, engaging, professional, and authentic to the chosen theme.',
+      languageMix: 'Clear English (or creator-selected language style)',
+      pacing: 'Well-paced lines tailored to audience attention and readability',
+      audience: 'Target audience interested in creator niche and value',
+      activeHours: 'Optimal posting windows based on audience analytics',
       dos: [
-        'Start immediately on the real late-night moment at 0.0s.',
-        'Keep captions lowercase where natural, short fragments, at most 1 hashtag.',
-        'Build from @dead_deeds own carousels, notes, and real numbers only.',
+        'Start immediately on the core hook at 0.0s.',
+        'Keep captions concise and focused on viewer value.',
       ],
       donts: [
-        'Never use "unlock", "transform", "follow for more", numbered lists, colon headings, or hashtag stacks.',
-        'Never promise views, revenue, or team replacement.',
-        'Never pass off synthetic loops as real music.',
+        'Never use clickbait deception or unverified claims.',
       ],
       offLimitsTopics: [
         'Communal tension, religion-baiting, or caste politics',
