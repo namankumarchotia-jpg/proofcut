@@ -1,0 +1,6 @@
+{
+  "name": "ProofCut — Creator Short-Video Studio",
+  "description": "An editorial short-video studio and evidence ledger that works from a creator's own voice and footage, challenges ideas across viewpoints, critiques honestly before release, triages the inbox safely, and measures every cost and result per creator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

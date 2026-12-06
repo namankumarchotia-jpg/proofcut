@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildTechnicalChecks,
+  canApproveReel,
+  evaluateStrangerCritique,
+  runCalibrationYardstick,
+  shouldPassToday,
+} from './critiqueRules';
+
+test('evaluateStrangerCritique passes strong reels above all thresholds', () => {
+  const res = evaluateStrangerCritique({
+    hook2SecScore: 8,
+    soundOffReadabilityScore: 8.5,
+    voiceAuthenticityScore: 8,
+    originalityVsSlopScore: 7.5,
+    audioMatchScore: 7.5,
+    nightComfortScore: 8,
+    strangerSummary: 'Grounded late-night reel.',
+    pictureReview: 'Readable.',
+    soundReview: 'Natural.',
+    suggestedFix: 'None.',
+    reviewerModel: 'gemini-4-hydrogen',
+    singleProviderNotice: 'Single provider notice.',
+  });
+  assert.equal(res.verdict, 'PASS');
+  assert.equal(res.failedReasons.length, 0);
+});
+
+test('evaluateStrangerCritique forces FAIL when 2-second hook is weak even if avg score is high', () => {
+  const res = evaluateStrangerCritique({
+    hook2SecScore: 5.5,
+    soundOffReadabilityScore: 9,
+    voiceAuthenticityScore: 9,
+    originalityVsSlopScore: 9,
+    audioMatchScore: 9,
+    nightComfortScore: 9,
+    strangerSummary: 'Weak intro.',
+    pictureReview: 'Good.',
+    soundReview: 'Good.',
+    suggestedFix: 'Start on the conflict line.',
+    reviewerModel: 'gemini-4-hydrogen',
+    singleProviderNotice: 'Single provider.',
+  });
+  assert.equal(res.verdict, 'FAIL');
+  assert.ok(res.failedReasons.some((r) => r.includes('2-Second Hook')));
+});
+
+test('canApproveReel hard-blocks approval on failed critique or cost-stopped runs', () => {
+  assert.equal(
+    canApproveReel({
+      decision: 'made',
+      approvalStatus: 'blocked_failed_critique',
+      critique: {
+        verdict: 'FAIL',
+        overallScore: 5,
+        hook2SecScore: 4,
+        soundOffReadabilityScore: 6,
+        voiceAuthenticityScore: 5,
+        originalityVsSlopScore: 4,
+        audioMatchScore: 5,
+        nightComfortScore: 6,
+        strangerSummary: 'Weak',
+        pictureReview: 'Weak',
+        soundReview: 'Weak',
+        failedReasons: ['Weak hook'],
+        suggestedFix: 'Rewrite',
+        reviewerModel: 'gemini-4-hydrogen',
+        singleProviderNotice: 'Single provider',
+      },
+    }).allowed,
+    false
+  );
+  assert.equal(
+    canApproveReel({ decision: 'nothing_worth_making', approvalStatus: 'passed_no_reel' }).allowed,
+    false
+  );
+});
+
+test('shouldPassToday halts when majority votes pass or strict skeptic vetoes', () => {
+  const veto = shouldPassToday(
+    [
+      { role: 'Audience Strategist', stance: 'make', argument: 'ok', keyRisk: 'none' },
+      { role: 'Voice Editor', stance: 'revise', argument: 'tighten', keyRisk: 'none' },
+      { role: 'Cold Skeptic', stance: 'pass', argument: 'nothing fresh', keyRisk: 'slop' },
+    ],
+    true
+  );
+  assert.equal(veto.passToday, true);
+});
+
+test('buildTechnicalChecks flags stock-only risk and honest no-music state', () => {
+  const report = buildTechnicalChecks({
+    scenes: [
+      {
+        sceneNumber: 1,
+        durationSec: 5,
+        visualSourceType: 'ai_generated_reference',
+        visualDescription: 'Desk at midnight',
+        onScreenCaption: 'phone across the room at 12:30 am.',
+        voiceoverLine: 'Put the phone across the room at 12:30 am.',
+        soundCue: 'No music',
+        safeZoneNote: 'Center safe zone',
+      },
+    ],
+    audioWavBase64: undefined,
+    hasLicensedMusic: false,
+    usedMaterials: [],
+  });
+  assert.equal(report.stockOnlyOriginalityRisk, true);
+  assert.equal(report.musicState, 'none_text_only');
+  assert.equal(report.moments.length, 1);
+  assert.equal(report.moments[0].aligned, true);
+});
+
+test('runCalibrationYardstick verifies fixed good example passes and fixed bad examples fail', () => {
+  const y = runCalibrationYardstick();
+  assert.equal(y.allPassed, true);
+  assert.equal(y.cases.length, 3);
+});

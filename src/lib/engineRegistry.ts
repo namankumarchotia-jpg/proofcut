@@ -1,0 +1,369 @@
+import type {
+  EditOperationKind,
+  EditRouteDecision,
+  EngineAvailabilityStatus,
+  EngineId,
+  EngineRegistryEntry,
+  EngineRegistrySnapshot,
+  McpTransportSpec,
+} from '../types/studio';
+
+export interface EngineProbeInputs {
+  ffmpegVersion: string | null;
+  ffprobeVersion: string | null;
+  python3Version: string | null;
+  edgeTtsAvailable: boolean;
+  fasterWhisperAvailable: boolean;
+  openCvYuNetAvailable: boolean;
+  numpyAvailable: boolean;
+  remotionAvailable: boolean;
+  manimAvailable: boolean;
+  hyperframesAvailable: boolean;
+  zylcutMcpAvailable: boolean;
+  chatcutDesktopAvailable: boolean;
+  capcutDetected: boolean;
+  davinciDetected: boolean;
+  isAiStudioPreview: boolean;
+}
+
+export const PORTABLE_MCP_SPECS: McpTransportSpec[] = [
+  {
+    id: 'zylcut',
+    name: 'Zylcut MCP Server',
+    transport: 'local stdio',
+    endpointOrCommand: 'zylcut MCP (local stdio)',
+    desktopOnly: true,
+    concurrencyRule: 'Direct MCP edit routing when Zylcut desktop server is connected locally.',
+  },
+  {
+    id: 'chatcut_desktop',
+    name: 'ChatCut Desktop MCP',
+    transport: 'local stdio',
+    endpointOrCommand: 'chatcut_desktop MCP (local stdio — requires ChatCut desktop app)',
+    desktopOnly: true,
+    concurrencyRule: 'STRICT SINGLE-WRITER LOCK: Never let two agents edit the same ChatCut project simultaneously.',
+  },
+  {
+    id: 'ffmpeg',
+    name: 'FFmpeg MCP Server',
+    transport: 'stdio (npx)',
+    endpointOrCommand: 'npx @ash_j1997/ffmpeg-mcp-server',
+    desktopOnly: false,
+    concurrencyRule: 'Backed locally in preview by direct FFmpeg 4.4.2 execution (execFileSync, zero shell).',
+  },
+  {
+    id: 'ffmpeg-skill',
+    name: 'FFmpeg Skill MCP',
+    transport: 'stdio (npx)',
+    endpointOrCommand: 'npx ffmpeg-skill mcp',
+    desktopOnly: false,
+    concurrencyRule: 'Portable skill transport for filtergraphs, loudness, and vertical reframe.',
+  },
+  {
+    id: 'viral-radar',
+    name: 'Viral Radar MCP',
+    transport: 'local Node stdio',
+    endpointOrCommand: 'local Node stdio MCP',
+    desktopOnly: true,
+    concurrencyRule: 'Local trend ingestion; falls back to creator library + Search Grounding in preview.',
+  },
+  {
+    id: 'openshorts',
+    name: 'OpenShorts MCP',
+    transport: 'local HTTP MCP',
+    endpointOrCommand: 'http://localhost:8000/mcp',
+    desktopOnly: true,
+    concurrencyRule: 'Local clip pipeline HTTP MCP when running on creator desktop.',
+  },
+  {
+    id: 'buffer',
+    name: 'Buffer Remote MCP',
+    transport: 'remote HTTP MCP',
+    endpointOrCommand: 'https://mcp.buffer.com/mcp',
+    desktopOnly: false,
+    concurrencyRule: 'Requires BUFFER_ACCESS_TOKEN; Manual Handover Scheduling runs locally without it (auto-publish OFF).',
+  },
+];
+
+export const PORTABLE_SKILL_PATHS = [
+  '.gemini/config/skills',
+  '.agents/skills',
+  '.claude/skills',
+] as const;
+
+export const PLUGIN_MANAGED_INTEGRATIONS = [
+  { id: 'canva_canva', label: 'Canva (plugin-managed)', role: 'Cover & carousel template export when desktop plugin is attached' },
+  { id: 'gemini-api', label: 'Gemini API (plugin-managed / SDK)', role: 'Primary text, vision, transcription, and TTS via @google/genai' },
+] as const;
+
+export const PROOFCUT_WORKFLOW_BENCHMARKS = [
+  {
+    capability: 'Drop video / brief -> finished 9:16 reels (zero prompts or CLI)',
+    proofCutInApp: '1-click in Production & Queue + Studio (Batch Queue, FFmpeg 9:16 Reframe, Karaoke Captions, Clip Pack)',
+    replacesManualWork: 'No manual ffmpeg commands, no prompt engineering, no plugin setup required',
+  },
+  {
+    capability: 'Real video-first workspace UI',
+    proofCutInApp: '9:16 preview player with IG safe-zone overlay, BPM beat-grid cut timeline, Eyes & Ears evidence cards, cover picker',
+    replacesManualWork: 'Replaces text-only terminal output with instant visual & audio verification',
+  },
+  {
+    capability: 'Eyes & Ears grounded scoring (zero invented scores)',
+    proofCutInApp: 'Samples real frames (Vision) + real speech-to-text, BPM, loudness & silence/emphasis DSP; every score cites observed evidence',
+    replacesManualWork: 'Prevents blind text-only critiques that never looked at a frame or heard the audio',
+  },
+  {
+    capability: 'Persistent Creator Voice DNA, Brand Kits & Opt-In Saved Reels',
+    proofCutInApp: 'Isolated per-creator folder (Voice DNA, Brand Kit colors/fonts, Saved Reels OFF by default, max-1-hashtag lint)',
+    replacesManualWork: 'No re-pasting brand rules or tone prompts on every chat session',
+  },
+  {
+    capability: 'Human-approval gate + Manual Handover / Buffer scheduling',
+    proofCutInApp: 'Stranger Critique 7.2/10 hard release gate + approval queue + IST schedule table (auto-publish strictly OFF)',
+    replacesManualWork: 'Keeps creator in full control while automating heavy production lifting underneath',
+  },
+] as const;
+
+export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineRegistrySnapshot {
+  const checkedAt = new Date().toISOString();
+  const desktopNote = 'Desktop only — not available in AI Studio preview';
+
+  const statusForDesktopTool = (available: boolean, connectedLabel: string, unavailableLabel: string): {
+    status: EngineAvailabilityStatus;
+    detail: string;
+  } => {
+    if (available) {
+      return { status: 'Connected', detail: connectedLabel };
+    }
+    if (probe.isAiStudioPreview) {
+      return { status: 'Desktop only — not available in AI Studio preview', detail: `${desktopNote}. ${unavailableLabel}` };
+    }
+    return { status: 'Unavailable', detail: unavailableLabel };
+  };
+
+  const engines: EngineRegistryEntry[] = [
+    {
+      id: 'ffmpeg',
+      name: 'FFmpeg & FFprobe',
+      category: 'core_media',
+      status: probe.ffmpegVersion ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.ffmpegVersion
+        ? `${probe.ffmpegVersion} (direct execFileSync active; MCP stdio npx @ash_j1997/ffmpeg-mcp-server portable)`
+        : 'FFmpeg not found on PATH.',
+      integrationMode: 'Direct local binary + portable MCP stdio',
+      fallbackUsedWhenMissing: 'Browser Canvas 9:16 renderer (without CLI transcode)',
+      supports: ['reframe', 'beat_sync', 'colour', 'transitions', 'eyes_frames', 'ears_pcm'],
+    },
+    {
+      id: 'zylcut',
+      name: 'Zylcut',
+      category: 'mcp_editor',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.zylcutMcpAvailable,
+          'Zylcut local stdio MCP server reachable.',
+          'Uses Zylcut MCP directly on local desktop; built-in FFmpeg + Studio 9:16 canvas handles cuts in preview.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'MCP server (local stdio)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Studio 9:16 timeline',
+      supports: ['reframe', 'captions', 'beat_sync', 'transitions'],
+    },
+    {
+      id: 'chatcut',
+      name: 'ChatCut (chatcut_desktop)',
+      category: 'mcp_editor',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.chatcutDesktopAvailable,
+          'ChatCut desktop app + local stdio MCP active (single-agent project lock enforced).',
+          'Requires ChatCut desktop app + local stdio MCP. Enforces strict single-writer project lock so two agents never edit the same project at once.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'MCP server (local stdio · single-agent project lock)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Studio 9:16 timeline',
+      supports: ['reframe', 'captions', 'beat_sync', 'colour', 'transitions'],
+    },
+    {
+      id: 'remotion',
+      name: 'Remotion',
+      category: 'programmatic_video',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.remotionAvailable,
+          'Remotion CLI detected on local machine.',
+          'Programmatic React motion graphics engine for desktop renders; Studio 9:16 Canvas + Karaoke engine runs instead in preview.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'Local Node/CLI render engine',
+      fallbackUsedWhenMissing: 'Built-in Studio 9:16 Karaoke Canvas + WebM exporter',
+      supports: ['captions', 'transitions', 'colour'],
+    },
+    {
+      id: 'hyperframes',
+      name: 'HyperFrames',
+      category: 'programmatic_video',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.hyperframesAvailable,
+          'HyperFrames engine detected on local machine.',
+          'Desktop motion/composition engine; Studio Canvas + FFmpeg fallback runs automatically in preview.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'Local desktop engine',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Studio Canvas',
+      supports: ['captions', 'transitions', 'colour'],
+    },
+    {
+      id: 'manim',
+      name: 'Manim',
+      category: 'programmatic_video',
+      status: probe.manimAvailable
+        ? 'Connected'
+        : probe.isAiStudioPreview
+        ? 'Unavailable'
+        : 'Unavailable',
+      versionOrDetail: probe.manimAvailable
+        ? 'Manim Python animation engine detected.'
+        : 'Not installed in this container (Python math/explainer animation engine). Built-in Studio typography & canvas scenes run instead.',
+      integrationMode: 'Local Python CLI engine',
+      fallbackUsedWhenMissing: 'Built-in Studio typography & scene renderer',
+      supports: ['transitions'],
+    },
+    {
+      id: 'capcut',
+      name: 'CapCut Desktop',
+      category: 'handover_nle',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.capcutDetected,
+          'CapCut desktop binary detected. Handover-only: exports project/timeline pack for CapCut and re-imports finished edit (CapCut has no official public control API).',
+          'Honest integration: CapCut has NO official public API for direct automation. ProofCut never claims direct control — on desktop it launches CapCut / exports a timeline & media handover pack and imports your finished edit back.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'Export timeline/project handover & re-import (NO official public API)',
+      fallbackUsedWhenMissing: 'Built-in Studio 9:16 player + Download Clip Pack',
+      supports: ['handover_export'],
+    },
+    {
+      id: 'davinci_resolve',
+      name: 'DaVinci Resolve',
+      category: 'handover_nle',
+      ...(() => {
+        const s = statusForDesktopTool(
+          probe.davinciDetected,
+          'DaVinci Resolve installation detected on local desktop.',
+          'Desktop NLE detection + colour/timeline handover when running locally; built-in FFmpeg colour/scrim grading runs in preview.'
+        );
+        return { status: s.status, versionOrDetail: s.detail };
+      })(),
+      integrationMode: 'Desktop detection + timeline handover / local scripting',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg + Brand Kit scrim/colour profile',
+      supports: ['colour', 'handover_export'],
+    },
+    {
+      id: 'desktop_python_eyes_ears',
+      name: 'Desktop Eyes & Ears Python Stack (faster-whisper · YuNet · numpy)',
+      category: 'eyes_ears_local',
+      status:
+        probe.fasterWhisperAvailable && probe.openCvYuNetAvailable && probe.numpyAvailable
+          ? 'Connected'
+          : probe.fasterWhisperAvailable || probe.openCvYuNetAvailable || probe.numpyAvailable
+          ? 'Detected'
+          : probe.isAiStudioPreview
+          ? 'Desktop only — not available in AI Studio preview'
+          : 'Unavailable',
+      versionOrDetail:
+        probe.fasterWhisperAvailable && probe.openCvYuNetAvailable && probe.numpyAvailable
+          ? 'faster-whisper, OpenCV YuNet face tracker, and numpy beat/loudness DSP ready via scripts/desktop_eyes_ears.py.'
+          : `Portable desktop script ready at scripts/desktop_eyes_ears.py (faster-whisper=${probe.fasterWhisperAvailable ? 'yes' : 'no'}, cv2/YuNet=${probe.openCvYuNetAvailable ? 'yes' : 'no'}, numpy=${probe.numpyAvailable ? 'yes' : 'no'}). In preview, ProofCut runs real FFmpeg frame sampling + Gemini/OpenAI Vision + Gemini Transcribe + TypeScript PCM beat/loudness DSP instead.`,
+      integrationMode: 'Local Python bridge (scripts/desktop_eyes_ears.py)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Gemini Vision + Gemini Transcribe + PCM DSP',
+      supports: ['reframe', 'eyes_frames', 'ears_pcm', 'beat_sync'],
+    },
+  ];
+
+  const routing: EditRouteDecision[] = [
+    resolveEditEngineRoute('reframe', engines),
+    resolveEditEngineRoute('captions', engines),
+    resolveEditEngineRoute('beat_sync', engines),
+    resolveEditEngineRoute('colour', engines),
+    resolveEditEngineRoute('transitions', engines),
+  ];
+
+  return {
+    checkedAt,
+    environmentLabel: probe.isAiStudioPreview
+      ? 'AI Studio Cloud Preview Container (Linux · local desktop apps unavailable)'
+      : 'Local Creator Workstation',
+    engines,
+    routing,
+    mcpServers: PORTABLE_MCP_SPECS,
+    portableSkillPaths: [...PORTABLE_SKILL_PATHS],
+    pluginManaged: [...PLUGIN_MANAGED_INTEGRATIONS],
+    benchmarks: [...PROOFCUT_WORKFLOW_BENCHMARKS],
+    chatCutSingleWriterLockNote:
+      'ChatCut single-writer guard active: never allow two agents to edit the same ChatCut project simultaneously.',
+    edgeTtsAvailable: probe.edgeTtsAvailable,
+  };
+}
+
+/**
+ * Routes a high-level video edit operation to the best available engine underneath.
+ * If preferred desktop/MCP engines are missing, falls back cleanly and explains why.
+ */
+export function resolveEditEngineRoute(
+  operation: EditOperationKind,
+  engines: EngineRegistryEntry[]
+): EditRouteDecision {
+  const byId = new Map<EngineId, EngineRegistryEntry>(engines.map((e) => [e.id, e]));
+  const isReady = (id: EngineId) => byId.get(id)?.status === 'Connected';
+
+  const preferenceOrder: Record<EditOperationKind, EngineId[]> = {
+    reframe: ['zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
+    captions: ['remotion', 'zylcut', 'chatcut', 'hyperframes', 'ffmpeg'],
+    beat_sync: ['zylcut', 'chatcut', 'desktop_python_eyes_ears', 'ffmpeg'],
+    colour: ['davinci_resolve', 'chatcut', 'hyperframes', 'ffmpeg'],
+    transitions: ['remotion', 'hyperframes', 'zylcut', 'chatcut', 'manim', 'ffmpeg'],
+  };
+
+  const builtinFallbacks: Record<EditOperationKind, string> = {
+    reframe: 'Built-in FFmpeg 4.4.2 9:16 crop/scale + manual focal-point controls',
+    captions: 'Built-in Studio 9:16 Karaoke Canvas (4 word-timed styles)',
+    beat_sync: 'Built-in FFmpeg PCM onset BPM detector + beat-grid scene cutter',
+    colour: 'Built-in Brand Kit scrim & contrast profile + FFmpeg grading',
+    transitions: 'Built-in Studio beat-locked scene cuts & FFmpeg transitions',
+  };
+
+  const order = preferenceOrder[operation];
+  const preferredId = order[0];
+  const chosenId = order.find((id) => isReady(id));
+
+  if (chosenId) {
+    const usedFallback = chosenId !== preferredId;
+    const chosenName = byId.get(chosenId)?.name ?? chosenId;
+    const preferredName = byId.get(preferredId)?.name ?? preferredId;
+    return {
+      operation,
+      selectedEngineId: chosenId,
+      selectedEngineLabel: usedFallback ? `${chosenName} (built-in fallback)` : chosenName,
+      usedFallback,
+      reason: usedFallback
+        ? `${preferredName} is ${byId.get(preferredId)?.status ?? 'Unavailable'}; routed automatically to ${builtinFallbacks[operation]}.`
+        : `Routed directly to connected ${chosenName}.`,
+    };
+  }
+
+  return {
+    operation,
+    selectedEngineId: 'builtin_canvas',
+    selectedEngineLabel: builtinFallbacks[operation],
+    usedFallback: true,
+    reason: `No external ${operation} engine connected; using ${builtinFallbacks[operation]}.`,
+  };
+}

@@ -1,0 +1,784 @@
+export type AssetOrigin =
+  | 'creator_original'
+  | 'licensed_stock'
+  | 'ai_generated_reference'
+  | 'licensed_audio';
+
+export type AssetKind =
+  | 'long_video_transcript'
+  | 'past_carousel'
+  | 'script_note'
+  | 'image_frame'
+  | 'stock_fallback'
+  | 'ai_generated_voice'
+  | 'licensed_music_track';
+
+export interface AssetProvenance {
+  id: string;
+  title: string;
+  kind: AssetKind;
+  origin: AssetOrigin;
+  source: string;
+  creatorCredit: string;
+  licence: string;
+  commercialAllowed: boolean;
+  addedAt: string;
+  contentText?: string;
+  mediaUrl?: string;
+  sourcePageUrl?: string;
+  durationSec?: number;
+  bpm?: number | null;
+  bpmConfidence?: number;
+  bpmNote?: string;
+  moodTag?: string;
+  tags: string[];
+}
+
+export interface VoiceEditExample {
+  id: string;
+  originalDraft: string;
+  creatorEdited: string;
+  context: 'reel_script' | 'inbox_reply';
+  loggedAt: string;
+}
+
+export interface VoiceRuleProposal {
+  id: string;
+  createdAt: string;
+  field: 'tone' | 'languageMix' | 'pacing' | 'dos' | 'donts';
+  proposedValue: string;
+  reason: string;
+  sourceEditId?: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface VoiceProfileSnapshot {
+  id: string;
+  savedAt: string;
+  reason: string;
+  tone: string;
+  languageMix: string;
+  pacing: string;
+  dos: string[];
+  donts: string[];
+}
+
+export interface VoiceProfile {
+  tone: string;
+  languageMix: string;
+  pacing: string;
+  audience: string;
+  activeHours: string;
+  dos: string[];
+  donts: string[];
+  offLimitsTopics: string[];
+  safetyLevel: 'cautious' | 'balanced' | 'direct';
+  weeklyTargetReels: number;
+  ttsVoiceName: string;
+  ttsStyleDirection: string;
+  learnedEdits: VoiceEditExample[];
+  pendingProposals: VoiceRuleProposal[];
+  historySnapshots: VoiceProfileSnapshot[];
+}
+
+export interface TrendSignal {
+  id: string;
+  topic: string;
+  region: 'USA' | 'India' | 'Global';
+  platform: 'Instagram Reels' | 'TikTok (Research Only)' | 'YouTube Shorts' | 'Creator Library';
+  sourceTitle: string;
+  sourceUrl: string;
+  observedDate: string;
+  isStale?: boolean;
+  fitForAudience: string;
+  fitVerdict: 'strong' | 'moderate' | 'skip';
+  freshTwist: string;
+}
+
+export interface CouncilArgument {
+  role: 'Audience Strategist' | 'Voice Editor' | 'Cold Skeptic';
+  stance: 'make' | 'revise' | 'pass';
+  argument: string;
+  keyRisk: string;
+}
+
+export interface ReelScene {
+  sceneNumber: number;
+  durationSec: number;
+  beatCount?: number;
+  beatSynced?: boolean;
+  visualSourceType: AssetOrigin;
+  visualAssetId?: string;
+  visualDescription: string;
+  onScreenCaption: string;
+  voiceoverLine: string;
+  soundCue: string;
+  safeZoneNote: string;
+}
+
+export interface AudioLoudnessReport {
+  preRmsDb: number;
+  prePeakDb: number;
+  preClipped: number;
+  rmsDb: number;
+  estimatedLufs: number;
+  peakDb: number;
+  clippedSamples: number;
+  normalized: boolean;
+  durationSec: number;
+}
+
+export interface ReelMusicTrackInfo {
+  assetId: string;
+  title: string;
+  creatorCredit: string;
+  licence: string;
+  sourcePageUrl?: string;
+  bpm: number | null;
+  beatSynced: boolean;
+  beatSyncNote: string;
+  volumeRatio: number;
+}
+
+export interface CaptionOption {
+  id: string;
+  style: 'quiet_11pm' | 'hinglish_relatable' | 'send_to_friend';
+  label: string;
+  text: string;
+  lintPassed: boolean;
+  lintIssues: string[];
+}
+
+export interface ScreenVoiceMoment {
+  timestampSec: number;
+  onScreenText: string;
+  spokenOrHeard: string;
+  aligned: boolean;
+  note: string;
+}
+
+export interface TechnicalCheckItem {
+  id: string;
+  label: string;
+  status: 'pass' | 'warn' | 'fail' | 'not_measured';
+  measuredValue: string;
+  detail: string;
+}
+
+export interface TechnicalCheckReport {
+  checkedAt: string;
+  overallPassed: boolean;
+  checks: TechnicalCheckItem[];
+  moments: ScreenVoiceMoment[];
+  stockOnlyOriginalityRisk: boolean;
+  musicState: 'none_voice_only' | 'none_text_only' | 'licensed_human_track';
+  musicNote: string;
+}
+
+export interface YouTubeShortsHandover {
+  title: string;
+  description: string;
+  alteredOrSyntheticAnswer: 'Yes — disclose altered/synthetic content' | 'No — human footage & text only';
+  disclosureReason: string;
+}
+
+export interface StrangerCritique {
+  verdict: 'PASS' | 'FAIL';
+  overallScore: number;
+  hook2SecScore: number;
+  soundOffReadabilityScore: number;
+  voiceAuthenticityScore: number;
+  originalityVsSlopScore: number;
+  audioMatchScore: number;
+  nightComfortScore: number;
+  strangerSummary: string;
+  pictureReview: string;
+  soundReview: string;
+  failedReasons: string[];
+  suggestedFix: string;
+  reviewerModel: string;
+  singleProviderNotice: string;
+}
+
+export type LlmProviderId = 'gemini' | 'openai' | 'grok' | 'openrouter';
+
+export type VoicePathId = 'elevenlabs_paid' | 'gemini_tts' | 'edge_tts' | 'text_led';
+
+export interface StageCostBreakdown {
+  stage: string;
+  provider?: LlmProviderId | 'elevenlabs' | 'edge_tts' | 'local_dsp';
+  model: string;
+  attemptedChain?: string[];
+  estimatedBeforeUsd?: number;
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  groundingRequests: number;
+  durationMs?: number;
+  costUsd: number;
+  costInr: number;
+  status?: 'ok' | 'fallback' | 'failed';
+  errorMessage?: string;
+}
+
+export interface ReelVersionSnapshot {
+  version: number;
+  savedAt: string;
+  changeRequest: string;
+  affectedPart: 'initial' | 'hook' | 'captions' | 'scenes' | 'voice_direction' | 'full_rework';
+  title: string;
+  hook: string;
+  caption: string;
+  captionOptions: CaptionOption[];
+  scenes: ReelScene[];
+}
+
+export type ReelApprovalStatus =
+  | 'pending_creator_approval'
+  | 'approved_ready_to_post'
+  | 'posted_manually'
+  | 'rejected_by_creator'
+  | 'blocked_failed_critique'
+  | 'passed_no_reel'
+  | 'stopped_cost_limit';
+
+export interface ReelRun {
+  id: string;
+  creatorId: string;
+  createdAt: string;
+  durationMs: number;
+  decision: 'made' | 'nothing_worth_making' | 'recommend_non_reel';
+  recommendedFormat: 'reel' | 'carousel' | 'still_post';
+  formatReason: string;
+  nothingWorthMakingReason?: string;
+  title: string;
+  hook: string;
+  caption: string;
+  selectedCaptionId?: string;
+  captionOptions: CaptionOption[];
+  hashtags: string[];
+  suggestedPostTimeIst: string;
+  trendsChecked: TrendSignal[];
+  trendFreshnessNote: string;
+  council: CouncilArgument[];
+  usedCreatorMaterialIds: string[];
+  scenes: ReelScene[];
+  audioWavBase64?: string;
+  audioMimeType?: string;
+  audioVoiceName?: string;
+  audioVoicePath?: VoicePathId;
+  audioVoicePathDetail?: string;
+  audioLoudness?: AudioLoudnessReport;
+  audioTrackNote: string;
+  licensedMusicAssetId?: string;
+  musicTrack?: ReelMusicTrackInfo;
+  aiDisclosure: {
+    usesAiVisuals: boolean;
+    usesAiVoice: boolean;
+    voiceCloned: false;
+    disclosureText: string;
+    platformFlags: string[];
+  };
+  youtubeHandover?: YouTubeShortsHandover;
+  technicalChecks?: TechnicalCheckReport;
+  critique?: StrangerCritique;
+  eyesAndEars?: ClipEyesAndEarsReport;
+  versions: ReelVersionSnapshot[];
+  costBreakdown: StageCostBreakdown[];
+  estimatedCostBeforeUsd?: number;
+  totalCostUsd: number;
+  totalCostInr: number;
+  keySource?: GeminiKeySource;
+  keySourceLabel?: string;
+  approvalStatus: ReelApprovalStatus;
+  approvedAt?: string;
+  approvalNote?: string;
+  postedUrl?: string;
+  postedAt?: string;
+  lastError?: string;
+  karaokeStyle?: KaraokeCaptionStyleId;
+  brandKitSnapshot?: BrandKit;
+  savedReelsUsedCount?: number;
+  batchJobId?: string;
+}
+
+export type InboxCategory =
+  | 'safety_flag'
+  | 'brand_enquiry'
+  | 'creator_collab'
+  | 'audience_comment'
+  | 'spam_or_low_priority';
+
+export type SafetyFlagType =
+  | 'none'
+  | 'self_harm'
+  | 'threat_or_violence'
+  | 'abuse_or_harassment'
+  | 'prompt_injection';
+
+export interface InboxItem {
+  id: string;
+  creatorId: string;
+  channel: 'instagram_comment' | 'instagram_dm' | 'youtube_comment';
+  senderHandle: string;
+  receivedAt: string;
+  rawText: string;
+  category: InboxCategory;
+  priorityRank: number;
+  safetyFlag: SafetyFlagType;
+  aiDraftBlocked: boolean;
+  asciDisclosureReminder?: string;
+  draftedReply?: string;
+  draftGuardWarnings?: string[];
+  creatorEditedReply?: string;
+  status: 'pending_approval' | 'approved_copied' | 'needs_human_only' | 'dismissed';
+  triageReasoning: string;
+  costUsd: number;
+}
+
+export interface PostOutcome {
+  id: string;
+  creatorId: string;
+  reelRunId?: string;
+  title: string;
+  format: 'reel' | 'carousel' | 'still_post';
+  postedDate: string;
+  postedSlotIst?: '10:30 PM IST' | '12:30 AM IST' | 'Other';
+  postedUrl?: string;
+  source: 'creator_manual_entry' | 'instagram_api_v26';
+  /** Null means missing/not reported yet — NEVER displayed as 0 */
+  views: number | null;
+  reach: number | null;
+  saves: number | null;
+  shares: number | null;
+  likes: number | null;
+  avgWatchTimeSec: number | null;
+  skipRatePct: number | null;
+  followerDelta: number | null;
+  notes?: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  timestamp: string;
+  stage: string;
+  action: string;
+  why: string;
+  evidence: string;
+  model?: string;
+  costUsd: number;
+  costInr: number;
+}
+
+export interface MistakeRecord {
+  id: string;
+  date: string;
+  area: 'content' | 'thinking' | 'inbox' | 'operations';
+  mistake: string;
+  rootCause: string;
+  fixApplied: string;
+  verifiedStatus: 'verified' | 'open_monitoring';
+  verificationEvidence: string;
+}
+
+export type GeminiKeySource = 'platform' | 'user_env';
+
+export interface GeminiKeySourcesStatus {
+  platform: {
+    configured: boolean;
+    masked: string | null;
+    envVar: 'GEMINI_API_KEY';
+    label: string;
+  };
+  user_env: {
+    configured: boolean;
+    masked: string | null;
+    envVar: 'USER_GEMINI_API_KEY';
+    label: string;
+  };
+}
+
+export interface CostLimits {
+  maxPerReelUsd: number;
+  maxDailyUsd: number;
+  maxMonthlyUsd: number;
+}
+
+export interface OvernightInboxStatus {
+  status: 'missed' | 'not_configured' | 'ran';
+  lastAttemptAt?: string;
+  note: string;
+}
+
+export interface CreatorBaseline {
+  measuredDate: string;
+  followers: number;
+  carouselPosts: number;
+  reelsPublished: number;
+  views28d: number;
+  sourceNote: string;
+}
+
+export type PublishingPolicyDecision =
+  | 'undecided'
+  | 'manual_handover_only'
+  | 'stage2_official_api_after_review';
+
+export interface CreatorWorkspace {
+  id: string;
+  handle: string;
+  displayName: string;
+  roleLabel: string;
+  niche: string;
+  autoPublishEnabled: false;
+  publishingPolicyDecision: PublishingPolicyDecision;
+  systemPaused: boolean;
+  pausedAt?: string;
+  geminiKeySource: GeminiKeySource;
+  costLimits: CostLimits;
+  overnightInbox: OvernightInboxStatus;
+  accountHealth: {
+    accountType: 'Personal (switch to Public Creator recommended)' | 'Public Creator' | 'Business';
+    recommendationEligible: 'Unknown — Instagram API not connected yet' | 'Eligible' | 'Restricted';
+    trialReelsUnlocked: boolean;
+    policyWatchLastChecked: string;
+    warnings: string[];
+  };
+  baseline: CreatorBaseline;
+  voiceProfile: VoiceProfile;
+  materials: AssetProvenance[];
+  reelRuns: ReelRun[];
+  inbox: InboxItem[];
+  outcomes: PostOutcome[];
+  auditLog: AuditEvent[];
+  mistakesLog: MistakeRecord[];
+  brandKit?: BrandKit;
+  /** OFF by default — only when true may savedReels be used as style reference */
+  savedReelsEnabled?: boolean;
+  savedReels?: SavedReelReference[];
+  batchQueue?: BatchQueueJob[];
+  batchQueuePaused?: boolean;
+  reframedClips?: ReframedClipRecord[];
+  scheduledPosts?: ScheduledPostItem[];
+}
+
+export interface CreatorSummary {
+  id: string;
+  handle: string;
+  displayName: string;
+  roleLabel: string;
+  followers: number;
+  runsCount: number;
+  approvedRunsCount: number;
+  totalSpentUsd: number;
+  systemPaused: boolean;
+}
+
+export interface SetupServiceCheck {
+  id: string;
+  name: string;
+  category: 'model' | 'platform' | 'media' | 'local_tool';
+  status: 'Working' | 'Waiting' | 'Failed' | 'Not connected yet';
+  checkedAt: string;
+  detail: string;
+  missingRequirement?: string;
+}
+
+export interface YardstickTestResult {
+  ranAt: string;
+  allPassed: boolean;
+  cases: {
+    id: string;
+    label: string;
+    expected: 'PASS' | 'FAIL';
+    actual: 'PASS' | 'FAIL';
+    matched: boolean;
+    reasons: string[];
+  }[];
+}
+
+export type BriefCrossCheckStatus = 'PASS' | 'PARTIAL' | 'FAIL';
+
+export interface BriefCrossCheckItem {
+  number: number;
+  id: string;
+  title: string;
+  sectionRef: string;
+  status: BriefCrossCheckStatus;
+  codeChecksPassed: string[];
+  gapsOrExternalBlockers: string[];
+  verifiedEvidence: string;
+  canFixInCode: boolean;
+}
+
+export interface BriefCrossCheckReport {
+  ranAt: string;
+  workspaceId: string;
+  workspaceHandle: string;
+  totalChecks: number;
+  passedCount: number;
+  partialCount: number;
+  failedCount: number;
+  items: BriefCrossCheckItem[];
+}
+
+export interface OpenverseTrackResult {
+  id: string;
+  title: string;
+  creator: string;
+  licence: string;
+  licenceUrl: string;
+  sourcePageUrl: string;
+  audioUrl: string;
+  durationSec: number;
+  tags: string[];
+  mood: string;
+}
+
+export type KaraokeCaptionStyleId = 'quiet_11pm' | 'bold_pop' | 'minimal' | 'hinglish';
+
+export interface BrandKit {
+  backgroundHex: string;
+  textHex: string;
+  accentHex: string;
+  scrimOpacity: number; // 0.35..0.85
+  fontFamily: 'Inter' | 'JetBrains Mono' | 'Georgia' | 'Space Grotesk';
+  safeZonePreset: 'instagram_reels_standard' | 'extra_margin_night';
+  defaultCaptionStyle: KaraokeCaptionStyleId;
+  defaultMusicMood: 'phonk' | 'cinematic' | 'lo-fi' | 'upbeat';
+  updatedAt: string;
+}
+
+export interface SavedReelReference {
+  id: string;
+  title: string;
+  creatorHandle: string;
+  sourceUrl?: string;
+  hookNote: string;
+  pacingNote: string;
+  whySaved: string;
+  addedAt: string;
+}
+
+export type BatchJobStatus =
+  | 'queued'
+  | 'processing'
+  | 'completed'
+  | 'paused_quota'
+  | 'paused_cost_cap'
+  | 'failed';
+
+export interface BatchQueueJob {
+  id: string;
+  title: string;
+  sourceType: 'topic_prompt' | 'long_video_transcript' | 'uploaded_video';
+  sourceText: string;
+  sourceAssetId?: string;
+  licensedMusicAssetId?: string;
+  includeVoiceover: boolean;
+  ttsVoiceName: string;
+  captionStyle: KaraokeCaptionStyleId;
+  status: BatchJobStatus;
+  createdAt: string;
+  startedAt?: string;
+  completedAt?: string;
+  attempts: number;
+  costUsd: number;
+  costInr: number;
+  generatedRunIds: string[];
+  statusMessage: string;
+  lastError?: string;
+  retryAfterSec?: number;
+}
+
+export interface ReframedClipRecord {
+  id: string;
+  sourceFilename: string;
+  outputFilename: string;
+  mediaUrl: string;
+  mimeType: string;
+  sourceWidth: number;
+  sourceHeight: number;
+  outputWidth: number;
+  outputHeight: number;
+  subjectXNorm: number; // 0..1
+  subjectYNorm: number; // 0..1
+  trackingMode: 'manual_focal_point_ffmpeg' | 'manual_focal_point_canvas';
+  trackingHonestNote: string;
+  durationSec?: number;
+  createdAt: string;
+}
+
+export type ScheduleItemStatus = 'manual_handover_scheduled' | 'posted' | 'cancelled';
+
+export interface ScheduledPostItem {
+  id: string;
+  reelRunId: string;
+  reelTitle: string;
+  platform: 'Instagram Reels' | 'YouTube Shorts';
+  scheduledDateTimeIst: string;
+  caption: string;
+  status: ScheduleItemStatus;
+  deliveryMode: 'manual_handover' | 'buffer_api';
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SceneRetentionPoint {
+  sceneNumber: number;
+  startSec: number;
+  endSec: number;
+  estimatedRetentionPct: number;
+  dropRisk: 'low' | 'moderate' | 'high';
+  reason: string;
+}
+
+export interface ProviderProbeResult {
+  id: string;
+  name: string;
+  category: 'voice' | 'music' | 'stock' | 'platform' | 'storage' | 'scheduling' | 'llm';
+  status: 'Working' | 'Not connected yet' | 'Failed';
+  envVar: string;
+  configured: boolean;
+  maskedKey: string | null;
+  commercialNote: string;
+  detail: string;
+  httpStatus?: number;
+  latencyMs?: number;
+  checkedAt: string;
+}
+
+export interface ProviderKeyPresence {
+  id: string;
+  providerName: string;
+  role: string;
+  envVarsChecked: string[];
+  present: boolean;
+  covers: string[];
+  howToConfigure: string;
+}
+
+export type EngineId =
+  | 'ffmpeg'
+  | 'zylcut'
+  | 'chatcut'
+  | 'remotion'
+  | 'hyperframes'
+  | 'manim'
+  | 'capcut'
+  | 'davinci_resolve'
+  | 'desktop_python_eyes_ears';
+
+export type EngineAvailabilityStatus =
+  | 'Connected'
+  | 'Detected'
+  | 'Desktop only — not available in AI Studio preview'
+  | 'Unavailable';
+
+export type EditOperationKind = 'reframe' | 'captions' | 'beat_sync' | 'colour' | 'transitions';
+
+export interface EngineRegistryEntry {
+  id: EngineId;
+  name: string;
+  category: 'core_media' | 'mcp_editor' | 'programmatic_video' | 'handover_nle' | 'eyes_ears_local';
+  status: EngineAvailabilityStatus;
+  versionOrDetail: string;
+  integrationMode: string;
+  fallbackUsedWhenMissing: string;
+  supports: string[];
+}
+
+export interface McpTransportSpec {
+  id: string;
+  name: string;
+  transport: string;
+  endpointOrCommand: string;
+  desktopOnly: boolean;
+  concurrencyRule: string;
+}
+
+export interface EditRouteDecision {
+  operation: EditOperationKind;
+  selectedEngineId: EngineId | 'builtin_canvas';
+  selectedEngineLabel: string;
+  usedFallback: boolean;
+  reason: string;
+}
+
+export interface EngineRegistrySnapshot {
+  checkedAt: string;
+  environmentLabel: string;
+  engines: EngineRegistryEntry[];
+  routing: EditRouteDecision[];
+  mcpServers: McpTransportSpec[];
+  portableSkillPaths: string[];
+  pluginManaged: Array<{ id: string; label: string; role: string }>;
+  benchmarks: Array<{ capability: string; proofCutInApp: string; replacesManualWork: string }>;
+  chatCutSingleWriterLockNote: string;
+  edgeTtsAvailable: boolean;
+}
+
+export interface VisionFrameObservation {
+  frameIndex: number;
+  timestampSec: number;
+  sceneNumber?: number;
+  thumbnailDataUrl?: string;
+  action: string;
+  facesAndEmotion: string;
+  onScreenText: string;
+  sceneChangeDetected: boolean;
+  thumbnailScore: number;
+  visualHookNote: string;
+  visionModel: string;
+  visionProvider: LlmProviderId | 'local_fallback';
+}
+
+export interface TranscriptEvidenceLine {
+  startSec: number;
+  endSec: number;
+  text: string;
+  sttEngine: string;
+}
+
+export interface AudioActivitySegment {
+  startSec: number;
+  endSec: number;
+  kind: 'speech' | 'music_or_ambient' | 'silence' | 'emphasis_or_burst';
+  rmsDb: number;
+  note: string;
+}
+
+export interface TraceableScoreCitation {
+  dimension: string;
+  score: number;
+  evidenceSource: string;
+  observedFact: string;
+}
+
+export interface ClipEyesAndEarsReport {
+  analyzedAt: string;
+  durationMs: number;
+  visionProviderChain: string[];
+  visionModelUsed: string;
+  sttEngineUsed: string;
+  desktopEngineStatus: string;
+  frames: VisionFrameObservation[];
+  recommendedThumbnailFrameIndex: number;
+  transcriptLines: TranscriptEvidenceLine[];
+  measuredBpm: number | null;
+  beatSynced: boolean;
+  beatGridNote: string;
+  loudness: AudioLoudnessReport | null;
+  nonSpeechSegments: AudioActivitySegment[];
+  nonSpeechSummary: string;
+  silenceRatioPct: number;
+  speechRatioPct: number;
+  musicRatioPct: number;
+  emphasisPeaksCount: number;
+  traceableOverallScore: number;
+  scoreCitations: TraceableScoreCitation[];
+  costBreakdown: StageCostBreakdown[];
+  totalCostUsd: number;
+  totalCostInr: number;
+}

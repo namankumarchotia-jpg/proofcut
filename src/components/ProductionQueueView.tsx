@@ -1,0 +1,1455 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  Calendar,
+  Crop,
+  Download,
+  ExternalLink,
+  Layers,
+  Loader2,
+  Palette,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
+import type {
+  BrandKit,
+  CreatorWorkspace,
+  KaraokeCaptionStyleId,
+  ProviderProbeResult,
+  ScheduledPostItem,
+} from '../types/studio';
+import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
+import { formatInr, formatUsd } from '../lib/costCalculator';
+import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import {
+  KARAOKE_STYLE_LIST,
+  computeReframeCropBox,
+  createDefaultBrandKit,
+} from '../lib/desktopFeatures';
+
+type SubTabId = 'batch' | 'reframe' | 'brand' | 'schedule';
+
+interface ProductionQueueViewProps {
+  workspace: CreatorWorkspace;
+  onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
+  onOpenRunInStudio: (runId: string) => void;
+  onNavigateTab: (tab: 'setup' | 'voice' | 'studio') => void;
+}
+
+export function ProductionQueueView({
+  workspace,
+  onWorkspaceUpdated,
+  onOpenRunInStudio,
+  onNavigateTab,
+}: ProductionQueueViewProps) {
+  const [subTab, setSubTab] = useState<SubTabId>('batch');
+
+  const brandKit = workspace.brandKit ?? createDefaultBrandKit();
+  const batchQueue = workspace.batchQueue ?? [];
+  const savedReels = workspace.savedReels ?? [];
+  const savedReelsEnabled = workspace.savedReelsEnabled === true;
+  const reframedClips = workspace.reframedClips ?? [];
+  const scheduledPosts = workspace.scheduledPosts ?? [];
+
+  const licensedTracks = useMemo(
+    () =>
+      workspace.materials.filter(
+        (m) => m.kind === 'licensed_music_track' && m.commercialAllowed !== false && Boolean(m.mediaUrl)
+      ),
+    [workspace.materials]
+  );
+
+  // ── Batch Queue state ──────────────────────────────────────────────────────
+  const [batchTopicsText, setBatchTopicsText] = useState('');
+  const [batchSourceType, setBatchSourceType] = useState<'topic_prompt' | 'long_video_transcript'>('topic_prompt');
+  const [batchMusicId, setBatchMusicId] = useState(licensedTracks[0]?.id ?? '');
+  const [batchVoiceover, setBatchVoiceover] = useState(true);
+  const [batchVoiceName, setBatchVoiceName] = useState(workspace.voiceProfile.ttsVoiceName || 'Charon');
+  const [batchCaptionStyle, setBatchCaptionStyle] = useState<KaraokeCaptionStyleId>(
+    brandKit.defaultCaptionStyle
+  );
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [processingJobId, setProcessingJobId] = useState<string | null>(null);
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [batchError, setBatchError] = useState<string | null>(null);
+
+  // ── 9:16 Reframe state ─────────────────────────────────────────────────────
+  const [reframeFile, setReframeFile] = useState<{
+    name: string;
+    mimeType: string;
+    dataUrl: string;
+    naturalW: number;
+    naturalH: number;
+    isImage: boolean;
+  } | null>(null);
+  const [subjectX, setSubjectX] = useState(50); // 0..100%
+  const [subjectY, setSubjectY] = useState(45); // 0..100%
+  const [reframeBusy, setReframeBusy] = useState(false);
+  const [reframeNotice, setReframeNotice] = useState<string | null>(null);
+  const [reframeError, setReframeError] = useState<string | null>(null);
+  const reframeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // ── Brand Kit state ────────────────────────────────────────────────────────
+  const [kitForm, setKitForm] = useState<BrandKit>(brandKit);
+  const [kitBusy, setKitBusy] = useState(false);
+  const [kitNotice, setKitNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setKitForm(workspace.brandKit ?? createDefaultBrandKit());
+  }, [workspace.brandKit]);
+
+  // ── Saved Reels Reference state ────────────────────────────────────────────
+  const [refTitle, setRefTitle] = useState('');
+  const [refHandle, setRefHandle] = useState('');
+  const [refUrl, setRefUrl] = useState('');
+  const [refHookNote, setRefHookNote] = useState('');
+  const [refPacingNote, setRefPacingNote] = useState('');
+  const [refWhySaved, setRefWhySaved] = useState('');
+  const [savedBusy, setSavedBusy] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // ── Schedule (Buffer / Manual Handover) state ──────────────────────────────
+  const [bufferStatus, setBufferStatus] = useState<ProviderProbeResult | null>(null);
+  const [schedRunId, setSchedRunId] = useState(
+    workspace.reelRuns.find((r) => r.id !== 'run-calibration-fail')?.id ?? workspace.reelRuns[0]?.id ?? ''
+  );
+  const [schedPlatform, setSchedPlatform] = useState<'Instagram Reels' | 'YouTube Shorts'>('Instagram Reels');
+  const [schedDateTime, setSchedDateTime] = useState(() => {
+    const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+    return `${tomorrow} 22:30 IST`;
+  });
+  const [schedCaption, setSchedCaption] = useState(() => {
+    const first =
+      workspace.reelRuns.find((r) => r.id !== 'run-calibration-fail') ?? workspace.reelRuns[0];
+    return first?.caption ?? '';
+  });
+  const [schedNotes, setSchedNotes] = useState('');
+  const [schedBusy, setSchedBusy] = useState(false);
+  const [schedNotice, setSchedNotice] = useState<string | null>(null);
+  const [schedError, setSchedError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/providers/status?keySource=${encodeURIComponent(workspace.geminiKeySource ?? 'platform')}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active || !Array.isArray(d.providers)) return;
+        const buf = (d.providers as ProviderProbeResult[]).find((p) => p.id === 'buffer');
+        if (buf) setBufferStatus(buf);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [workspace.geminiKeySource]);
+
+  useEffect(() => {
+    const found = workspace.reelRuns.find((r) => r.id === schedRunId);
+    if (found) setSchedCaption(found.caption);
+  }, [schedRunId, workspace.reelRuns]);
+
+  // Draw live 9:16 crop guide preview canvas whenever focal point changes
+  useEffect(() => {
+    const canvas = reframeCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const cw = canvas.width;
+    const ch = canvas.height;
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const drawGuide = (srcW: number, srcH: number, drawSource?: () => void) => {
+      if (drawSource) {
+        drawSource();
+      } else {
+        // Clean 16:9 wireframe placeholder when no file uploaded yet
+        ctx.strokeStyle = '#525252';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(12, 12, cw - 24, ch - 24);
+        ctx.fillStyle = '#A3A3A3';
+        ctx.font = '12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('16:9 Source Preview (upload video or image to reframe)', cw / 2, ch / 2);
+      }
+
+      const crop = computeReframeCropBox(srcW, srcH, subjectX / 100, subjectY / 100);
+      const scaleX = cw / srcW;
+      const scaleY = ch / srcH;
+      const rx = crop.x * scaleX;
+      const ry = crop.y * scaleY;
+      const rw = crop.width * scaleX;
+      const rh = crop.height * scaleY;
+
+      // Darken outside 9:16 crop region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+      ctx.fillRect(0, 0, rx, ch);
+      ctx.fillRect(rx + rw, 0, cw - (rx + rw), ch);
+      ctx.fillRect(rx, 0, rw, ry);
+      ctx.fillRect(rx, ry + rh, rw, ch - (ry + rh));
+
+      // Crisp 9:16 crop frame
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      // Subject focal-point crosshair
+      const fx = (subjectX / 100) * cw;
+      const fy = (subjectY / 100) * ch;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+      ctx.moveTo(fx - 15, fy);
+      ctx.lineTo(fx + 15, fy);
+      ctx.moveTo(fx, fy - 15);
+      ctx.lineTo(fx, fy + 15);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        `9:16 CROP ${crop.width}x${crop.height} · FOCAL (${subjectX}%, ${subjectY}%)`,
+        Math.max(8, Math.min(cw - 240, rx + 6)),
+        Math.max(18, ry + 16)
+      );
+    };
+
+    if (reframeFile?.isImage) {
+      const img = new Image();
+      img.onload = () => {
+        drawGuide(img.naturalWidth || 1920, img.naturalHeight || 1080, () => {
+          ctx.drawImage(img, 0, 0, cw, ch);
+        });
+      };
+      img.src = reframeFile.dataUrl;
+    } else {
+      drawGuide(reframeFile?.naturalW || 1920, reframeFile?.naturalH || 1080);
+    }
+  }, [reframeFile, subjectX, subjectY, subTab]);
+
+  // ── Batch Queue Handlers ───────────────────────────────────────────────────
+  async function handleAddBatchJobs(e: FormEvent) {
+    e.preventDefault();
+    if (!batchTopicsText.trim()) return;
+    setBatchBusy(true);
+    setBatchError(null);
+    setBatchNotice(null);
+    try {
+      const data = await apiFetchJson<{ addedJobs: unknown[]; workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/batch-queue`,
+        {
+          method: 'POST',
+          body: {
+            topicsText: batchTopicsText,
+            sourceType: batchSourceType,
+            licensedMusicAssetId: batchMusicId || undefined,
+            includeVoiceover: batchVoiceover,
+            ttsVoiceName: batchVoiceName,
+            captionStyle: batchCaptionStyle,
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setBatchTopicsText('');
+      setBatchNotice(`Queued ${data.addedJobs.length} job(s). Process one at a time below.`);
+    } catch (err) {
+      setBatchError(formatApiErrorForUi(err));
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
+  async function handleProcessNextJob(specificJobId?: string) {
+    setProcessingJobId(specificJobId ?? 'next');
+    setBatchError(null);
+    setBatchNotice(null);
+    try {
+      const data = await apiFetchJson<{
+        job: { title: string; status: string; statusMessage: string };
+        workspace: CreatorWorkspace;
+      }>(`/api/creators/${workspace.id}/batch-queue/process-next`, {
+        method: 'POST',
+        timeoutMs: 95_000,
+        body: { jobId: specificJobId, forceResume: Boolean(specificJobId) },
+      });
+      onWorkspaceUpdated(data.workspace);
+      setBatchNotice(`${data.job.title}: ${data.job.statusMessage}`);
+    } catch (err) {
+      setBatchError(formatApiErrorForUi(err));
+      // Refresh workspace so paused_quota / failed job status stays visible immediately
+      const wsResp = await fetch(`/api/creators/${workspace.id}`).catch(() => null);
+      if (wsResp?.ok) {
+        const wsData = await wsResp.json().catch(() => null);
+        if (wsData?.workspace) onWorkspaceUpdated(wsData.workspace);
+      }
+    } finally {
+      setProcessingJobId(null);
+    }
+  }
+
+  async function handleToggleQueuePause() {
+    setBatchError(null);
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/batch-queue/pause`,
+      { method: 'POST', body: { paused: !workspace.batchQueuePaused } }
+    );
+    onWorkspaceUpdated(data.workspace);
+  }
+
+  async function handleRetryBatchJob(jobId: string) {
+    setBatchError(null);
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/batch-queue/${jobId}/retry`,
+      { method: 'POST' }
+    );
+    onWorkspaceUpdated(data.workspace);
+    setBatchNotice('Job re-queued. Click "Process Next Job" or "Run" to retry.');
+  }
+
+  async function handleDeleteBatchJob(jobId: string) {
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/batch-queue/${jobId}`,
+      { method: 'DELETE' }
+    );
+    onWorkspaceUpdated(data.workspace);
+  }
+
+  // ── 9:16 Reframe Handlers ──────────────────────────────────────────────────
+  function handleReframeFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReframeError(null);
+    setReframeNotice(null);
+    const isImage = file.type.startsWith('image/');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (isImage) {
+        const img = new Image();
+        img.onload = () => {
+          setReframeFile({
+            name: file.name,
+            mimeType: file.type || 'image/png',
+            dataUrl,
+            naturalW: img.naturalWidth || 1920,
+            naturalH: img.naturalHeight || 1080,
+            isImage: true,
+          });
+        };
+        img.src = dataUrl;
+      } else {
+        setReframeFile({
+          name: file.name,
+          mimeType: file.type || 'video/mp4',
+          dataUrl,
+          naturalW: 1920,
+          naturalH: 1080,
+          isImage: false,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleRunFfmpegReframe() {
+    if (!reframeFile) {
+      setReframeError('Choose a video or image file first.');
+      return;
+    }
+    setReframeBusy(true);
+    setReframeError(null);
+    setReframeNotice(null);
+    try {
+      const data = await apiFetchJson<{
+        clip: { sourceFilename: string; trackingHonestNote: string };
+        workspace: CreatorWorkspace;
+      }>(`/api/creators/${workspace.id}/reframe-video`, {
+        method: 'POST',
+        timeoutMs: 60_000,
+        body: {
+          filename: reframeFile.name,
+          mimeType: reframeFile.mimeType,
+          base64Data: reframeFile.dataUrl,
+          subjectXNorm: subjectX / 100,
+          subjectYNorm: subjectY / 100,
+          addToMaterials: true,
+        },
+      });
+      onWorkspaceUpdated(data.workspace);
+      setReframeNotice(`Reframed "${data.clip.sourceFilename}" to 540x960 via local FFmpeg.`);
+    } catch (err) {
+      setReframeError(formatApiErrorForUi(err));
+    } finally {
+      setReframeBusy(false);
+    }
+  }
+
+  // ── Brand Kit & Saved Reels Handlers ───────────────────────────────────────
+  async function handleSaveBrandKit(e: FormEvent) {
+    e.preventDefault();
+    setKitBusy(true);
+    setKitNotice(null);
+    try {
+      const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/brand-kit`,
+        { method: 'PUT', body: kitForm }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setKitNotice('Saved per-creator Brand Kit. Applied to Studio previews and all new reels.');
+    } finally {
+      setKitBusy(false);
+    }
+  }
+
+  async function handleToggleSavedReels(enabled: boolean) {
+    setSavedBusy(true);
+    setSavedNotice(null);
+    try {
+      const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/saved-reels/toggle`,
+        { method: 'PUT', body: { enabled } }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setSavedNotice(
+        enabled
+          ? 'Saved Reels style reference is ON for future runs (local manual notes only — never scrapes Instagram).'
+          : 'Saved Reels style reference is OFF — zero saved-reel data will be used.'
+      );
+    } finally {
+      setSavedBusy(false);
+    }
+  }
+
+  async function handleAddSavedReel(e: FormEvent) {
+    e.preventDefault();
+    if (!refTitle.trim() || !refHookNote.trim()) return;
+    setSavedBusy(true);
+    setSavedNotice(null);
+    try {
+      const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/saved-reels`,
+        {
+          method: 'POST',
+          body: {
+            title: refTitle.trim(),
+            creatorHandle: refHandle.trim() || '@saved_note',
+            sourceUrl: refUrl.trim() || undefined,
+            hookNote: refHookNote.trim(),
+            pacingNote: refPacingNote.trim() || 'Quiet night cuts',
+            whySaved: refWhySaved.trim() || 'Strong 2-second visual hook',
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setRefTitle('');
+      setRefHandle('');
+      setRefUrl('');
+      setRefHookNote('');
+      setRefPacingNote('');
+      setRefWhySaved('');
+      setSavedNotice('Added local saved-reel style reference.');
+    } finally {
+      setSavedBusy(false);
+    }
+  }
+
+  async function handleDeleteSavedReel(refId: string) {
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/saved-reels/${refId}`,
+      { method: 'DELETE' }
+    );
+    onWorkspaceUpdated(data.workspace);
+  }
+
+  // ── Schedule Handlers ──────────────────────────────────────────────────────
+  async function handleCreateScheduleItem(e: FormEvent) {
+    e.preventDefault();
+    if (!schedRunId || !schedDateTime.trim()) return;
+    setSchedBusy(true);
+    setSchedError(null);
+    setSchedNotice(null);
+    try {
+      const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/schedule`,
+        {
+          method: 'POST',
+          body: {
+            reelRunId: schedRunId,
+            platform: schedPlatform,
+            scheduledDateTimeIst: schedDateTime.trim(),
+            caption: schedCaption.trim(),
+            notes: schedNotes.trim() || undefined,
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setSchedNotes('');
+      setSchedNotice('Added to Manual Handover schedule queue (Auto-publish remains OFF).');
+    } catch (err) {
+      setSchedError(formatApiErrorForUi(err));
+    } finally {
+      setSchedBusy(false);
+    }
+  }
+
+  async function handleUpdateScheduleStatus(itemId: string, status: ScheduledPostItem['status']) {
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/schedule/${itemId}`,
+      { method: 'PUT', body: { status } }
+    );
+    onWorkspaceUpdated(data.workspace);
+  }
+
+  async function handleDeleteScheduleItem(itemId: string) {
+    const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+      `/api/creators/${workspace.id}/schedule/${itemId}`,
+      { method: 'DELETE' }
+    );
+    onWorkspaceUpdated(data.workspace);
+  }
+
+  const queuedCount = batchQueue.filter((j) => j.status === 'queued').length;
+
+  return (
+    <div className="space-y-6">
+      {/* Sub-navigation bar */}
+      <div className="border-b border-black pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-black">
+            Production & Queue — {workspace.handle}
+          </h2>
+          <p className="text-xs text-neutral-700">
+            Sequential batch processing, FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          {(
+            [
+              { id: 'batch', label: `Batch Queue (${batchQueue.length})`, icon: Layers },
+              { id: 'reframe', label: `9:16 Reframe (${reframedClips.length})`, icon: Crop },
+              { id: 'brand', label: 'Brand Kit & Saved Reels', icon: Palette },
+              { id: 'schedule', label: `Schedule (${scheduledPosts.length})`, icon: Calendar },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = subTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSubTab(item.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border border-black ${
+                  active ? 'bg-black text-white' : 'bg-white text-black hover:bg-neutral-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── SUB-TAB 1: BATCH QUEUE ───────────────────────────────────────────── */}
+      {subTab === 'batch' && (
+        <div className="space-y-6">
+          <section className="border border-black p-5 bg-white space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-neutral-300 pb-2">
+              <div>
+                <h3 className="text-sm font-semibold text-black">
+                  Add Multiple Topics or Long-Video Notes to Batch Queue
+                </h3>
+                <p className="text-xs text-neutral-700">
+                  Jobs run one at a time under your workspace cost caps ({formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · {formatUsd(workspace.costLimits.maxDailyUsd)}/day). Pauses cleanly on HTTP 429 quota or cap hits — never drops a job or fakes a clip.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-neutral-700">
+                Queue: {workspace.batchQueuePaused ? '[PAUSED]' : '[READY]'} · {queuedCount} queued
+              </span>
+            </div>
+
+            <form onSubmit={handleAddBatchJobs} className="space-y-3 text-xs">
+              <div>
+                <label htmlFor="batch-topics-input" className="block font-medium text-black mb-1">
+                  Topics / long-video moments (one job per line)
+                </label>
+                <textarea
+                  id="batch-topics-input"
+                  rows={4}
+                  value={batchTopicsText}
+                  onChange={(e) => setBatchTopicsText(e.target.value)}
+                  placeholder={
+                    'Why checking your phone at 1:15 AM resets your whole brain\nStarting from 3 followers without pretending to be an expert\nHostel corridor silence after everyone finally sleeps'
+                  }
+                  className="w-full px-3 py-2 border border-neutral-400 bg-white font-mono text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label htmlFor="batch-source-type" className="block font-medium text-neutral-700 mb-1">
+                    Input Type
+                  </label>
+                  <select
+                    id="batch-source-type"
+                    value={batchSourceType}
+                    onChange={(e) =>
+                      setBatchSourceType(e.target.value as 'topic_prompt' | 'long_video_transcript')
+                    }
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="topic_prompt">Topic / Short Brief</option>
+                    <option value="long_video_transcript">Long Video Transcript / Note</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="batch-music-select" className="block font-medium text-neutral-700 mb-1">
+                    Openverse Music (Beat-Synced)
+                  </label>
+                  <select
+                    id="batch-music-select"
+                    value={batchMusicId}
+                    onChange={(e) => setBatchMusicId(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="">None (voice-only / text-led)</option>
+                    {licensedTracks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title} ({t.bpm ? `${t.bpm} BPM` : 'timed'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="batch-karaoke-style" className="block font-medium text-neutral-700 mb-1">
+                    Karaoke Caption Style
+                  </label>
+                  <select
+                    id="batch-karaoke-style"
+                    value={batchCaptionStyle}
+                    onChange={(e) => setBatchCaptionStyle(e.target.value as KaraokeCaptionStyleId)}
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    {KARAOKE_STYLE_LIST.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="batch-voice-select" className="block font-medium text-neutral-700 mb-1">
+                    Gemini TTS Voice
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      id="batch-voice-select"
+                      value={batchVoiceName}
+                      disabled={!batchVoiceover}
+                      onChange={(e) => setBatchVoiceName(e.target.value)}
+                      className="flex-1 px-2 py-1.5 border border-neutral-400 bg-white disabled:opacity-40"
+                    >
+                      {GEMINI_TTS_VOICES.map((v) => (
+                        <option key={v.name} value={v.name}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={batchVoiceover}
+                        onChange={(e) => setBatchVoiceover(e.target.checked)}
+                      />
+                      <span>VO</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={batchBusy || !batchTopicsText.trim()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {batchBusy ? 'Adding...' : 'Add to Batch Queue'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleProcessNextJob()}
+                  disabled={Boolean(processingJobId) || queuedCount === 0 || workspace.systemPaused}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold border border-black bg-white text-black hover:bg-neutral-100 disabled:opacity-40"
+                >
+                  {processingJobId ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  {processingJobId ? 'Processing 1 Job...' : `Process Next Job (${queuedCount} queued)`}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleQueuePause}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-neutral-400 bg-white text-black hover:border-black"
+                >
+                  {workspace.batchQueuePaused ? (
+                    <>
+                      <Play className="w-3.5 h-3.5" /> Resume Queue
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3.5 h-3.5" /> Pause Queue
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {batchNotice && (
+              <p className="text-xs font-mono border border-black bg-neutral-50 p-2.5 text-black">
+                {batchNotice}
+              </p>
+            )}
+            {batchError && (
+              <p role="alert" className="text-xs font-mono border-2 border-black bg-neutral-100 p-2.5 text-black">
+                [QUEUE PAUSED / NOTICE] {batchError}
+              </p>
+            )}
+          </section>
+
+          {/* Queue Job List */}
+          <section className="border border-black p-5 bg-white space-y-3">
+            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+              Batch Jobs ({batchQueue.length})
+            </h3>
+            {batchQueue.length === 0 ? (
+              <p className="text-xs font-mono text-neutral-600">
+                No batch jobs queued yet. Paste 2 or more topics above to queue them.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {batchQueue.map((job) => (
+                  <div key={job.id} className="border border-neutral-400 p-3 text-xs space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold mr-2">
+                          [{job.status.replace(/_/g, ' ').toUpperCase()}]
+                        </span>
+                        <strong className="text-black">{job.title}</strong>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 font-mono">
+                        <span>Attempts: {job.attempts}</span>
+                        <span>
+                          Cost: {formatUsd(job.costUsd)} ({formatInr(job.costInr)})
+                        </span>
+                        <span>Style: {job.captionStyle}</span>
+                        {(job.status === 'queued' ||
+                          job.status === 'paused_quota' ||
+                          job.status === 'paused_cost_cap' ||
+                          job.status === 'failed') && (
+                          <button
+                            type="button"
+                            disabled={Boolean(processingJobId) || workspace.systemPaused}
+                            onClick={() =>
+                              job.status === 'queued'
+                                ? handleProcessNextJob(job.id)
+                                : handleRetryBatchJob(job.id)
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 border border-black bg-white hover:bg-neutral-100 disabled:opacity-40"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            {job.status === 'queued' ? 'Run' : 'Retry'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBatchJob(job.id)}
+                          aria-label={`Remove batch job ${job.title}`}
+                          className="p-1 border border-neutral-400 hover:border-black"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="text-neutral-700">{job.statusMessage}</p>
+                    {job.lastError && (
+                      <p className="font-mono text-[11px] bg-neutral-100 border border-neutral-300 p-2 text-black break-words">
+                        {job.lastError}
+                      </p>
+                    )}
+
+                    {job.generatedRunIds.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="font-mono text-neutral-600">Generated clips:</span>
+                        {job.generatedRunIds.map((rid) => {
+                          const runObj = workspace.reelRuns.find((r) => r.id === rid);
+                          return (
+                            <button
+                              key={rid}
+                              type="button"
+                              onClick={() => onOpenRunInStudio(rid)}
+                              className="inline-flex items-center gap-1 px-2 py-1 font-mono border border-black bg-neutral-50 hover:bg-neutral-200"
+                            >
+                              {runObj ? `${runObj.title} (${runObj.critique?.verdict ?? runObj.decision})` : rid}
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ── SUB-TAB 2: 9:16 VIDEO REFRAME ────────────────────────────────────── */}
+      {subTab === 'reframe' && (
+        <div className="space-y-6">
+          <section className="border border-black p-5 bg-white space-y-4">
+            <div className="border-b border-neutral-300 pb-2 space-y-1">
+              <h3 className="text-sm font-semibold text-black">
+                9:16 Vertical Reframe (FFmpeg 4.4.2 + Manual Subject Focal Point)
+              </h3>
+              <p className="text-xs font-mono text-neutral-700 bg-neutral-50 border border-neutral-300 p-2">
+                <strong>Honest Tracking Label:</strong> Automated ML face detection is not installed in this AI Studio preview container. Subject position is controlled manually via the X/Y focal-point sliders below, and local FFmpeg 4.4.2 executes an exact 9:16 crop & scale (540×960) centered on your focal point.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-7 space-y-2">
+                <canvas
+                  ref={reframeCanvasRef}
+                  width={560}
+                  height={315}
+                  className="w-full h-auto border border-black bg-black block"
+                />
+                <p className="text-[11px] font-mono text-neutral-600">
+                  White box = exact 9:16 output region · Crosshair = chosen subject focal point.
+                </p>
+              </div>
+
+              <div className="lg:col-span-5 space-y-3 text-xs">
+                <div>
+                  <label htmlFor="reframe-file-input" className="block font-medium text-black mb-1">
+                    Upload landscape or square video / image (max 12 MB)
+                  </label>
+                  <input
+                    id="reframe-file-input"
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
+                    onChange={handleReframeFileChange}
+                    className="w-full text-xs border border-neutral-400 p-1.5 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="reframe-subject-x" className="flex justify-between font-mono mb-1">
+                    <span>Subject Horizontal Position (X)</span>
+                    <strong>{subjectX}%</strong>
+                  </label>
+                  <input
+                    id="reframe-subject-x"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={subjectX}
+                    onChange={(e) => setSubjectX(Number(e.target.value))}
+                    className="w-full accent-black"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="reframe-subject-y" className="flex justify-between font-mono mb-1">
+                    <span>Subject Vertical Position (Y)</span>
+                    <strong>{subjectY}%</strong>
+                  </label>
+                  <input
+                    id="reframe-subject-y"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={subjectY}
+                    onChange={(e) => setSubjectY(Number(e.target.value))}
+                    className="w-full accent-black"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleRunFfmpegReframe}
+                  disabled={reframeBusy || !reframeFile}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                >
+                  {reframeBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crop className="w-3.5 h-3.5" />}
+                  {reframeBusy ? 'Reframing via FFmpeg...' : 'Reframe to 9:16 via FFmpeg'}
+                </button>
+
+                {reframeNotice && (
+                  <p className="font-mono border border-black bg-neutral-50 p-2 text-black">{reframeNotice}</p>
+                )}
+                {reframeError && (
+                  <p role="alert" className="font-mono border-2 border-black bg-neutral-100 p-2 text-black">
+                    [ERROR] {reframeError}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section className="border border-black p-5 bg-white space-y-3">
+            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+              Reframed 9:16 Clips ({reframedClips.length})
+            </h3>
+            {reframedClips.length === 0 ? (
+              <p className="text-xs font-mono text-neutral-600">
+                No reframed clips yet. Upload any landscape video or frame above to run FFmpeg 9:16 reframe.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {reframedClips.map((clip) => (
+                  <div key={clip.id} className="border border-neutral-400 p-3 text-xs space-y-2">
+                    <div className="flex items-start gap-3">
+                      {clip.mimeType.startsWith('image/') ? (
+                        <img
+                          src={clip.mediaUrl}
+                          alt={clip.sourceFilename}
+                          className="w-20 h-36 object-cover border border-black bg-black shrink-0"
+                        />
+                      ) : (
+                        <video
+                          src={clip.mediaUrl}
+                          controls
+                          className="w-24 h-40 border border-black bg-black shrink-0"
+                        />
+                      )}
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <p className="font-semibold text-black truncate">{clip.sourceFilename}</p>
+                        <p className="font-mono text-[11px] text-neutral-700">
+                          {clip.sourceWidth}×{clip.sourceHeight} → {clip.outputWidth}×{clip.outputHeight} (9:16)
+                        </p>
+                        <p className="text-[11px] text-neutral-700">{clip.trackingHonestNote}</p>
+                        <a
+                          href={clip.mediaUrl}
+                          download={clip.outputFilename}
+                          className="inline-flex items-center gap-1 px-2 py-1 border border-black bg-white text-black hover:bg-neutral-100 mt-1"
+                        >
+                          <Download className="w-3 h-3" /> Download 9:16 File
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ── SUB-TAB 3: BRAND KIT & SAVED REELS TOGGLE ────────────────────────── */}
+      {subTab === 'brand' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Per-Creator Brand Kit */}
+          <section className="lg:col-span-6 border border-black p-5 bg-white space-y-4">
+            <div className="border-b border-neutral-300 pb-2">
+              <h3 className="text-sm font-semibold text-black">
+                Per-Creator Brand Kit — {workspace.handle}
+              </h3>
+              <p className="text-xs text-neutral-700">
+                Saved locally per creator workspace and applied automatically to Studio previews, karaoke captions, and new reels.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveBrandKit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label htmlFor="kit-bg" className="block font-medium mb-1">
+                    Canvas Base Hex
+                  </label>
+                  <input
+                    id="kit-bg"
+                    type="text"
+                    value={kitForm.backgroundHex}
+                    onChange={(e) => setKitForm({ ...kitForm, backgroundHex: e.target.value })}
+                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="kit-text" className="block font-medium mb-1">
+                    Primary Text Hex
+                  </label>
+                  <input
+                    id="kit-text"
+                    type="text"
+                    value={kitForm.textHex}
+                    onChange={(e) => setKitForm({ ...kitForm, textHex: e.target.value })}
+                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="kit-accent" className="block font-medium mb-1">
+                    Highlight Accent
+                  </label>
+                  <input
+                    id="kit-accent"
+                    type="text"
+                    value={kitForm.accentHex}
+                    onChange={(e) => setKitForm({ ...kitForm, accentHex: e.target.value })}
+                    className="w-full px-2 py-1.5 border border-neutral-400 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="kit-font" className="block font-medium mb-1">
+                    Font Family
+                  </label>
+                  <select
+                    id="kit-font"
+                    value={kitForm.fontFamily}
+                    onChange={(e) =>
+                      setKitForm({ ...kitForm, fontFamily: e.target.value as BrandKit['fontFamily'] })
+                    }
+                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="Inter">Inter (Clean Sans)</option>
+                    <option value="JetBrains Mono">JetBrains Mono (Notes / Raw)</option>
+                    <option value="Georgia">Georgia (Quiet Editorial Serif)</option>
+                    <option value="Space Grotesk">Space Grotesk (Modern)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="kit-safezone" className="block font-medium mb-1">
+                    Safe-Zone Preset
+                  </label>
+                  <select
+                    id="kit-safezone"
+                    value={kitForm.safeZonePreset}
+                    onChange={(e) =>
+                      setKitForm({
+                        ...kitForm,
+                        safeZonePreset: e.target.value as BrandKit['safeZonePreset'],
+                      })
+                    }
+                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="instagram_reels_standard">Instagram Reels Standard</option>
+                    <option value="extra_margin_night">Extra Margin Night-Phone</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="kit-caption-style" className="block font-medium mb-1">
+                    Default Karaoke Caption Style
+                  </label>
+                  <select
+                    id="kit-caption-style"
+                    value={kitForm.defaultCaptionStyle}
+                    onChange={(e) =>
+                      setKitForm({
+                        ...kitForm,
+                        defaultCaptionStyle: e.target.value as KaraokeCaptionStyleId,
+                      })
+                    }
+                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    {KARAOKE_STYLE_LIST.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="kit-music-mood" className="block font-medium mb-1">
+                    Default Music Mood
+                  </label>
+                  <select
+                    id="kit-music-mood"
+                    value={kitForm.defaultMusicMood}
+                    onChange={(e) =>
+                      setKitForm({
+                        ...kitForm,
+                        defaultMusicMood: e.target.value as BrandKit['defaultMusicMood'],
+                      })
+                    }
+                    className="w-full px-2 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="phonk">Phonk</option>
+                    <option value="cinematic">Cinematic</option>
+                    <option value="lo-fi">Lo-Fi</option>
+                    <option value="upbeat">Upbeat</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="kit-scrim" className="flex justify-between font-mono mb-1">
+                  <span>Night Readability Scrim Opacity</span>
+                  <strong>{Math.round(kitForm.scrimOpacity * 100)}%</strong>
+                </label>
+                <input
+                  id="kit-scrim"
+                  type="range"
+                  min={0.35}
+                  max={0.85}
+                  step={0.01}
+                  value={kitForm.scrimOpacity}
+                  onChange={(e) => setKitForm({ ...kitForm, scrimOpacity: Number(e.target.value) })}
+                  className="w-full accent-black"
+                />
+              </div>
+
+              {/* Live Swatch Preview */}
+              <div
+                className="border border-black p-4 space-y-1"
+                style={{
+                  backgroundColor: kitForm.backgroundHex,
+                  color: kitForm.textHex,
+                  fontFamily: kitForm.fontFamily,
+                }}
+              >
+                <p className="text-[11px] opacity-70">{workspace.handle} · {kitForm.defaultCaptionStyle}</p>
+                <p className="text-base font-bold">
+                  1 am feels quieter the moment your{' '}
+                  <span style={{ color: kitForm.accentHex, textDecoration: 'underline' }}>phone</span> goes face-down.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={kitBusy}
+                className="px-4 py-2 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+              >
+                {kitBusy ? 'Saving Brand Kit...' : 'Save Brand Kit'}
+              </button>
+              {kitNotice && <p className="font-mono text-black">{kitNotice}</p>}
+            </form>
+          </section>
+
+          {/* Saved-Reels Reference Library + Strict OFF-by-Default Toggle */}
+          <section className="lg:col-span-6 border border-black p-5 bg-white space-y-4">
+            <div className="border-b border-neutral-300 pb-2 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-black">
+                  Saved-Reels Style Reference (Opt-In Only)
+                </h3>
+                <span className="text-xs font-mono font-semibold">
+                  [{savedReelsEnabled ? 'ON — USED AS STYLE REF' : 'OFF (DEFAULT)'}]
+                </span>
+              </div>
+              <p className="text-xs text-neutral-700">
+                No Instagram login or scraping is connected. Add style notes manually below. When OFF, zero saved-reel data is ever passed to the AI pipeline.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2.5 border border-black bg-neutral-50 p-3 text-xs cursor-pointer">
+              <input
+                id="saved-reels-toggle"
+                type="checkbox"
+                checked={savedReelsEnabled}
+                disabled={savedBusy}
+                onChange={(e) => handleToggleSavedReels(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <strong>Allow saved Instagram reel notes as style reference</strong> (OFF by default). Only when switched ON may these local notes influence pacing/rhythm — never copies text or imitates another creator.
+              </span>
+            </label>
+
+            {savedNotice && <p className="text-xs font-mono text-black">{savedNotice}</p>}
+
+            <form onSubmit={handleAddSavedReel} className="space-y-2 text-xs border border-neutral-300 p-3 bg-neutral-50">
+              <p className="font-semibold text-black">Add Manual Saved-Reel Reference</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Reference title (e.g., 2s pause hostel reel)"
+                  value={refTitle}
+                  onChange={(e) => setRefTitle(e.target.value)}
+                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Creator handle (optional)"
+                  value={refHandle}
+                  onChange={(e) => setRefHandle(e.target.value)}
+                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Hook / opening rhythm note (required)"
+                value={refHookNote}
+                onChange={(e) => setRefHookNote(e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Pacing note (e.g., 4 cuts in 15s)"
+                  value={refPacingNote}
+                  onChange={(e) => setRefPacingNote(e.target.value)}
+                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+                <input
+                  type="url"
+                  placeholder="Reel URL (optional, manual only)"
+                  value={refUrl}
+                  onChange={(e) => setRefUrl(e.target.value)}
+                  className="px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savedBusy || !refTitle.trim() || !refHookNote.trim()}
+                className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Saved-Reel Reference
+              </button>
+            </form>
+
+            {savedReels.length === 0 ? (
+              <p className="text-xs font-mono text-neutral-600">
+                No local saved-reel references added yet.
+              </p>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {savedReels.map((r) => (
+                  <div key={r.id} className="border border-neutral-400 p-2.5 flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-black">
+                        {r.title} <span className="font-mono font-normal text-neutral-600">({r.creatorHandle})</span>
+                      </p>
+                      <p className="text-neutral-700">Hook: {r.hookNote}</p>
+                      <p className="font-mono text-[11px] text-neutral-600">Pacing: {r.pacingNote}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSavedReel(r.id)}
+                      aria-label={`Delete saved reel ${r.title}`}
+                      className="p-1 border border-neutral-400 hover:border-black shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ── SUB-TAB 4: BUFFER / MANUAL HANDOVER SCHEDULING ───────────────────── */}
+      {subTab === 'schedule' && (
+        <div className="space-y-6">
+          <section className="border-2 border-black bg-neutral-50 p-4 text-xs space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono font-semibold text-black">
+                Buffer Scheduling API:{' '}
+                {bufferStatus?.status === 'Working'
+                  ? '[Working]'
+                  : '[Not connected — add your own Buffer key in Setup to enable auto-scheduling]'}
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('setup')}
+                className="underline font-mono text-black"
+              >
+                Open Setup & Health →
+              </button>
+            </div>
+            <p className="text-neutral-700">
+              Manual handover scheduling works locally right now without a Buffer key. Auto-publish remains OFF — nothing is posted to Instagram or Buffer automatically.
+            </p>
+          </section>
+
+          <section className="border border-black p-5 bg-white space-y-4">
+            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+              Schedule Manual Handover Slot
+            </h3>
+            <form onSubmit={handleCreateScheduleItem} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="sched-run-select" className="block font-medium mb-1">
+                    Select Reel Clip
+                  </label>
+                  <select
+                    id="sched-run-select"
+                    value={schedRunId}
+                    onChange={(e) => setSchedRunId(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    {workspace.reelRuns.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        [{r.critique?.verdict ?? r.decision}] {r.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="sched-platform" className="block font-medium mb-1">
+                    Platform
+                  </label>
+                  <select
+                    id="sched-platform"
+                    value={schedPlatform}
+                    onChange={(e) =>
+                      setSchedPlatform(e.target.value as 'Instagram Reels' | 'YouTube Shorts')
+                    }
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                  >
+                    <option value="Instagram Reels">Instagram Reels (Manual Handover)</option>
+                    <option value="YouTube Shorts">YouTube Shorts (Manual Handover)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="sched-datetime" className="block font-medium mb-1">
+                    Date & Time (IST)
+                  </label>
+                  <input
+                    id="sched-datetime"
+                    type="text"
+                    value={schedDateTime}
+                    onChange={(e) => setSchedDateTime(e.target.value)}
+                    placeholder="2026-12-07 22:30 IST"
+                    className="w-full px-2.5 py-1.5 border border-neutral-400 font-mono bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="sched-caption" className="block font-medium mb-1">
+                  Handover Caption (11 PM Friend voice · max 1 hashtag)
+                </label>
+                <textarea
+                  id="sched-caption"
+                  rows={2}
+                  value={schedCaption}
+                  onChange={(e) => setSchedCaption(e.target.value)}
+                  className="w-full px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Optional note (e.g., test 10:30 PM IST slot A)"
+                  value={schedNotes}
+                  onChange={(e) => setSchedNotes(e.target.value)}
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-neutral-400 bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={schedBusy || !schedRunId || !schedDateTime.trim()}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 font-semibold bg-black text-white border border-black hover:bg-neutral-800 disabled:opacity-40"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  {schedBusy ? 'Scheduling...' : 'Schedule Manual Handover'}
+                </button>
+              </div>
+              {schedNotice && <p className="font-mono text-black">{schedNotice}</p>}
+              {schedError && <p className="font-mono text-black">[ERROR] {schedError}</p>}
+            </form>
+          </section>
+
+          <section className="border border-black p-5 bg-white space-y-3">
+            <h3 className="text-sm font-semibold text-black border-b border-neutral-300 pb-2">
+              Scheduled Queue ({scheduledPosts.length})
+            </h3>
+            {scheduledPosts.length === 0 ? (
+              <p className="text-xs font-mono text-neutral-600">
+                No scheduled posts yet. Schedule a reel for manual handover above.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse border border-neutral-300">
+                  <thead>
+                    <tr className="bg-neutral-100 text-left font-mono">
+                      <th className="border border-neutral-300 px-2 py-1.5">Clip & Platform</th>
+                      <th className="border border-neutral-300 px-2 py-1.5">Scheduled Slot</th>
+                      <th className="border border-neutral-300 px-2 py-1.5">Caption</th>
+                      <th className="border border-neutral-300 px-2 py-1.5">Status</th>
+                      <th className="border border-neutral-300 px-2 py-1.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {scheduledPosts.map((item) => (
+                      <tr key={item.id}>
+                        <td className="border border-neutral-300 px-2 py-1.5">
+                          <strong>{item.reelTitle}</strong>
+                          <div className="font-mono text-[11px] text-neutral-600">
+                            {item.platform} · Manual handover
+                          </div>
+                        </td>
+                        <td className="border border-neutral-300 px-2 py-1.5 font-mono whitespace-nowrap">
+                          {item.scheduledDateTimeIst}
+                        </td>
+                        <td className="border border-neutral-300 px-2 py-1.5 max-w-xs truncate">
+                          {item.caption}
+                        </td>
+                        <td className="border border-neutral-300 px-2 py-1.5 font-mono">
+                          <select
+                            aria-label={`Schedule status for ${item.reelTitle}`}
+                            value={item.status}
+                            onChange={(e) =>
+                              handleUpdateScheduleStatus(
+                                item.id,
+                                e.target.value as ScheduledPostItem['status']
+                              )
+                            }
+                            className="border border-neutral-400 bg-white px-1.5 py-0.5 text-[11px]"
+                          >
+                            <option value="manual_handover_scheduled">Manual handover scheduled</option>
+                            <option value="posted">Posted</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                        </td>
+                        <td className="border border-neutral-300 px-2 py-1.5 font-mono whitespace-nowrap space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenRunInStudio(item.reelRunId)}
+                            className="underline"
+                          >
+                            Studio
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteScheduleItem(item.id)}
+                            className="underline"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

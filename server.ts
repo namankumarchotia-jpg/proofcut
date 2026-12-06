@@ -1,0 +1,2684 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import { execSync } from 'child_process';
+import { createServer as createViteServer } from 'vite';
+import {
+  appendAuditEvent,
+  computeWorkspaceDaySpendUsd,
+  computeWorkspaceMonthSpendUsd,
+  deleteCreatorWorkspace,
+  initCreatorStorage,
+  isValidCreatorId,
+  listCreatorSummaries,
+  loadAllWorkspaces,
+  loadCreatorWorkspace,
+  saveCreatorWorkspace,
+  workspaceFileExists,
+} from './server/store';
+import {
+  PipelineStageError,
+  applyOneSentenceTargetedEdit,
+  draftSafeInboxReply,
+  generateFullReelRun,
+  generateTtsPreview,
+  getKeySourceStatus,
+  parseGeminiApiError,
+  probeGeminiConnection,
+} from './server/geminiPipeline';
+import {
+  downloadAndAnalyzeOpenverseTrack,
+  getAllProvidersStatus,
+  probeSingleProvider,
+  searchOpenverseTracks,
+  setCachedProviderProbe,
+} from './server/providers';
+import { reframeUploadedMediaTo916 } from './server/videoReframe';
+import { alignScenesToBeatGrid, sanitizeGeminiVoiceName } from './src/lib/audioProcessing';
+import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
+import { DEFAULT_COST_LIMITS, checkCostLimits, getKeySourceDisplayLabel } from './src/lib/costCalculator';
+import {
+  createDefaultBrandKit,
+  parseBatchTopicsInput,
+  sanitizeBrandKit,
+} from './src/lib/desktopFeatures';
+import {
+  checkAsciBrandDisclosure,
+  evaluateBriefCrossCheck,
+  validateMaterialLicence,
+} from './src/lib/briefCrossCheck';
+import {
+  runDeterministicInboxTriage,
+  sanitizeUntrustedText,
+  sortInboxQueue,
+  validateSafeInboxDraft,
+} from './src/lib/inboxTriage';
+import type {
+  AssetProvenance,
+  BatchQueueJob,
+  CreatorWorkspace,
+  GeminiKeySource,
+  InboxItem,
+  KaraokeCaptionStyleId,
+  MistakeRecord,
+  PostOutcome,
+  PublishingPolicyDecision,
+  ReelMusicTrackInfo,
+  SavedReelReference,
+  ScheduledPostItem,
+  SetupServiceCheck,
+} from './src/types/studio';
+
+function safeExecFirstLine(cmd: string): string | null {
+  try {
+    return execSync(cmd, { encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'pipe'] })
+      .trim()
+      .split('\n')[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function getLocalEnvironmentChecks(): SetupServiceCheck[] {
+  const checkedAt = new Date().toISOString();
+  const osInfo = safeExecFirstLine('uname -srm') ?? 'Unknown OS';
+  const nodeVer = safeExecFirstLine('node -v');
+  const pythonVer = safeExecFirstLine('python3 --version');
+  const ffmpegVer = safeExecFirstLine('ffmpeg -version');
+  const mainPyExists = fs.existsSync(path.resolve(process.cwd(), 'main.py'));
+
+  return [
+    {
+      id: 'local-runtime',
+      name: 'Local Computer & Runtime',
+      category: 'local_tool',
+      status: nodeVer ? 'Working' : 'Failed',
+      checkedAt,
+      detail: `${osInfo} · Node ${nodeVer ?? 'missing'} · ${pythonVer ?? 'Python missing'}`,
+    },
+    {
+      id: 'local-ffmpeg',
+      name: 'FFmpeg & FFprobe Media Tools',
+      category: 'local_tool',
+      status: ffmpegVer ? 'Working' : 'Not connected yet',
+      checkedAt,
+      detail: ffmpegVer ?? 'FFmpeg not found on PATH.',
+      missingRequirement: ffmpegVer ? undefined : 'Install ffmpeg to enable CLI transcoding.',
+    },
+    {
+      id: 'legacy-python-pipeline',
+      name: 'Existing Python Pipeline (main.py make --auto)',
+      category: 'local_tool',
+      status: mainPyExists ? 'Working' : 'Not connected yet',
+      checkedAt,
+      detail: mainPyExists
+        ? 'Found main.py in workspace root.'
+        : 'Not found in this folder. Built fresh TypeScript local agent system without pretending it is your v1/v2 Python script.',
+      missingRequirement: mainPyExists ? undefined : 'Copy your local main.py into this workspace folder if you want to bridge it.',
+    },
+  ];
+}
+
+function getStaticIntegrationChecks(): SetupServiceCheck[] {
+  const checkedAt = new Date().toISOString();
+  const hasIg = Boolean(process.env.INSTAGRAM_ACCESS_TOKEN);
+  const hasYt = Boolean(process.env.YOUTUBE_CLIENT_ID);
+  const hasPexels = Boolean(process.env.PEXELS_API_KEY);
+  const hasPixabay = Boolean(process.env.PIXABAY_API_KEY);
+  const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
+  const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY);
+
+  return [
+    {
+      id: 'second-llm-provider',
+      name: 'Second AI Provider (Multi-Provider Council Cross-Check)',
+      category: 'model',
+      status: hasSecondProvider ? 'Working' : 'Not connected yet',
+      checkedAt,
+      detail: hasSecondProvider
+        ? 'Secondary provider key detected.'
+        : 'Only Gemini is configured. Council and Stranger Critique still run with distinct roles, but cross-provider review is weaker and labelled as such.',
+      missingRequirement: hasSecondProvider ? undefined : 'Optional: add OPENAI_API_KEY or ANTHROPIC_API_KEY in local secrets for multi-provider council checks.',
+    },
+    {
+      id: 'instagram-api',
+      name: 'Instagram API with Instagram Login (Meta Graph v26.0)',
+      category: 'platform',
+      status: hasIg ? 'Waiting' : 'Not connected yet',
+      checkedAt,
+      detail: hasIg
+        ? 'INSTAGRAM_ACCESS_TOKEN present — Insights sync available (note: Meta metrics lag up to 48 hours; empty data != zero).'
+        : 'Not connected yet. Manual post handover + manual result entry are active instead. Never auto-posts.',
+      missingRequirement: hasIg
+        ? undefined
+        : 'Needs Public Creator IG account, Meta Developer App, instagram_business_basic + instagram_business_manage_insights, and INSTAGRAM_ACCESS_TOKEN.',
+    },
+    {
+      id: 'google-chat-oauth',
+      name: 'Google Chat API (Workspace Team Review & Handover)',
+      category: 'platform',
+      status: fs.existsSync(path.resolve(process.cwd(), 'firebase-applet-config.json'))
+        ? 'Waiting'
+        : 'Not connected yet',
+      checkedAt,
+      detail: fs.existsSync(path.resolve(process.cwd(), 'firebase-applet-config.json'))
+        ? 'Client-side OAuth provisioned (project gen-lang-client-0076676028). Sign in via the Google Chat tab with a Business/Enterprise Google Workspace account.'
+        : 'Not connected yet.',
+      missingRequirement:
+        'Requires a Business/Enterprise Google Workspace account plus one-time Google Chat App configuration in Google Cloud Console (Google Chat API > Configuration) for project gen-lang-client-0076676028.',
+    },
+    {
+      id: 'youtube-api',
+      name: 'YouTube Data API v3 (Shorts Handover)',
+      category: 'platform',
+      status: hasYt ? 'Waiting' : 'Not connected yet',
+      checkedAt,
+      detail: hasYt
+        ? 'YOUTUBE_CLIENT_ID present.'
+        : 'Not connected yet. Studio generates complete YouTube Shorts title, description, and Altered/Synthetic disclosure answer for manual upload.',
+      missingRequirement: hasYt ? undefined : 'Optional after Instagram works: Google Cloud OAuth credentials for YouTube Data API v3.',
+    },
+    {
+      id: 'pexels-api',
+      name: 'Pexels Stock Footage API',
+      category: 'media',
+      status: hasPexels ? 'Waiting' : 'Not connected yet',
+      checkedAt,
+      detail: hasPexels
+        ? 'PEXELS_API_KEY configured.'
+        : 'Not connected yet. Creator-owned material is always Priority #1; upload phone frames or transcripts in Voice & Material.',
+      missingRequirement: hasPexels ? undefined : 'Optional: set PEXELS_API_KEY (note: stock-only accounts risk Instagram unoriginal penalties).',
+    },
+    {
+      id: 'pixabay-api',
+      name: 'Pixabay Stock Media API (Images & Video Only)',
+      category: 'media',
+      status: hasPixabay ? 'Waiting' : 'Not connected yet',
+      checkedAt,
+      detail: hasPixabay
+        ? 'PIXABAY_API_KEY configured (24-hour local search cache required by Pixabay terms).'
+        : 'Not connected yet. Note: Pixabay API covers images/videos, not music, and mandates 24-hour search result caching.',
+      missingRequirement: hasPixabay ? undefined : 'Optional: set PIXABAY_API_KEY.',
+    },
+    {
+      id: 'elevenlabs-api',
+      name: 'ElevenLabs Voice API',
+      category: 'media',
+      status: hasEleven ? 'Waiting' : 'Not connected yet',
+      checkedAt,
+      detail: hasEleven
+        ? 'ELEVENLABS_API_KEY configured (verify paid commercial plan and use Infinity voice IDs; legacy Default voices expire 31 Dec 2026).'
+        : 'Not connected yet. Warning: Free plan is strictly non-commercial, blocks Voice Library via API, and legacy Default voices expire 31 Dec 2026.',
+      missingRequirement: hasEleven ? undefined : 'Optional paid tier key if you want commercial non-Gemini voices (never clone real people).',
+    },
+  ];
+}
+
+function parseNullableNumber(val: unknown): number | null {
+  if (val === '' || val === null || val === undefined) return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function startServer() {
+  initCreatorStorage();
+  const app = express();
+  app.use(express.json({ limit: '16mb' }));
+
+  // ── Setup & Real Connection Testing Routes (Section 2 & 27) ────────────────
+  app.get('/api/setup/status', (_req, res) => {
+    const checkedAt = new Date().toISOString();
+    const keySources = getKeySourceStatus();
+    const geminiKeyPresent = keySources.platform.configured;
+    const checks: SetupServiceCheck[] = [
+      {
+        id: 'gemini-api',
+        name: 'Gemini API (Council, Script, Critique, TTS)',
+        category: 'model',
+        status: geminiKeyPresent ? 'Waiting' : 'Not connected yet',
+        checkedAt,
+        detail: geminiKeyPresent
+          ? `Platform GEMINI_API_KEY detected (${keySources.platform.masked}). Click "Test Selected Key Connection" to verify real response & latency.`
+          : 'GEMINI_API_KEY is missing from server environment.',
+        missingRequirement: geminiKeyPresent ? undefined : 'Configure GEMINI_API_KEY in server secrets.',
+      },
+      {
+        id: 'gemini-grounding',
+        name: 'Gemini Google Search Grounding (US Trend Radar)',
+        category: 'model',
+        status: geminiKeyPresent ? 'Waiting' : 'Not connected yet',
+        checkedAt,
+        detail: geminiKeyPresent
+          ? 'Click "Test Selected Key Connection" to check whether live Search Grounding quota is active on the selected key.'
+          : 'Requires GEMINI_API_KEY.',
+      },
+      ...getStaticIntegrationChecks(),
+      ...getLocalEnvironmentChecks(),
+    ];
+    res.json({ checkedAt, keySources, checks });
+  });
+
+  app.post('/api/setup/test', async (req, res) => {
+    const checkedAt = new Date().toISOString();
+    const requestedKeySource: GeminiKeySource =
+      req.body?.keySource === 'user_env' ? 'user_env' : 'platform';
+    const keySources = getKeySourceStatus();
+    const gemini = await probeGeminiConnection(requestedKeySource);
+
+    // Live optional Openverse CC0 audio search reachability probe
+    let openverseCheck: SetupServiceCheck;
+    const tOv = Date.now();
+    try {
+      const ovRes = await fetch('https://api.openverse.org/v1/audio/?q=piano&license=cc0&page_size=1', {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (ovRes.ok) {
+        const ovData = (await ovRes.json()) as { result_count?: number };
+        openverseCheck = {
+          id: 'openverse-cc0',
+          name: 'Openverse CC0 Audio Search (Real Human Tracks)',
+          category: 'media',
+          status: 'Working',
+          checkedAt,
+          detail: `Reachable in ${Date.now() - tOv}ms (${ovData.result_count ?? 0} CC0 sample matches). Verify each track's source page licence before commercial use.`,
+        };
+      } else {
+        openverseCheck = {
+          id: 'openverse-cc0',
+          name: 'Openverse CC0 Audio Search (Real Human Tracks)',
+          category: 'media',
+          status: 'Failed',
+          checkedAt,
+          detail: `Openverse returned HTTP ${ovRes.status}. Reels run without music honestly when unavailable.`,
+        };
+      }
+    } catch (err) {
+      openverseCheck = {
+        id: 'openverse-cc0',
+        name: 'Openverse CC0 Audio Search (Real Human Tracks)',
+        category: 'media',
+        status: 'Failed',
+        checkedAt,
+        detail: `Network/timeout error: ${err instanceof Error ? err.message : 'unreachable'}. Never faked.`,
+      };
+    }
+
+    const checks: SetupServiceCheck[] = [
+      {
+        id: 'gemini-api',
+        name: `Gemini API Primary (gemini-4-hydrogen) · ${gemini.keySourceLabel}`,
+        category: 'model',
+        status: !gemini.keyConfigured ? 'Not connected yet' : gemini.textOk ? 'Working' : 'Failed',
+        checkedAt,
+        detail: gemini.textDetail,
+        missingRequirement: gemini.textOk
+          ? undefined
+          : gemini.keyConfigured
+          ? 'Primary gemini-4-hydrogen unavailable or quota exhausted; see fallback row below.'
+          : 'Set USER_GEMINI_API_KEY in local .env / Secrets or switch to Platform Gemini Key.',
+      },
+      {
+        id: 'gemini-api-fallback',
+        name: `Gemini API Quota Fallback (gemini-3.1-flash-lite) · ${gemini.keySourceLabel}`,
+        category: 'model',
+        status: !gemini.keyConfigured ? 'Not connected yet' : gemini.fallbackTextOk ? 'Working' : 'Failed',
+        checkedAt,
+        detail: gemini.fallbackTextDetail,
+        missingRequirement: gemini.fallbackTextOk
+          ? undefined
+          : 'Both primary and fallback text models are currently unavailable on this key.',
+      },
+      {
+        id: 'gemini-tts',
+        name: `Gemini Text-to-Speech (gemini-3.8-flash-lite-tts) · ${gemini.keySourceLabel}`,
+        category: 'model',
+        status: !gemini.keyConfigured ? 'Not connected yet' : gemini.ttsOk ? 'Working' : 'Failed',
+        checkedAt,
+        detail: gemini.ttsDetail,
+        missingRequirement: gemini.ttsOk ? undefined : 'Check selected Gemini key / TTS quota (reels fall back to sound-off text if unavailable).',
+      },
+      {
+        id: 'gemini-grounding',
+        name: `Gemini Google Search Grounding (US Trend Radar) · ${gemini.keySourceLabel}`,
+        category: 'model',
+        status: !gemini.keyConfigured ? 'Not connected yet' : gemini.groundingOk ? 'Working' : 'Failed',
+        checkedAt,
+        detail: gemini.groundingDetail,
+        missingRequirement: gemini.groundingOk
+          ? undefined
+          : 'Enable Paid Tier Search Grounding quota in Google Cloud / AI Studio billing to unlock live US trend search.',
+      },
+      openverseCheck,
+      ...getStaticIntegrationChecks(),
+      ...getLocalEnvironmentChecks(),
+    ];
+
+    // Sync live probe cache for Gemini TTS and Openverse so Provider Settings reflects live test results
+    setCachedProviderProbe({
+      id: 'gemini-tts',
+      name: 'Gemini TTS Voiceover (gemini-3.8-flash-lite-tts)',
+      category: 'voice',
+      status: !gemini.keyConfigured ? 'Not connected yet' : gemini.ttsOk ? 'Working' : 'Failed',
+      envVar: requestedKeySource === 'user_env' ? 'USER_GEMINI_API_KEY' : 'GEMINI_API_KEY',
+      configured: gemini.keyConfigured,
+      maskedKey:
+        requestedKeySource === 'user_env' ? keySources.user_env.masked : keySources.platform.masked,
+      commercialNote:
+        'Prebuilt synthetic voices only (Charon, Kore, Puck, Fenrir, Aoede, Zephyr). Never clones real people. Loudness normalized to ~-16 LUFS / 0 clipped.',
+      detail: gemini.ttsDetail,
+      httpStatus: gemini.ttsStatusCode,
+      checkedAt,
+    });
+    setCachedProviderProbe({
+      id: 'openverse',
+      name: 'Openverse CC0 / CC-BY Audio (Free Commercial Music)',
+      category: 'music',
+      status: openverseCheck.status === 'Working' ? 'Working' : 'Failed',
+      envVar: 'None required (free public API)',
+      configured: true,
+      maskedKey: 'No key needed (public CC0/CC-BY)',
+      commercialNote:
+        'Strictly filters commercial-allowed CC0 & CC-BY tracks with creator credit & source page link. Zero synthetic synth loops.',
+      detail: openverseCheck.detail,
+      httpStatus: openverseCheck.status === 'Working' ? 200 : undefined,
+      checkedAt,
+    });
+
+    res.json({
+      checkedAt,
+      testedKeySource: requestedKeySource,
+      testedKeyLabel: gemini.keySourceLabel,
+      keySources,
+      checks,
+      providers: getAllProvidersStatus(requestedKeySource),
+    });
+  });
+
+  // ── Provider Settings, Live Probes, TTS Play Test & Openverse CC0 Music ────
+  app.get('/api/providers/status', (req, res) => {
+    const keySource: GeminiKeySource = req.query.keySource === 'user_env' ? 'user_env' : 'platform';
+    res.json({
+      checkedAt: new Date().toISOString(),
+      providers: getAllProvidersStatus(keySource),
+    });
+  });
+
+  app.post('/api/providers/:providerId/test', async (req, res) => {
+    try {
+      const keySource: GeminiKeySource = req.body?.keySource === 'user_env' ? 'user_env' : 'platform';
+      const provider = await probeSingleProvider(req.params.providerId, keySource);
+      res.json({
+        provider,
+        providers: getAllProvidersStatus(keySource),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Provider probe failed' });
+    }
+  });
+
+  app.post('/api/setup/tts-preview', async (req, res) => {
+    try {
+      const keySource: GeminiKeySource = req.body?.keySource === 'user_env' ? 'user_env' : 'platform';
+      const voiceName = typeof req.body?.voiceName === 'string' ? req.body.voiceName : 'Charon';
+      const sampleText = typeof req.body?.sampleText === 'string' ? req.body.sampleText : undefined;
+      const preview = await generateTtsPreview({ keySource, voiceName, sampleText });
+      const keySources = getKeySourceStatus();
+      setCachedProviderProbe({
+        id: 'gemini-tts',
+        name: 'Gemini TTS Voiceover (gemini-3.8-flash-lite-tts)',
+        category: 'voice',
+        status: 'Working',
+        envVar: keySource === 'user_env' ? 'USER_GEMINI_API_KEY' : 'GEMINI_API_KEY',
+        configured: true,
+        maskedKey: keySource === 'user_env' ? keySources.user_env.masked : keySources.platform.masked,
+        commercialNote:
+          'Prebuilt synthetic voices only (Charon, Kore, Puck, Fenrir, Aoede, Zephyr). Never clones real people. Loudness normalized to ~-16 LUFS / 0 clipped.',
+        detail: `Live Play Test succeeded (${preview.voiceName}, ${preview.loudness.durationSec}s · RMS ${preview.loudness.rmsDb} dBFS · Peak ${preview.loudness.peakDb} dBFS · ${preview.loudness.clippedSamples} clipped) in ${preview.latencyMs}ms.`,
+        httpStatus: 200,
+        latencyMs: preview.latencyMs,
+        checkedAt: new Date().toISOString(),
+      });
+      res.json({ ...preview, providers: getAllProvidersStatus(keySource) });
+    } catch (err) {
+      if (err instanceof PipelineStageError) {
+        const status = [400, 402, 403, 404, 429, 502, 503, 504].includes(err.httpStatus)
+          ? err.httpStatus
+          : 500;
+        res.status(status).json({
+          error: err.message,
+          stage: err.stage,
+          model: err.model,
+          statusCode: status,
+          code: err.code,
+          detail: err.detail ?? err.message,
+        });
+        return;
+      }
+      res.status(500).json({ error: err instanceof Error ? err.message : 'TTS preview failed' });
+    }
+  });
+
+  app.get('/api/providers/openverse/search', async (req, res) => {
+    try {
+      const mood = typeof req.query.mood === 'string' ? req.query.mood : 'cinematic';
+      const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+      const result = await searchOpenverseTracks({ mood, query: q });
+      setCachedProviderProbe({
+        id: 'openverse',
+        name: 'Openverse CC0 / CC-BY Audio (Free Commercial Music)',
+        category: 'music',
+        status: 'Working',
+        envVar: 'None required (free public API)',
+        configured: true,
+        maskedKey: 'No key needed (public CC0/CC-BY)',
+        commercialNote:
+          'Strictly filters commercial-allowed CC0 & CC-BY tracks with creator credit & source page link. Zero synthetic synth loops.',
+        detail: `Live Openverse search ("${result.queryUsed}") returned ${result.tracks.length} commercial tracks (${result.totalMatches} total matches) in ${result.latencyMs}ms.`,
+        httpStatus: 200,
+        latencyMs: result.latencyMs,
+        checkedAt: new Date().toISOString(),
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Openverse audio search failed.',
+      });
+    }
+  });
+
+  // Serve locally downloaded Openverse/creator audio safely (path-confined, zero traversal)
+  app.get('/api/creators/:id/audio/:filename', (req, res) => {
+    try {
+      const creatorId = req.params.id;
+      const filename = req.params.filename;
+      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(mp3|wav|ogg|flac)$/i.test(filename)) {
+        res.status(400).json({ error: 'Invalid creator ID or audio filename.' });
+        return;
+      }
+      const audioDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'audio');
+      const fullPath = path.resolve(audioDir, filename);
+      if (!fullPath.startsWith(audioDir + path.sep) || !fs.existsSync(fullPath)) {
+        res.status(404).json({ error: 'Audio file not found.' });
+        return;
+      }
+      const ext = path.extname(filename).toLowerCase();
+      const mimeMap: Record<string, string> = {
+        '.mp3': 'audio/mpeg',
+        '.wav': 'audio/wav',
+        '.ogg': 'audio/ogg',
+        '.flac': 'audio/flac',
+      };
+      res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.sendFile(fullPath);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to stream audio file' });
+    }
+  });
+
+  app.post('/api/creators/:id/materials/import-openverse', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const title = String(req.body?.title ?? '').trim().slice(0, 120);
+      const creator = String(req.body?.creator ?? '').trim().slice(0, 80);
+      const licence = String(req.body?.licence ?? '').trim().slice(0, 120);
+      const sourcePageUrl = String(req.body?.sourcePageUrl ?? '').trim();
+      const audioUrl = String(req.body?.audioUrl ?? '').trim();
+      const mood = String(req.body?.mood ?? 'cinematic').trim().slice(0, 40);
+      const fallbackDurationSec = Number(req.body?.durationSec ?? 0) || 0;
+
+      if (!title || !creator || !licence || !audioUrl) {
+        res.status(400).json({
+          error: 'Track title, creator credit, commercial licence, and audioUrl are required.',
+        });
+        return;
+      }
+      const licenceCheck = validateMaterialLicence({
+        source: sourcePageUrl || 'Openverse Audio',
+        creatorCredit: creator,
+        licence,
+        commercialAllowed: true,
+      });
+      if (!licenceCheck.valid) {
+        res.status(400).json({ error: licenceCheck.reason });
+        return;
+      }
+
+      const assetId = `mat-ov-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const analyzed = await downloadAndAnalyzeOpenverseTrack({
+        creatorId: ws.id,
+        assetId,
+        audioUrl,
+        fallbackDurationSec,
+      });
+
+      const asset: AssetProvenance = {
+        id: assetId,
+        title,
+        kind: 'licensed_music_track',
+        origin: 'licensed_audio',
+        source: `Openverse Audio (${mood})`,
+        creatorCredit: creator,
+        licence,
+        commercialAllowed: true,
+        addedAt: new Date().toISOString(),
+        mediaUrl: analyzed.localMediaUrl,
+        sourcePageUrl: sourcePageUrl || undefined,
+        durationSec: analyzed.durationSec,
+        bpm: analyzed.bpmResult.bpm,
+        bpmConfidence: analyzed.bpmResult.confidence,
+        bpmNote: analyzed.bpmResult.note,
+        moodTag: mood,
+        contentText: `${analyzed.bpmResult.note} (${analyzed.durationSec}s · ${Math.round(
+          analyzed.fileSizeBytes / 1024
+        )} KB local audio)`,
+        tags: ['openverse', 'licensed_audio', mood, analyzed.bpmResult.bpm ? `${analyzed.bpmResult.bpm}bpm` : 'timed'],
+      };
+
+      ws.materials.unshift(asset);
+      appendAuditEvent(ws, {
+        stage: 'Openverse Music Import',
+        action: `Imported commercial track "${title}" by ${creator} (${
+          analyzed.bpmResult.bpm ? `${analyzed.bpmResult.bpm} BPM` : 'BPM not detected'
+        })`,
+        why: 'Real human-recorded CC0/CC-BY music with local FFmpeg BPM analysis for beat-synced scene cuts.',
+        evidence: `Licence: ${licence} · Source: ${sourcePageUrl || audioUrl} · ${analyzed.bpmResult.note}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ material: asset, bpmResult: analyzed.bpmResult, workspace: ws });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Failed to import Openverse track.',
+      });
+    }
+  });
+
+  // ── Creator Workspace Routes ───────────────────────────────────────────────
+  app.get('/api/creators', (_req, res) => {
+    try {
+      res.json({ creators: listCreatorSummaries() });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list creators' });
+    }
+  });
+
+  app.post('/api/creators', (req, res) => {
+    try {
+      const rawId = String(req.body?.id ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .slice(0, 36);
+      const handle = String(req.body?.handle ?? '').trim();
+      const displayName = String(req.body?.displayName ?? '').trim();
+      const niche = String(req.body?.niche ?? '').trim();
+      const audience = String(req.body?.audience ?? 'India, 18–28').trim();
+      const followers = Math.max(0, Number(req.body?.followers ?? 0) || 0);
+
+      if (!isValidCreatorId(rawId)) {
+        res.status(400).json({ error: 'Creator ID must be 2–40 lowercase letters, numbers, hyphens, or underscores.' });
+        return;
+      }
+      if (!handle || !displayName) {
+        res.status(400).json({ error: 'Handle and display name are required.' });
+        return;
+      }
+      if (loadCreatorWorkspace(rawId)) {
+        res.status(409).json({ error: `Workspace "${rawId}" already exists.` });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const newWs: CreatorWorkspace = {
+        id: rawId,
+        handle: handle.startsWith('@') ? handle : `@${handle}`,
+        displayName,
+        roleLabel: 'Isolated Creator Workspace',
+        niche: niche || 'Short-form creator channel',
+        autoPublishEnabled: false,
+        publishingPolicyDecision: 'manual_handover_only',
+        systemPaused: false,
+        geminiKeySource: 'platform',
+        costLimits: { ...DEFAULT_COST_LIMITS },
+        overnightInbox: {
+          status: 'not_configured',
+          note: 'No overnight scheduler configured yet. Paste messages manually to draft replies.',
+        },
+        accountHealth: {
+          accountType: 'Personal (switch to Public Creator recommended)',
+          recommendationEligible: 'Unknown — Instagram API not connected yet',
+          trialReelsUnlocked: followers >= 200,
+          policyWatchLastChecked: now.slice(0, 10),
+          warnings: [],
+        },
+        baseline: {
+          measuredDate: now.slice(0, 10),
+          followers,
+          carouselPosts: 0,
+          reelsPublished: 0,
+          views28d: 0,
+          sourceNote: 'Creator-entered onboarding baseline.',
+        },
+        voiceProfile: {
+          tone: 'Direct, authentic, grounded in the creator\'s own words.',
+          languageMix: 'English + natural Hinglish',
+          pacing: 'Concise 5–9 word lines readable in 1 second.',
+          audience,
+          activeHours: '22:00 – 01:00 IST',
+          dos: ['Lead with a real specific moment at 0.0s.'],
+          donts: ['Never use "unlock", "transform", numbered lists, or hashtag stacks.'],
+          offLimitsTopics: ['Unverified claims', 'Communal or hate content'],
+          safetyLevel: 'balanced',
+          weeklyTargetReels: 3,
+          ttsVoiceName: 'Charon',
+          ttsStyleDirection: 'Natural, calm conversational voice',
+          learnedEdits: [],
+          pendingProposals: [],
+          historySnapshots: [],
+        },
+        materials: [],
+        reelRuns: [],
+        inbox: [],
+        outcomes: [],
+        auditLog: [
+          {
+            id: `aud-${Date.now()}`,
+            timestamp: now,
+            stage: 'Workspace Created',
+            action: `Provisioned isolated workspace ${rawId}`,
+            why: 'Keep creator voice, materials, inbox, and proof strictly separate.',
+            evidence: `Stored at data/creators/${rawId}/workspace.json`,
+            costUsd: 0,
+            costInr: 0,
+          },
+        ],
+        mistakesLog: [],
+      };
+
+      saveCreatorWorkspace(newWs);
+      res.status(201).json({ workspace: newWs });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create workspace' });
+    }
+  });
+
+  app.get('/api/creators/:id', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.inbox = sortInboxQueue(ws.inbox);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid workspace request' });
+    }
+  });
+
+  app.get('/api/creators/:id/export', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="${ws.id}-agent-team-export.json"`);
+      res.json({ exportedAt: new Date().toISOString(), notice: 'Full creator-owned local data export.', workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Export failed' });
+    }
+  });
+
+  app.delete('/api/creators/:id', (req, res) => {
+    try {
+      const deleted = deleteCreatorWorkspace(req.params.id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      res.json({ deleted: true, id: req.params.id });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Delete failed' });
+    }
+  });
+
+  // ── Kill-Switch Pause & Cost Limits (Section 18, 20, 23) ───────────────────
+  app.post('/api/creators/:id/pause', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const paused = Boolean(req.body?.paused);
+      ws.systemPaused = paused;
+      ws.pausedAt = paused ? new Date().toISOString() : undefined;
+      appendAuditEvent(ws, {
+        stage: 'System Control',
+        action: paused ? 'PAUSED ALL AGENT ACTIVITY' : 'Resumed agent activity',
+        why: paused ? 'Creator activated instant kill-switch.' : 'Creator lifted pause.',
+        evidence: `systemPaused=${paused}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to toggle pause' });
+    }
+  });
+
+  app.put('/api/creators/:id/cost-limits', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const rawPerReel = Number(req.body?.maxPerReelUsd ?? ws.costLimits.maxPerReelUsd);
+      const rawDaily = Number(req.body?.maxDailyUsd ?? ws.costLimits.maxDailyUsd);
+      const rawMonthly = Number(req.body?.maxMonthlyUsd ?? ws.costLimits.maxMonthlyUsd);
+
+      if (!Number.isFinite(rawPerReel) || !Number.isFinite(rawDaily) || !Number.isFinite(rawMonthly)) {
+        res.status(400).json({ error: 'All three cost caps must be valid numbers in USD.' });
+        return;
+      }
+
+      const maxPerReelUsd = Math.round(Math.max(0.01, Math.min(100, rawPerReel)) * 100) / 100;
+      const maxDailyUsd = Math.round(Math.max(0.05, Math.min(500, rawDaily)) * 100) / 100;
+      const maxMonthlyUsd = Math.round(Math.max(0.1, Math.min(5000, rawMonthly)) * 100) / 100;
+
+      ws.costLimits = { maxPerReelUsd, maxDailyUsd, maxMonthlyUsd };
+      appendAuditEvent(ws, {
+        stage: 'Cost Guard',
+        action: `Updated cost caps: $${maxPerReelUsd.toFixed(2)}/reel, $${maxDailyUsd.toFixed(2)}/day, $${maxMonthlyUsd.toFixed(2)}/month`,
+        why: 'Prevent unexpected API spend — checked from token-count estimates before calling Gemini.',
+        evidence: JSON.stringify(ws.costLimits),
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update cost limits' });
+    }
+  });
+
+  app.put('/api/creators/:id/key-source', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const nextSource = req.body?.geminiKeySource;
+      if (nextSource !== 'platform' && nextSource !== 'user_env') {
+        res.status(400).json({ error: 'geminiKeySource must be "platform" or "user_env".' });
+        return;
+      }
+      ws.geminiKeySource = nextSource;
+      const keySources = getKeySourceStatus();
+      appendAuditEvent(ws, {
+        stage: 'Gemini Key Source',
+        action: `Switched workspace key source to ${getKeySourceDisplayLabel(nextSource)}`,
+        why: 'Creator chose which server-side Gemini key is used for this workspace (keys are never stored or shown in the browser).',
+        evidence:
+          nextSource === 'user_env'
+            ? `USER_GEMINI_API_KEY: ${keySources.user_env.masked ?? 'Not configured locally'}`
+            : `GEMINI_API_KEY: ${keySources.platform.masked ?? 'Not configured'}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws, keySources });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update Gemini key source' });
+    }
+  });
+
+  app.put('/api/creators/:id/publishing-policy', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const nextPolicy = req.body?.publishingPolicyDecision as PublishingPolicyDecision;
+      if (
+        nextPolicy !== 'manual_handover_only' &&
+        nextPolicy !== 'stage2_official_api_after_review'
+      ) {
+        res.status(400).json({
+          error:
+            'publishingPolicyDecision must be "manual_handover_only" or "stage2_official_api_after_review". Auto-publishing remains hard-locked false.',
+        });
+        return;
+      }
+      ws.autoPublishEnabled = false;
+      ws.publishingPolicyDecision = nextPolicy;
+      appendAuditEvent(ws, {
+        stage: 'Publishing Policy (Section 23.1)',
+        action:
+          nextPolicy === 'manual_handover_only'
+            ? 'Recorded creator policy: Manual handover permanently (zero auto-publishing)'
+            : 'Recorded creator policy: Manual handover in Stage 1; official Meta API deferred to Stage 2 after App Review',
+        why: 'Resolves Section 23.1 open creator decision while keeping autoPublishEnabled hard-locked false.',
+        evidence: `autoPublishEnabled=false · publishingPolicyDecision=${nextPolicy}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save publishing policy' });
+    }
+  });
+
+  app.put('/api/creators/:id/account-health', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const validTypes: CreatorWorkspace['accountHealth']['accountType'][] = [
+        'Personal (switch to Public Creator recommended)',
+        'Public Creator',
+        'Business',
+      ];
+      const validElig: CreatorWorkspace['accountHealth']['recommendationEligible'][] = [
+        'Unknown — Instagram API not connected yet',
+        'Eligible',
+        'Restricted',
+      ];
+      const accountType = validTypes.includes(req.body?.accountType)
+        ? (req.body.accountType as CreatorWorkspace['accountHealth']['accountType'])
+        : ws.accountHealth.accountType;
+      const recommendationEligible = validElig.includes(req.body?.recommendationEligible)
+        ? (req.body.recommendationEligible as CreatorWorkspace['accountHealth']['recommendationEligible'])
+        : ws.accountHealth.recommendationEligible;
+      const currentFollowers =
+        ws.baseline.followers + ws.outcomes.reduce((s, o) => s + (o.followerDelta ?? 0), 0);
+      const trialReelsUnlocked = currentFollowers >= 200;
+      const warnings: string[] = [];
+      if (accountType.startsWith('Personal')) {
+        warnings.push(
+          `Switch ${ws.handle} to a Public Professional (Creator) account so Instagram Insights API & Account Status work.`
+        );
+      }
+      if (!trialReelsUnlocked) {
+        warnings.push(
+          `Trial Reels remain locked until ${ws.handle} reaches 200 followers (currently ${currentFollowers} followers, baseline ${ws.baseline.measuredDate}).`
+        );
+      }
+      if (recommendationEligible === 'Restricted') {
+        warnings.push('Account recommendation eligibility marked Restricted — review Instagram Account Status before posting.');
+      }
+      const hasCreatorVisual = ws.materials.some(
+        (m) => m.origin === 'creator_original' && Boolean(m.mediaUrl)
+      );
+      if (!hasCreatorVisual) {
+        warnings.push(
+          'Upload your own phone clips or voice notes soon — relying only on reference images raises Instagram unoriginal-content risk.'
+        );
+      }
+
+      ws.accountHealth = {
+        accountType,
+        recommendationEligible,
+        trialReelsUnlocked,
+        policyWatchLastChecked: new Date().toISOString().slice(0, 10),
+        warnings,
+      };
+      appendAuditEvent(ws, {
+        stage: 'Account Health (Section 23.2)',
+        action: `Updated account health: ${accountType} · Eligibility: ${recommendationEligible}`,
+        why: 'Creator recorded current Instagram account type and policy-watch check.',
+        evidence: `policyWatchLastChecked=${ws.accountHealth.policyWatchLastChecked} · trialReelsUnlocked=${trialReelsUnlocked}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update account health' });
+    }
+  });
+
+  // ── Material & Voice Routes ────────────────────────────────────────────────
+  app.post('/api/creators/:id/materials', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const title = String(req.body?.title ?? '').trim();
+      const kind = (req.body?.kind as AssetProvenance['kind']) ?? 'script_note';
+      const origin = (req.body?.origin as AssetProvenance['origin']) ?? 'creator_original';
+      const source = String(req.body?.source ?? `${ws.handle} Direct Upload`).trim();
+      const creatorCredit = String(req.body?.creatorCredit ?? ws.handle).trim();
+      const licence = String(req.body?.licence ?? 'Creator Owned — Full Commercial Rights').trim();
+      const commercialAllowed = Boolean(req.body?.commercialAllowed ?? true);
+      const contentText = req.body?.contentText ? String(req.body.contentText).trim().slice(0, 4000) : undefined;
+      const mediaUrl = req.body?.mediaUrl ? String(req.body.mediaUrl) : undefined;
+      const tags = Array.isArray(req.body?.tags)
+        ? req.body.tags.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 8)
+        : [origin, kind];
+
+      if (!title) {
+        res.status(400).json({ error: 'Material title is required.' });
+        return;
+      }
+      const licenceCheck = validateMaterialLicence({
+        source,
+        creatorCredit,
+        licence,
+        commercialAllowed,
+      });
+      if (!licenceCheck.valid) {
+        res.status(400).json({ error: licenceCheck.reason });
+        return;
+      }
+
+      const asset: AssetProvenance = {
+        id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title,
+        kind,
+        origin,
+        source,
+        creatorCredit,
+        licence,
+        commercialAllowed,
+        addedAt: new Date().toISOString(),
+        contentText,
+        mediaUrl,
+        tags,
+      };
+
+      ws.materials.unshift(asset);
+      appendAuditEvent(ws, {
+        stage: 'Material Library',
+        action: `Added ${origin} asset "${title}"`,
+        why: 'Prioritize creator-owned material and keep full provenance.',
+        evidence: `Source: ${source} · Licence: ${licence}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ material: asset, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save material' });
+    }
+  });
+
+  app.put('/api/creators/:id/materials/:materialId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const mat = ws.materials.find((m) => m.id === req.params.materialId);
+      if (!mat) {
+        res.status(404).json({ error: 'Material item not found.' });
+        return;
+      }
+      if (typeof req.body?.title === 'string' && req.body.title.trim()) {
+        mat.title = req.body.title.trim();
+      }
+      if (
+        typeof req.body?.kind === 'string' &&
+        [
+          'long_video_transcript',
+          'past_carousel',
+          'script_note',
+          'image_frame',
+          'stock_fallback',
+          'ai_generated_voice',
+          'licensed_music_track',
+        ].includes(req.body.kind)
+      ) {
+        mat.kind = req.body.kind as AssetProvenance['kind'];
+      }
+      if (typeof req.body?.contentText === 'string') {
+        mat.contentText = req.body.contentText.trim().slice(0, 4000);
+      }
+      if (typeof req.body?.source === 'string' && req.body.source.trim()) {
+        mat.source = req.body.source.trim();
+      }
+      if (typeof req.body?.licence === 'string' && req.body.licence.trim()) {
+        mat.licence = req.body.licence.trim();
+      }
+      appendAuditEvent(ws, {
+        stage: 'Material Library',
+        action: `Updated material "${mat.title}"`,
+        why: 'Keep creator material copy and provenance accurate.',
+        evidence: `Asset ID: ${mat.id}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ material: mat, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update material' });
+    }
+  });
+
+  app.delete('/api/creators/:id/materials/:materialId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const idx = ws.materials.findIndex((m) => m.id === req.params.materialId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Material item not found.' });
+        return;
+      }
+      const [removed] = ws.materials.splice(idx, 1);
+      appendAuditEvent(ws, {
+        stage: 'Material Library',
+        action: `Removed material "${removed.title}"`,
+        why: 'Creator pruned asset from library.',
+        evidence: `Removed asset ID: ${removed.id}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ deleted: true, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete material' });
+    }
+  });
+
+  app.put('/api/creators/:id/voice', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const vp = req.body?.voiceProfile;
+      if (!vp || typeof vp !== 'object') {
+        res.status(400).json({ error: 'voiceProfile object required.' });
+        return;
+      }
+      // Save rollback snapshot BEFORE applying creator's explicit edit
+      ws.voiceProfile.historySnapshots.unshift({
+        id: `vp-${Date.now()}`,
+        savedAt: new Date().toISOString(),
+        reason: 'Snapshot before creator voice update',
+        tone: ws.voiceProfile.tone,
+        languageMix: ws.voiceProfile.languageMix,
+        pacing: ws.voiceProfile.pacing,
+        dos: [...ws.voiceProfile.dos],
+        donts: [...ws.voiceProfile.donts],
+      });
+      if (ws.voiceProfile.historySnapshots.length > 12) {
+        ws.voiceProfile.historySnapshots = ws.voiceProfile.historySnapshots.slice(0, 12);
+      }
+
+      ws.voiceProfile = {
+        ...ws.voiceProfile,
+        tone: String(vp.tone ?? ws.voiceProfile.tone).trim(),
+        languageMix: String(vp.languageMix ?? ws.voiceProfile.languageMix).trim(),
+        pacing: String(vp.pacing ?? ws.voiceProfile.pacing).trim(),
+        audience: String(vp.audience ?? ws.voiceProfile.audience).trim(),
+        activeHours: String(vp.activeHours ?? ws.voiceProfile.activeHours).trim(),
+        ttsVoiceName: String(vp.ttsVoiceName ?? ws.voiceProfile.ttsVoiceName).trim(),
+        ttsStyleDirection: String(vp.ttsStyleDirection ?? ws.voiceProfile.ttsStyleDirection).trim(),
+        safetyLevel:
+          vp.safetyLevel === 'cautious' || vp.safetyLevel === 'direct' ? vp.safetyLevel : 'balanced',
+        weeklyTargetReels: Math.max(1, Math.min(14, Number(vp.weeklyTargetReels ?? ws.voiceProfile.weeklyTargetReels) || 3)),
+        dos: Array.isArray(vp.dos) ? vp.dos.map((s: unknown) => String(s).trim()).filter(Boolean) : ws.voiceProfile.dos,
+        donts: Array.isArray(vp.donts) ? vp.donts.map((s: unknown) => String(s).trim()).filter(Boolean) : ws.voiceProfile.donts,
+        offLimitsTopics: Array.isArray(vp.offLimitsTopics)
+          ? vp.offLimitsTopics.map((s: unknown) => String(s).trim()).filter(Boolean)
+          : ws.voiceProfile.offLimitsTopics,
+      };
+      appendAuditEvent(ws, {
+        stage: 'Voice Profile',
+        action: 'Updated creator voice rules (prior snapshot kept for rollback)',
+        why: 'Creator explicitly saved voice settings.',
+        evidence: `Voice: ${ws.voiceProfile.ttsVoiceName} · Off-limits: ${ws.voiceProfile.offLimitsTopics.length}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update voice profile' });
+    }
+  });
+
+  app.post('/api/creators/:id/voice/proposals/:proposalId/decision', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const prop = ws.voiceProfile.pendingProposals.find((p) => p.id === req.params.proposalId);
+      if (!prop) {
+        res.status(404).json({ error: 'Voice proposal not found.' });
+        return;
+      }
+      const approve = req.body?.action === 'approve';
+      prop.status = approve ? 'approved' : 'rejected';
+
+      if (approve) {
+        ws.voiceProfile.historySnapshots.unshift({
+          id: `vp-${Date.now()}`,
+          savedAt: new Date().toISOString(),
+          reason: `Before accepting proposal: ${prop.reason}`,
+          tone: ws.voiceProfile.tone,
+          languageMix: ws.voiceProfile.languageMix,
+          pacing: ws.voiceProfile.pacing,
+          dos: [...ws.voiceProfile.dos],
+          donts: [...ws.voiceProfile.donts],
+        });
+        if (prop.field === 'dos' && !ws.voiceProfile.dos.includes(prop.proposedValue)) {
+          ws.voiceProfile.dos.unshift(prop.proposedValue);
+        } else if (prop.field === 'donts' && !ws.voiceProfile.donts.includes(prop.proposedValue)) {
+          ws.voiceProfile.donts.unshift(prop.proposedValue);
+        } else if (prop.field === 'tone') {
+          ws.voiceProfile.tone = prop.proposedValue;
+        }
+      }
+
+      appendAuditEvent(ws, {
+        stage: 'Voice Calibration',
+        action: approve ? `Accepted proposed voice rule: "${prop.proposedValue}"` : `Rejected proposed voice rule`,
+        why: 'System always asks creator before changing what it believes their voice is.',
+        evidence: prop.reason,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to decide voice proposal' });
+    }
+  });
+
+  app.post('/api/creators/:id/voice/rollback', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const snap = ws.voiceProfile.historySnapshots.find((s) => s.id === req.body?.snapshotId);
+      if (!snap) {
+        res.status(404).json({ error: 'Voice snapshot not found.' });
+        return;
+      }
+      ws.voiceProfile.tone = snap.tone;
+      ws.voiceProfile.languageMix = snap.languageMix;
+      ws.voiceProfile.pacing = snap.pacing;
+      ws.voiceProfile.dos = [...snap.dos];
+      ws.voiceProfile.donts = [...snap.donts];
+      appendAuditEvent(ws, {
+        stage: 'Voice Rollback',
+        action: `Rolled back voice profile to snapshot ${snap.savedAt.slice(0, 16)}`,
+        why: 'Protect creator voice from drift.',
+        evidence: snap.reason,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Rollback failed' });
+    }
+  });
+
+  // ── One-Button Agent Team Run + Targeted 1-Sentence Edit + Approval ────────
+  app.post('/api/creators/:id/studio/make-reel', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      if (ws.systemPaused) {
+        res.status(423).json({ error: 'System is currently PAUSED. Resume in the top bar before running the team.' });
+        return;
+      }
+
+      const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
+      const strictPassCheck = Boolean(req.body?.strictPassCheck ?? false);
+      const includeVoiceover = Boolean(req.body?.includeVoiceover ?? true);
+      const ttsVoiceName =
+        typeof req.body?.ttsVoiceName === 'string' && req.body.ttsVoiceName.trim()
+          ? req.body.ttsVoiceName.trim()
+          : undefined;
+      const licensedMusicAssetId =
+        typeof req.body?.licensedMusicAssetId === 'string' && req.body.licensedMusicAssetId
+          ? req.body.licensedMusicAssetId
+          : undefined;
+      const reworkFromRunId = typeof req.body?.reworkFromRunId === 'string' ? req.body.reworkFromRunId : undefined;
+      const reworkFromRun = reworkFromRunId ? ws.reelRuns.find((r) => r.id === reworkFromRunId) : undefined;
+
+      const run = await generateFullReelRun({
+        workspace: ws,
+        focusPrompt,
+        strictPassCheck,
+        includeVoiceover,
+        ttsVoiceName,
+        licensedMusicAssetId,
+        reworkFromRun,
+      });
+
+      ws.reelRuns.unshift(run);
+      if (ws.reelRuns.length > 25) {
+        ws.reelRuns = ws.reelRuns.slice(0, 25);
+      }
+
+      appendAuditEvent(ws, {
+        stage: 'Agent Team Run',
+        action:
+          run.approvalStatus === 'stopped_cost_limit'
+            ? `Stopped run before exceeding cost limit`
+            : run.decision === 'nothing_worth_making'
+            ? 'Council voted "Nothing worth making today"'
+            : `Produced "${run.title}" (${run.recommendedFormat}) — Critique: ${run.critique?.verdict ?? 'N/A'} (${run.critique?.overallScore ?? 0}/10)`,
+        why:
+          run.nothingWorthMakingReason ??
+          run.critique?.strangerSummary ??
+          'Completed full local studio run.',
+        evidence: `${run.durationMs}ms · ${run.trendsChecked.length} trend(s) · ${run.usedCreatorMaterialIds.length} asset(s) · ${run.captionOptions.length} caption styles`,
+        model: run.costBreakdown.map((c) => c.model).filter((v, i, a) => a.indexOf(v) === i).join(' + '),
+        costUsd: run.totalCostUsd,
+        costInr: run.totalCostInr,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ run, workspace: ws });
+    } catch (err) {
+      if (err instanceof PipelineStageError) {
+        const status = [400, 402, 403, 404, 423, 429, 502, 503, 504].includes(err.httpStatus)
+          ? err.httpStatus
+          : 500;
+        let friendly = err.message;
+        if (status === 429) {
+          friendly = `Gemini API quota/rate limit reached (HTTP 429 ${err.code}) during ${err.stage}.`;
+        } else if (status === 504) {
+          friendly = `Request timed out (HTTP 504 ${err.code}) during ${err.stage}.`;
+        } else if (status === 503) {
+          friendly = `Gemini API temporarily overloaded (HTTP 503 ${err.code}) during ${err.stage} after retry.`;
+        } else if (status === 403 || status === 400) {
+          friendly = `Gemini API rejected the request (HTTP ${status} ${err.code}) during ${err.stage}.`;
+        }
+        res.status(status).json({
+          error: friendly,
+          stage: err.stage,
+          model: err.model,
+          statusCode: status,
+          code: err.code,
+          retryAfterSec: err.retryAfterSec,
+          detail: err.detail ?? err.message,
+        });
+        return;
+      }
+
+      const parsed = parseGeminiApiError(err);
+      console.error('make-reel unexpected error:', err);
+      res.status(parsed.httpStatus || 500).json({
+        error: parsed.message,
+        stage: 'Server Handler',
+        statusCode: parsed.httpStatus || 500,
+        code: parsed.code,
+        retryAfterSec: parsed.retryAfterSec,
+        detail: parsed.detail,
+      });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/targeted-edit', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      if (ws.systemPaused) {
+        res.status(423).json({ error: 'System is PAUSED. Resume before making edits.' });
+        return;
+      }
+      const runIdx = ws.reelRuns.findIndex((r) => r.id === req.params.runId);
+      if (runIdx === -1) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const instruction = String(req.body?.instruction ?? '').trim();
+      const affectedPart = req.body?.affectedPart as 'hook' | 'captions' | 'scenes';
+      if (!instruction || !['hook', 'captions', 'scenes'].includes(affectedPart)) {
+        res.status(400).json({ error: 'Provide a one-sentence instruction and affectedPart (hook, captions, or scenes).' });
+        return;
+      }
+
+      const daySpentUsd = computeWorkspaceDaySpendUsd(ws);
+      const monthSpentUsd = computeWorkspaceMonthSpendUsd(ws);
+      const cap = checkCostLimits({
+        spentTodayUsd: daySpentUsd,
+        spentThisMonthUsd: monthSpentUsd,
+        currentRunSpentUsd: ws.reelRuns[runIdx].totalCostUsd,
+        estimatedNextStepUsd: 0.01,
+        limits: ws.costLimits,
+      });
+      if (!cap.allowed) {
+        res.status(402).json({ error: cap.reason });
+        return;
+      }
+
+      const { updatedRun, stageCost } = await applyOneSentenceTargetedEdit({
+        workspace: ws,
+        run: ws.reelRuns[runIdx],
+        affectedPart,
+        instruction,
+      });
+
+      ws.reelRuns[runIdx] = updatedRun;
+      appendAuditEvent(ws, {
+        stage: `Targeted Edit (${affectedPart})`,
+        action: `Redid only "${affectedPart}" on "${updatedRun.title}" (v${updatedRun.versions.length} saved; prior version kept)`,
+        why: instruction,
+        evidence: `Cost: $${stageCost.costUsd.toFixed(4)} · ${stageCost.durationMs ?? 0}ms`,
+        model: stageCost.model,
+        costUsd: stageCost.costUsd,
+        costInr: stageCost.costInr,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ run: updatedRun, workspace: ws });
+    } catch (err) {
+      if (err instanceof PipelineStageError) {
+        const status = [400, 402, 403, 404, 429, 502, 503, 504].includes(err.httpStatus)
+          ? err.httpStatus
+          : 500;
+        res.status(status).json({
+          error: err.message,
+          stage: err.stage,
+          model: err.model,
+          statusCode: status,
+          code: err.code,
+          retryAfterSec: err.retryAfterSec,
+          detail: err.detail ?? err.message,
+        });
+        return;
+      }
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Targeted edit failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/restore-version', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const versionNum = Number(req.body?.version);
+      const snap = run.versions.find((v) => v.version === versionNum);
+      if (!snap) {
+        res.status(404).json({ error: 'Version not found.' });
+        return;
+      }
+      run.title = snap.title;
+      run.hook = snap.hook;
+      run.caption = snap.caption;
+      run.captionOptions = snap.captionOptions;
+      run.scenes = snap.scenes;
+      appendAuditEvent(ws, {
+        stage: 'Version Restore',
+        action: `Restored v${snap.version} on "${run.title}"`,
+        why: 'Creator reverted a targeted change.',
+        evidence: `Snapshot from ${snap.savedAt}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Restore failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/decision', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+
+      const action = req.body?.action as 'approve' | 'reject';
+      const editedCaption = typeof req.body?.editedCaption === 'string' ? req.body.editedCaption.trim() : undefined;
+      const selectedCaptionId = typeof req.body?.selectedCaptionId === 'string' ? req.body.selectedCaptionId : undefined;
+      const approvalNote = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 400) : undefined;
+
+      if (action === 'approve') {
+        const check = canApproveReel(run);
+        if (!check.allowed) {
+          res.status(400).json({ error: check.reason });
+          return;
+        }
+        if (selectedCaptionId) {
+          run.selectedCaptionId = selectedCaptionId;
+        }
+        if (editedCaption && editedCaption !== run.caption) {
+          const editId = `ve-${Date.now()}`;
+          ws.voiceProfile.learnedEdits.unshift({
+            id: editId,
+            originalDraft: run.caption,
+            creatorEdited: editedCaption,
+            context: 'reel_script',
+            loggedAt: new Date().toISOString(),
+          });
+          // Section 4 & 10: Ask before changing what the system believes the creator's voice is
+          ws.voiceProfile.pendingProposals.unshift({
+            id: `vp-prop-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+            field: 'dos',
+            proposedValue: `Mirror creator phrasing style: "${editedCaption.slice(0, 90)}"`,
+            reason: `Learned from your caption edit on "${run.title}". Approve to add to Voice Rules, or reject to keep one-off.`,
+            sourceEditId: editId,
+            status: 'pending',
+          });
+          run.caption = editedCaption;
+        }
+        run.approvalStatus = 'approved_ready_to_post';
+        run.approvedAt = new Date().toISOString();
+        run.approvalNote = approvalNote;
+
+        appendAuditEvent(ws, {
+          stage: 'Creator Approval Gate',
+          action: `Approved "${run.title}" for manual handover & posting`,
+          why: 'Creator reviewed video, cover, captions, disclosure, and critique. Nothing auto-posted.',
+          evidence: `Handover ready (video, cover PNG, caption, suggested time ${run.suggestedPostTimeIst}).`,
+          costUsd: 0,
+          costInr: 0,
+        });
+      } else if (action === 'reject') {
+        const rejectionReason = approvalNote || 'Rejected during creator review.';
+        run.approvalStatus = 'rejected_by_creator';
+        run.approvalNote = rejectionReason;
+        appendAuditEvent(ws, {
+          stage: 'Creator Approval Gate',
+          action: `Rejected "${run.title}"`,
+          why: rejectionReason,
+          evidence: 'Logged without mutating voice profile automatically.',
+          costUsd: 0,
+          costInr: 0,
+        });
+      } else {
+        res.status(400).json({ error: 'Action must be "approve" or "reject".' });
+        return;
+      }
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision update failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/posted', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      if (run.approvalStatus !== 'approved_ready_to_post' && run.approvalStatus !== 'posted_manually') {
+        res.status(400).json({ error: 'Approve the reel first before marking it posted.' });
+        return;
+      }
+      const postedUrl = String(req.body?.postedUrl ?? '').trim();
+      const postedSlotIst = (req.body?.postedSlotIst as PostOutcome['postedSlotIst']) ?? '10:30 PM IST';
+      run.approvalStatus = 'posted_manually';
+      run.postedUrl = postedUrl || undefined;
+      run.postedAt = new Date().toISOString();
+
+      // Create an honest outcome placeholder with NULL metrics (never zero!) waiting for 48h real results
+      if (!ws.outcomes.some((o) => o.reelRunId === run.id)) {
+        ws.outcomes.unshift({
+          id: `out-${Date.now()}`,
+          creatorId: ws.id,
+          reelRunId: run.id,
+          title: run.title,
+          format: run.recommendedFormat,
+          postedDate: new Date().toISOString().slice(0, 10),
+          postedSlotIst,
+          postedUrl: postedUrl || undefined,
+          source: 'creator_manual_entry',
+          views: null,
+          reach: null,
+          saves: null,
+          shares: null,
+          likes: null,
+          avgWatchTimeSec: null,
+          skipRatePct: null,
+          followerDelta: null,
+          notes: 'Posted manually by creator. Enter real numbers after 24–48h (missing metrics stay blank).',
+        });
+      }
+
+      appendAuditEvent(ws, {
+        stage: 'Manual Posting Handover',
+        action: `Creator posted "${run.title}" manually`,
+        why: 'Creator keeps full publishing control; real post URL recorded for Results tracking.',
+        evidence: postedUrl || 'Posted manually (URL optional).',
+        costUsd: 0,
+        costInr: 0,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log posted link' });
+    }
+  });
+
+  // ── Safe Inbox Triage Routes ───────────────────────────────────────────────
+  app.post('/api/creators/:id/inbox/triage', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      if (ws.systemPaused) {
+        res.status(423).json({ error: 'System is PAUSED. Resume before triaging new inbox messages.' });
+        return;
+      }
+
+      const senderHandle = String(req.body?.senderHandle ?? '').trim();
+      const rawText = String(req.body?.rawText ?? '').trim();
+      const channel = (req.body?.channel as InboxItem['channel']) ?? 'instagram_comment';
+
+      if (!senderHandle || !rawText) {
+        res.status(400).json({ error: 'Sender handle and message text are required.' });
+        return;
+      }
+      if (!['instagram_comment', 'instagram_dm', 'youtube_comment'].includes(channel)) {
+        res.status(400).json({ error: 'Invalid channel.' });
+        return;
+      }
+
+      const sanitized = sanitizeUntrustedText(rawText);
+      const det = runDeterministicInboxTriage(sanitized, channel);
+
+      let draftedReply: string | undefined;
+      let draftGuardWarnings: string[] = [];
+      let costUsd = 0;
+      let costInr = 0;
+
+      if (!det.aiDraftBlocked && det.category !== 'safety_flag') {
+        const cap = checkCostLimits({
+          spentTodayUsd: computeWorkspaceDaySpendUsd(ws),
+          spentThisMonthUsd: computeWorkspaceMonthSpendUsd(ws),
+          estimatedNextStepUsd: 0.003,
+          limits: ws.costLimits,
+        });
+        if (!cap.allowed) {
+          res.status(402).json({ error: cap.reason });
+          return;
+        }
+        const result = await draftSafeInboxReply({
+          workspace: ws,
+          rawText: sanitized,
+          category: det.category,
+        });
+        draftedReply = result.draftedReply;
+        draftGuardWarnings = result.warnings;
+        costUsd = result.cost.costUsd;
+        costInr = result.cost.costInr;
+      }
+
+      const item: InboxItem = {
+        id: `inb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        creatorId: ws.id,
+        channel,
+        senderHandle: senderHandle.startsWith('@') ? senderHandle : `@${senderHandle}`,
+        receivedAt: new Date().toISOString(),
+        rawText: sanitized,
+        category: det.category,
+        priorityRank: det.priorityRank,
+        safetyFlag: det.safetyFlag,
+        aiDraftBlocked: det.aiDraftBlocked,
+        asciDisclosureReminder: det.asciDisclosureReminder,
+        draftedReply,
+        draftGuardWarnings,
+        status: det.aiDraftBlocked ? 'needs_human_only' : 'pending_approval',
+        triageReasoning: det.triageReasoning,
+        costUsd,
+      };
+
+      ws.inbox = sortInboxQueue([item, ...ws.inbox]);
+      appendAuditEvent(ws, {
+        stage: 'Inbox Triage',
+        action: det.aiDraftBlocked
+          ? `Blocked AI draft on ${item.senderHandle} (${det.safetyFlag})`
+          : `Triaged ${det.category} from ${item.senderHandle}`,
+        why: det.triageReasoning,
+        evidence: det.aiDraftBlocked ? 'Hard-locked for creator only.' : 'Draft checked by post-draft guard (no links/payments/OTPs).',
+        model: det.aiDraftBlocked ? 'deterministic-safety-guard' : 'gemini-4-hydrogen',
+        costUsd,
+        costInr,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ item, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Inbox triage failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/inbox/:itemId/action', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const item = ws.inbox.find((i) => i.id === req.params.itemId);
+      if (!item) {
+        res.status(404).json({ error: 'Inbox message not found.' });
+        return;
+      }
+
+      const action = req.body?.action as 'approve' | 'dismiss';
+      const editedReply = typeof req.body?.editedReply === 'string' ? req.body.editedReply.trim() : undefined;
+
+      if (action === 'approve') {
+        if (item.aiDraftBlocked) {
+          res.status(400).json({ error: 'Safety-flagged messages cannot be approved via AI draft.' });
+          return;
+        }
+        if (editedReply && item.draftedReply && editedReply !== item.draftedReply) {
+          const guardCheck = validateSafeInboxDraft(editedReply);
+          const extraWarnings = [...guardCheck.warnings];
+          if (item.category === 'brand_enquiry') {
+            const asciCheck = checkAsciBrandDisclosure(guardCheck.safeDraft);
+            if (!asciCheck.hasDisclosure && asciCheck.warning) {
+              extraWarnings.push(asciCheck.warning);
+            }
+          }
+          item.draftGuardWarnings = extraWarnings;
+
+          const editId = `ve-${Date.now()}`;
+          ws.voiceProfile.learnedEdits.unshift({
+            id: editId,
+            originalDraft: item.draftedReply,
+            creatorEdited: guardCheck.safeDraft,
+            context: 'inbox_reply',
+            loggedAt: new Date().toISOString(),
+          });
+          ws.voiceProfile.pendingProposals.unshift({
+            id: `vp-prop-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+            field: 'dos',
+            proposedValue: `Reply voice preference: "${guardCheck.safeDraft.slice(0, 90)}"`,
+            reason: `Learned from your reply edit to ${item.senderHandle}. Approve to add to Voice Rules.`,
+            sourceEditId: editId,
+            status: 'pending',
+          });
+          item.creatorEditedReply = guardCheck.safeDraft;
+        }
+        item.status = 'approved_copied';
+        appendAuditEvent(ws, {
+          stage: 'Inbox Approval',
+          action: `Approved reply draft for ${item.senderHandle}`,
+          why: 'Creator sends every reply personally; nothing sent automatically.',
+          evidence:
+            item.draftGuardWarnings && item.draftGuardWarnings.length > 0
+              ? `Ready to paste manually. Guard notes: ${item.draftGuardWarnings.join(' ')}`
+              : 'Ready to paste manually.',
+          costUsd: 0,
+          costInr: 0,
+        });
+      } else if (action === 'dismiss') {
+        item.status = 'dismissed';
+        appendAuditEvent(ws, {
+          stage: 'Inbox Review',
+          action: `Marked ${item.senderHandle} as handled/dismissed`,
+          why: 'Creator resolved manually.',
+          evidence: `Category: ${item.category}`,
+          costUsd: 0,
+          costInr: 0,
+        });
+      } else {
+        res.status(400).json({ error: 'Action must be "approve" or "dismiss".' });
+        return;
+      }
+
+      ws.inbox = sortInboxQueue(ws.inbox);
+      saveCreatorWorkspace(ws);
+      res.json({ item, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Inbox action failed' });
+    }
+  });
+
+  app.delete('/api/creators/:id/inbox/:itemId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const idx = ws.inbox.findIndex((i) => i.id === req.params.itemId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Inbox message not found.' });
+        return;
+      }
+      const [removed] = ws.inbox.splice(idx, 1);
+      appendAuditEvent(ws, {
+        stage: 'DPDP Data Deletion (Section 23.5)',
+        action: `Permanently deleted inbox message from ${removed.senderHandle}`,
+        why: 'Creator exercised DPDP Act 2023 personal-data erasure for third-party DM/comment.',
+        evidence: `Deleted item ID ${removed.id} (${removed.channel}) permanently from local storage.`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ deleted: true, id: removed.id, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete inbox message' });
+    }
+  });
+
+  // ── Real Results, Calibration Yardstick & Mistakes Log ─────────────────────
+  app.post('/api/creators/:id/outcomes', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const title = String(req.body?.title ?? '').trim();
+      if (!title) {
+        res.status(400).json({ error: 'Post title is required.' });
+        return;
+      }
+
+      const outcome: PostOutcome = {
+        id: `out-${Date.now()}`,
+        creatorId: ws.id,
+        reelRunId: req.body?.reelRunId ? String(req.body.reelRunId) : undefined,
+        title,
+        format:
+          req.body?.format === 'carousel' || req.body?.format === 'still_post'
+            ? req.body.format
+            : 'reel',
+        postedDate: String(req.body?.postedDate ?? new Date().toISOString().slice(0, 10)),
+        postedSlotIst: req.body?.postedSlotIst ?? '10:30 PM IST',
+        postedUrl: req.body?.postedUrl ? String(req.body.postedUrl).trim() : undefined,
+        source: 'creator_manual_entry',
+        views: parseNullableNumber(req.body?.views),
+        reach: parseNullableNumber(req.body?.reach),
+        saves: parseNullableNumber(req.body?.saves),
+        shares: parseNullableNumber(req.body?.shares),
+        likes: parseNullableNumber(req.body?.likes),
+        avgWatchTimeSec: parseNullableNumber(req.body?.avgWatchTimeSec),
+        skipRatePct: parseNullableNumber(req.body?.skipRatePct),
+        followerDelta: parseNullableNumber(req.body?.followerDelta),
+        notes: req.body?.notes ? String(req.body.notes).trim().slice(0, 300) : undefined,
+      };
+
+      ws.outcomes.unshift(outcome);
+      appendAuditEvent(ws, {
+        stage: 'Real Results',
+        action: `Logged measured post outcome for "${title}"`,
+        why: 'Missing numbers stay blank (never zero); conclusions wait for sufficient sample size.',
+        evidence: `Views: ${outcome.views ?? 'blank'} · Sends: ${outcome.shares ?? 'blank'} · Saves: ${outcome.saves ?? 'blank'}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ outcome, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log outcome' });
+    }
+  });
+
+  app.put('/api/creators/:id/outcomes/:outcomeId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const outcome = ws.outcomes.find((o) => o.id === req.params.outcomeId);
+      if (!outcome) {
+        res.status(404).json({ error: 'Outcome row not found.' });
+        return;
+      }
+      outcome.views = parseNullableNumber(req.body?.views);
+      outcome.reach = parseNullableNumber(req.body?.reach);
+      outcome.saves = parseNullableNumber(req.body?.saves);
+      outcome.shares = parseNullableNumber(req.body?.shares);
+      outcome.likes = parseNullableNumber(req.body?.likes);
+      outcome.avgWatchTimeSec = parseNullableNumber(req.body?.avgWatchTimeSec);
+      outcome.skipRatePct = parseNullableNumber(req.body?.skipRatePct);
+      outcome.followerDelta = parseNullableNumber(req.body?.followerDelta);
+      if (typeof req.body?.postedUrl === 'string') {
+        outcome.postedUrl = req.body.postedUrl.trim() || undefined;
+      }
+      if (typeof req.body?.notes === 'string') {
+        outcome.notes = req.body.notes.trim().slice(0, 300) || undefined;
+      }
+      saveCreatorWorkspace(ws);
+      res.json({ outcome, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update outcome' });
+    }
+  });
+
+  app.post('/api/creators/:id/yardstick/run', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const result = runCalibrationYardstick();
+      appendAuditEvent(ws, {
+        stage: 'Calibration Yardstick',
+        action: result.allPassed
+          ? `Yardstick passed (${result.cases.length}/${result.cases.length} reference reels matched expected PASS/FAIL)`
+          : 'Yardstick FAILED — judge calibration drifted',
+        why: 'Confirm quality gates still pass strong creator reels and fail weak/slop hooks.',
+        evidence: result.cases.map((c) => `${c.id}:${c.actual}`).join(', '),
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ result, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Yardstick failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/cross-check/run', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const includeLiveApiProbe = Boolean(req.body?.includeLiveApiProbe ?? false);
+      const allWorkspaces = loadAllWorkspaces();
+      const otherWorkspaces = allWorkspaces.filter((w) => w.id !== ws.id);
+      const keySources = getKeySourceStatus();
+      const setupChecks: SetupServiceCheck[] = [
+        ...getStaticIntegrationChecks(),
+        ...getLocalEnvironmentChecks(),
+      ];
+
+      let liveGeminiProbe:
+        | {
+            primaryOk: boolean;
+            primaryDetail: string;
+            fallbackOk: boolean;
+            fallbackDetail: string;
+            ttsOk: boolean;
+            ttsDetail: string;
+            groundingOk: boolean;
+            groundingDetail: string;
+          }
+        | undefined;
+
+      if (includeLiveApiProbe) {
+        const probe = await probeGeminiConnection(ws.geminiKeySource ?? 'platform');
+        liveGeminiProbe = {
+          primaryOk: probe.textOk,
+          primaryDetail: probe.textDetail,
+          fallbackOk: probe.fallbackTextOk,
+          fallbackDetail: probe.fallbackTextDetail,
+          ttsOk: probe.ttsOk,
+          ttsDetail: probe.ttsDetail,
+          groundingOk: probe.groundingOk,
+          groundingDetail: probe.groundingDetail,
+        };
+      }
+
+      const report = evaluateBriefCrossCheck({
+        workspace: ws,
+        otherWorkspaces,
+        setupChecks,
+        keySources,
+        storagePathExists: workspaceFileExists(ws.id),
+        pathTraversalRejected: !isValidCreatorId('../etc'),
+        mainPyExists: fs.existsSync(path.resolve(process.cwd(), 'main.py')),
+        liveGeminiProbe,
+      });
+
+      appendAuditEvent(ws, {
+        stage: 'Brief Cross-Check (Section 23 & 26)',
+        action: `Ran live 10-point Brief Cross-Check: ${report.passedCount}/10 PASS · ${report.partialCount}/10 PARTIAL (external) · ${report.failedCount}/10 FAIL`,
+        why: includeLiveApiProbe
+          ? 'Live code, disk isolation, deterministic safety self-tests, and Gemini API quota probe.'
+          : 'Live code, disk isolation, and deterministic safety self-tests.',
+        evidence: report.items.map((i) => `#${i.number}:${i.status}`).join(' '),
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ report, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Cross-check failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/mistakes', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const mistake = String(req.body?.mistake ?? '').trim();
+      const rootCause = String(req.body?.rootCause ?? '').trim();
+      const fixApplied = String(req.body?.fixApplied ?? '').trim();
+      const area = (req.body?.area as MistakeRecord['area']) ?? 'content';
+      if (!mistake || !rootCause || !fixApplied) {
+        res.status(400).json({ error: 'Mistake, root cause, and fix are required.' });
+        return;
+      }
+      const record: MistakeRecord = {
+        id: `ms-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        area,
+        mistake,
+        rootCause,
+        fixApplied,
+        verifiedStatus: req.body?.verifiedStatus === 'verified' ? 'verified' : 'open_monitoring',
+        verificationEvidence: String(req.body?.verificationEvidence ?? 'Logged by creator for verification.').trim(),
+      };
+      ws.mistakesLog.unshift(record);
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ record, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log mistake' });
+    }
+  });
+
+  // ── Desktop-Product Features: Brand Kit, Saved Reels, Batch Queue, 9:16 Reframe, Beat-Sync, Schedule ──
+
+  app.put('/api/creators/:id/brand-kit', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const nextKit = sanitizeBrandKit(req.body ?? {}, ws.brandKit ?? createDefaultBrandKit());
+      ws.brandKit = nextKit;
+      appendAuditEvent(ws, {
+        stage: 'Brand Kit',
+        action: `Updated creator Brand Kit (${nextKit.fontFamily} · ${nextKit.defaultCaptionStyle} · ${nextKit.defaultMusicMood})`,
+        why: 'Keep per-creator visual identity, safe-zone preset, caption style, and music mood consistent across new reels.',
+        evidence: `BG ${nextKit.backgroundHex} · Text ${nextKit.textHex} · Accent ${nextKit.accentHex} · Scrim ${nextKit.scrimOpacity}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ brandKit: nextKit, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save brand kit' });
+    }
+  });
+
+  app.put('/api/creators/:id/saved-reels/toggle', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.savedReelsEnabled = req.body?.enabled === true;
+      appendAuditEvent(ws, {
+        stage: 'Saved Reels Reference',
+        action: ws.savedReelsEnabled
+          ? `Enabled local Saved Reels style reference (${(ws.savedReels ?? []).length} saved item(s))`
+          : 'Disabled Saved Reels style reference (OFF — zero saved-reel data used in generation)',
+        why: 'Saved Instagram reels are strictly opt-in and OFF by default; no Instagram login/scraping is used.',
+        evidence: `savedReelsEnabled=${ws.savedReelsEnabled}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ savedReelsEnabled: ws.savedReelsEnabled, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to toggle saved reels' });
+    }
+  });
+
+  app.post('/api/creators/:id/saved-reels', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const title = String(req.body?.title ?? '').trim().slice(0, 100);
+      const hookNote = String(req.body?.hookNote ?? '').trim().slice(0, 200);
+      if (!title || !hookNote) {
+        res.status(400).json({ error: 'Title and hook/style note are required.' });
+        return;
+      }
+      const rawUrl = String(req.body?.sourceUrl ?? '').trim();
+      const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl.slice(0, 300) : undefined;
+      const item: SavedReelReference = {
+        id: `sref-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title,
+        creatorHandle: String(req.body?.creatorHandle ?? '@manual_note').trim().slice(0, 50),
+        sourceUrl: safeUrl,
+        hookNote,
+        pacingNote: String(req.body?.pacingNote ?? 'Quiet late-night pacing').trim().slice(0, 200),
+        whySaved: String(req.body?.whySaved ?? 'Style rhythm reference').trim().slice(0, 200),
+        addedAt: new Date().toISOString(),
+      };
+      ws.savedReels = [item, ...(ws.savedReels ?? [])].slice(0, 30);
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ item, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save reel reference' });
+    }
+  });
+
+  app.delete('/api/creators/:id/saved-reels/:refId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.savedReels = (ws.savedReels ?? []).filter((r) => r.id !== req.params.refId);
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete saved reel reference' });
+    }
+  });
+
+  app.post('/api/creators/:id/batch-queue', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const brandKit = ws.brandKit ?? createDefaultBrandKit();
+      const rawTopics = String(req.body?.topicsText ?? '').trim();
+      const topics = Array.isArray(req.body?.items)
+        ? (req.body.items as unknown[])
+            .map((x) => String(x ?? '').trim())
+            .filter((x) => x.length >= 4)
+            .slice(0, 20)
+        : parseBatchTopicsInput(rawTopics);
+
+      if (topics.length === 0) {
+        res.status(400).json({ error: 'Enter at least one topic or long-video transcript line (min 4 characters).' });
+        return;
+      }
+
+      const sourceType: BatchQueueJob['sourceType'] =
+        req.body?.sourceType === 'long_video_transcript' || req.body?.sourceType === 'uploaded_video'
+          ? req.body.sourceType
+          : 'topic_prompt';
+      const licensedMusicAssetId = req.body?.licensedMusicAssetId
+        ? String(req.body.licensedMusicAssetId)
+        : undefined;
+      const includeVoiceover = req.body?.includeVoiceover !== false;
+      const ttsVoiceName = sanitizeGeminiVoiceName(req.body?.ttsVoiceName || ws.voiceProfile.ttsVoiceName);
+      const allowedStyles: KaraokeCaptionStyleId[] = ['quiet_11pm', 'bold_pop', 'minimal', 'hinglish'];
+      const captionStyle: KaraokeCaptionStyleId = allowedStyles.includes(req.body?.captionStyle)
+        ? req.body.captionStyle
+        : brandKit.defaultCaptionStyle;
+
+      const now = new Date().toISOString();
+      const addedJobs: BatchQueueJob[] = topics.map((text, idx) => ({
+        id: `bjob-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        title: text.slice(0, 72),
+        sourceType,
+        sourceText: text.slice(0, 1200),
+        licensedMusicAssetId,
+        includeVoiceover,
+        ttsVoiceName,
+        captionStyle,
+        status: 'queued',
+        createdAt: now,
+        attempts: 0,
+        costUsd: 0,
+        costInr: 0,
+        generatedRunIds: [],
+        statusMessage: 'Queued — ready to process sequentially under workspace cost caps.',
+      }));
+
+      ws.batchQueue = [...(ws.batchQueue ?? []), ...addedJobs];
+      appendAuditEvent(ws, {
+        stage: 'Batch Queue',
+        action: `Added ${addedJobs.length} job(s) to sequential batch queue`,
+        why: 'Process multiple topics/videos one at a time respecting per-reel/daily/monthly cost caps and Gemini quotas.',
+        evidence: addedJobs.map((j) => j.title).join(' | ').slice(0, 240),
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ addedJobs, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to enqueue batch jobs' });
+    }
+  });
+
+  app.post('/api/creators/:id/batch-queue/pause', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.batchQueuePaused = req.body?.paused === true;
+      saveCreatorWorkspace(ws);
+      res.json({ batchQueuePaused: ws.batchQueuePaused, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update batch queue pause state' });
+    }
+  });
+
+  app.post('/api/creators/:id/batch-queue/:jobId/retry', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const job = (ws.batchQueue ?? []).find((j) => j.id === req.params.jobId);
+      if (!job) {
+        res.status(404).json({ error: 'Batch job not found.' });
+        return;
+      }
+      job.status = 'queued';
+      job.lastError = undefined;
+      job.retryAfterSec = undefined;
+      job.statusMessage = 'Re-queued for retry by creator.';
+      ws.batchQueuePaused = false;
+      saveCreatorWorkspace(ws);
+      res.json({ job, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to retry batch job' });
+    }
+  });
+
+  app.delete('/api/creators/:id/batch-queue/:jobId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.batchQueue = (ws.batchQueue ?? []).filter((j) => j.id !== req.params.jobId);
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to remove batch job' });
+    }
+  });
+
+  app.post('/api/creators/:id/batch-queue/process-next', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      if (ws.systemPaused) {
+        res.status(409).json({ error: 'System is paused. Click "Resume System" in the top bar first.' });
+        return;
+      }
+      if (ws.batchQueuePaused && req.body?.forceResume !== true) {
+        res.status(409).json({ error: 'Batch queue is paused. Click Resume Queue or Retry a job to continue.' });
+        return;
+      }
+
+      const targetJobId = req.body?.jobId ? String(req.body.jobId) : null;
+      const queue = ws.batchQueue ?? [];
+      const job = targetJobId
+        ? queue.find((j) => j.id === targetJobId)
+        : queue.find((j) => j.status === 'queued');
+
+      if (!job) {
+        res.status(404).json({ error: 'No queued batch jobs remaining.' });
+        return;
+      }
+
+      ws.batchQueuePaused = false;
+      job.status = 'processing';
+      job.startedAt = new Date().toISOString();
+      job.attempts += 1;
+      job.statusMessage = 'Running Agent Team pipeline (checking cost caps and Gemini quota)...';
+      saveCreatorWorkspace(ws);
+
+      try {
+        const run = await generateFullReelRun({
+          workspace: ws,
+          focusPrompt: job.sourceText,
+          strictPassCheck: false,
+          includeVoiceover: job.includeVoiceover,
+          ttsVoiceName: job.ttsVoiceName,
+          licensedMusicAssetId: job.licensedMusicAssetId,
+          karaokeStyle: job.captionStyle,
+          batchJobId: job.id,
+        });
+
+        ws.reelRuns.unshift(run);
+        if (run.approvalStatus === 'stopped_cost_limit') {
+          job.status = 'paused_cost_cap';
+          job.lastError = run.lastError || run.nothingWorthMakingReason || 'Cost cap reached.';
+          job.statusMessage = `Paused by cost cap — raise cap in Setup/Runs then click Retry. (${job.lastError})`;
+          ws.batchQueuePaused = true;
+        } else {
+          const ttsFailedStage = run.costBreakdown.find(
+            (s) => s.stage.toLowerCase().includes('voiceover') && s.status === 'failed'
+          );
+          job.status = 'completed';
+          job.completedAt = new Date().toISOString();
+          job.costUsd = Number((job.costUsd + run.totalCostUsd).toFixed(6));
+          job.costInr = Number((job.costInr + run.totalCostInr).toFixed(2));
+          if (!job.generatedRunIds.includes(run.id)) {
+            job.generatedRunIds.unshift(run.id);
+          }
+          job.statusMessage = ttsFailedStage
+            ? `Generated "${run.title}" (${run.critique?.verdict ?? run.decision}) · Voiceover hit Gemini TTS quota (text-led fallback kept honestly).`
+            : `Generated "${run.title}" (${run.critique?.verdict ?? run.decision} ${run.critique ? `${run.critique.overallScore}/10` : ''}).`;
+        }
+
+        appendAuditEvent(ws, {
+          stage: 'Batch Queue',
+          action: `Processed batch job "${job.title}" -> ${job.status.toUpperCase()}`,
+          why: 'Sequential batch execution respecting cost limits and honest quota reporting.',
+          evidence: `Run ${run.id} · ${job.statusMessage}`,
+          model: run.costBreakdown.map((c) => c.model).join(', '),
+          costUsd: run.totalCostUsd,
+          costInr: run.totalCostInr,
+        });
+        saveCreatorWorkspace(ws);
+        res.json({ job, run, workspace: ws });
+      } catch (genErr) {
+        const isStageErr = genErr instanceof PipelineStageError;
+        const parsed = isStageErr
+          ? { httpStatus: genErr.httpStatus, code: genErr.code, detail: genErr.detail || genErr.message, retryAfterSec: genErr.retryAfterSec }
+          : parseGeminiApiError(genErr);
+
+        const isQuota = parsed.httpStatus === 429 || parsed.code === 'RESOURCE_EXHAUSTED';
+        job.status = isQuota ? 'paused_quota' : 'failed';
+        job.lastError = `HTTP ${parsed.httpStatus} (${parsed.code}): ${parsed.detail.slice(0, 320)}`;
+        job.retryAfterSec = parsed.retryAfterSec;
+        job.statusMessage = isQuota
+          ? 'Paused honestly on Gemini quota (HTTP 429). Job kept in queue — click Retry when quota resets or switch to your own key in Setup.'
+          : `Failed cleanly without dropping job — click Retry to try again. (${job.lastError})`;
+        if (isQuota) {
+          ws.batchQueuePaused = true;
+        }
+        appendAuditEvent(ws, {
+          stage: 'Batch Queue',
+          action: `Batch job "${job.title}" ${isQuota ? 'paused on quota (HTTP 429)' : 'failed cleanly'}`,
+          why: 'Queue never silently drops jobs or fakes clips on upstream errors.',
+          evidence: job.lastError,
+          costUsd: 0,
+          costInr: 0,
+        });
+        saveCreatorWorkspace(ws);
+        res.status(isQuota ? 429 : 500).json({
+          error: job.statusMessage,
+          detail: job.lastError,
+          job,
+          workspace: ws,
+        });
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Batch processor failed' });
+    }
+  });
+
+  app.get('/api/creators/:id/videos/:filename', (req, res) => {
+    try {
+      const creatorId = req.params.id;
+      const filename = req.params.filename;
+      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9._-]+$/.test(filename)) {
+        res.status(400).json({ error: 'Invalid creator ID or video filename.' });
+        return;
+      }
+      const videosDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'videos');
+      const filePath = path.resolve(videosDir, filename);
+      if (!filePath.startsWith(videosDir + path.sep) || !fs.existsSync(filePath)) {
+        res.status(404).json({ error: 'Reframed media file not found.' });
+        return;
+      }
+      res.sendFile(filePath);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to serve reframed clip' });
+    }
+  });
+
+  app.post('/api/creators/:id/reframe-video', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const filename = String(req.body?.filename ?? 'clip.mp4').trim();
+      const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
+      const base64Data = String(req.body?.base64Data ?? '');
+      const subjectXNorm = Number(req.body?.subjectXNorm ?? 0.5);
+      const subjectYNorm = Number(req.body?.subjectYNorm ?? 0.5);
+      const addToMaterials = req.body?.addToMaterials !== false;
+
+      if (!base64Data) {
+        res.status(400).json({ error: 'Upload a video or image file to reframe to 9:16.' });
+        return;
+      }
+
+      const clip = reframeUploadedMediaTo916({
+        creatorId: ws.id,
+        filename,
+        mimeType,
+        base64Data,
+        subjectXNorm,
+        subjectYNorm,
+      });
+
+      ws.reframedClips = [clip, ...(ws.reframedClips ?? [])].slice(0, 20);
+
+      if (addToMaterials && clip.mimeType === 'image/png') {
+        const mat: AssetProvenance = {
+          id: `mat-rf-${Date.now()}`,
+          title: `Reframed 9:16 — ${clip.sourceFilename}`,
+          kind: 'image_frame',
+          origin: 'creator_original',
+          source: 'Creator Upload (FFmpeg 9:16 Reframe)',
+          creatorCredit: ws.handle,
+          licence: 'Creator-Owned Original',
+          commercialAllowed: true,
+          addedAt: clip.createdAt,
+          mediaUrl: clip.mediaUrl,
+          tags: ['reframed-9x16', 'creator-original'],
+        };
+        ws.materials.unshift(mat);
+      }
+
+      appendAuditEvent(ws, {
+        stage: '9:16 Video Reframe',
+        action: `Reframed "${clip.sourceFilename}" (${clip.sourceWidth}x${clip.sourceHeight} -> 540x960) via FFmpeg`,
+        why: 'Crop horizontal/square creator footage cleanly to vertical 9:16 around the chosen subject position.',
+        evidence: clip.trackingHonestNote,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ clip, workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'FFmpeg 9:16 reframe failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/beat-sync', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const assetId = String(req.body?.licensedMusicAssetId ?? '').trim();
+      const musicAsset = assetId
+        ? ws.materials.find(
+            (m) =>
+              m.id === assetId &&
+              m.kind === 'licensed_music_track' &&
+              m.commercialAllowed !== false &&
+              Boolean(m.mediaUrl)
+          )
+        : undefined;
+
+      if (assetId && !musicAsset) {
+        res.status(404).json({ error: 'Selected commercial licensed music track was not found.' });
+        return;
+      }
+
+      if (!musicAsset) {
+        run.licensedMusicAssetId = undefined;
+        run.musicTrack = undefined;
+        run.scenes = run.scenes.map((sc) => ({
+          ...sc,
+          beatSynced: false,
+          beatCount: undefined,
+          soundCue: 'No music — voice/silence only',
+        }));
+      } else {
+        const aligned = alignScenesToBeatGrid(run.scenes, musicAsset.bpm ?? null);
+        run.scenes = aligned.scenes.map((sc) => ({
+          ...sc,
+          soundCue: `Licensed track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, quiet under voice)`,
+        }));
+        const musicTrack: ReelMusicTrackInfo = {
+          assetId: musicAsset.id,
+          title: musicAsset.title,
+          creatorCredit: musicAsset.creatorCredit,
+          licence: musicAsset.licence,
+          sourcePageUrl: musicAsset.sourcePageUrl,
+          bpm: musicAsset.bpm ?? null,
+          beatSynced: aligned.beatSynced,
+          beatSyncNote: aligned.beatSyncNote,
+          volumeRatio: run.audioWavBase64 ? 0.16 : 0.45,
+        };
+        run.licensedMusicAssetId = musicAsset.id;
+        run.musicTrack = musicTrack;
+      }
+
+      const usedMaterials = ws.materials.filter(
+        (m) =>
+          run.usedCreatorMaterialIds.includes(m.id) ||
+          run.scenes.some((s) => s.visualAssetId === m.id) ||
+          (musicAsset && m.id === musicAsset.id)
+      );
+      run.technicalChecks = buildTechnicalChecks({
+        scenes: run.scenes,
+        audioWavBase64: run.audioWavBase64,
+        hasLicensedMusic: Boolean(run.musicTrack),
+        musicTrack: run.musicTrack,
+        usedMaterials,
+      });
+      run.audioTrackNote = run.technicalChecks.musicNote;
+
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Beat-sync update failed' });
+    }
+  });
+
+  app.put('/api/creators/:id/reels/:runId/karaoke-style', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const allowed: KaraokeCaptionStyleId[] = ['quiet_11pm', 'bold_pop', 'minimal', 'hinglish'];
+      const style = req.body?.karaokeStyle as KaraokeCaptionStyleId;
+      if (!allowed.includes(style)) {
+        res.status(400).json({ error: 'Invalid karaoke caption style.' });
+        return;
+      }
+      run.karaokeStyle = style;
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update karaoke style' });
+    }
+  });
+
+  app.post('/api/creators/:id/schedule', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const reelRunId = String(req.body?.reelRunId ?? '').trim();
+      const scheduledDateTimeIst = String(req.body?.scheduledDateTimeIst ?? '').trim();
+      const platform = req.body?.platform === 'YouTube Shorts' ? 'YouTube Shorts' : 'Instagram Reels';
+      const caption = String(req.body?.caption ?? '').trim();
+      if (!reelRunId || !scheduledDateTimeIst) {
+        res.status(400).json({ error: 'Select a reel run and date/time to schedule manual handover.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === reelRunId);
+      if (!run) {
+        res.status(404).json({ error: 'Selected reel run not found.' });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const item: ScheduledPostItem = {
+        id: `sch-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        reelRunId: run.id,
+        reelTitle: run.title,
+        platform,
+        scheduledDateTimeIst: scheduledDateTimeIst.slice(0, 60),
+        caption: (caption || run.caption).slice(0, 1200),
+        status: 'manual_handover_scheduled',
+        deliveryMode: 'manual_handover',
+        notes: req.body?.notes ? String(req.body.notes).trim().slice(0, 300) : undefined,
+        createdAt: now,
+        updatedAt: now,
+      };
+      ws.scheduledPosts = [item, ...(ws.scheduledPosts ?? [])];
+      appendAuditEvent(ws, {
+        stage: 'Schedule (Manual Handover)',
+        action: `Scheduled "${run.title}" for ${item.platform} at ${item.scheduledDateTimeIst} (Manual Handover)`,
+        why: 'Buffer API is not connected — manual handover scheduling tracks timing and caption without faking auto-posting.',
+        evidence: `Item ${item.id} · Auto-publish OFF`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ item, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to schedule item' });
+    }
+  });
+
+  app.put('/api/creators/:id/schedule/:itemId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const item = (ws.scheduledPosts ?? []).find((s) => s.id === req.params.itemId);
+      if (!item) {
+        res.status(404).json({ error: 'Scheduled item not found.' });
+        return;
+      }
+      if (
+        req.body?.status === 'manual_handover_scheduled' ||
+        req.body?.status === 'posted' ||
+        req.body?.status === 'cancelled'
+      ) {
+        item.status = req.body.status;
+      }
+      if (typeof req.body?.scheduledDateTimeIst === 'string' && req.body.scheduledDateTimeIst.trim()) {
+        item.scheduledDateTimeIst = req.body.scheduledDateTimeIst.trim().slice(0, 60);
+      }
+      if (typeof req.body?.caption === 'string') {
+        item.caption = req.body.caption.trim().slice(0, 1200);
+      }
+      item.updatedAt = new Date().toISOString();
+      saveCreatorWorkspace(ws);
+      res.json({ item, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update schedule item' });
+    }
+  });
+
+  app.delete('/api/creators/:id/schedule/:itemId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      ws.scheduledPosts = (ws.scheduledPosts ?? []).filter((s) => s.id !== req.params.itemId);
+      saveCreatorWorkspace(ws);
+      res.json({ workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete schedule item' });
+    }
+  });
+
+  // ── Vite Middleware / Static Production Assets ─────────────────────────────
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`AI Native Social Media Agent Team running at http://localhost:${port}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Fatal server startup error:', err);
+  process.exit(1);
+});
