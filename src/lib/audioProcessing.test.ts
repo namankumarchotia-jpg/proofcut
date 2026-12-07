@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BEAT_DETECTOR_METHOD_LABEL,
   alignScenesToBeatGrid,
+  detectBeatTimestampsFromPcm16,
   detectBpmFromPcm16,
   encodeWavPcm16,
   isSafeOpenverseAudioUrl,
@@ -95,11 +97,19 @@ test('parseWavPcm16 handles extra non-data metadata chunks before data chunk', (
   assert.equal(parsed.samples[10], pcm[10]);
 });
 
-test('detectBpmFromPcm16 accurately detects 120 BPM and 132 BPM pulse trains', () => {
+test('detectBpmFromPcm16 accurately detects 120 BPM and 132 BPM pulse trains and documents fallback method', () => {
+  assert.match(BEAT_DETECTOR_METHOD_LABEL, /fallback/i);
+  assert.match(BEAT_DETECTOR_METHOD_LABEL, /librosa/i);
+
   const pcm120 = makePulseTrainPcm16(120);
   const res120 = detectBpmFromPcm16(pcm120, 22050);
   assert.equal(res120.detected, true);
   assert.ok(res120.bpm !== null && Math.abs(res120.bpm - 120) <= 2, `expected ~120 BPM, got ${res120.bpm}`);
+  assert.ok(Array.isArray(res120.beatTimestampsSec) && res120.beatTimestampsSec.length >= 16);
+  assert.equal(res120.detectorMethod, BEAT_DETECTOR_METHOD_LABEL);
+
+  const timestamps = detectBeatTimestampsFromPcm16(pcm120, 22050, 120);
+  assert.ok(timestamps.length >= 16);
 
   const pcm132 = makePulseTrainPcm16(132);
   const res132 = detectBpmFromPcm16(pcm132, 22050);
@@ -123,7 +133,7 @@ test('detectBpmFromPcm16 honestly reports not detected on flat silence or steady
   assert.equal(resDrone.bpm, null);
 });
 
-test('alignScenesToBeatGrid snaps scene durations to exact musical bars and falls back cleanly when BPM is null', () => {
+test('alignScenesToBeatGrid snaps scene durations to exact musical bars, target pacing, and observed beats', () => {
   const scenes: ReelScene[] = [
     {
       sceneNumber: 1,
@@ -155,10 +165,19 @@ test('alignScenesToBeatGrid snaps scene durations to exact musical bars and fall
   assert.equal(synced.scenes[1].durationSec, 4);
   assert.equal(synced.scenes[1].beatCount, 8);
 
-  const fallback = alignScenesToBeatGrid(scenes, null);
-  assert.equal(fallback.beatSynced, false);
-  assert.equal(fallback.scenes[0].durationSec, 5);
-  assert.equal(fallback.scenes[0].beatSynced, false);
+  // Fast target pacing (2.2s/scene) without BPM applies target pacing cleanly
+  const fastFallback = alignScenesToBeatGrid(scenes, null, { targetSceneSec: 2.2 });
+  assert.equal(fastFallback.beatSynced, false);
+  assert.equal(fastFallback.scenes[0].durationSec, 2.2);
+  assert.equal(fastFallback.scenes[1].durationSec, 2.2);
+
+  // Fine-snap to observed beat timestamps within +/-0.12s
+  const snappedObserved = alignScenesToBeatGrid(scenes, 120, {
+    targetSceneSec: 2.0,
+    beatTimestampsSec: [0.0, 2.06, 4.02],
+  });
+  assert.equal(snappedObserved.beatSynced, true);
+  assert.equal(snappedObserved.scenes[0].durationSec, 2.06);
 });
 
 test('isSafeOpenverseAudioUrl blocks SSRF local/private/non-https URLs and allows public HTTPS URLs', () => {

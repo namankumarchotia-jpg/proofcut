@@ -365,6 +365,90 @@ export interface BpmDetectionResult {
   beatIntervalSec: number | null;
   detected: boolean;
   note: string;
+  beatTimestampsSec?: number[];
+  detectorMethod?: string;
+}
+
+export const BEAT_DETECTOR_METHOD_LABEL =
+  'Energy onset-flux & autocorrelation in TypeScript/FFmpeg PCM (fallback — Python librosa not installed)';
+
+/**
+ * Extracts concrete beat peak timestamps (in seconds) using half-wave rectified PCM energy onset flux
+ * locked near detected BPM periodicity, falling back cleanly when no rhythmic pulse exists.
+ */
+export function detectBeatTimestampsFromPcm16(
+  samples: Int16Array,
+  sampleRate = 22050,
+  bpmHint?: number | null
+): number[] {
+  const winSize = 1024;
+  const hopSize = 256;
+  const maxAnalyze = Math.min(samples.length, sampleRate * 45);
+  const frameCount = Math.floor((maxAnalyze - winSize) / hopSize);
+  if (frameCount < 32) return [];
+
+  const energies = new Float64Array(frameCount);
+  let meanEnergy = 0;
+  for (let f = 0; f < frameCount; f++) {
+    const base = f * hopSize;
+    let sumSq = 0;
+    for (let i = 0; i < winSize; i++) {
+      const v = samples[base + i] / 32768;
+      sumSq += v * v;
+    }
+    energies[f] = Math.sqrt(sumSq / winSize);
+    meanEnergy += energies[f];
+  }
+  meanEnergy /= Math.max(1, frameCount);
+  if (meanEnergy < 0.004) return [];
+
+  const onset = new Float64Array(frameCount);
+  for (let f = 1; f < frameCount; f++) {
+    const diff = energies[f] - energies[f - 1];
+    onset[f] = diff > 0 ? diff : 0;
+  }
+
+  // Adaptive local threshold + refractory period synced to BPM (or 0.28s floor)
+  const minGapSec = bpmHint && bpmHint >= 60 && bpmHint <= 200 ? Math.max(0.24, (60 / bpmHint) * 0.72) : 0.28;
+  const minGapFrames = Math.max(4, Math.floor((minGapSec * sampleRate) / hopSize));
+
+  const peaks: number[] = [];
+  let lastPeakFrame = -minGapFrames;
+
+  for (let f = 2; f < frameCount - 2; f++) {
+    const lo = Math.max(0, f - 10);
+    const hi = Math.min(frameCount - 1, f + 10);
+    let localSum = 0;
+    for (let k = lo; k <= hi; k++) localSum += onset[k];
+    const localMean = localSum / (hi - lo + 1);
+    const threshold = Math.max(meanEnergy * 0.08, localMean * 1.65);
+
+    if (
+      onset[f] > threshold &&
+      onset[f] >= onset[f - 1] &&
+      onset[f] >= onset[f + 1] &&
+      f - lastPeakFrame >= minGapFrames
+    ) {
+      const sec = Math.round(((f * hopSize) / sampleRate) * 100) / 100;
+      peaks.push(sec);
+      lastPeakFrame = f;
+    }
+  }
+
+  // If BPM is known and grid beats fill missing quiet bars smoothly, merge nearest grid anchors
+  if (bpmHint && bpmHint >= 60 && bpmHint <= 200) {
+    const beatSec = 60 / bpmHint;
+    const totalSec = maxAnalyze / sampleRate;
+    const firstPhase = peaks.length > 0 ? peaks[0] % beatSec : 0;
+    const merged: number[] = [];
+    for (let t = firstPhase; t < totalSec; t += beatSec) {
+      const nearestObserved = peaks.find((p) => Math.abs(p - t) <= beatSec * 0.28);
+      merged.push(Math.round((nearestObserved ?? t) * 100) / 100);
+    }
+    return merged;
+  }
+
+  return peaks;
 }
 
 /**
@@ -382,6 +466,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'Audio too short (<4s) for BPM detection — falling back to timed scene cuts.',
     };
   }
@@ -398,6 +484,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'Insufficient frames for BPM detection — falling back to timed scene cuts.',
     };
   }
@@ -424,6 +512,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'Track is near-silent — BPM not detected; falling back to timed scene cuts.',
     };
   }
@@ -440,6 +530,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'Steady ambient pad/drone with no rhythmic pulse — BPM not detected; falling back to timed scene cuts.',
     };
   }
@@ -471,6 +563,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'No rhythmic transients detected (ambient drone/pad) — falling back to timed scene cuts.',
     };
   }
@@ -487,6 +581,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'Could not compute tempo lag range — falling back to timed scene cuts.',
     };
   }
@@ -514,6 +610,8 @@ export function detectBpmFromPcm16(
       confidence: 0,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: 'No steady rhythmic pulse detected — falling back to timed scene cuts.',
     };
   }
@@ -546,54 +644,77 @@ export function detectBpmFromPcm16(
       confidence,
       beatIntervalSec: null,
       detected: false,
+      beatTimestampsSec: [],
+      detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
       note: `Weak tempo periodicity (ratio ${peakToMean.toFixed(2)}) — BPM not detected; falling back to timed scene cuts.`,
     };
   }
 
   const detectedBpm = Math.round((60 * fps) / bestLag);
   const beatIntervalSec = Math.round((60 / detectedBpm) * 1000) / 1000;
+  const beatTimestampsSec = detectBeatTimestampsFromPcm16(samples, sampleRate, detectedBpm);
 
   return {
     bpm: detectedBpm,
     confidence,
     beatIntervalSec,
     detected: true,
-    note: `Detected ${detectedBpm} BPM (confidence ${Math.round(confidence * 100)}%, 1 beat = ${beatIntervalSec}s) via onset autocorrelation.`,
+    beatTimestampsSec,
+    detectorMethod: BEAT_DETECTOR_METHOD_LABEL,
+    note: `Detected ${detectedBpm} BPM (confidence ${Math.round(confidence * 100)}%, 1 beat = ${beatIntervalSec}s, ${beatTimestampsSec.length} beat markers) via ${BEAT_DETECTOR_METHOD_LABEL}.`,
   };
 }
 
 /**
- * Snaps scene durations to exact beat/bar multiples of detected BPM so scene cuts land on the beat.
- * Falls back cleanly to original timed cuts if BPM is null/undetected.
+ * Snaps scene durations to target Auto Theme / ThemePack pacing and exact musical beat/bar
+ * multiples (or real observed beat timestamps) when music exists.
  */
 export function alignScenesToBeatGrid(
   scenes: ReelScene[],
-  bpm: number | null | undefined
+  bpm: number | null | undefined,
+  options?: { targetSceneSec?: number; beatTimestampsSec?: number[] }
 ): {
   scenes: ReelScene[];
   beatSynced: boolean;
   beatSyncNote: string;
 } {
+  const targetPacing =
+    options?.targetSceneSec && Number.isFinite(options.targetSceneSec)
+      ? Math.max(1.8, Math.min(8.5, options.targetSceneSec))
+      : null;
+
   if (!bpm || !Number.isFinite(bpm) || bpm < 60 || bpm > 200 || scenes.length === 0) {
-    return {
-      scenes: scenes.map((s) => ({ ...s, beatSynced: false, beatCount: undefined })),
+    const timedScenes = scenes.map((s) => ({
+      ...s,
+      durationSec: targetPacing ? Math.round(targetPacing * 10) / 10 : s.durationSec,
       beatSynced: false,
-      beatSyncNote: 'BPM not detected — using timed scene cuts.',
+      beatCount: undefined,
+    }));
+    return {
+      scenes: timedScenes,
+      beatSynced: false,
+      beatSyncNote: targetPacing
+        ? `Timed cuts at ${targetPacing.toFixed(1)}s/scene per Auto Theme pacing (no BPM track detected).`
+        : 'BPM not detected — using timed scene cuts.',
     };
   }
 
   const beatSec = 60 / bpm;
-  // Prefer 4-beat bars (standard musical phrase) or 2-beat half-bars for slower tempos (< 82 BPM)
-  const stepBeats = beatSec * 4 > 3.1 ? 2 : 4;
+  // Prefer 4-beat bars (standard musical phrase) or 2-beat half-bars for slower tempos (< 82 BPM) or fast pacing (< 3.0s)
+  const stepBeats = beatSec * 4 > 3.1 || (targetPacing !== null && targetPacing < 3.0) ? 2 : 4;
+  const observedBeats = Array.isArray(options?.beatTimestampsSec) ? options!.beatTimestampsSec! : [];
+  let timelineCursor = 0;
 
   const aligned = scenes.map((sc) => {
-    const targetSec = Math.max(2.5, Math.min(8.5, sc.durationSec || 5));
+    const baseDur = targetPacing ?? sc.durationSec ?? 5;
+    const targetSec = Math.max(2.0, Math.min(8.5, baseDur));
     const rawSteps = Math.max(1, Math.round(targetSec / (beatSec * stepBeats)));
     let beats = rawSteps * stepBeats;
     let snappedSec = beats * beatSec;
 
-    // Keep each scene comfortably readable inside [2.5s, 8.5s]
-    while (snappedSec < 2.5) {
+    // Keep each scene comfortably readable inside [2.0s, 8.5s]
+    const minSceneSec = targetPacing && targetPacing < 2.5 ? 2.0 : 2.5;
+    while (snappedSec < minSceneSec) {
       beats += stepBeats;
       snappedSec = beats * beatSec;
     }
@@ -602,9 +723,21 @@ export function alignScenesToBeatGrid(
       snappedSec = beats * beatSec;
     }
 
+    // If actual PCM onset beat timestamps exist, fine-snap cut boundary within ±0.12s of an observed onset
+    if (observedBeats.length > 0) {
+      const targetEnd = timelineCursor + snappedSec;
+      const nearby = observedBeats.find((bt) => Math.abs(bt - targetEnd) <= 0.12);
+      if (nearby && nearby - timelineCursor >= 1.8) {
+        snappedSec = nearby - timelineCursor;
+      }
+    }
+
+    const roundedSec = Math.round(snappedSec * 100) / 100;
+    timelineCursor += roundedSec;
+
     return {
       ...sc,
-      durationSec: Math.round(snappedSec * 100) / 100,
+      durationSec: roundedSec,
       beatCount: beats,
       beatSynced: true,
     };
@@ -614,7 +747,9 @@ export function alignScenesToBeatGrid(
   return {
     scenes: aligned,
     beatSynced: true,
-    beatSyncNote: `Scene cuts snapped to ${bpm} BPM (${stepBeats}-beat bars · 1 beat = ${(60 / bpm).toFixed(2)}s · total ${totalSec}s).`,
+    beatSyncNote: `Scene cuts snapped to ${bpm} BPM (${stepBeats}-beat bars · 1 beat = ${(60 / bpm).toFixed(2)}s · total ${totalSec}s${
+      targetPacing ? ` · pacing target ${targetPacing.toFixed(1)}s/scene` : ''
+    }) via ${BEAT_DETECTOR_METHOD_LABEL}.`,
   };
 }
 

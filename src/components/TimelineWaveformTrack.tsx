@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BEAT_DETECTOR_METHOD_LABEL } from '../lib/audioProcessing';
 import type { ReelRun } from '../types/studio';
 
 interface TimelineWaveformTrackProps {
@@ -154,9 +155,25 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
   }, [run.scenes]);
 
   const bpm = run.musicTrack?.bpm ?? null;
+  const observedBeats = run.musicTrack?.beatTimestampsSec ?? run.beatTimestampsSec;
   const beatGridLines = useMemo(() => {
     const lines: { pct: number; timeSec: number; isDownbeat: boolean; label?: string }[] = [];
-    if (bpm && bpm > 0) {
+    if (observedBeats && observedBeats.length > 0 && bpm && bpm > 0) {
+      const filtered = observedBeats.filter((t) => t >= 0 && t < totalDur);
+      const step = filtered.length > 48 ? 2 : 1;
+      for (let i = 0; i < filtered.length; i += step) {
+        const t = filtered[i];
+        const pct = (t / totalDur) * 100;
+        if (pct > 99.5) break;
+        const isDownbeat = i % 4 === 0;
+        lines.push({
+          pct,
+          timeSec: t,
+          isDownbeat,
+          label: isDownbeat ? `${t.toFixed(1)}s` : undefined,
+        });
+      }
+    } else if (bpm && bpm > 0) {
       const beatSec = 60 / bpm;
       const totalBeats = Math.floor(totalDur / beatSec);
       const step = totalBeats > 48 ? 2 : 1;
@@ -186,7 +203,7 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
       }
     }
     return lines;
-  }, [bpm, totalDur]);
+  }, [bpm, observedBeats, totalDur]);
 
   if (run.scenes.length === 0) return null;
 
@@ -309,6 +326,12 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
         Cut timestamps: {cuts.map((c) => `${c.start}s`).join(' → ')} → {Number(totalDur.toFixed(2))}s total
         {bpm ? ` · 1 beat = ${(60 / bpm).toFixed(3)}s` : ''}
       </p>
+      {run.musicTrack && (
+        <p className="text-[10px] text-[#686660] tabular-nums">
+          Beat detection: {run.musicTrack.beatDetectorMethod ?? BEAT_DETECTOR_METHOD_LABEL}
+          {observedBeats && observedBeats.length > 0 ? ` (${observedBeats.length} observed onsets)` : ''}
+        </p>
+      )}
     </div>
   );
 }

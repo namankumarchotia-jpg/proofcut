@@ -6,6 +6,7 @@ import {
   isSafeOpenverseAudioUrl,
   type BpmDetectionResult,
 } from '../src/lib/audioProcessing';
+import { normalizeLicenceLabel } from '../src/lib/mediaSourcing';
 import type {
   GeminiKeySource,
   OpenverseTrackResult,
@@ -19,6 +20,26 @@ const MAX_AUDIO_DOWNLOAD_BYTES = 8 * 1024 * 1024; // 8 MB safety limit
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 
 const providerProbeCache = new Map<string, ProviderProbeResult>();
+
+function isPiperInstalled(): boolean {
+  try {
+    execFileSync('piper', ['--help'], {
+      timeout: 2000,
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    return true;
+  } catch {
+    try {
+      execFileSync('python3', ['-c', 'import piper'], {
+        timeout: 2000,
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
 
 function maskEnvKey(raw?: string): string | null {
   const trimmed = raw?.trim();
@@ -54,7 +75,8 @@ interface RawOpenverseAudioItem {
 }
 
 /**
- * Real Openverse API search strictly limited to commercial-safe CC0 / CC-BY human tracks.
+ * Real Openverse Audio API search. Never gates fetches on licence grounds;
+ * always records the source URL and exact licence (or "licence unknown").
  */
 export async function searchOpenverseTracks(params: {
   mood?: string;
@@ -73,9 +95,7 @@ export async function searchOpenverseTracks(params: {
 
   const url = new URL('https://api.openverse.org/v1/audio/');
   url.searchParams.set('q', queryUsed);
-  url.searchParams.set('license', 'cc0,by');
-  url.searchParams.set('license_type', 'commercial');
-  url.searchParams.set('page_size', '15');
+  url.searchParams.set('page_size', '18');
 
   const t0 = Date.now();
   const resp = await fetch(url.toString(), {
@@ -94,12 +114,9 @@ export async function searchOpenverseTracks(params: {
   };
 
   const results = Array.isArray(data.results) ? data.results : [];
-  const tracks: OpenverseTrackResult[] = [];
+  const scored: Array<{ track: OpenverseTrackResult; rank: number }> = [];
 
   for (const item of results) {
-    const lic = (item.license || '').toLowerCase();
-    // Strictly allow commercial CC0 or CC-BY only (never NC non-commercial)
-    if (lic !== 'cc0' && lic !== 'by') continue;
     if (!item.url || !isSafeOpenverseAudioUrl(item.url)) continue;
 
     const durSec =
@@ -109,33 +126,32 @@ export async function searchOpenverseTracks(params: {
     // Skip tiny sound effects (< 6s) or giant podcasts (> 420s)
     if (durSec > 0 && (durSec < 6 || durSec > 420)) continue;
 
-    const licenceLabel =
-      lic === 'cc0'
-        ? `CC0 ${item.license_version || '1.0'} (Public Domain · Commercial OK)`
-        : `CC-BY ${item.license_version || '4.0'} (Commercial OK · Credit Required)`;
+    const licRaw = (item.license || '').toLowerCase();
+    const licenceLabel = normalizeLicenceLabel(item.license, item.license_version);
+    const rank = licRaw === 'cc0' || licRaw === 'pdm' ? 0 : licRaw === 'by' ? 1 : 2;
 
-    tracks.push({
-      id: item.id || `ov-${tracks.length}`,
-      title: (item.title || 'Untitled Openverse Track').trim().slice(0, 120),
-      creator: (item.creator || 'Unknown creator — check source page').trim().slice(0, 80),
-      licence: licenceLabel,
-      licenceUrl:
-        item.license_url ||
-        (lic === 'cc0'
-          ? 'https://creativecommons.org/publicdomain/zero/1.0/'
-          : 'https://creativecommons.org/licenses/by/4.0/'),
-      sourcePageUrl: item.foreign_landing_url || item.url,
-      audioUrl: item.url,
-      durationSec: durSec,
-      tags: (item.tags ?? [])
-        .map((t) => (t.name || '').trim())
-        .filter(Boolean)
-        .slice(0, 5),
-      mood: moodKey,
+    scored.push({
+      rank,
+      track: {
+        id: item.id || `ov-${scored.length}`,
+        title: (item.title || 'Untitled Openverse Track').trim().slice(0, 120),
+        creator: (item.creator || 'Unknown creator — check source page').trim().slice(0, 80),
+        licence: licenceLabel,
+        licenceUrl: item.license_url || item.foreign_landing_url || item.url,
+        sourcePageUrl: item.foreign_landing_url || item.url,
+        audioUrl: item.url,
+        durationSec: durSec,
+        tags: (item.tags ?? [])
+          .map((t) => (t.name || '').trim())
+          .filter(Boolean)
+          .slice(0, 5),
+        mood: moodKey,
+      },
     });
-
-    if (tracks.length >= 8) break;
   }
+
+  scored.sort((a, b) => a.rank - b.rank);
+  const tracks = scored.slice(0, 10).map((s) => s.track);
 
   return {
     mood: moodKey,
@@ -299,7 +315,9 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const grokVal = getEnvValue('XAI_API_KEY') ?? getEnvValue('GROK_API_KEY');
   const openrouterVal = getEnvValue('OPENROUTER_API_KEY');
   const anthropicVal = getEnvValue('ANTHROPIC_API_KEY');
+  const freesoundVal = getEnvValue('FREESOUND_API_KEY');
   const edgeInstalled = isEdgeTtsInstalled();
+  const piperInstalled = isPiperInstalled();
 
   const defaults: ProviderProbeResult[] = [
     {
@@ -322,16 +340,17 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
     {
       id: 'openverse',
-      name: 'Openverse CC0 / CC-BY Audio (Free Commercial Music)',
+      name: 'Openverse Images & Audio (Public API)',
       category: 'music',
       status: providerProbeCache.get('openverse')?.status ?? 'Not connected yet',
       envVar: 'None required (free public API)',
       configured: true,
-      maskedKey: 'No key needed (public CC0/CC-BY)',
-      commercialNote: 'Strictly filters commercial-allowed CC0 & CC-BY tracks with creator credit & source page link. Zero synthetic synth loops.',
+      maskedKey: 'No key needed (images + audio)',
+      commercialNote:
+        'Searches Openverse public images and audio with zero licence gating. Always records source URL and licence (or "licence unknown").',
       detail:
         providerProbeCache.get('openverse')?.detail ??
-        'Free public music search ready. Click Test to verify live Openverse API reachability and match count.',
+        'Free public image & music search ready. Click Test to verify live Openverse Images + Audio APIs.',
       httpStatus: providerProbeCache.get('openverse')?.httpStatus,
       latencyMs: providerProbeCache.get('openverse')?.latencyMs,
       checkedAt: providerProbeCache.get('openverse')?.checkedAt ?? now,
@@ -340,37 +359,213 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       id: 'pexels',
       name: 'Pexels Stock Footage & Photos API',
       category: 'stock',
-      status: pexelsVal ? (providerProbeCache.get('pexels')?.status ?? 'Not connected yet') : 'Not set — intentionally skipped',
+      status: pexelsVal ? (providerProbeCache.get('pexels')?.status ?? 'Not connected yet') : 'Needs key',
       envVar: 'PEXELS_API_KEY',
       configured: Boolean(pexelsVal),
-      maskedKey: pexelsVal ? maskEnvKey(pexelsVal) : 'Not set — intentionally skipped',
-      commercialNote: 'Intentionally skipped (stock covered by Openverse and Pixabay; Pexels key not needed). Creator-owned material is always Priority #1.',
+      maskedKey: pexelsVal ? maskEnvKey(pexelsVal) : 'Needs key (PEXELS_API_KEY not set)',
+      commercialNote:
+        'Free API tier available at pexels.com/api (requires PEXELS_API_KEY). Records source URL and licence metadata per asset with zero licence blocking.',
       detail:
         providerProbeCache.get('pexels')?.detail ??
         (pexelsVal
           ? 'PEXELS_API_KEY detected locally. Click Test to verify live API access.'
-          : 'Not set — intentionally skipped. Stock B-roll is fully covered by Openverse and Pixabay.'),
+          : 'Needs key: PEXELS_API_KEY is not set in local server env (free Pexels API tier requires a key).'),
       httpStatus: providerProbeCache.get('pexels')?.httpStatus,
       latencyMs: providerProbeCache.get('pexels')?.latencyMs,
       checkedAt: providerProbeCache.get('pexels')?.checkedAt ?? now,
     },
     {
       id: 'pixabay',
-      name: 'Pixabay Stock Media API (Images & Video Only)',
+      name: 'Pixabay Stock Media API (Images & Video)',
       category: 'stock',
-      status: pixabayVal ? (providerProbeCache.get('pixabay')?.status ?? 'Not connected yet') : 'Not connected yet',
+      status: pixabayVal ? (providerProbeCache.get('pixabay')?.status ?? 'Not connected yet') : 'Needs key',
       envVar: 'PIXABAY_API_KEY',
       configured: Boolean(pixabayVal),
-      maskedKey: maskEnvKey(pixabayVal ?? undefined),
-      commercialNote: 'Images & video only (not music). Pixabay terms mandate 24-hour local search result caching.',
+      maskedKey: pixabayVal ? maskEnvKey(pixabayVal ?? undefined) : 'Needs key (PIXABAY_API_KEY not set)',
+      commercialNote:
+        'Images & video stock source with 24-hour local search result caching. Records source URL and Pixabay Content Licence per asset.',
       detail:
         providerProbeCache.get('pixabay')?.detail ??
         (pixabayVal
           ? 'PIXABAY_API_KEY detected locally. Click Test to verify live API access.'
-          : 'Not connected yet. Set PIXABAY_API_KEY in local .env if you want Pixabay image/video search.'),
+          : 'Needs key: set PIXABAY_API_KEY in local .env to enable Pixabay image/video search.'),
       httpStatus: providerProbeCache.get('pixabay')?.httpStatus,
       latencyMs: providerProbeCache.get('pixabay')?.latencyMs,
       checkedAt: providerProbeCache.get('pixabay')?.checkedAt ?? now,
+    },
+    {
+      id: 'freesound',
+      name: 'FreeSound SFX & BGM API',
+      category: 'music',
+      status: freesoundVal
+        ? (providerProbeCache.get('freesound')?.status ?? 'Not connected yet')
+        : 'Needs key',
+      envVar: 'FREESOUND_API_KEY',
+      configured: Boolean(freesoundVal),
+      maskedKey: freesoundVal ? maskEnvKey(freesoundVal) : 'Needs key (FREESOUND_API_KEY not set)',
+      commercialNote:
+        'FreeSound APv2 searches CC0 / CC-BY sound effects (whooshes, transitions, risers) and ambient stems. Records exact FreeSound URL & licence.',
+      detail:
+        providerProbeCache.get('freesound')?.detail ??
+        (freesoundVal
+          ? 'FREESOUND_API_KEY detected locally. Click Test to verify live FreeSound APIv2 access.'
+          : 'Needs key: set FREESOUND_API_KEY (free account key at freesound.org/apiv2/apply) to probe & fetch SFX.'),
+      httpStatus: providerProbeCache.get('freesound')?.httpStatus,
+      latencyMs: providerProbeCache.get('freesound')?.latencyMs,
+      checkedAt: providerProbeCache.get('freesound')?.checkedAt ?? now,
+    },
+    {
+      id: 'pixabay_music',
+      name: 'Pixabay Music (Web Catalog Only — No JSON API)',
+      category: 'music',
+      status: providerProbeCache.get('pixabay_music')?.status ?? 'Fallback',
+      envVar: 'No public JSON search API (Pixabay API is images & video only)',
+      configured: false,
+      maskedKey: 'Web catalog fallback only',
+      commercialNote:
+        'Honest status: Pixabay official REST API only supports images & video search (no public JSON API for music). Openverse Audio handles automated BGM search; download Pixabay Music tracks manually into Voice & Material if desired.',
+      detail:
+        providerProbeCache.get('pixabay_music')?.detail ??
+        'Fallback catalog (Pixabay REST API excludes music). Click Test to check pixabay.com/music reachability.',
+      httpStatus: providerProbeCache.get('pixabay_music')?.httpStatus,
+      latencyMs: providerProbeCache.get('pixabay_music')?.latencyMs,
+      checkedAt: providerProbeCache.get('pixabay_music')?.checkedAt ?? now,
+    },
+    {
+      id: 'imgflip',
+      name: 'Imgflip Public Meme Templates API',
+      category: 'stock',
+      status: providerProbeCache.get('imgflip')?.status ?? 'Not connected yet',
+      envVar: 'None required for /get_memes (IMGFLIP_USERNAME/PASSWORD optional for caption_image)',
+      configured: true,
+      maskedKey: 'No key needed (public meme template index)',
+      commercialNote:
+        'Reads top viral meme templates from api.imgflip.com/get_memes cleanly without requiring credentials; records source URL and meme licence ("licence unknown").',
+      detail:
+        providerProbeCache.get('imgflip')?.detail ??
+        'Free public meme template index ready. Click Test to fetch live template catalog from api.imgflip.com/get_memes.',
+      httpStatus: providerProbeCache.get('imgflip')?.httpStatus,
+      latencyMs: providerProbeCache.get('imgflip')?.latencyMs,
+      checkedAt: providerProbeCache.get('imgflip')?.checkedAt ?? now,
+    },
+    {
+      id: 'archive_org',
+      name: 'archive.org (Internet Archive Stock Footage & Media)',
+      category: 'stock',
+      status: providerProbeCache.get('archive_org')?.status ?? 'Not connected yet',
+      envVar: 'None required (free public API)',
+      configured: true,
+      maskedKey: 'No key needed (public search API)',
+      commercialNote:
+        'Free public stock footage and historical/public-domain media catalog. Records exact item source URL and licence (or "licence unknown").',
+      detail:
+        providerProbeCache.get('archive_org')?.detail ??
+        'Click Test to probe live reachability against archive.org/advancedsearch.php.',
+      httpStatus: providerProbeCache.get('archive_org')?.httpStatus,
+      latencyMs: providerProbeCache.get('archive_org')?.latencyMs,
+      checkedAt: providerProbeCache.get('archive_org')?.checkedAt ?? now,
+    },
+    {
+      id: 'mixkit',
+      name: 'Mixkit (Free Stock Video & Music Catalog)',
+      category: 'stock',
+      status: providerProbeCache.get('mixkit')?.status ?? 'Fallback',
+      envVar: 'No public search API (manual / downloader URL)',
+      configured: false,
+      maskedKey: 'Web catalog fallback only',
+      commercialNote:
+        'Mixkit has no free unauthenticated JSON search API. Use Mixkit web URLs via built-in HTTPS / yt-dlp downloader; records source URL and licence (or "licence unknown").',
+      detail:
+        providerProbeCache.get('mixkit')?.detail ??
+        'Fallback catalog (no automated search API). Click Test to probe mixkit.co reachability.',
+      httpStatus: providerProbeCache.get('mixkit')?.httpStatus,
+      latencyMs: providerProbeCache.get('mixkit')?.latencyMs,
+      checkedAt: providerProbeCache.get('mixkit')?.checkedAt ?? now,
+    },
+    {
+      id: 'coverr',
+      name: 'Coverr (Free Stock Footage Catalog)',
+      category: 'stock',
+      status: providerProbeCache.get('coverr')?.status ?? 'Fallback',
+      envVar: 'No public free API (manual / downloader URL)',
+      configured: false,
+      maskedKey: 'Web catalog fallback only',
+      commercialNote:
+        'Coverr does not offer a free open search API without partner credentials. Use Coverr clip URLs via HTTPS / yt-dlp downloader; records source URL and licence.',
+      detail:
+        providerProbeCache.get('coverr')?.detail ??
+        'Fallback catalog (no free automated search API). Click Test to probe coverr.co reachability.',
+      httpStatus: providerProbeCache.get('coverr')?.httpStatus,
+      latencyMs: providerProbeCache.get('coverr')?.latencyMs,
+      checkedAt: providerProbeCache.get('coverr')?.checkedAt ?? now,
+    },
+    {
+      id: 'videvo',
+      name: 'Videvo (Stock Video & Motion Clips)',
+      category: 'stock',
+      status: providerProbeCache.get('videvo')?.status ?? 'Fallback',
+      envVar: 'No public API (manual / downloader URL)',
+      configured: false,
+      maskedKey: 'Web catalog fallback only',
+      commercialNote:
+        'Videvo provides free & attribution stock clips via web catalog only (no public JSON API). Records source URL and licence (or "licence unknown") on import.',
+      detail:
+        providerProbeCache.get('videvo')?.detail ??
+        'Fallback catalog (no automated search API). Click Test to probe videvo.net reachability.',
+      httpStatus: providerProbeCache.get('videvo')?.httpStatus,
+      latencyMs: providerProbeCache.get('videvo')?.latencyMs,
+      checkedAt: providerProbeCache.get('videvo')?.checkedAt ?? now,
+    },
+    {
+      id: 'yarn_co',
+      name: 'Yarn.co / getyarn.io (Top Choice — Movie Dialogue Clips)',
+      category: 'stock',
+      status: providerProbeCache.get('yarn_co')?.status ?? 'Fallback',
+      envVar: 'No public API (web dialogue search · reel DfWt_wpPQzN)',
+      configured: false,
+      maskedKey: 'Web clip-finder catalog',
+      commercialNote:
+        'Top choice clip-finding site (Knowledge Book reel DfWt_wpPQzN): searches exact movie/TV clips by spoken dialogue. Marked [Fallback] because there is no official automation API; record Yarn URL & licence (or "licence unknown").',
+      detail:
+        providerProbeCache.get('yarn_co')?.detail ??
+        'Fallback clip-finder by dialogue. Click Test to probe getyarn.io reachability.',
+      httpStatus: providerProbeCache.get('yarn_co')?.httpStatus,
+      latencyMs: providerProbeCache.get('yarn_co')?.latencyMs,
+      checkedAt: providerProbeCache.get('yarn_co')?.checkedAt ?? now,
+    },
+    {
+      id: 'clipcafe',
+      name: 'Clipcafe (Movie Dialogue Clip Finder)',
+      category: 'stock',
+      status: providerProbeCache.get('clipcafe')?.status ?? 'Fallback',
+      envVar: 'No free public search API (reel DfWt_wpPQzN)',
+      configured: false,
+      maskedKey: 'Web clip-finder catalog',
+      commercialNote:
+        'Searches movie dialogue scenes by quote/mood (Knowledge Book reel DfWt_wpPQzN). Records clip URL & licence (or "licence unknown").',
+      detail:
+        providerProbeCache.get('clipcafe')?.detail ??
+        'Fallback dialogue clip-finder. Click Test to probe clip.cafe reachability.',
+      httpStatus: providerProbeCache.get('clipcafe')?.httpStatus,
+      latencyMs: providerProbeCache.get('clipcafe')?.latencyMs,
+      checkedAt: providerProbeCache.get('clipcafe')?.checkedAt ?? now,
+    },
+    {
+      id: 'playphrase_me',
+      name: 'Playphrase.me (Multi-Movie Dialogue Phrase Matcher)',
+      category: 'stock',
+      status: providerProbeCache.get('playphrase_me')?.status ?? 'Fallback',
+      envVar: 'No public API (web dialogue search · reel DfWt_wpPQzN)',
+      configured: false,
+      maskedKey: 'Web clip-finder catalog',
+      commercialNote:
+        'Matches spoken dialogue phrases across multiple films for rapid-fire cuts (Knowledge Book reel DfWt_wpPQzN). Records URL & licence ("licence unknown" if undetermined).',
+      detail:
+        providerProbeCache.get('playphrase_me')?.detail ??
+        'Fallback phrase clip-finder. Click Test to probe playphrase.me reachability.',
+      httpStatus: providerProbeCache.get('playphrase_me')?.httpStatus,
+      latencyMs: providerProbeCache.get('playphrase_me')?.latencyMs,
+      checkedAt: providerProbeCache.get('playphrase_me')?.checkedAt ?? now,
     },
     {
       id: 'elevenlabs',
@@ -526,14 +721,28 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       id: 'edge-tts',
       name: 'edge-tts (Free Local Voiceover Fallback)',
       category: 'voice',
-      status: edgeInstalled ? 'Working' : 'Not connected yet',
+      status: edgeInstalled ? 'Working' : 'Unavailable',
       envVar: 'Local CLI (no API key needed)',
       configured: edgeInstalled,
       maskedKey: edgeInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
       commercialNote: 'Free fallback voiceover path when ElevenLabs Paid and Gemini TTS are unavailable.',
       detail: edgeInstalled
         ? 'edge-tts CLI detected locally and ready as free fallback.'
-        : 'Not installed in this AI Studio cloud preview container (install edge-tts locally on desktop). Gemini TTS is active.',
+        : 'Unavailable in this AI Studio cloud preview container (install edge-tts locally on desktop). Gemini TTS is active.',
+      checkedAt: now,
+    },
+    {
+      id: 'piper',
+      name: 'Piper Local Neural TTS (Offline Voiceover Fallback)',
+      category: 'voice',
+      status: piperInstalled ? 'Working' : 'Unavailable',
+      envVar: 'Local binary / Python piper-tts (no API key needed)',
+      configured: piperInstalled,
+      maskedKey: piperInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
+      commercialNote: 'Fast offline open-source neural TTS for desktop runs. Gemini TTS handles narration in cloud preview.',
+      detail: piperInstalled
+        ? 'Piper TTS binary detected locally and ready.'
+        : 'Unavailable in this AI Studio cloud preview container (not installed on host). Gemini TTS is active.',
       checkedAt: now,
     },
     {
@@ -685,13 +894,23 @@ export async function probeSingleProvider(
   if (providerId === 'openverse') {
     const t0 = Date.now();
     try {
-      const search = await searchOpenverseTracks({ mood: 'cinematic' });
+      const [audioSearch, imgResp] = await Promise.all([
+        searchOpenverseTracks({ mood: 'cinematic' }),
+        fetch('https://api.openverse.org/v1/images/?q=city&page_size=1', {
+          headers: { 'User-Agent': 'creator-studio-local/1.0' },
+          signal: AbortSignal.timeout(8000),
+        }),
+      ]);
+      const latencyMs = Date.now() - t0;
+      const imagesOk = imgResp.ok;
       const result: ProviderProbeResult = {
         ...template,
-        status: 'Working',
-        detail: `Live Openverse CC0/CC-BY search succeeded in ${search.latencyMs}ms (${search.totalMatches} matches, ${search.tracks.length} commercial tracks returned).`,
-        httpStatus: 200,
-        latencyMs: search.latencyMs,
+        status: imagesOk ? 'Working' : 'Failed',
+        detail: imagesOk
+          ? `Live Openverse Images (HTTP ${imgResp.status}) + Audio (${audioSearch.tracks.length} tracks, ${audioSearch.totalMatches} matches) verified in ${latencyMs}ms.`
+          : `Openverse Audio ok, but Openverse Images returned HTTP ${imgResp.status}.`,
+        httpStatus: imgResp.status,
+        latencyMs,
         checkedAt,
       };
       providerProbeCache.set(providerId, result);
@@ -699,7 +918,7 @@ export async function probeSingleProvider(
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
-        status: 'Failed',
+        status: 'Unavailable',
         detail: `Openverse live probe failed: ${err instanceof Error ? err.message : 'unreachable'}.`,
         latencyMs: Date.now() - t0,
         checkedAt,
@@ -721,14 +940,47 @@ export async function probeSingleProvider(
   }
 
   if (providerId === 'pexels') {
-    const result: ProviderProbeResult = {
-      ...template,
-      status: 'Not set — intentionally skipped',
-      detail: 'PEXELS_API_KEY is intentionally skipped (covered by Openverse and Pixabay).',
-      checkedAt,
-    };
-    providerProbeCache.set(providerId, result);
-    return result;
+    const key = getEnvValue('PEXELS_API_KEY');
+    if (!key) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Needs key',
+        detail: 'Needs key: PEXELS_API_KEY is not set on free API tier. Add PEXELS_API_KEY to enable live Pexels probes.',
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://api.pexels.com/v1/search?query=night&per_page=1', {
+        headers: { Authorization: key },
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `Pexels API live probe succeeded (HTTP 200) in ${latencyMs}ms.`
+          : `Pexels API returned HTTP ${resp.status}. Check PEXELS_API_KEY.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `Pexels probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
   }
 
   if (providerId === 'pixabay') {
@@ -736,8 +988,8 @@ export async function probeSingleProvider(
     if (!key) {
       const result: ProviderProbeResult = {
         ...template,
-        status: 'Not connected yet',
-        detail: 'PIXABAY_API_KEY is not set in local server .env. Not connected yet (24h caching required when enabled).',
+        status: 'Needs key',
+        detail: 'Needs key: PIXABAY_API_KEY is not set in local server .env.',
         checkedAt,
       };
       providerProbeCache.set(providerId, result);
@@ -752,7 +1004,7 @@ export async function probeSingleProvider(
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
         ...template,
-        status: resp.ok ? 'Working' : 'Failed',
+        status: resp.ok ? 'Working' : 'Unavailable',
         httpStatus: resp.status,
         latencyMs,
         detail: resp.ok
@@ -765,9 +1017,102 @@ export async function probeSingleProvider(
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
-        status: 'Failed',
+        status: 'Unavailable',
         latencyMs: Date.now() - t0,
         detail: `Pixabay probe error: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'archive_org') {
+    const t0 = Date.now();
+    try {
+      const resp = await fetch(
+        'https://archive.org/advancedsearch.php?q=mediatype%3Amovies&fl%5B%5D=identifier&rows=1&output=json',
+        {
+          headers: { 'User-Agent': 'creator-studio-local/1.0' },
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+      const latencyMs = Date.now() - t0;
+      const data = resp.ok
+        ? ((await resp.json().catch(() => ({}))) as { response?: { numFound?: number } })
+        : null;
+      const numFound = data?.response?.numFound;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `archive.org live probe succeeded (HTTP ${resp.status}) in ${latencyMs}ms${
+              typeof numFound === 'number' ? ` · ${numFound.toLocaleString()} public movie items indexed` : ''
+            }.`
+          : `archive.org returned HTTP ${resp.status}.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `archive.org probe failed: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (
+    providerId === 'mixkit' ||
+    providerId === 'coverr' ||
+    providerId === 'videvo' ||
+    providerId === 'yarn_co' ||
+    providerId === 'clipcafe' ||
+    providerId === 'playphrase_me'
+  ) {
+    const targetMap: Record<string, { url: string; label: string }> = {
+      mixkit: { url: 'https://mixkit.co/free-stock-video/', label: 'Mixkit' },
+      coverr: { url: 'https://coverr.co/', label: 'Coverr' },
+      videvo: { url: 'https://www.videvo.net/', label: 'Videvo' },
+      yarn_co: { url: 'https://getyarn.io/', label: 'Yarn.co' },
+      clipcafe: { url: 'https://clip.cafe/', label: 'Clipcafe' },
+      playphrase_me: { url: 'https://www.playphrase.me/', label: 'Playphrase.me' },
+    };
+    const target = targetMap[providerId];
+    const t0 = Date.now();
+    try {
+      const resp = await fetch(target.url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 creator-studio-local/1.0' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const reachable = resp.status >= 200 && resp.status < 400;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: reachable ? 'Fallback' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: reachable
+          ? `${target.label} web catalog reachable (HTTP ${resp.status}, ${latencyMs}ms). Marked [Fallback] because ${target.label} has no free unauthenticated search API — import direct clip URLs.`
+          : `${target.label} probe returned HTTP ${resp.status} (${latencyMs}ms) — blocked or unavailable from this environment.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `${target.label} reachability probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
       providerProbeCache.set(providerId, result);
@@ -848,14 +1193,148 @@ export async function probeSingleProvider(
     }
   }
 
+  if (providerId === 'freesound') {
+    const key = getEnvValue('FREESOUND_API_KEY');
+    if (!key) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Needs key',
+        detail: 'Needs key: FREESOUND_API_KEY is not set in local server .env (get a free key at freesound.org/apiv2/apply).',
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await fetch(
+        `https://freesound.org/apiv2/search/text/?query=whoosh&fields=id,name,license&page_size=1&token=${encodeURIComponent(key)}`,
+        { signal: AbortSignal.timeout(8000) }
+      );
+      const latencyMs = Date.now() - t0;
+      const body = resp.ok
+        ? ((await resp.json().catch(() => ({}))) as { count?: number })
+        : null;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: resp.ok ? 'Working' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: resp.ok
+          ? `FreeSound APIv2 verified (HTTP 200) in ${latencyMs}ms · ${typeof body?.count === 'number' ? `${body.count.toLocaleString()} matches` : 'search active'}.`
+          : `FreeSound APIv2 returned HTTP ${resp.status}. Verify FREESOUND_API_KEY.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `FreeSound probe failed: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'pixabay_music') {
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://pixabay.com/music/', {
+        headers: { 'User-Agent': 'Mozilla/5.0 creator-studio-local/1.0' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const reachable = resp.status >= 200 && resp.status < 400;
+      const result: ProviderProbeResult = {
+        ...template,
+        status: reachable ? 'Fallback' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: reachable
+          ? `Pixabay Music web page reachable (HTTP ${resp.status}, ${latencyMs}ms). Marked [Fallback] because Pixabay's REST API only exposes images & video, not music.`
+          : `Pixabay Music web probe returned HTTP ${resp.status} (${latencyMs}ms).`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `Pixabay Music reachability probe failed: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
+  if (providerId === 'imgflip') {
+    const t0 = Date.now();
+    try {
+      const resp = await fetch('https://api.imgflip.com/get_memes', {
+        headers: { 'User-Agent': 'creator-studio-local/1.0' },
+        signal: AbortSignal.timeout(8000),
+      });
+      const latencyMs = Date.now() - t0;
+      const data = resp.ok
+        ? ((await resp.json().catch(() => ({}))) as { success?: boolean; data?: { memes?: unknown[] } })
+        : null;
+      const memeCount = Array.isArray(data?.data?.memes) ? data!.data!.memes.length : 0;
+      const ok = resp.ok && Boolean(data?.success);
+      const result: ProviderProbeResult = {
+        ...template,
+        status: ok ? 'Working' : 'Unavailable',
+        httpStatus: resp.status,
+        latencyMs,
+        detail: ok
+          ? `Imgflip public API live (HTTP ${resp.status}) in ${latencyMs}ms · ${memeCount} viral meme templates indexed.`
+          : `Imgflip API returned HTTP ${resp.status}.`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    } catch (err) {
+      const result: ProviderProbeResult = {
+        ...template,
+        status: 'Unavailable',
+        latencyMs: Date.now() - t0,
+        detail: `Imgflip probe failed: ${err instanceof Error ? err.message : 'network error'}`,
+        checkedAt,
+      };
+      providerProbeCache.set(providerId, result);
+      return result;
+    }
+  }
+
   if (providerId === 'edge-tts') {
     const installed = isEdgeTtsInstalled();
     const result: ProviderProbeResult = {
       ...template,
-      status: installed ? 'Working' : 'Not connected yet',
+      status: installed ? 'Working' : 'Unavailable',
       detail: installed
         ? 'edge-tts binary verified locally.'
-        : 'edge-tts is not installed in AI Studio preview container (available on local desktop).',
+        : 'Unavailable: edge-tts is not installed in AI Studio preview container (available on local desktop).',
+      checkedAt,
+    };
+    providerProbeCache.set(providerId, result);
+    return result;
+  }
+
+  if (providerId === 'piper') {
+    const installed = isPiperInstalled();
+    const result: ProviderProbeResult = {
+      ...template,
+      status: installed ? 'Working' : 'Unavailable',
+      detail: installed
+        ? 'Piper TTS binary verified locally.'
+        : 'Unavailable: Piper TTS is not installed in AI Studio preview container (available on local desktop).',
       checkedAt,
     };
     providerProbeCache.set(providerId, result);

@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
+  AssetProvenance,
   CaptionOption,
   CouncilArgument,
   CreatorWorkspace,
@@ -27,6 +28,7 @@ import {
   shouldPassToday,
 } from '../src/lib/critiqueRules';
 import {
+  BEAT_DETECTOR_METHOD_LABEL,
   alignScenesToBeatGrid,
   normalizeWavBase64,
   sanitizeGeminiVoiceName,
@@ -39,7 +41,16 @@ import {
   sanitizeBrandKit,
 } from '../src/lib/desktopFeatures';
 import { computeWorkspaceDaySpendUsd, computeWorkspaceMonthSpendUsd } from './store';
-import type { AudioLoudnessReport, ClipEyesAndEarsReport, KaraokeCaptionStyleId, ReelMusicTrackInfo, VoicePathId } from '../src/types/studio';
+import type {
+  AudioLoudnessReport,
+  CaptionAnimationStyleId,
+  ClipEyesAndEarsReport,
+  KaraokeCaptionStyleId,
+  ReelMusicTrackInfo,
+  SceneTransitionType,
+  VoicePathId,
+} from '../src/types/studio';
+import { assignEditingCraftToScenes } from '../src/lib/editingEffects';
 import { hasRealEyesAndEarsEvidence } from '../src/lib/eyesAndEars';
 import { callMultiLlmChain } from './multiLlm';
 import { generateVoiceoverWithChain } from './voiceChain';
@@ -49,6 +60,16 @@ import {
   computeHookScore,
   computeRetentionRead,
 } from '../src/lib/hookScore';
+import {
+  computeMusicDuckingGain,
+  inferMusicMoodFromRun,
+} from '../src/lib/mediaSourcing';
+import {
+  lookupMusicOrSfxByName,
+  resolveKnowledgeBookContextForRun,
+} from '../src/data/knowledgeBook';
+import { localAssetFileExists, sourceRealVisualsForScenes } from './stockMedia';
+import { downloadAndAnalyzeOpenverseTrack, searchOpenverseTracks } from './providers';
 
 export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
@@ -853,6 +874,10 @@ export async function generateFullReelRun(params: {
   licensedMusicAssetId?: string;
   reworkFromRun?: ReelRun;
   karaokeStyle?: KaraokeCaptionStyleId;
+  targetPacingSec?: number;
+  loopStrategy?: 'seamless_loop' | 'clean_payoff_end';
+  captionAnimationOverride?: CaptionAnimationStyleId;
+  transitionOverride?: SceneTransitionType;
   batchJobId?: string;
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
@@ -867,6 +892,10 @@ export async function generateFullReelRun(params: {
     licensedMusicAssetId,
     reworkFromRun,
     karaokeStyle,
+    targetPacingSec,
+    loopStrategy,
+    captionAnimationOverride,
+    transitionOverride,
     batchJobId,
   } = params;
   const activeBrandKit = sanitizeBrandKit(workspace.brandKit, createDefaultBrandKit());
@@ -955,7 +984,7 @@ export async function generateFullReelRun(params: {
 
   const ai = getAiClient(keySource);
 
-  const commercialMaterials = workspace.materials.filter((m) => m.commercialAllowed !== false);
+  const commercialMaterials = workspace.materials;
   const creatorMaterialsSummary = commercialMaterials
     .map(
       (m) =>
@@ -1152,7 +1181,18 @@ Return ONLY valid JSON:
   }
 
   const safeFocus = focusPrompt ? sanitizeUntrustedText(focusPrompt) : '';
-  const imageAssets = commercialMaterials.filter((m) => m.mediaUrl);
+  const kbContext = resolveKnowledgeBookContextForRun({
+    focusPrompt: safeFocus,
+    karaokeStyle: effectiveKaraokeStyle,
+    musicMood: activeBrandKit.defaultMusicMood,
+  });
+  const imageAssets = commercialMaterials.filter(
+    (m) =>
+      m.mediaUrl &&
+      m.kind !== 'licensed_music_track' &&
+      m.kind !== 'ai_generated_voice' &&
+      localAssetFileExists(workspace.id, m.mediaUrl)
+  );
   const validImageIds = imageAssets.map((m) => m.id);
   const slotSuggestion =
     workspace.reelRuns.length % 2 === 0
@@ -1174,6 +1214,8 @@ CREATOR VOICE RULES:
 - OFF-LIMITS TOPICS (NEVER TOUCH): ${workspace.voiceProfile.offLimitsTopics.join('; ')}
 - Past creator edits:
 ${voiceEditsSummary}
+
+${kbContext.promptSummary}
 
 RECENT RUN HISTORY (ANTI-REPETITION — DO NOT REPEAT TITLES OR HOOKS):
 ${recentHistorySummary}
@@ -1410,54 +1452,190 @@ Return structured JSON matching the exact schema.`;
     };
   }
 
-  // Resolve commercial licensed music asset (if selected) and align scenes to detected BPM
-  const musicAsset = licensedMusicAssetId
+  // Resolve selected music asset or automatically fetch a real Openverse audio bed
+  let musicAsset = licensedMusicAssetId
     ? workspace.materials.find(
         (m) =>
           m.id === licensedMusicAssetId &&
           m.kind === 'licensed_music_track' &&
-          m.commercialAllowed !== false &&
-          Boolean(m.mediaUrl)
+          localAssetFileExists(workspace.id, m.mediaUrl)
       )
     : undefined;
 
-  // Normalize scenes and bind valid visual assets
-  const baseScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 5).map((sc, idx) => {
-    const matchedAsset =
-      workspace.materials.find((m) => m.id === sc.visualAssetId && m.mediaUrl) ??
-      imageAssets[idx % Math.max(1, imageAssets.length)];
+  if (!musicAsset) {
+    const musicPref = inferMusicMoodFromRun({
+      focusPrompt,
+      workspaceMood: workspace.brandKit?.defaultMusicMood,
+    });
+    if (musicPref.shouldAttachMusic) {
+      // Try live Openverse Audio search + local cache download first
+      try {
+        let ovSearch = await searchOpenverseTracks({
+          mood: musicPref.mood,
+          query: musicPref.searchQuery,
+        });
+        if (ovSearch.tracks.length === 0) {
+          ovSearch = await searchOpenverseTracks({
+            mood: 'cinematic',
+            query: 'ambient instrumental',
+          });
+        }
+        for (const tr of ovSearch.tracks.slice(0, 4)) {
+          try {
+            const assetId = `mat-ov-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+            const analyzed = await downloadAndAnalyzeOpenverseTrack({
+              creatorId: workspace.id,
+              assetId,
+              audioUrl: tr.audioUrl,
+              fallbackDurationSec: tr.durationSec,
+            });
+            const newMusic: AssetProvenance = {
+              id: assetId,
+              title: tr.title,
+              kind: 'licensed_music_track',
+              origin: 'licensed_audio',
+              source: `Openverse Audio (${tr.mood})`,
+              creatorCredit: tr.creator,
+              licence: tr.licence || 'licence unknown',
+              commercialAllowed: true,
+              addedAt: new Date().toISOString(),
+              mediaUrl: analyzed.localMediaUrl,
+              mimeType: 'audio/mpeg',
+              mediaKind: 'audio',
+              sourcePageUrl: tr.sourcePageUrl,
+              durationSec: analyzed.durationSec,
+              bpm: analyzed.bpmResult.bpm,
+              bpmConfidence: analyzed.bpmResult.confidence,
+              bpmNote: analyzed.bpmResult.note,
+              beatTimestampsSec: analyzed.bpmResult.beatTimestampsSec,
+              moodTag: tr.mood,
+              contentText: `${analyzed.bpmResult.note} (${analyzed.durationSec}s · ${Math.round(
+                analyzed.fileSizeBytes / 1024
+              )} KB local audio)`,
+              tags: ['openverse', 'licensed_audio', tr.mood],
+            };
+            workspace.materials.unshift(newMusic);
+            musicAsset = newMusic;
+            logStage(runId, '2A. Openverse Music Bed', 'OK', {
+              title: newMusic.title,
+              licence: newMusic.licence,
+              bpm: newMusic.bpm,
+            });
+            break;
+          } catch {
+            // Try next candidate track if remote host blocks download
+          }
+        }
+      } catch (ovErr) {
+        logStage(runId, '2A. Openverse Music Bed', 'FALLBACK', {
+          error: ovErr instanceof Error ? ovErr.message : 'Openverse fetch failed',
+        });
+      }
+
+      // Fallback to existing verified local music track in workspace if live download failed
+      if (!musicAsset) {
+        musicAsset = workspace.materials.find(
+          (m) => m.kind === 'licensed_music_track' && localAssetFileExists(workspace.id, m.mediaUrl)
+        );
+      }
+      // Document Knowledge Book named BGM fallback reference if specified in prompt
+      const kbMusicFallback =
+        kbContext.matchedMusic ?? lookupMusicOrSfxByName(safeFocus);
+      if (!musicAsset && kbMusicFallback) {
+        logStage(runId, '2A. Knowledge Book Music Lookup', 'FALLBACK', {
+          trackName: kbMusicFallback.name,
+          source: kbMusicFallback.sourceLabel,
+          licence: kbMusicFallback.licence,
+        });
+      }
+    }
+  }
+
+  // Normalize draft scenes (preserving verified creator_original uploads if picked)
+  const draftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 5).map((sc, idx) => {
+    const pickedCreatorAsset = sc.visualAssetId
+      ? workspace.materials.find(
+          (m) =>
+            m.id === sc.visualAssetId &&
+            m.origin === 'creator_original' &&
+            localAssetFileExists(workspace.id, m.mediaUrl)
+        )
+      : undefined;
+
     return {
       sceneNumber: idx + 1,
       durationSec: Math.max(3, Math.min(8, Math.round(sc.durationSec || 5))),
-      visualSourceType: matchedAsset?.origin ?? 'ai_generated_reference',
-      visualAssetId: matchedAsset?.id,
+      visualSourceType: pickedCreatorAsset ? 'creator_original' : 'licensed_stock',
+      visualAssetId: pickedCreatorAsset?.id,
       visualDescription: sc.visualDescription,
       onScreenCaption: sc.onScreenCaption.trim(),
       voiceoverLine: sc.voiceoverLine.trim(),
       soundCue: musicAsset
-        ? `Licensed track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, quiet under voice)`
+        ? `Track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, ducked 20–26 dB under voice)`
         : 'No music — voice/silence only',
       safeZoneNote: sc.safeZoneNote || 'Center safe zone (x:38-452, y:24%-68%)',
     };
   });
 
-  const beatAligned = musicAsset
-    ? alignScenesToBeatGrid(baseScenes, musicAsset.bpm ?? null)
-    : { scenes: baseScenes, beatSynced: false, beatSyncNote: 'No music attached — timed cuts.' };
+  // Fetch & locally cache real scene visuals from Pixabay (images/video) and Openverse (images).
+  // Fail loudly if ANY scene has no verified visual asset on disk so a reel NEVER renders black.
+  let sourcedScenes: ReelScene[];
+  try {
+    const sourced = await sourceRealVisualsForScenes({
+      workspace,
+      scenes: draftScenes,
+      reelTitle: stage2Data.title,
+    });
+    sourcedScenes = sourced.scenes;
+    logStage(runId, '2B. Scene Visual Sourcing', 'OK', {
+      scenesCount: sourcedScenes.length,
+      providersUsed: sourced.providersUsed,
+      fetchedCount: sourced.fetchedAssets.length,
+    });
+  } catch (visErr) {
+    throw new PipelineStageError({
+      stage: '2B. Scene Visual Sourcing',
+      model: 'pixabay+openverse',
+      httpStatus: 502,
+      code: 'NO_SCENE_VISUALS_FOUND',
+      message:
+        visErr instanceof Error
+          ? visErr.message
+          : 'Could not fetch real visuals from Pixabay or Openverse for all scenes.',
+      elapsedMs: Date.now() - runStartMs,
+    });
+  }
 
-  const normalizedScenes: ReelScene[] = beatAligned.scenes;
+  const beatAligned = alignScenesToBeatGrid(
+    sourcedScenes,
+    musicAsset ? (musicAsset.bpm ?? null) : null,
+    {
+      targetSceneSec: targetPacingSec,
+      beatTimestampsSec: musicAsset?.beatTimestampsSec,
+    }
+  );
+
+  const normalizedScenes: ReelScene[] = assignEditingCraftToScenes({
+    scenes: beatAligned.scenes,
+    karaokeStyle: effectiveKaraokeStyle,
+    captionAnimationOverride,
+    preferredTransition: transitionOverride,
+  });
+  const musicDuckGain = computeMusicDuckingGain(includeVoiceover);
 
   const musicTrack: ReelMusicTrackInfo | undefined = musicAsset
     ? {
         assetId: musicAsset.id,
         title: musicAsset.title,
         creatorCredit: musicAsset.creatorCredit,
-        licence: musicAsset.licence,
+        licence: musicAsset.licence || 'licence unknown',
         sourcePageUrl: musicAsset.sourcePageUrl,
         bpm: musicAsset.bpm ?? null,
         beatSynced: beatAligned.beatSynced,
         beatSyncNote: beatAligned.beatSyncNote,
-        volumeRatio: includeVoiceover ? 0.16 : 0.45,
+        beatTimestampsSec: musicAsset.beatTimestampsSec,
+        beatDetectorMethod: BEAT_DETECTOR_METHOD_LABEL,
+        volumeRatio: musicDuckGain,
       }
     : undefined;
 
@@ -1546,6 +1724,11 @@ Return structured JSON matching the exact schema.`;
     audioTrackNote: technicalChecks.musicNote,
     licensedMusicAssetId: musicAsset?.id,
     musicTrack,
+    karaokeStyle: effectiveKaraokeStyle,
+    captionAnimationDefault: captionAnimationOverride ?? normalizedScenes[0]?.captionAnimation,
+    targetPacingSec,
+    loopStrategy,
+    beatTimestampsSec: musicAsset?.beatTimestampsSec,
     aiDisclosure: {
       usesAiVisuals: normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference'),
       usesAiVoice: Boolean(audioWavBase64),
@@ -1928,6 +2111,10 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
     retentionRead,
     thumbnailOptions,
     karaokeStyle: effectiveKaraokeStyle,
+    captionAnimationDefault: captionAnimationOverride ?? normalizedScenes[0]?.captionAnimation,
+    targetPacingSec,
+    loopStrategy,
+    beatTimestampsSec: musicAsset?.beatTimestampsSec,
     brandKitSnapshot: activeBrandKit,
     savedReelsUsedCount,
     batchJobId,

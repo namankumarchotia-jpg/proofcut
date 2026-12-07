@@ -100,8 +100,9 @@ export function buildReelDisclosureManifest(
       origin: m.origin,
       kind: m.kind,
       source: m.source,
+      sourcePageUrl: m.sourcePageUrl ?? null,
       creatorCredit: m.creatorCredit,
-      licence: m.licence,
+      licence: m.licence || 'licence unknown',
       commercialAllowed: m.commercialAllowed,
     }));
 
@@ -278,8 +279,15 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     if (!elevenCheck || elevenCheck.status === 'Not connected yet') {
       gaps.push('External paid account needed for Stage 2: ElevenLabs Paid (Infinity voices; Free is non-commercial & legacy Default voices expire 31 Dec 2026).');
     }
-    if (!pexelsCheck || (pexelsCheck.status !== 'Working' && pexelsCheck.status !== 'Not set — intentionally skipped')) {
-      gaps.push('External account/legal note: Pexels API is not connected; Openverse and Pixabay cover stock B-roll.');
+    if (
+      !pexelsCheck ||
+      (pexelsCheck.status !== 'Working' &&
+        pexelsCheck.status !== 'Not set — intentionally skipped' &&
+        pexelsCheck.status !== 'Needs key')
+    ) {
+      gaps.push('External account/legal note: Pexels API needs a free PEXELS_API_KEY; Openverse and Pixabay cover stock B-roll.');
+    } else if (pexelsCheck.status === 'Needs key') {
+      gaps.push('Pexels API: Needs key (PEXELS_API_KEY unset on free API tier); Openverse and Pixabay cover stock B-roll.');
     }
     if (workspace.geminiKeySource === 'platform' && !keySources.user_env.configured) {
       gaps.push('External billing prerequisite before paying clients: Gemini Paid Tier key (USER_GEMINI_API_KEY) not configured yet — Free Tier is for Stage 1 testing only.');

@@ -1,4 +1,5 @@
-import type { KaraokeCaptionStyleId } from '../types/studio';
+import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
+import { getDefaultCaptionAnimationForTheme } from './editingEffects';
 import {
   THEME_PACKS,
   type CaptionStyleChoice,
@@ -221,6 +222,7 @@ export interface AutoThemeRunSettings {
   targetLengthLabel: string;
   loopStrategy: 'seamless_loop' | 'clean_payoff_end';
   karaokeStyle: KaraokeCaptionStyleId;
+  captionAnimationDefault?: CaptionAnimationStyleId;
   captionRulesSummary: string;
   musicMood: string;
   musicMixNote: string;
@@ -1051,6 +1053,11 @@ export function buildRunSettingsFromSuggestion(suggestion: AutoThemeSuggestion):
     targetLengthLabel: suggestion.pacing.targetLengthLabel,
     loopStrategy: suggestion.pacing.loopStrategy,
     karaokeStyle: suggestion.captionRules.karaokeStyle,
+    captionAnimationDefault: getDefaultCaptionAnimationForTheme({
+      karaokeStyle: suggestion.captionRules.karaokeStyle,
+      themeId: suggestion.themeId,
+      sceneCaption: suggestion.hookStyle.suggestedHookLine,
+    }),
     captionRulesSummary: `${suggestion.captionRules.wordsPerScreen} · swap ${suggestion.captionRules.swapCadenceSec}`,
     musicMood: suggestion.musicRules.mood,
     musicMixNote: `Voice ${suggestion.musicRules.voiceMixPct}% / Music ${suggestion.musicRules.musicMixRangePct} (${suggestion.musicRules.duckingDb})`,
@@ -1102,6 +1109,7 @@ export function applyManualThemeSelection(
           targetLengthLabel: '15–30s focused cut',
           loopStrategy: 'clean_payoff_end',
           karaokeStyle: 'bold_pop',
+          captionAnimationDefault: getDefaultCaptionAnimationForTheme({ karaokeStyle: 'bold_pop' }),
           captionRulesSummary: '3 words/screen · swap 0.8–1.0 s',
           musicMood: custom?.musicMood ?? 'Custom ambient groove',
           musicMixNote: 'Voice 100% / Music 5–10% (20–26 dB under voice)',
@@ -1118,6 +1126,7 @@ export function applyManualThemeSelection(
   }
 
   const pack = THEME_PACKS[themeId];
+  const nextKaraoke = mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id);
   const nextRunSettings: AutoThemeRunSettings = prev.runSettings
     ? {
         ...prev.runSettings,
@@ -1125,7 +1134,12 @@ export function applyManualThemeSelection(
         hookStyle: pack.hookStyle,
         pacingSecondsPerScene: pack.pacingSecondsPerScene,
         musicMood: pack.musicMood,
-        karaokeStyle: mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id),
+        karaokeStyle: nextKaraoke,
+        captionAnimationDefault: getDefaultCaptionAnimationForTheme({
+          karaokeStyle: nextKaraoke,
+          themeId: pack.id,
+          sceneCaption: pack.sampleHooks[0],
+        }),
       }
     : {
         themeId: pack.id,
@@ -1134,7 +1148,12 @@ export function applyManualThemeSelection(
         pacingSecondsPerScene: pack.pacingSecondsPerScene,
         targetLengthLabel: pack.pacingSecondsPerScene <= 3.0 ? '<15s tight cut' : '15–30s focused cut',
         loopStrategy: pack.pacingSecondsPerScene <= 3.0 ? 'seamless_loop' : 'clean_payoff_end',
-        karaokeStyle: mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id),
+        karaokeStyle: nextKaraoke,
+        captionAnimationDefault: getDefaultCaptionAnimationForTheme({
+          karaokeStyle: nextKaraoke,
+          themeId: pack.id,
+          sceneCaption: pack.sampleHooks[0],
+        }),
         captionRulesSummary: `Pack default (${pack.defaultCaptionStyle}) · legible on mute`,
         musicMood: pack.musicMood,
         musicMixNote: 'Voice 100% / Music 5–10% (20–26 dB under voice)',

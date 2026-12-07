@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, History, Loader2, Music, RefreshCw, Send, XCircle } from 'lucide-react';
 import type {
+  CaptionAnimationStyleId,
   CreatorWorkspace,
   KaraokeCaptionStyleId,
   ReelRun,
   ThumbnailOption,
   ThumbnailOptionKind,
 } from '../types/studio';
+import { CAPTION_ANIMATION_SPECS } from '../lib/editingEffects';
 import {
   formatInr,
   formatUsd,
@@ -28,6 +30,7 @@ import { ReelCanvasPlayer } from './ReelCanvasPlayer';
 import { TimelineWaveformTrack } from './TimelineWaveformTrack';
 import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
+import { KnowledgeBookPanel } from './KnowledgeBookPanel';
 import { VoiceRecorder } from './VoiceRecorder';
 import {
   type HumanVoiceTake,
@@ -162,7 +165,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const licensedTracks = useMemo(
     () =>
       workspace.materials.filter(
-        (m) => m.kind === 'licensed_music_track' && m.commercialAllowed !== false && Boolean(m.mediaUrl)
+        (m) => m.kind === 'licensed_music_track' && Boolean(m.mediaUrl)
       ),
     [workspace.materials]
   );
@@ -290,6 +293,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             ttsVoiceName: selectedRun.audioVoiceName,
             licensedMusicAssetId: beatSyncTrackId || selectedRun.licensedMusicAssetId,
             karaokeStyle,
+            targetPacingSec: runSettings?.pacingSecondsPerScene,
+            loopStrategy: runSettings?.loopStrategy,
+            captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
           },
         }
@@ -325,6 +331,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             includeVoiceover: true,
             licensedMusicAssetId: beatSyncTrackId || undefined,
             karaokeStyle,
+            targetPacingSec: runSettings?.pacingSecondsPerScene,
+            loopStrategy: runSettings?.loopStrategy,
+            captionAnimationOverride: runSettings?.captionAnimationDefault,
           },
         }
       );
@@ -712,6 +721,23 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 <option value="minimal">Minimal (Clean Sensory Labels)</option>
                 <option value="hinglish">Hinglish Punch</option>
               </select>
+              <label htmlFor="run-setting-anim" className="block text-[10px] font-mono text-[#8f8d85] mt-1.5 mb-0.5">
+                Text Animation Default (18 Styles)
+              </label>
+              <select
+                id="run-setting-anim"
+                value={runSettings.captionAnimationDefault ?? 'word_stagger'}
+                onChange={(e) =>
+                  handleRunSettingEdit('captionAnimationDefault', e.target.value as CaptionAnimationStyleId)
+                }
+                className="w-full px-2 py-1 text-[11px] font-mono border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+              >
+                {CAPTION_ANIMATION_SPECS.map((sp) => (
+                  <option key={sp.id} value={sp.id}>
+                    {sp.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -747,6 +773,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           </p>
         </section>
       )}
+
+      {/* SEARCHABLE KNOWLEDGE BOOK (Curated animations, memes, BGM/SFX, clip sites & workflow skills) */}
+      <KnowledgeBookPanel />
 
       {!selectedRun ? (
         <div className="border border-[#26262e] bg-[#111114] p-6 text-sm text-[#f3f2ee]">
@@ -1600,20 +1629,52 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 ))}
               </div>
 
-              <div className="text-xs border-t border-[#26262e] pt-2 space-y-1">
-                <p className="font-semibold text-[#f3f2ee]">
-                  Provenance Record ({selectedRun.usedCreatorMaterialIds.length} asset(s)):
-                </p>
-                {selectedRun.usedCreatorMaterialIds.map((id) => {
-                  const asset = workspace.materials.find((m) => m.id === id);
-                  if (!asset) return null;
-                  return (
-                    <p key={id} className="font-mono text-[#a8a69e]">
-                      • [{asset.origin}] {asset.title} — Source: {asset.source} · Credit: {asset.creatorCredit} · Licence: {asset.licence}
+              {(() => {
+                const provenAssetIds = Array.from(
+                  new Set(
+                    [
+                      ...selectedRun.usedCreatorMaterialIds,
+                      ...selectedRun.scenes
+                        .map((sc) => sc.visualAssetId)
+                        .filter((id): id is string => Boolean(id)),
+                      selectedRun.licensedMusicAssetId,
+                    ].filter((id): id is string => Boolean(id))
+                  )
+                );
+                return (
+                  <div className="text-xs border-t border-[#26262e] pt-2 space-y-1.5">
+                    <p className="font-semibold text-[#f3f2ee]">
+                      Provenance Record ({provenAssetIds.length} asset(s) — Source &amp; Licence):
                     </p>
-                  );
-                })}
-              </div>
+                    {provenAssetIds.map((id) => {
+                      const asset = workspace.materials.find((m) => m.id === id);
+                      if (!asset) return null;
+                      const licenceText =
+                        asset.licence && asset.licence.trim() ? asset.licence : 'licence unknown';
+                      return (
+                        <div key={id} className="font-mono text-[#a8a69e] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>
+                            • [{asset.origin}] <strong className="text-[#e2e0d8]">{asset.title}</strong> — Source:{' '}
+                            <span className="text-[#e2e0d8]">{asset.source || 'Unknown source'}</span> · Credit:{' '}
+                            {asset.creatorCredit || 'Unknown'} · Licence:{' '}
+                            <span className="text-[#d9a441]">{licenceText}</span>
+                          </span>
+                          {asset.sourcePageUrl && (
+                            <a
+                              href={asset.sourcePageUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline text-[#d9a441] hover:text-[#e5b354]"
+                            >
+                              Open Source
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </section>
           </div>
         </div>

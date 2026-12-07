@@ -25,11 +25,14 @@ export interface AssetProvenance {
   addedAt: string;
   contentText?: string;
   mediaUrl?: string;
+  mimeType?: string;
+  mediaKind?: 'image' | 'video' | 'audio';
   sourcePageUrl?: string;
   durationSec?: number;
   bpm?: number | null;
   bpmConfidence?: number;
   bpmNote?: string;
+  beatTimestampsSec?: number[];
   moodTag?: string;
   tags: string[];
 }
@@ -114,6 +117,10 @@ export interface ReelScene {
   voiceoverLine: string;
   soundCue: string;
   safeZoneNote: string;
+  captionAnimation?: CaptionAnimationStyleId;
+  transitionIn?: SceneTransitionType;
+  kenBurnsPreset?: KenBurnsPreset;
+  punchInAtSec?: number | null;
 }
 
 export interface AudioLoudnessReport {
@@ -137,6 +144,8 @@ export interface ReelMusicTrackInfo {
   bpm: number | null;
   beatSynced: boolean;
   beatSyncNote: string;
+  beatTimestampsSec?: number[];
+  beatDetectorMethod?: string;
   volumeRatio: number;
 }
 
@@ -350,6 +359,12 @@ export interface ReelRun {
   postedAt?: string;
   lastError?: string;
   karaokeStyle?: KaraokeCaptionStyleId;
+  captionAnimationDefault?: CaptionAnimationStyleId;
+  targetPacingSec?: number;
+  loopStrategy?: 'seamless_loop' | 'clean_payoff_end';
+  beatTimestampsSec?: number[];
+  serverRenderedWebmUrl?: string;
+  serverRenderedAt?: string;
   brandKitSnapshot?: BrandKit;
   savedReelsUsedCount?: number;
   batchJobId?: string;
@@ -531,7 +546,16 @@ export interface SetupServiceCheck {
   id: string;
   name: string;
   category: 'model' | 'platform' | 'media' | 'local_tool';
-  status: 'Working' | 'Waiting' | 'Failed' | 'Not connected yet' | 'Optional / Not connected' | 'Not set — intentionally skipped';
+  status:
+    | 'Working'
+    | 'Needs key'
+    | 'Fallback'
+    | 'Unavailable'
+    | 'Waiting'
+    | 'Failed'
+    | 'Not connected yet'
+    | 'Optional / Not connected'
+    | 'Not set — intentionally skipped';
   optional?: boolean;
   checkedAt: string;
   detail: string;
@@ -590,6 +614,36 @@ export interface OpenverseTrackResult {
 }
 
 export type KaraokeCaptionStyleId = 'quiet_11pm' | 'bold_pop' | 'minimal' | 'hinglish';
+
+export type CaptionAnimationStyleId =
+  | 'split_flap'
+  | 'typewriter'
+  | 'scramble_decode'
+  | 'mask_rise'
+  | 'gradient_flow'
+  | 'word_stagger'
+  | 'variable_weight'
+  | 'marker_highlight'
+  | 'number_count_up'
+  | 'rotating_word'
+  | 'scroll_reveal'
+  | 'outline_to_fill'
+  | 'rgb_glitch'
+  | 'text_on_a_path'
+  | 'squiggle_underline'
+  | '3d_extrude'
+  | 'text_mask'
+  | 'strike_and_replace';
+
+export type SceneTransitionType = 'crossfade' | 'whip_pan' | 'zoom_cut';
+
+export type KenBurnsPreset =
+  | 'zoom_in_center'
+  | 'zoom_out_center'
+  | 'pan_left_to_right'
+  | 'pan_right_to_left'
+  | 'zoom_in_top'
+  | 'zoom_in_bottom';
 
 export interface BrandKit {
   backgroundHex: string;
@@ -692,7 +746,15 @@ export interface ProviderProbeResult {
   id: string;
   name: string;
   category: 'voice' | 'music' | 'stock' | 'platform' | 'storage' | 'scheduling' | 'editing' | 'script_source' | 'llm';
-  status: 'Working' | 'Not connected yet' | 'Failed' | 'File import only' | 'Not set — intentionally skipped';
+  status:
+    | 'Working'
+    | 'Needs key'
+    | 'Fallback'
+    | 'Unavailable'
+    | 'Not connected yet'
+    | 'Failed'
+    | 'File import only'
+    | 'Not set — intentionally skipped';
   envVar: string;
   configured: boolean;
   maskedKey: string | null;
@@ -715,6 +777,11 @@ export interface ProviderKeyPresence {
 
 export type EngineId =
   | 'ffmpeg'
+  | 'yt_dlp'
+  | 'autoclip'
+  | 'postiz'
+  | 'gallery_dl'
+  | 'curl_fetch'
   | 'cardboard'
   | 'descript'
   | 'google_docs'
@@ -726,13 +793,24 @@ export type EngineId =
   | 'chatcut'
   | 'remotion'
   | 'hyperframes'
+  | 'librosa'
+  | 'lemo_opuscar'
+  | 'video_shotcraft'
+  | 'blender_mcp'
   | 'manim'
+  | 'pixelfx'
+  | 'react_three_rapier'
   | 'capcut'
   | 'davinci_resolve'
+  | 'piper'
   | 'desktop_python_eyes_ears';
 
 export type EngineAvailabilityStatus =
   | 'Connected'
+  | 'Installed'
+  | 'Not installed'
+  | 'Desktop only'
+  | 'Evaluated'
   | 'Detected'
   | 'Desktop only — not available in AI Studio preview'
   | 'Not connected — sign in / add API key'
@@ -748,11 +826,13 @@ export interface EngineRegistryEntry {
   name: string;
   category:
     | 'core_media'
+    | 'media_downloader'
     | 'mcp_editor'
     | 'script_editing_engine'
     | 'script_source'
     | 'programmatic_video'
     | 'handover_nle'
+    | 'voice_tts'
     | 'eyes_ears_local';
   status: EngineAvailabilityStatus;
   versionOrDetail: string;

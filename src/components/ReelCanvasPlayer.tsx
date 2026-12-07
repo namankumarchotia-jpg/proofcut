@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, Eye, FileJson, Image as ImageIcon, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Check, Download, Eye, FileJson, Film, Image as ImageIcon, Loader2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import type {
   AssetProvenance,
   BrandKit,
+  CaptionAnimationStyleId,
   KaraokeCaptionStyleId,
   ReelRun,
+  SceneTransitionType,
   ThumbnailOption,
   ThumbnailOptionKind,
 } from '../types/studio';
@@ -13,9 +15,28 @@ import { buildThumbnailOptionsBlueprint, truncateHookCaptionOverlay } from '../l
 import {
   KARAOKE_STYLES,
   KARAOKE_STYLE_LIST,
-  computeWordTimings,
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
+import {
+  VOICE_VOLUME_RATIO,
+  computeMusicDuckingGain,
+  isVideoMediaUrl,
+} from '../lib/mediaSourcing';
+import {
+  CAPTION_ANIMATION_SPECS,
+  SCENE_TRANSITIONS,
+  computeKenBurnsTransform,
+  computeTransitionState,
+  getDefaultCaptionAnimationForTheme,
+  getTransitionDurationSec,
+} from '../lib/editingEffects';
+import {
+  CANVAS_H,
+  CANVAS_W,
+  drawAnimatedCaption,
+  drawCoverMediaWithTransform,
+  wrapCanvasText,
+} from '../lib/canvasEffectsRenderer';
 import { type HumanVoiceTake, isValidHumanVoiceTake } from '../lib/humanVoice';
 
 interface ReelCanvasPlayerProps {
@@ -24,32 +45,16 @@ interface ReelCanvasPlayerProps {
   creatorHandle: string;
   brandKit?: BrandKit;
   karaokeStyle?: KaraokeCaptionStyleId;
+  captionAnimationOverride?: CaptionAnimationStyleId | 'auto';
+  transitionOverride?: SceneTransitionType | 'auto';
   selectedThumbnailId?: ThumbnailOptionKind;
   humanVoiceTake?: HumanVoiceTake | null;
   onKaraokeStyleChange?: (style: KaraokeCaptionStyleId) => void;
+  onCaptionAnimationChange?: (anim: CaptionAnimationStyleId | 'auto') => void;
+  onTransitionOverrideChange?: (tr: SceneTransitionType | 'auto') => void;
   onCoverReady?: (coverDataUrl: string | null) => void;
   onSelectThumbnail?: (id: ThumbnailOptionKind) => void;
   onThumbnailsCaptured?: (options: ThumbnailOption[]) => void;
-}
-
-const CANVAS_W = 540;
-const CANVAS_H = 960;
-
-function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const words = text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const testLine = current ? `${current} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = testLine;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
 }
 
 export function ReelCanvasPlayer({
@@ -58,9 +63,13 @@ export function ReelCanvasPlayer({
   creatorHandle,
   brandKit,
   karaokeStyle,
+  captionAnimationOverride,
+  transitionOverride,
   selectedThumbnailId,
   humanVoiceTake,
   onKaraokeStyleChange,
+  onCaptionAnimationChange,
+  onTransitionOverrideChange,
   onCoverReady,
   onSelectThumbnail,
   onThumbnailsCaptured,
@@ -70,7 +79,13 @@ export function ReelCanvasPlayer({
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const loadedImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const loadedVideosRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const brokenUrlsRef = useRef<Set<string>>(new Set());
   const lastCapturedSigRef = useRef<string>('');
+  const [mediaLoadStats, setMediaLoadStats] = useState<{ loaded: number; failedUrls: string[] }>({
+    loaded: 0,
+    failedUrls: [],
+  });
 
   const activeBrandKit = useMemo(
     () => brandKit ?? run.brandKitSnapshot ?? createDefaultBrandKit(),
@@ -80,6 +95,15 @@ export function ReelCanvasPlayer({
     karaokeStyle ?? run.karaokeStyle ?? activeBrandKit.defaultCaptionStyle;
   const activeStyleSpec = KARAOKE_STYLES[activeStyleId] ?? KARAOKE_STYLES.quiet_11pm;
 
+  const [localCaptionAnim, setLocalCaptionAnim] = useState<CaptionAnimationStyleId | 'auto'>(
+    captionAnimationOverride ?? run.captionAnimationDefault ?? 'auto'
+  );
+  const [localTransition, setLocalTransition] = useState<SceneTransitionType | 'auto'>(
+    transitionOverride ?? 'auto'
+  );
+  const effectiveCaptionAnimOverride = captionAnimationOverride ?? localCaptionAnim;
+  const effectiveTransitionOverride = transitionOverride ?? localTransition;
+
   const isHumanVoiceActive = Boolean(humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake));
   const hasVoiceoverAudio = isHumanVoiceActive || Boolean(run.audioWavBase64);
 
@@ -88,6 +112,7 @@ export function ReelCanvasPlayer({
   const [showSafeZone, setShowSafeZone] = useState(true);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [serverRendering, setServerRendering] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [includeHookOverlay, setIncludeHookOverlay] = useState(true);
   const [capturedThumbnails, setCapturedThumbnails] = useState<ThumbnailOption[]>(
@@ -112,7 +137,14 @@ export function ReelCanvasPlayer({
       const end = cursor + scene.durationSec;
       cursor = end;
       const asset = scene.visualAssetId ? assetMap.get(scene.visualAssetId) : undefined;
-      return { scene, start, end, mediaUrl: asset?.mediaUrl };
+      return {
+        scene,
+        start,
+        end,
+        asset,
+        mediaUrl: asset?.mediaUrl,
+        mimeType: asset?.mimeType,
+      };
     });
   }, [run.scenes, assetMap]);
 
@@ -129,24 +161,69 @@ export function ReelCanvasPlayer({
     return `data:${run.audioMimeType || 'audio/wav'};base64,${run.audioWavBase64}`;
   }, [humanVoiceTake, run.audioWavBase64, run.audioMimeType]);
 
-  // Preload visual assets
+  // Preload both image and video visual assets and surface load errors visibly
   useEffect(() => {
     let active = true;
-    const urls = Array.from(
-      new Set(sceneTimeline.map((s) => s.mediaUrl).filter((u): u is string => Boolean(u)))
-    );
-    for (const url of urls) {
-      if (loadedImagesRef.current.has(url)) continue;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        if (active) {
-          loadedImagesRef.current.set(url, img);
+    const seen = new Set<string>();
+    const targets: Array<{ url: string; mimeType?: string }> = [];
+    for (const item of sceneTimeline) {
+      if (item.mediaUrl && !seen.has(item.mediaUrl)) {
+        seen.add(item.mediaUrl);
+        targets.push({ url: item.mediaUrl, mimeType: item.mimeType });
+      }
+    }
+
+    for (const { url, mimeType } of targets) {
+      if (loadedImagesRef.current.has(url) || loadedVideosRef.current.has(url) || brokenUrlsRef.current.has(url)) {
+        continue;
+      }
+
+      if (isVideoMediaUrl(url, mimeType)) {
+        const vid = document.createElement('video');
+        vid.crossOrigin = 'anonymous';
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.loop = true;
+        vid.preload = 'auto';
+        vid.onloadeddata = () => {
+          if (!active) return;
+          loadedVideosRef.current.set(url, vid);
+          setMediaLoadStats((prev) => ({ ...prev, loaded: prev.loaded + 1 }));
           drawFrame(currentTimeSec, undefined, showSafeZone);
           captureThreeThumbnails(true);
-        }
-      };
-      img.src = url;
+        };
+        vid.onerror = () => {
+          if (!active) return;
+          brokenUrlsRef.current.add(url);
+          setMediaLoadStats((prev) => ({
+            loaded: prev.loaded,
+            failedUrls: prev.failedUrls.includes(url) ? prev.failedUrls : [...prev.failedUrls, url],
+          }));
+          drawFrame(currentTimeSec, undefined, showSafeZone);
+        };
+        vid.src = url;
+        vid.load();
+      } else {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          if (!active) return;
+          loadedImagesRef.current.set(url, img);
+          setMediaLoadStats((prev) => ({ ...prev, loaded: prev.loaded + 1 }));
+          drawFrame(currentTimeSec, undefined, showSafeZone);
+          captureThreeThumbnails(true);
+        };
+        img.onerror = () => {
+          if (!active) return;
+          brokenUrlsRef.current.add(url);
+          setMediaLoadStats((prev) => ({
+            loaded: prev.loaded,
+            failedUrls: prev.failedUrls.includes(url) ? prev.failedUrls : [...prev.failedUrls, url],
+          }));
+          drawFrame(currentTimeSec, undefined, showSafeZone);
+        };
+        img.src = url;
+      }
     }
     return () => {
       active = false;
@@ -162,6 +239,13 @@ export function ReelCanvasPlayer({
     lastCapturedSigRef.current = '';
     setSoundOn(Boolean(hasVoiceoverAudio || run.licensedMusicAssetId));
     stopAudio();
+    for (const vid of loadedVideosRef.current.values()) {
+      try {
+        vid.pause();
+      } catch {
+        // ignore
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.id, hasVoiceoverAudio]);
 
@@ -188,9 +272,10 @@ export function ReelCanvasPlayer({
     if (!ctx) return;
 
     const clamped = Math.max(0, Math.min(totalDuration - 0.01, timeSec));
-    const currentItem =
-      sceneTimeline.find((item) => clamped >= item.start && clamped < item.end) ??
-      sceneTimeline[sceneTimeline.length - 1];
+    let currentIdx = sceneTimeline.findIndex((item) => clamped >= item.start && clamped < item.end);
+    if (currentIdx < 0) currentIdx = sceneTimeline.length - 1;
+    const currentItem = sceneTimeline[currentIdx];
+    const prevItem = currentIdx > 0 ? sceneTimeline[currentIdx - 1] : null;
 
     // Brand Kit night-phone matte base (never harsh white flash)
     ctx.fillStyle = activeBrandKit.backgroundHex || '#0D0D0D';
@@ -204,30 +289,130 @@ export function ReelCanvasPlayer({
       return;
     }
 
-    const sceneProgress =
-      (clamped - currentItem.start) / Math.max(0.5, currentItem.scene.durationSec);
+    const sceneElapsed = Math.max(0, clamped - currentItem.start);
+    const sceneProgress = sceneElapsed / Math.max(0.5, currentItem.scene.durationSec);
 
-    // Background footage or reference frame (subtle calm zoom)
-    const img = currentItem.mediaUrl ? loadedImagesRef.current.get(currentItem.mediaUrl) : undefined;
-    if (img && img.complete && img.naturalWidth > 0) {
-      const scale = 1.02 + sceneProgress * 0.05;
-      const imgAspect = img.naturalWidth / img.naturalHeight;
-      const canvasAspect = CANVAS_W / CANVAS_H;
-      let drawW = CANVAS_W * scale;
-      let drawH = CANVAS_H * scale;
-      if (imgAspect > canvasAspect) {
-        drawW = drawH * imgAspect;
-      } else {
-        drawH = drawW / imgAspect;
+    const drawSceneVisual = (
+      item: (typeof sceneTimeline)[number],
+      kb: { scale: number; offsetXFrac: number; offsetYFrac: number },
+      extra: { alpha: number; offsetXFrac: number; scaleBoost: number; vidTimeSec: number }
+    ): boolean => {
+      const vid =
+        item.mediaUrl && isVideoMediaUrl(item.mediaUrl, item.mimeType)
+          ? loadedVideosRef.current.get(item.mediaUrl)
+          : undefined;
+      const img = item.mediaUrl ? loadedImagesRef.current.get(item.mediaUrl) : undefined;
+
+      if (vid && vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 8;
+        const desiredVidTime = extra.vidTimeSec % dur;
+        if (isPlaying || exporting) {
+          if (vid.paused) vid.play().catch(() => {});
+          if (Math.abs(vid.currentTime - desiredVidTime) > 0.45) {
+            try {
+              vid.currentTime = desiredVidTime;
+            } catch {
+              // ignore seek lock
+            }
+          }
+        } else if (Math.abs(vid.currentTime - desiredVidTime) > 0.12) {
+          try {
+            vid.currentTime = desiredVidTime;
+          } catch {
+            // ignore
+          }
+        }
+        drawCoverMediaWithTransform(ctx, vid, vid.videoWidth, vid.videoHeight, {
+          scale: kb.scale * extra.scaleBoost,
+          offsetXFrac: kb.offsetXFrac + extra.offsetXFrac,
+          offsetYFrac: kb.offsetYFrac,
+          alpha: extra.alpha,
+        });
+        return true;
       }
-      const dx = (CANVAS_W - drawW) / 2;
-      const dy = (CANVAS_H - drawH) / 2;
-      ctx.drawImage(img, dx, dy, drawW, drawH);
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        drawCoverMediaWithTransform(ctx, img, img.naturalWidth, img.naturalHeight, {
+          scale: kb.scale * extra.scaleBoost,
+          offsetXFrac: kb.offsetXFrac + extra.offsetXFrac,
+          offsetYFrac: kb.offsetYFrac,
+          alpha: extra.alpha,
+        });
+        return true;
+      }
+      return false;
+    };
+
+    const resolvedTransition: SceneTransitionType =
+      effectiveTransitionOverride !== 'auto'
+        ? effectiveTransitionOverride
+        : currentItem.scene.transitionIn ?? (currentIdx % 2 === 1 ? 'whip_pan' : 'crossfade');
+
+    const transState =
+      prevItem && sceneElapsed < getTransitionDurationSec(resolvedTransition)
+        ? computeTransitionState(resolvedTransition, sceneElapsed)
+        : null;
+
+    let hasRenderedVisual = false;
+
+    if (transState?.active && prevItem) {
+      const prevKb = computeKenBurnsTransform({
+        preset: prevItem.scene.kenBurnsPreset ?? 'zoom_in_center',
+        sceneProgress: 1,
+        sceneElapsedSec: prevItem.scene.durationSec,
+        punchInAtSec: null,
+      });
+      drawSceneVisual(prevItem, prevKb, {
+        alpha: transState.outgoingAlpha,
+        offsetXFrac: transState.outgoingOffsetXFrac,
+        scaleBoost: transState.outgoingScaleBoost,
+        vidTimeSec: prevItem.scene.durationSec,
+      });
     }
 
-    // Even matte readability scrim controlled by Brand Kit
-    ctx.fillStyle = `rgba(0, 0, 0, ${activeBrandKit.scrimOpacity})`;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    const curKb = computeKenBurnsTransform({
+      preset: currentItem.scene.kenBurnsPreset ?? 'zoom_in_center',
+      sceneProgress,
+      sceneElapsedSec: sceneElapsed,
+      punchInAtSec:
+        currentItem.scene.punchInAtSec !== undefined
+          ? currentItem.scene.punchInAtSec
+          : currentIdx === 0
+          ? 0.65
+          : null,
+    });
+
+    hasRenderedVisual = drawSceneVisual(currentItem, curKb, {
+      alpha: transState?.active ? transState.incomingAlpha : 1,
+      offsetXFrac: transState?.active ? transState.incomingOffsetXFrac : 0,
+      scaleBoost: transState?.active ? transState.incomingScaleBoost : 1,
+      vidTimeSec: sceneElapsed,
+    });
+
+    if (hasRenderedVisual) {
+      // Keep scrim balanced so real stock visuals remain clearly visible under crisp captions
+      const effectiveScrim = Math.min(0.42, activeBrandKit.scrimOpacity || 0.38);
+      ctx.fillStyle = `rgba(0, 0, 0, ${effectiveScrim})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    } else {
+      const isBrokenOrMissing =
+        !currentItem.mediaUrl || brokenUrlsRef.current.has(currentItem.mediaUrl);
+      ctx.fillStyle = isBrokenOrMissing ? '#241414' : '#141419';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.strokeStyle = isBrokenOrMissing ? '#ef4444' : '#d9a441';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, CANVAS_W - 20, CANVAS_H - 20);
+      ctx.fillStyle = isBrokenOrMissing ? '#fca5a5' : '#d9a441';
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        isBrokenOrMissing
+          ? `NO VISUAL FOUND FOR SCENE ${currentItem.scene.sceneNumber} — RE-RUN TO FETCH FOOTAGE`
+          : `LOADING SCENE ${currentItem.scene.sceneNumber} VISUAL...`,
+        CANVAS_W / 2,
+        142
+      );
+    }
 
     // Top thin scene progress bar
     const barMargin = 28;
@@ -263,86 +448,55 @@ export function ReelCanvasPlayer({
       54
     );
 
-    // Word-by-word karaoke caption rendered in the active style + Brand Kit inside Safe Zone
+    // 18-Style Knowledge Book Kinetic Caption Renderer inside Instagram Safe Zone
     const leftPad = activeBrandKit.safeZonePreset === 'extra_margin_night' ? 48 : 38;
     const safeMaxW = activeBrandKit.safeZonePreset === 'extra_margin_night' ? 372 : 392;
-    const rawCaptionText = currentItem.scene.onScreenCaption;
-    const displayCaptionText = activeStyleSpec.uppercase
-      ? rawCaptionText.toUpperCase()
-      : rawCaptionText;
+    const activeAnim: CaptionAnimationStyleId =
+      effectiveCaptionAnimOverride !== 'auto'
+        ? effectiveCaptionAnimOverride
+        : currentItem.scene.captionAnimation ??
+          getDefaultCaptionAnimationForTheme({
+            karaokeStyle: activeStyleId,
+            sceneCaption: currentItem.scene.onScreenCaption,
+            sceneIndex: currentIdx,
+          });
 
-    ctx.font = `${activeStyleSpec.fontWeight} ${activeStyleSpec.fontSizePx}px "${activeBrandKit.fontFamily}", sans-serif`;
-    ctx.textAlign = 'left';
-    const lines = wrapCanvasText(ctx, displayCaptionText, safeMaxW);
-    const lineHeight = activeStyleSpec.lineHeightPx;
-    const blockHeight = lines.length * lineHeight;
-    const startY = CANVAS_H * 0.47 - blockHeight / 2;
-
-    const timedWords = computeWordTimings(
-      displayCaptionText,
-      currentItem.scene.durationSec,
-      currentItem.start
-    );
-    let currentWordIdx = timedWords.findIndex(
-      (tw) => clamped >= tw.startSec && clamped <= tw.endSec
-    );
-    if (currentWordIdx < 0) {
-      currentWordIdx = clamped >= currentItem.end ? timedWords.length - 1 : 0;
-    }
-
-    let wordCursor = 0;
-    lines.forEach((line, lineIdx) => {
-      const lineWords = line.split(/\s+/).filter(Boolean);
-      let x = leftPad;
-      const y = startY + lineIdx * lineHeight;
-      for (const word of lineWords) {
-        const isCurrentWord = wordCursor === currentWordIdx;
-        const isSpoken = wordCursor <= currentWordIdx;
-        const wordW = ctx.measureText(word).width;
-        const spaceW = ctx.measureText(' ').width;
-
-        if (activeStyleSpec.useHighlightBox && isCurrentWord) {
-          ctx.fillStyle = activeBrandKit.accentHex || '#FFFFFF';
-          ctx.fillRect(x - 5, y - activeStyleSpec.fontSizePx + 4, wordW + 10, activeStyleSpec.fontSizePx + 6);
-          ctx.fillStyle = '#000000';
-          ctx.fillText(word, x, y);
-        } else {
-          ctx.save();
-          ctx.globalAlpha = isSpoken ? 1 : activeStyleSpec.inactiveAlpha;
-          ctx.fillStyle = isCurrentWord
-            ? activeBrandKit.accentHex || activeBrandKit.textHex || '#FFFFFF'
-            : activeBrandKit.textHex || '#FFFFFF';
-          ctx.fillText(word, x, y);
-          ctx.restore();
-        }
-        x += wordW + spaceW;
-        wordCursor += 1;
-      }
+    const { blockEndY } = drawAnimatedCaption({
+      ctx,
+      animation: activeAnim,
+      rawText: currentItem.scene.onScreenCaption,
+      brandKit: activeBrandKit,
+      styleSpec: activeStyleSpec,
+      sceneStartSec: currentItem.start,
+      sceneDurationSec: currentItem.scene.durationSec,
+      timeSec: clamped,
     });
 
     // Subtle divider + optional spoken subtitle inside safe zone
     ctx.fillStyle = activeBrandKit.accentHex || 'rgba(255, 255, 255, 0.65)';
-    ctx.fillRect(leftPad, startY + blockHeight + 16, 44, 2);
+    ctx.fillRect(leftPad, blockEndY + 16, 44, 2);
 
     if (activeStyleSpec.showSpokenSubtitle && currentItem.scene.voiceoverLine) {
       ctx.font = `400 16px "${activeBrandKit.fontFamily}", sans-serif`;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+      ctx.textAlign = 'left';
       const subLines = wrapCanvasText(ctx, currentItem.scene.voiceoverLine, safeMaxW).slice(0, 3);
       subLines.forEach((sl, i) => {
-        ctx.fillText(sl, leftPad, startY + blockHeight + 44 + i * 23);
+        ctx.fillText(sl, leftPad, blockEndY + 44 + i * 23);
       });
     }
 
     // Honest provenance & AI disclosure line (bottom-left above Instagram caption tray)
     ctx.font = '400 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    const originLabel =
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    const sceneAsset = currentItem.asset;
+    const shortOrigin =
       currentItem.scene.visualSourceType === 'creator_original'
         ? 'Visual: Creator Material'
         : currentItem.scene.visualSourceType === 'licensed_stock'
-        ? 'Visual: Licensed Stock'
+        ? `Visual: ${sceneAsset?.source ? sceneAsset.source.split(' (')[0] : 'Stock Media'} · ${sceneAsset?.licence || 'licence unknown'}`
         : 'Visual: AI Reference (Disclosed)';
-    ctx.fillText(originLabel, 38, CANVAS_H - 185);
+    ctx.fillText(shortOrigin.slice(0, 58), 38, CANVAS_H - 185);
     if (run.aiDisclosure.usesAiVoice || run.aiDisclosure.usesAiVisuals) {
       ctx.fillText('AI Info: Disclosed synthetic media · No voice cloning', 38, CANVAS_H - 168);
     }
@@ -434,7 +588,7 @@ export function ReelCanvasPlayer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const sig = `${run.id}|${activeStyleId}|${activeBrandKit.fontFamily}|${includeHookOverlay}|${loadedImagesRef.current.size}|${run.hook}|${run.scenes.length}`;
+    const sig = `${run.id}|${activeStyleId}|${activeBrandKit.fontFamily}|${includeHookOverlay}|${loadedImagesRef.current.size}|${loadedVideosRef.current.size}|${run.hook}|${run.scenes.length}`;
     if (!forcePersist && lastCapturedSigRef.current === sig) return;
 
     const blueprint = buildThumbnailOptionsBlueprint({
@@ -525,7 +679,15 @@ export function ReelCanvasPlayer({
   useEffect(() => {
     drawFrame(currentTimeSec, undefined, showSafeZone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTimeSec, sceneTimeline, showSafeZone, activeStyleId, activeBrandKit]);
+  }, [
+    currentTimeSec,
+    sceneTimeline,
+    showSafeZone,
+    activeStyleId,
+    activeBrandKit,
+    effectiveCaptionAnimOverride,
+    effectiveTransitionOverride,
+  ]);
 
   useEffect(() => {
     const timer = setTimeout(() => captureThreeThumbnails(false), 260);
@@ -536,12 +698,19 @@ export function ReelCanvasPlayer({
   useEffect(() => {
     if (!isPlaying) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      for (const vid of loadedVideosRef.current.values()) {
+        try {
+          vid.pause();
+        } catch {
+          // ignore
+        }
+      }
       return;
     }
 
     const startWall = performance.now() - currentTimeSec * 1000;
     if (soundOn && audioRef.current && audioUrl) {
-      audioRef.current.volume = 0.95;
+      audioRef.current.volume = VOICE_VOLUME_RATIO;
       audioRef.current.currentTime = Math.min(currentTimeSec, audioRef.current.duration || currentTimeSec);
       audioRef.current.play().catch(() => {});
     } else if (audioRef.current) {
@@ -549,8 +718,8 @@ export function ReelCanvasPlayer({
     }
 
     if (soundOn && musicAudioRef.current && licensedMusicAsset?.mediaUrl) {
-      // Sit music quietly underneath voiceover so speech stays crystal clear
-      musicAudioRef.current.volume = audioUrl ? 0.16 : 0.45;
+      // Duck music 20–26 dB under voice (Voice 100% / Music 8%)
+      musicAudioRef.current.volume = computeMusicDuckingGain(Boolean(audioUrl));
       const musicDur = musicAudioRef.current.duration;
       musicAudioRef.current.currentTime =
         Number.isFinite(musicDur) && musicDur > 0 ? currentTimeSec % musicDur : currentTimeSec;
@@ -631,7 +800,7 @@ export function ReelCanvasPlayer({
             const voiceSource = exportAudioCtx.createBufferSource();
             voiceSource.buffer = decoded;
             const voiceGain = exportAudioCtx.createGain();
-            voiceGain.gain.value = 0.95;
+            voiceGain.gain.value = VOICE_VOLUME_RATIO;
             voiceSource.connect(voiceGain);
             voiceGain.connect(dest);
             voiceSource.start(0);
@@ -645,23 +814,23 @@ export function ReelCanvasPlayer({
             const voiceSource = exportAudioCtx.createBufferSource();
             voiceSource.buffer = decoded;
             const voiceGain = exportAudioCtx.createGain();
-            voiceGain.gain.value = 0.92;
+            voiceGain.gain.value = VOICE_VOLUME_RATIO;
             voiceSource.connect(voiceGain);
             voiceGain.connect(dest);
             voiceSource.start(0);
             audioMuxed = true;
           }
 
-          // Only mix REAL licensed human-recorded music if the creator explicitly attached one
+          // Mix attached music bed ducked 20–26 dB under voice (Voice 100% / Music 8%)
           if (hasMusic && licensedMusicAsset?.mediaUrl) {
             const musicResp = await fetch(licensedMusicAsset.mediaUrl);
             const musicBuf = await musicResp.arrayBuffer();
             const decodedMusic = await exportAudioCtx.decodeAudioData(musicBuf);
             const musicSource = exportAudioCtx.createBufferSource();
             musicSource.buffer = decodedMusic;
+            musicSource.loop = true;
             const musicGain = exportAudioCtx.createGain();
-            // Sit quietly underneath voiceover so it never fights speech
-            musicGain.gain.value = hasVoice ? 0.14 : 0.45;
+            musicGain.gain.value = computeMusicDuckingGain(hasVoice);
             musicSource.connect(musicGain);
             musicGain.connect(dest);
             musicSource.start(0);
@@ -769,6 +938,45 @@ export function ReelCanvasPlayer({
       a.click();
     } finally {
       drawFrame(currentTimeSec, undefined, showSafeZone);
+    }
+  }
+
+  async function handleServerFfmpegExport(includeMusic: boolean) {
+    setServerRendering(true);
+    setExportMessage('Rendering 9:16 .webm on server with FFmpeg zoompan, xfade transitions & libass caption animations...');
+    try {
+      const resp = await fetch(
+        `/api/creators/${encodeURIComponent(run.creatorId)}/reels/${encodeURIComponent(run.id)}/render-webm`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            includeMusic,
+            karaokeStyle: activeStyleId,
+            captionAnimationOverride:
+              effectiveCaptionAnimOverride === 'auto' ? undefined : effectiveCaptionAnimOverride,
+            transitionOverride:
+              effectiveTransitionOverride === 'auto' ? undefined : effectiveTransitionOverride,
+          }),
+        }
+      );
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || 'Server FFmpeg .webm render failed.');
+      }
+      if (data.mediaUrl) {
+        const a = document.createElement('a');
+        a.href = data.mediaUrl;
+        a.download = data.filename || `${creatorHandle.replace('@', '')}-${run.id}-ffmpeg.webm`;
+        a.click();
+      }
+      setExportMessage(
+        `Server FFmpeg .webm rendered (${Math.round((data.sizeBytes || 0) / 1024)} KB · zoompan + xfade + libass captions).`
+      );
+    } catch (err) {
+      setExportMessage(`Server render failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setServerRendering(false);
     }
   }
 
@@ -892,10 +1100,10 @@ export function ReelCanvasPlayer({
         </div>
       </div>
 
-      {/* Karaoke Caption Style Switcher (4+ Styles · Word-by-Word Timing) */}
-      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1.5">
+      {/* Editing Craft: 18 Text Animations, Transitions & Karaoke Styles */}
+      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-2">
         <div className="flex items-center justify-between text-[11px] font-mono">
-          <strong className="text-[#f3f2ee]">Karaoke Captions</strong>
+          <strong className="text-[#f3f2ee]">Captions &amp; Motion</strong>
           <span className="text-[#d9a441]">{activeStyleSpec.label}</span>
         </div>
         <div className="grid grid-cols-2 gap-1">
@@ -917,21 +1125,72 @@ export function ReelCanvasPlayer({
             );
           })}
         </div>
+        <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-[#26262e]">
+          <div>
+            <label htmlFor="player-caption-anim" className="block text-[10px] font-mono text-[#a8a69e] mb-0.5">
+              Caption Animation (18 Knowledge Book Styles)
+            </label>
+            <select
+              id="player-caption-anim"
+              value={effectiveCaptionAnimOverride}
+              onChange={(e) => {
+                const nextVal = e.target.value as CaptionAnimationStyleId | 'auto';
+                setLocalCaptionAnim(nextVal);
+                onCaptionAnimationChange?.(nextVal);
+              }}
+              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#16161b] text-[#f3f2ee]"
+            >
+              <option value="auto">Auto from Theme Pack / Scene</option>
+              {CAPTION_ANIMATION_SPECS.map((sp) => (
+                <option key={sp.id} value={sp.id}>
+                  {sp.label} — {sp.bestFor}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="player-scene-transition" className="block text-[10px] font-mono text-[#a8a69e] mb-0.5">
+              Scene Transition + Ken Burns + Punch-In
+            </label>
+            <select
+              id="player-scene-transition"
+              value={effectiveTransitionOverride}
+              onChange={(e) => {
+                const nextTr = e.target.value as SceneTransitionType | 'auto';
+                setLocalTransition(nextTr);
+                onTransitionOverrideChange?.(nextTr);
+              }}
+              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#16161b] text-[#f3f2ee]"
+            >
+              <option value="auto">Auto Scene Mix (Crossfade / Whip Pan / Zoom Cut)</option>
+              {SCENE_TRANSITIONS.map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  {tr.label} ({tr.durationSec}s · FFmpeg {tr.ffmpegXfade})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         <p className="text-[10px] font-mono text-[#8f8d85]">
-          Brand Kit: {activeBrandKit.fontFamily} · {activeBrandKit.backgroundHex}/{activeBrandKit.accentHex} · {activeBrandKit.safeZonePreset.replace(/_/g, ' ')}
+          Brand Kit: {activeBrandKit.fontFamily} · {activeBrandKit.backgroundHex}/{activeBrandKit.accentHex} · Ken Burns + Zoom Punch-In ON
         </p>
       </div>
 
-      {/* Honest Audio & Beat-Sync Summary */}
-      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1 text-[11px] font-mono text-[#d5d3cb] leading-relaxed">
+      {/* Honest Audio, Ducking Mix & Scene Visual Provenance Summary near Player */}
+      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-2 text-[11px] font-mono text-[#d5d3cb] leading-relaxed">
+        {mediaLoadStats.failedUrls.length > 0 && (
+          <div className="border border-red-500/60 bg-red-950/30 p-2 text-red-200 text-[10px]">
+            Warning: {mediaLoadStats.failedUrls.length} scene visual file(s) failed to load on disk. Re-run this topic to fetch fresh footage.
+          </div>
+        )}
         <p>
           <strong className="text-[#f3f2ee]">Voiceover:</strong>{' '}
           {humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)
-            ? `Human take (recorded, ${Math.round(humanVoiceTake.durationSeconds)}s)`
+            ? `Human take (recorded, ${Math.round(humanVoiceTake.durationSeconds)}s · 100%)`
             : run.audioWavBase64
-            ? `${run.audioVoiceName || 'Charon'} (normalized${
+            ? `${run.audioVoiceName || 'Charon'} (100% normalized${
                 run.audioLoudness
-                  ? ` · RMS ${run.audioLoudness.rmsDb} dBFS · ~${run.audioLoudness.estimatedLufs} LUFS · Peak ${run.audioLoudness.peakDb} dBFS · ${run.audioLoudness.clippedSamples} clipped`
+                  ? ` · RMS ${run.audioLoudness.rmsDb} dBFS · Peak ${run.audioLoudness.peakDb} dBFS · ${run.audioLoudness.clippedSamples} clipped`
                   : ''
               })`
             : 'Off (text-led)'}
@@ -940,12 +1199,14 @@ export function ReelCanvasPlayer({
           <strong className="text-[#f3f2ee]">Music:</strong>{' '}
           {run.musicTrack ? (
             <>
-              {run.musicTrack.title} by {run.musicTrack.creatorCredit} ({run.musicTrack.licence}) ·{' '}
+              {run.musicTrack.title} by {run.musicTrack.creatorCredit} ·{' '}
               <strong className="text-[#d9a441]">
                 {run.musicTrack.bpm
                   ? `${run.musicTrack.bpm} BPM (${run.musicTrack.beatSynced ? 'beat-synced' : 'timed'})`
-                  : 'BPM not detected (timed cuts)'}
-              </strong>
+                  : 'timed cuts'}
+              </strong>{' '}
+              · Mix: {hasVoiceoverAudio ? '8% (-22 dB under voice)' : '38% (solo)'} · Licence:{' '}
+              {run.musicTrack.licence || 'licence unknown'}
               {run.musicTrack.sourcePageUrl && (
                 <>
                   {' · '}
@@ -964,25 +1225,68 @@ export function ReelCanvasPlayer({
             run.audioTrackNote
           )}
         </p>
+        {sceneTimeline.length > 0 && (
+          <div className="border-t border-[#26262e] pt-1.5 space-y-1">
+            <p className="font-semibold text-[#f3f2ee]">Scene Visuals, Source &amp; Licence:</p>
+            {sceneTimeline.map((item) => {
+              const a = item.asset;
+              return (
+                <div key={item.scene.sceneNumber} className="text-[10px] text-[#a8a69e]">
+                  <span className="text-[#d9a441]">S{item.scene.sceneNumber}:</span>{' '}
+                  {a ? (
+                    <>
+                      {a.source.split(' (')[0]} · {a.licence || 'licence unknown'}
+                      {a.sourcePageUrl && (
+                        <>
+                          {' · '}
+                          <a
+                            href={a.sourcePageUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline text-[#d9a441]"
+                          >
+                            Source
+                          </a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-red-300">No visual asset bound</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Download Video (+ No-Music version if licensed music attached) */}
+      {/* Download Video (+ Server FFmpeg Render + No-Music version) */}
       <div className="max-w-[310px] mx-auto space-y-2">
         <button
           type="button"
+          onClick={() => handleServerFfmpegExport(Boolean(licensedMusicAsset))}
+          disabled={serverRendering || exporting || run.scenes.length === 0}
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
+        >
+          {serverRendering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
+          {serverRendering ? 'Rendering Server FFmpeg .webm...' : 'Export Server .webm (FFmpeg xfade + zoompan)'}
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleExportWebm(Boolean(licensedMusicAsset))}
-          disabled={exporting || run.scenes.length === 0}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40"
+          disabled={exporting || serverRendering || run.scenes.length === 0}
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 text-[#d9a441]" />
-          {exporting ? 'Rendering 9:16 WebM...' : 'Download Video (.webm)'}
+          {exporting ? 'Rendering Canvas WebM...' : 'Download Browser Canvas (.webm)'}
         </button>
 
         {licensedMusicAsset && (
           <button
             type="button"
             onClick={() => handleExportWebm(false)}
-            disabled={exporting || run.scenes.length === 0}
+            disabled={exporting || serverRendering || run.scenes.length === 0}
             className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#111114] text-[#d5d3cb] hover:border-[#d9a441] disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />

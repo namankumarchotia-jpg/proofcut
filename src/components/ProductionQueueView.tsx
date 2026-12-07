@@ -56,7 +56,7 @@ export function ProductionQueueView({
   const licensedTracks = useMemo(
     () =>
       workspace.materials.filter(
-        (m) => m.kind === 'licensed_music_track' && m.commercialAllowed !== false && Boolean(m.mediaUrl)
+        (m) => m.kind === 'licensed_music_track' && Boolean(m.mediaUrl)
       ),
     [workspace.materials]
   );

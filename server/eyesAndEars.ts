@@ -31,7 +31,18 @@ function safeResolveLocalAssetFile(creatorId: string, mediaUrl?: string): string
   if (!mediaUrl || typeof mediaUrl !== 'string') return null;
   if (mediaUrl.startsWith('data:')) return null;
 
-  // Match /api/creators/:id/videos/:file or /api/creators/:id/audio/:file
+  // Match /api/creators/:id/media/:file, /videos/:file, or /audio/:file
+  const mediaPrefix = `/api/creators/${creatorId}/media/`;
+  if (mediaUrl.startsWith(mediaPrefix)) {
+    const fname = path.basename(mediaUrl.slice(mediaPrefix.length));
+    const baseDir = path.resolve(DATA_ROOT, creatorId, 'media');
+    const candidate = path.resolve(baseDir, fname);
+    if (candidate.startsWith(baseDir + path.sep) && fs.existsSync(candidate)) {
+      return candidate;
+    }
+    return null;
+  }
+
   const videoPrefix = `/api/creators/${creatorId}/videos/`;
   if (mediaUrl.startsWith(videoPrefix)) {
     const fname = path.basename(mediaUrl.slice(videoPrefix.length));

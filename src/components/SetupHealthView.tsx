@@ -734,7 +734,7 @@ export function SetupHealthView({
               Provider Settings & Live Probes (Voice, Music, Stock, Platforms, Storage)
             </h2>
             <p className="text-xs text-[#a8a69e] mt-0.5">
-              Keys live strictly in local server <code className="font-mono text-[#f3f2ee]">.env</code> / Secrets (masked only, never entered in browser). No provider is ever marked [Working] without a live probe succeeding. ElevenLabs Free tier is blocked from commercial reels; Stage 1 Instagram & YouTube remain read-only/handover only.
+              Keys live strictly in local server <code className="font-mono text-[#f3f2ee]">.env</code> / Secrets (masked only, never entered in browser). No provider is ever marked [Working] without a live probe succeeding; honest states include [Working], [Needs key], [Fallback], and [Unavailable]. Every fetched asset records its source URL and licence (or &quot;licence unknown&quot;) with zero licence gating.
             </p>
           </div>
           <button
@@ -761,13 +761,20 @@ export function SetupHealthView({
                 <th className="border border-[#26262e] px-3 py-2">Provider</th>
                 <th className="border border-[#26262e] px-3 py-2">Status</th>
                 <th className="border border-[#26262e] px-3 py-2">Local Env Var / Key</th>
-                <th className="border border-[#26262e] px-3 py-2">Live Probe Detail & Commercial / Stage 1 Rule</th>
+                <th className="border border-[#26262e] px-3 py-2">Live Probe Detail &amp; Sourcing / Stage 1 Rule</th>
                 <th className="border border-[#26262e] px-3 py-2">Probe</th>
               </tr>
             </thead>
             <tbody>
               {providers.map((p) => {
-                const isWorking = p.status === 'Working';
+                const statusColor =
+                  p.status === 'Working'
+                    ? 'text-[#d9a441]'
+                    : p.status === 'Needs key'
+                    ? 'text-[#e5b354]'
+                    : p.status === 'Unavailable' || p.status === 'Failed'
+                    ? 'text-[#f87171]'
+                    : 'text-[#b5b3aa]';
                 return (
                   <tr key={p.id} className="bg-[#0e0e12]">
                     <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">
@@ -775,9 +782,7 @@ export function SetupHealthView({
                       <div className="text-[11px] font-mono text-[#8f8d85] uppercase">{p.category}</div>
                     </td>
                     <td
-                      className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold whitespace-nowrap ${
-                        isWorking ? 'text-[#d9a441]' : 'text-[#b5b3aa]'
-                      }`}
+                      className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold whitespace-nowrap ${statusColor}`}
                     >
                       [{p.status}]
                       {typeof p.latencyMs === 'number' && (
@@ -859,7 +864,10 @@ export function SetupHealthView({
                 </thead>
                 <tbody>
                   {engineRegistry.engines.map((eng) => {
-                    const isPositive = eng.status === 'Connected' || eng.status === 'Detected';
+                    const isPositive =
+                      eng.status === 'Connected' ||
+                      eng.status === 'Installed' ||
+                      eng.status === 'Detected';
                     return (
                       <tr key={eng.id} className="bg-[#0e0e12]">
                         <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">

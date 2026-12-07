@@ -822,10 +822,21 @@ export function VoiceMaterialInboxView({
                       </div>
                     )}
                     <p className="font-mono text-[11px] text-[#8f8d85]">
-                      Source: {m.source} · Credit: {m.creatorCredit} · Licence: {m.licence} ·{' '}
-                      <span className={m.commercialAllowed ? 'text-[#d9a441]' : 'text-[#8f8d85]'}>
-                        {m.commercialAllowed ? '[COMMERCIAL OK]' : '[REFERENCE ONLY — EXCLUDED FROM REELS]'}
-                      </span>
+                      Source: {m.source || 'Unknown'} · Credit: {m.creatorCredit || 'Unknown'} · Licence:{' '}
+                      <span className="text-[#d9a441]">{m.licence?.trim() ? m.licence : 'licence unknown'}</span>
+                      {m.sourcePageUrl && (
+                        <>
+                          {' · '}
+                          <a
+                            href={m.sourcePageUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline text-[#d9a441] hover:text-[#e5b354]"
+                          >
+                            Source URL
+                          </a>
+                        </>
+                      )}
                     </p>
                   </>
                 )}

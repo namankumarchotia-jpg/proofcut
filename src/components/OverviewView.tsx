@@ -52,7 +52,7 @@ export function OverviewView({
   const [runError, setRunError] = useState<string | null>(null);
 
   const licensedTracks = workspace.materials.filter(
-    (m) => m.kind === 'licensed_music_track' && m.commercialAllowed !== false && m.mediaUrl
+    (m) => m.kind === 'licensed_music_track' && m.mediaUrl
   );
   const liveRuns = workspace.reelRuns.filter((r) => r.id !== 'run-calibration-fail');
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;

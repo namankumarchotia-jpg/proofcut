@@ -27,6 +27,16 @@ export interface EngineProbeInputs {
   descriptConnected?: boolean;
   googleDocsConnected?: boolean;
   notionConnected?: boolean;
+  ytDlpVersion?: string | null;
+  galleryDlVersion?: string | null;
+  curlVersion?: string | null;
+  autoclipAvailable?: boolean;
+  postizAvailable?: boolean;
+  librosaAvailable?: boolean;
+  piperAvailable?: boolean;
+  ffmpegActiveFilters?: string[];
+  blenderAvailable?: boolean;
+  pixelfxAvailable?: boolean;
   isAiStudioPreview: boolean;
 }
 
@@ -173,11 +183,79 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       category: 'core_media',
       status: probe.ffmpegVersion ? 'Connected' : 'Unavailable',
       versionOrDetail: probe.ffmpegVersion
-        ? `${probe.ffmpegVersion} (direct execFileSync active; MCP stdio npx @ash_j1997/ffmpeg-mcp-server portable)`
+        ? `${probe.ffmpegVersion} (${
+            probe.ffmpegActiveFilters && probe.ffmpegActiveFilters.length > 0
+              ? `Filters active: ${probe.ffmpegActiveFilters.join(', ')}`
+              : 'direct execFileSync active'
+          }; MCP stdio npx @ash_j1997/ffmpeg-mcp-server portable)`
         : 'FFmpeg not found on PATH.',
       integrationMode: 'Direct local binary + portable MCP stdio',
       fallbackUsedWhenMissing: 'Browser Canvas 9:16 renderer (without CLI transcode)',
-      supports: ['reframe', 'beat_sync', 'colour', 'transitions', 'eyes_frames', 'ears_pcm'],
+      supports: ['reframe', 'beat_sync', 'colour', 'transitions', 'captions', 'eyes_frames', 'ears_pcm'],
+    },
+    {
+      id: 'yt_dlp',
+      name: 'yt-dlp (Free Video/Audio Downloader)',
+      category: 'media_downloader',
+      status: probe.ytDlpVersion ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.ytDlpVersion
+        ? `${probe.ytDlpVersion} detected locally. Downloads video/audio URLs with zero licence gating; always records source URL and licence (or "licence unknown").`
+        : 'yt-dlp binary is not installed in this container. Built-in HTTPS media fetcher handles Pixabay, Openverse, and archive.org URLs without gating and always records source URL + licence (or "licence unknown").',
+      integrationMode: 'Local CLI downloader (execFileSync · zero shell)',
+      fallbackUsedWhenMissing: 'Built-in HTTPS Media Fetcher + Pixabay / Openverse APIs',
+      supports: ['reframe', 'beat_sync'],
+    },
+    {
+      id: 'gallery_dl',
+      name: 'gallery-dl (Free Image & Archive Downloader)',
+      category: 'media_downloader',
+      status: probe.galleryDlVersion ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.galleryDlVersion
+        ? `${probe.galleryDlVersion} detected locally. Downloads image collections with zero licence gating; always records source URL and licence (or "licence unknown").`
+        : 'gallery-dl binary is not installed in this container. Built-in HTTPS image downloader handles Pixabay & Openverse stock images and always records source URL + licence (or "licence unknown").',
+      integrationMode: 'Local CLI downloader',
+      fallbackUsedWhenMissing: 'Built-in HTTPS Media Fetcher + Pixabay / Openverse APIs',
+      supports: ['reframe'],
+    },
+    {
+      id: 'curl_fetch',
+      name: 'curl / Built-in HTTPS Media Fetcher',
+      category: 'media_downloader',
+      status: probe.curlVersion ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.curlVersion
+        ? `${probe.curlVersion} detected on server. Active server-side downloader for Pixabay, Openverse & archive.org assets; never blocks fetches on licence grounds and logs source URL + licence (or "licence unknown").`
+        : 'curl binary not found on PATH (Node fetch() still runs for server-side media downloads).',
+      integrationMode: 'Local CLI + Node fetch() server-side cache',
+      fallbackUsedWhenMissing: 'Node fetch() HTTPS downloader',
+      supports: ['reframe', 'beat_sync'],
+    },
+    {
+      id: 'autoclip',
+      name: 'AutoClip (Viral Moment & Vertical Crop Clipper)',
+      category: 'programmatic_video',
+      status: probe.autoclipAvailable
+        ? 'Installed'
+        : probe.isAiStudioPreview
+        ? 'Desktop only'
+        : 'Not installed',
+      versionOrDetail: probe.autoclipAvailable
+        ? 'AutoClip detected locally. Finds viral moments, follows speaker, crops 9:16 vertical, and adds subtitles (@nick_saraev, reel Dgg4wPFhn8T).'
+        : 'AutoClip is not installed in this container (desktop/Python pipeline from @nick_saraev reel Dgg4wPFhn8T: finds viral moments, tracks speaker, crops 9:16, burns subtitles). ProofCut built-in 9:16 Reframe + Karaoke Canvas handles cropping & captions instead.',
+      integrationMode: 'Open-source clipping repo (local Python/CLI)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg 9:16 Reframe + Studio Karaoke Captions',
+      supports: ['reframe', 'captions'],
+    },
+    {
+      id: 'postiz',
+      name: 'Postiz (Open-Source Multi-Platform Scheduler)',
+      category: 'handover_nle',
+      status: probe.postizAvailable ? 'Installed' : 'Not installed',
+      versionOrDetail: probe.postizAvailable
+        ? 'Postiz CLI/instance detected (@nick_saraev, reel Dgg4wPFhn8T).'
+        : 'Postiz is not installed/configured here (open-source scheduler for TikTok, Shorts & Reels from @nick_saraev reel Dgg4wPFhn8T). Manual Handover Scheduling works locally with auto-publish OFF.',
+      integrationMode: 'Open-source external dashboard / Docker server',
+      fallbackUsedWhenMissing: 'ProofCut Manual Handover Queue (IST schedule + download clip pack)',
+      supports: ['handover_export'],
     },
     {
       id: 'cardboard',
@@ -300,13 +378,26 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
         const s = statusForDesktopTool(
           probe.remotionAvailable,
           'Remotion CLI detected on local machine.',
-          'Programmatic React motion graphics engine for desktop renders; Studio 9:16 Canvas + Karaoke engine runs instead in preview.'
+          'Desktop React programmatic renderer. In preview, Built-in Studio 9:16 Canvas (18 Knowledge Book animations) + Server FFmpeg xfade/zoompan/libass exporter render both preview and .webm exports.'
         );
         return { status: s.status, versionOrDetail: s.detail };
       })(),
       integrationMode: 'Local Node/CLI render engine',
-      fallbackUsedWhenMissing: 'Built-in Studio 9:16 Karaoke Canvas + WebM exporter',
+      fallbackUsedWhenMissing:
+        'Built-in Studio 9:16 Canvas (18 Knowledge Book animations) + Server FFmpeg xfade/zoompan/libass exporter',
       supports: ['captions', 'transitions', 'colour'],
+    },
+    {
+      id: 'piper',
+      name: 'Piper Local Neural TTS',
+      category: 'voice_tts',
+      status: probe.piperAvailable ? 'Connected' : 'Unavailable',
+      versionOrDetail: probe.piperAvailable
+        ? 'Piper offline neural TTS binary detected locally.'
+        : 'Not installed in AI Studio preview container — local offline neural TTS fallback. Gemini TTS (prebuilt voices) handles narration instead.',
+      integrationMode: 'Local offline neural TTS CLI (zero API key)',
+      fallbackUsedWhenMissing: 'Gemini TTS Voiceover / edge-tts',
+      supports: ['voiceover'],
     },
     {
       id: 'hyperframes',
@@ -338,6 +429,79 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
         : 'Not installed in this container (Python math/explainer animation engine). Built-in Studio typography & canvas scenes run instead.',
       integrationMode: 'Local Python CLI engine',
       fallbackUsedWhenMissing: 'Built-in Studio typography & scene renderer',
+      supports: ['transitions'],
+    },
+    {
+      id: 'librosa',
+      name: 'librosa (Beat & Onset Detection for Beat-Synced Cuts)',
+      category: 'programmatic_video',
+      status: probe.librosaAvailable ? 'Installed' : 'Not installed',
+      versionOrDetail: probe.librosaAvailable
+        ? 'Python librosa installed locally. Wired for beat-synced cut onset extraction (@sansser.ai, reel DgkQYUjOa5e).'
+        : 'Python librosa not installed in container (@sansser.ai, reel DgkQYUjOa5e). ProofCut runs real FFmpeg s16le 22.05kHz PCM onset BPM detection (src/lib/audioProcessing.ts) as built-in beat-sync engine.',
+      integrationMode: 'Python audio DSP library (Beat-Synced Cuts)',
+      fallbackUsedWhenMissing: 'Built-in FFmpeg + TypeScript PCM onset beat-grid detector',
+      supports: ['beat_sync', 'ears_pcm'],
+    },
+    {
+      id: 'lemo_opuscar',
+      name: 'Lemo Opuscar (99 Film Styles)',
+      category: 'programmatic_video',
+      status: 'Evaluated',
+      versionOrDetail:
+        'Evaluated catalog entry from @sansser.ai (reel DgkQYUjOa5e): 99 film colour grades & halation looks. External repo not installed/wired into container.',
+      integrationMode: 'Evaluated open-source colour-grading library (external)',
+      fallbackUsedWhenMissing: 'Built-in Brand Kit scrim + FFmpeg colour contrast profile',
+      supports: ['colour'],
+    },
+    {
+      id: 'video_shotcraft',
+      name: 'Video ShotCraft (Gallery Motion Graphics by Name)',
+      category: 'programmatic_video',
+      status: 'Evaluated',
+      versionOrDetail:
+        'Evaluated workflow repo from @sansser.ai (reel DgkQYUjOa5e): builds motion graphics from its gallery by name. External repo not installed; ProofCut implements named motion/caption lookups via Knowledge Book + Canvas.',
+      integrationMode: 'Evaluated template-by-name motion gallery (external)',
+      fallbackUsedWhenMissing: 'ProofCut Knowledge Book named styles + Studio 9:16 Canvas',
+      supports: ['captions', 'transitions'],
+    },
+    {
+      id: 'blender_mcp',
+      name: 'Blender MCP (3D Scenes in Blender)',
+      category: 'mcp_editor',
+      status: probe.blenderAvailable
+        ? 'Installed'
+        : probe.isAiStudioPreview
+        ? 'Desktop only'
+        : 'Not installed',
+      versionOrDetail: probe.blenderAvailable
+        ? 'Blender binary detected locally for Blender MCP 3D scene generation (@sansser.ai, reel DgkQYUjOa5e).'
+        : 'Desktop only — Blender is not installed in headless AI Studio preview (@sansser.ai, reel DgkQYUjOa5e).',
+      integrationMode: 'Desktop Blender MCP (3D scenes)',
+      fallbackUsedWhenMissing: 'Built-in 9:16 Canvas visuals + Pixabay/Openverse stock footage',
+      supports: ['transitions'],
+    },
+    {
+      id: 'pixelfx',
+      name: 'pixelfx (Pixel Art Effects)',
+      category: 'programmatic_video',
+      status: probe.pixelfxAvailable ? 'Installed' : 'Not installed',
+      versionOrDetail: probe.pixelfxAvailable
+        ? 'pixelfx installed locally (@sansser.ai, reel DgkQYUjOa5e).'
+        : 'Not installed in container (@sansser.ai, reel DgkQYUjOa5e — retro pixel-art effects). Evaluated for stylized hooks.',
+      integrationMode: 'Evaluated open-source pixel FX repo (external)',
+      fallbackUsedWhenMissing: 'Built-in Studio Canvas typography & RGB glitch caption rules',
+      supports: ['colour', 'transitions'],
+    },
+    {
+      id: 'react_three_rapier',
+      name: 'React Three Rapier (3D Physics: Fall, Crash, Bounce)',
+      category: 'programmatic_video',
+      status: 'Evaluated',
+      versionOrDetail:
+        'Evaluated WebGL physics library from @sansser.ai (reel DgkQYUjOa5e): 3D fall/crash/bounce rigid-body physics. Not installed in package.json bundle.',
+      integrationMode: 'Evaluated React Three Fiber physics library (not bundled)',
+      fallbackUsedWhenMissing: 'Studio 9:16 2D Canvas kinetic text & stock motion clips',
       supports: ['transitions'],
     },
     {
@@ -442,10 +606,13 @@ export function resolveEditEngineRoute(
 
   const builtinFallbacks: Record<EditOperationKind, string> = {
     reframe: 'Built-in FFmpeg 4.4.2 9:16 crop/scale + manual focal-point controls',
-    captions: 'Built-in Studio 9:16 Karaoke Canvas (4 word-timed styles)',
-    beat_sync: 'Built-in FFmpeg PCM onset BPM detector + beat-grid scene cutter',
+    captions:
+      'Built-in Studio 9:16 Canvas (all 18 Knowledge Book animations) + Server FFmpeg libass subtitle burner',
+    beat_sync:
+      'Built-in FFmpeg PCM onset/autocorrelation BPM detector + beat-grid scene cutter',
     colour: 'Built-in Brand Kit scrim & contrast profile + FFmpeg grading',
-    transitions: 'Built-in Studio beat-locked scene cuts & FFmpeg transitions',
+    transitions:
+      'Built-in FFmpeg xfade (crossfade, whip_pan, zoom_cut) + zoompan Ken Burns + Zoom Punch-In',
     script_edit: "ProofCut's built-in script step + FFmpeg 4.4.2",
   };
 

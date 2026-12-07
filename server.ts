@@ -38,7 +38,16 @@ import { reframeUploadedMediaTo916 } from './server/videoReframe';
 import { getLiveEngineRegistry } from './server/engineRegistry';
 import { runRealEyesAndEarsOnRun } from './server/eyesAndEars';
 import { hasRealEyesAndEarsEvidence } from './src/lib/eyesAndEars';
-import { alignScenesToBeatGrid, sanitizeGeminiVoiceName } from './src/lib/audioProcessing';
+import {
+  BEAT_DETECTOR_METHOD_LABEL,
+  alignScenesToBeatGrid,
+  sanitizeGeminiVoiceName,
+} from './src/lib/audioProcessing';
+import {
+  CAPTION_ANIMATION_IDS,
+  assignEditingCraftToScenes,
+} from './src/lib/editingEffects';
+import { renderRunToServerWebm } from './server/serverRender';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
 import {
   buildThumbnailOptionsBlueprint,
@@ -62,6 +71,7 @@ import {
   evaluateBriefCrossCheck,
   validateMaterialLicence,
 } from './src/lib/briefCrossCheck';
+import { computeMusicDuckingGain } from './src/lib/mediaSourcing';
 import {
   runDeterministicInboxTriage,
   sanitizeUntrustedText,
@@ -71,6 +81,7 @@ import {
 import type {
   AssetProvenance,
   BatchQueueJob,
+  CaptionAnimationStyleId,
   CreatorWorkspace,
   GeminiKeySource,
   InboxItem,
@@ -80,6 +91,7 @@ import type {
   PublishingPolicyDecision,
   ReelMusicTrackInfo,
   SavedReelReference,
+  SceneTransitionType,
   ScheduledPostItem,
   SetupServiceCheck,
   ThumbnailOption,
@@ -142,8 +154,11 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
   const hasYt = Boolean(process.env.YOUTUBE_CLIENT_ID);
   const hasPexels = Boolean(process.env.PEXELS_API_KEY);
   const hasPixabay = Boolean(process.env.PIXABAY_API_KEY);
+  const hasFreesound = Boolean(process.env.FREESOUND_API_KEY?.trim());
   const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
   const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY);
+  const hasPiper = Boolean(safeExecFirstLine('piper --help'));
+  const hasEdgeTts = Boolean(safeExecFirstLine('edge-tts --version'));
 
   return [
     {
@@ -204,10 +219,12 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
       id: 'pexels-api',
       name: 'Pexels Stock Footage API',
       category: 'media',
-      status: 'Not set — intentionally skipped',
+      status: process.env.PEXELS_API_KEY?.trim() ? 'Waiting' : 'Needs key',
       checkedAt,
-      detail: 'Not set — intentionally skipped (stock footage covered by Openverse and Pixabay; Pexels API key is not required).',
-      missingRequirement: undefined,
+      detail: process.env.PEXELS_API_KEY?.trim()
+        ? 'PEXELS_API_KEY configured locally. Click Test to verify live Pexels API access.'
+        : 'Free API tier — needs PEXELS_API_KEY in server env. Openverse & Pixabay handle stock media without it.',
+      missingRequirement: process.env.PEXELS_API_KEY?.trim() ? undefined : 'Optional free key: set PEXELS_API_KEY in server .env.',
     },
     {
       id: 'pixabay-api',
@@ -219,6 +236,53 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
         ? 'PIXABAY_API_KEY configured (24-hour local search cache required by Pixabay terms).'
         : 'Not connected yet. Note: Pixabay API covers images/videos, not music, and mandates 24-hour search result caching.',
       missingRequirement: hasPixabay ? undefined : 'Optional: set PIXABAY_API_KEY.',
+    },
+    {
+      id: 'freesound-api',
+      name: 'FreeSound SFX & BGM API',
+      category: 'media',
+      status: hasFreesound ? 'Waiting' : 'Needs key',
+      checkedAt,
+      detail: hasFreesound
+        ? 'FREESOUND_API_KEY configured locally. Test in Providers table below to verify live APIv2 access.'
+        : 'Needs key: set FREESOUND_API_KEY (free account key at freesound.org/apiv2/apply) to search CC0/CC-BY SFX & stems.',
+      missingRequirement: hasFreesound ? undefined : 'Optional free key: set FREESOUND_API_KEY in server .env.',
+    },
+    {
+      id: 'imgflip-api',
+      name: 'Imgflip Public Meme Templates API',
+      category: 'media',
+      status: 'Waiting',
+      checkedAt,
+      detail: 'Free public /get_memes catalog requires zero key — click Test in Providers table below to fetch live meme templates.',
+    },
+    {
+      id: 'pixabay-music',
+      name: 'Pixabay Music (Web Catalog Only)',
+      category: 'media',
+      status: 'Fallback',
+      checkedAt,
+      detail: 'Fallback: Pixabay REST API covers images & video only (no JSON search API for music). Openverse Audio provides live automated BGM.',
+    },
+    {
+      id: 'local-piper-tts',
+      name: 'Piper Local Neural TTS',
+      category: 'local_tool',
+      status: hasPiper ? 'Working' : 'Unavailable',
+      checkedAt,
+      detail: hasPiper
+        ? 'Piper TTS detected locally.'
+        : 'Unavailable in AI Studio cloud preview container — offline desktop fallback. Gemini TTS handles narration.',
+    },
+    {
+      id: 'local-edge-tts',
+      name: 'edge-tts Voiceover Fallback',
+      category: 'local_tool',
+      status: hasEdgeTts ? 'Working' : 'Unavailable',
+      checkedAt,
+      detail: hasEdgeTts
+        ? 'edge-tts CLI detected locally.'
+        : 'Unavailable in AI Studio cloud preview container — desktop CLI fallback. Gemini TTS handles narration.',
     },
     {
       id: 'elevenlabs-api',
@@ -602,6 +666,39 @@ async function startServer() {
     }
   });
 
+  // Serve locally cached stock visuals (Pixabay / Openverse / downloaded clips) safely
+  app.get('/api/creators/:id/media/:filename', (req, res) => {
+    try {
+      const creatorId = req.params.id;
+      const filename = req.params.filename;
+      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|mp4|webm|mov)$/i.test(filename)) {
+        res.status(400).json({ error: 'Invalid creator ID or media filename.' });
+        return;
+      }
+      const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
+      const fullPath = path.resolve(mediaDir, filename);
+      if (!fullPath.startsWith(mediaDir + path.sep) || !fs.existsSync(fullPath)) {
+        res.status(404).json({ error: 'Media file not found.' });
+        return;
+      }
+      const ext = path.extname(filename).toLowerCase();
+      const mimeMap: Record<string, string> = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+        '.mp4': 'video/mp4',
+        '.webm': 'video/webm',
+        '.mov': 'video/quicktime',
+      };
+      res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.sendFile(fullPath);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to serve media file' });
+    }
+  });
+
   app.post('/api/creators/:id/materials/import-openverse', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -610,27 +707,17 @@ async function startServer() {
         return;
       }
       const title = String(req.body?.title ?? '').trim().slice(0, 120);
-      const creator = String(req.body?.creator ?? '').trim().slice(0, 80);
-      const licence = String(req.body?.licence ?? '').trim().slice(0, 120);
-      const sourcePageUrl = String(req.body?.sourcePageUrl ?? '').trim();
+      const creator = String(req.body?.creator ?? 'Unknown creator').trim().slice(0, 80) || 'Unknown creator';
+      const licence = String(req.body?.licence ?? '').trim().slice(0, 120) || 'licence unknown';
+      const sourcePageUrl = String(req.body?.sourcePageUrl ?? '').trim() || undefined;
       const audioUrl = String(req.body?.audioUrl ?? '').trim();
       const mood = String(req.body?.mood ?? 'cinematic').trim().slice(0, 40);
       const fallbackDurationSec = Number(req.body?.durationSec ?? 0) || 0;
 
-      if (!title || !creator || !licence || !audioUrl) {
+      if (!title || !audioUrl) {
         res.status(400).json({
-          error: 'Track title, creator credit, commercial licence, and audioUrl are required.',
+          error: 'Track title and audioUrl are required.',
         });
-        return;
-      }
-      const licenceCheck = validateMaterialLicence({
-        source: sourcePageUrl || 'Openverse Audio',
-        creatorCredit: creator,
-        licence,
-        commercialAllowed: true,
-      });
-      if (!licenceCheck.valid) {
-        res.status(400).json({ error: licenceCheck.reason });
         return;
       }
 
@@ -653,11 +740,14 @@ async function startServer() {
         commercialAllowed: true,
         addedAt: new Date().toISOString(),
         mediaUrl: analyzed.localMediaUrl,
-        sourcePageUrl: sourcePageUrl || undefined,
+        mimeType: 'audio/mpeg',
+        mediaKind: 'audio',
+        sourcePageUrl,
         durationSec: analyzed.durationSec,
         bpm: analyzed.bpmResult.bpm,
         bpmConfidence: analyzed.bpmResult.confidence,
         bpmNote: analyzed.bpmResult.note,
+        beatTimestampsSec: analyzed.bpmResult.beatTimestampsSec,
         moodTag: mood,
         contentText: `${analyzed.bpmResult.note} (${analyzed.durationSec}s · ${Math.round(
           analyzed.fileSizeBytes / 1024
@@ -1359,6 +1449,26 @@ async function startServer() {
         karaokeStyleRaw === 'hinglish'
           ? karaokeStyleRaw
           : undefined;
+      const targetPacingRaw = Number(req.body?.targetPacingSec);
+      const targetPacingSec =
+        Number.isFinite(targetPacingRaw) && targetPacingRaw >= 1.5 && targetPacingRaw <= 8.5
+          ? targetPacingRaw
+          : undefined;
+      const loopStrategy =
+        req.body?.loopStrategy === 'seamless_loop' || req.body?.loopStrategy === 'clean_payoff_end'
+          ? req.body.loopStrategy
+          : undefined;
+      const captionAnimationOverride = CAPTION_ANIMATION_IDS.includes(
+        req.body?.captionAnimationOverride as CaptionAnimationStyleId
+      )
+        ? (req.body.captionAnimationOverride as CaptionAnimationStyleId)
+        : undefined;
+      const transitionOverride =
+        req.body?.transitionOverride === 'crossfade' ||
+        req.body?.transitionOverride === 'whip_pan' ||
+        req.body?.transitionOverride === 'zoom_cut'
+          ? (req.body.transitionOverride as SceneTransitionType)
+          : undefined;
       const reworkFromRunId = typeof req.body?.reworkFromRunId === 'string' ? req.body.reworkFromRunId : undefined;
       const reworkFromRun = reworkFromRunId ? ws.reelRuns.find((r) => r.id === reworkFromRunId) : undefined;
 
@@ -1371,6 +1481,10 @@ async function startServer() {
         licensedMusicAssetId,
         reworkFromRun,
         karaokeStyle,
+        targetPacingSec,
+        loopStrategy,
+        captionAnimationOverride,
+        transitionOverride,
       });
 
       ws.reelRuns.unshift(run);
@@ -2576,44 +2690,58 @@ async function startServer() {
             (m) =>
               m.id === assetId &&
               m.kind === 'licensed_music_track' &&
-              m.commercialAllowed !== false &&
               Boolean(m.mediaUrl)
           )
         : undefined;
 
       if (assetId && !musicAsset) {
-        res.status(404).json({ error: 'Selected commercial licensed music track was not found.' });
+        res.status(404).json({ error: 'Selected music track was not found.' });
         return;
       }
 
       if (!musicAsset) {
         run.licensedMusicAssetId = undefined;
         run.musicTrack = undefined;
-        run.scenes = run.scenes.map((sc) => ({
-          ...sc,
-          beatSynced: false,
-          beatCount: undefined,
-          soundCue: 'No music — voice/silence only',
-        }));
+        run.beatTimestampsSec = undefined;
+        run.scenes = assignEditingCraftToScenes({
+          scenes: run.scenes.map((sc) => ({
+            ...sc,
+            beatSynced: false,
+            beatCount: undefined,
+            soundCue: 'No music — voice/silence only',
+          })),
+          karaokeStyle: run.karaokeStyle ?? ws.brandKit?.defaultCaptionStyle ?? 'quiet_11pm',
+          captionAnimationOverride: run.captionAnimationDefault,
+        });
       } else {
-        const aligned = alignScenesToBeatGrid(run.scenes, musicAsset.bpm ?? null);
-        run.scenes = aligned.scenes.map((sc) => ({
-          ...sc,
-          soundCue: `Licensed track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, quiet under voice)`,
-        }));
+        const aligned = alignScenesToBeatGrid(run.scenes, musicAsset.bpm ?? null, {
+          targetSceneSec: run.targetPacingSec,
+          beatTimestampsSec: musicAsset.beatTimestampsSec,
+        });
+        run.scenes = assignEditingCraftToScenes({
+          scenes: aligned.scenes.map((sc) => ({
+            ...sc,
+            soundCue: `Track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, ducked 20–26 dB under voice)`,
+          })),
+          karaokeStyle: run.karaokeStyle ?? ws.brandKit?.defaultCaptionStyle ?? 'quiet_11pm',
+          captionAnimationOverride: run.captionAnimationDefault,
+        });
         const musicTrack: ReelMusicTrackInfo = {
           assetId: musicAsset.id,
           title: musicAsset.title,
           creatorCredit: musicAsset.creatorCredit,
-          licence: musicAsset.licence,
+          licence: musicAsset.licence || 'licence unknown',
           sourcePageUrl: musicAsset.sourcePageUrl,
           bpm: musicAsset.bpm ?? null,
           beatSynced: aligned.beatSynced,
           beatSyncNote: aligned.beatSyncNote,
-          volumeRatio: run.audioWavBase64 ? 0.16 : 0.45,
+          beatTimestampsSec: musicAsset.beatTimestampsSec,
+          beatDetectorMethod: BEAT_DETECTOR_METHOD_LABEL,
+          volumeRatio: computeMusicDuckingGain(Boolean(run.audioWavBase64)),
         };
         run.licensedMusicAssetId = musicAsset.id;
         run.musicTrack = musicTrack;
+        run.beatTimestampsSec = musicAsset.beatTimestampsSec;
       }
 
       const usedMaterials = ws.materials.filter(
@@ -2653,6 +2781,64 @@ async function startServer() {
       res.json({ run, workspace: ws });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Beat-sync update failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/reels/:runId/render-webm', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+
+      const includeMusic = req.body?.includeMusic !== false;
+      const karaokeAllowed: KaraokeCaptionStyleId[] = ['quiet_11pm', 'bold_pop', 'minimal', 'hinglish'];
+      const karaokeStyle = karaokeAllowed.includes(req.body?.karaokeStyle)
+        ? (req.body.karaokeStyle as KaraokeCaptionStyleId)
+        : undefined;
+      const captionAnimationOverride = CAPTION_ANIMATION_IDS.includes(
+        req.body?.captionAnimationOverride as CaptionAnimationStyleId
+      )
+        ? (req.body.captionAnimationOverride as CaptionAnimationStyleId)
+        : undefined;
+      const transitionOverride =
+        req.body?.transitionOverride === 'crossfade' ||
+        req.body?.transitionOverride === 'whip_pan' ||
+        req.body?.transitionOverride === 'zoom_cut'
+          ? (req.body.transitionOverride as SceneTransitionType)
+          : undefined;
+
+      const rendered = renderRunToServerWebm({
+        workspace: ws,
+        run,
+        includeMusic,
+        karaokeStyle,
+        captionAnimationOverride,
+        transitionOverride,
+      });
+
+      run.serverRenderedWebmUrl = rendered.mediaUrl;
+      run.serverRenderedAt = new Date().toISOString();
+      appendAuditEvent(ws, {
+        stage: 'Server FFmpeg Render',
+        action: `Rendered "${run.title}" to 9:16 .webm (${Math.round(rendered.sizeBytes / 1024)} KB · zoompan + xfade + libass)`,
+        why: 'Produce a real server-encoded .webm file with Ken Burns motion, scene transitions, and 18-style animated captions.',
+        evidence: `${rendered.filename} · Transitions: ${rendered.transitionsUsed.join(', ') || 'single'} · Caption style: ${rendered.captionAnimationDefault}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ ...rendered, run, workspace: ws });
+    } catch (err) {
+      res.status(422).json({
+        error: err instanceof Error ? err.message : 'Server FFmpeg .webm render failed.',
+      });
     }
   });
 

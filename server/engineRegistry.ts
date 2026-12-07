@@ -29,6 +29,19 @@ function probePythonModule(modName: string): boolean {
   }
 }
 
+function probeFfmpegFilters(required: string[]): string[] {
+  try {
+    const out = execFileSync('ffmpeg', ['-filters'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return required.filter((filterName) => new RegExp(`\\b${filterName}\\b`).test(out));
+  } catch {
+    return [];
+  }
+}
+
 function detectDesktopAppPaths(candidates: string[]): boolean {
   return candidates.some((p) => {
     try {
@@ -56,10 +69,23 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
   const ffmpegVersion = probeBinaryFirstLine('ffmpeg', ['-version']);
   const ffprobeVersion = probeBinaryFirstLine('ffprobe', ['-version']);
   const python3Version = probeBinaryFirstLine('python3', ['--version']);
+  const ytDlpVersion = probeBinaryFirstLine('yt-dlp', ['--version']);
+  const galleryDlVersion = probeBinaryFirstLine('gallery-dl', ['--version']);
+  const curlVersion = probeBinaryFirstLine('curl', ['--version']);
   const edgeTtsAvailable = isEdgeTtsInstalled();
   const fasterWhisperAvailable = probePythonModule('faster_whisper');
   const openCvYuNetAvailable = probePythonModule('cv2');
   const numpyAvailable = probePythonModule('numpy');
+  const autoclipAvailable =
+    Boolean(probeBinaryFirstLine('autoclip', ['--version'])) || probePythonModule('autoclip');
+  const postizAvailable =
+    Boolean(probeBinaryFirstLine('postiz', ['--version'])) || Boolean(process.env.POSTIZ_API_KEY?.trim());
+  const librosaAvailable = probePythonModule('librosa');
+  const piperAvailable =
+    Boolean(probeBinaryFirstLine('piper', ['--help'])) || probePythonModule('piper');
+  const ffmpegActiveFilters = probeFfmpegFilters(['xfade', 'zoompan', 'ass', 'loudnorm']);
+  const blenderAvailable = Boolean(probeBinaryFirstLine('blender', ['--version']));
+  const pixelfxAvailable = probePythonModule('pixelfx');
   const remotionAvailable = Boolean(probeBinaryFirstLine('remotion', ['--version']));
   const manimAvailable = Boolean(probeBinaryFirstLine('manim', ['--version']));
   const hyperframesAvailable = Boolean(probeBinaryFirstLine('hyperframes', ['--version']));
@@ -112,6 +138,16 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
     descriptConnected,
     googleDocsConnected,
     notionConnected,
+    ytDlpVersion,
+    galleryDlVersion,
+    curlVersion,
+    autoclipAvailable,
+    postizAvailable,
+    librosaAvailable,
+    piperAvailable,
+    ffmpegActiveFilters,
+    blenderAvailable,
+    pixelfxAvailable,
     isAiStudioPreview,
   });
 
