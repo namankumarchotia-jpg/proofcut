@@ -1437,6 +1437,10 @@ async function startServer() {
       }
 
       const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
+      const topic =
+        typeof req.body?.topic === 'string' && req.body.topic.trim()
+          ? req.body.topic.trim().slice(0, 500)
+          : undefined;
       const strictPassCheck = Boolean(req.body?.strictPassCheck ?? false);
       const includeVoiceover = Boolean(req.body?.includeVoiceover ?? true);
       const ttsVoiceName =
@@ -1496,6 +1500,7 @@ async function startServer() {
       const run = await generateFullReelRun({
         workspace: ws,
         focusPrompt,
+        topic,
         strictPassCheck,
         includeVoiceover,
         ttsVoiceName,

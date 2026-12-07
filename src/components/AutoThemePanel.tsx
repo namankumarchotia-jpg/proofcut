@@ -298,7 +298,7 @@ export function AutoThemePanel({
                 <span className="text-[#d9a441]">{suggestion.hookStyle.archetype}</span>
               </div>
               <p className="text-[11px] text-[#f3f2ee]">
-                <strong className="text-[#a8a69e]">Sample Hook:</strong> &quot;{suggestion.hookStyle.suggestedHookLine}&quot;
+                <strong className="text-[#a8a69e]">Hook direction (not the hook):</strong> &quot;{suggestion.hookStyle.suggestedHookLine}&quot;
               </p>
               <p className="text-[11px] text-[#b5b3aa]">
                 <strong className="text-[#a8a69e]">Frame 0 &amp; CTA:</strong> {suggestion.hookStyle.firstFrameDirective} {suggestion.hookStyle.ctaDirective}

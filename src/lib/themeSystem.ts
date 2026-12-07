@@ -42,8 +42,10 @@ export interface ThemePack {
   pacingSecondsPerScene: number;
   musicMood: string;
   musicTracks: MusicTrackOption[];
-  sampleHooks: string[];
-  sampleScriptLines: string[];
+  /** LLM style exemplars only: they show the LLM the technique/style to imitate, and they must NEVER be reused, quoted, or paraphrased as the reel's hook, caption, voiceover, or any other user-visible text. */
+  hookExemplars: string[];
+  /** LLM style exemplars only: they show the LLM the technique/style to imitate, and they must NEVER be reused, quoted, or paraphrased as the reel's hook, caption, voiceover, or any other user-visible text. */
+  scriptStyleExemplars: string[];
 }
 
 export const THEME_PACKS: Record<ThemeId, ThemePack> = {
@@ -64,12 +66,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'fin_1', title: 'Compound Growth Loop', mood: 'Analytical ambient', bpm: 110, licence: 'CC0 Openverse' },
       { id: 'fin_2', title: 'Market Pulse', mood: 'Driven electronic', bpm: 124, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'Here is why 90% of savers lose money to inflation without knowing it.',
       'The exact formula top earners use to automate wealth by 30.',
       'Stop making this one costly mistake with your emergency fund.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Most people store cash in traditional savings accounts yielding near zero.',
       'Meanwhile, inflation quietly eats five percent of your purchasing power annually.',
       'Shifting even twenty percent into low-cost index funds changes the trajectory.',
@@ -92,12 +94,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'fit_1', title: 'Iron Tempo', mood: 'Heavy rhythmic beat', bpm: 135, licence: 'CC0 Openverse' },
       { id: 'fit_2', title: 'Endurance Drive', mood: 'Pumping electronic', bpm: 140, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'Stop doing crunches if you actually want a defined core.',
       'Three science-backed rules for rapid muscle hypertrophy without burnout.',
       'The biggest warmup mistake destroying your knee joint stability.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Spine flexion under load creates unnecessary lumbar disc compression.',
       'Instead, prioritize anti-extension movements like hollow body holds.',
       'Consistency over intensity wins every single week.',
@@ -120,12 +122,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'trv_1', title: 'Horizon Drift', mood: 'Wide acoustic ambient', bpm: 95, licence: 'CC0 Openverse' },
       { id: 'trv_2', title: 'Cobblestone Morning', mood: 'Warm guitar melodic', bpm: 100, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'The quietest medieval village in Europe that tourists completely miss.',
       'How to fly business class for the price of economy using this one trick.',
       'Sleeping under the northern lights without booking an expensive resort.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Tucked away in the mountains, this stone village has zero cars.',
       'Local bakers still fire wood-stone ovens before sunrise.',
       'Take the early morning train before the day-trippers arrive.',
@@ -148,12 +150,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'tch_1', title: 'Silicon Pulse', mood: 'Cybernetic synth', bpm: 120, licence: 'CC0 Openverse' },
       { id: 'tch_2', title: 'Neural Core', mood: 'Ambient tech hum', bpm: 115, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'This new AI model just solved the biggest bottleneck in robotics.',
       'Why every major tech company is suddenly rewriting their infrastructure.',
       'The silent update rolling out to your devices this week.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Latency dropped by tenfold in yesterday’s unexpected benchmark release.',
       'Developers can now run local inference without cloud dependencies.',
       'This shifts the entire economics of edge computing overnight.',
@@ -176,12 +178,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'cmd_1', title: 'Pizzicato Panic', mood: 'Playful strings', bpm: 115, licence: 'CC0 Openverse' },
       { id: 'cmd_2', title: 'Awkward Shuffle', mood: 'Upbeat quirky jazz', bpm: 110, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'Me convincing myself I need a 45-minute walk at 2 AM.',
       'Trying to act normal when you run into someone you forgot on LinkedIn.',
       'The exact lie we all tell customer support bots.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'My brain at 3 AM: remember that embarrassing thing from 2018?',
       'Let us replay it in 4K Dolby Atmos surround sound.',
       'Fantastic, sleep is officially cancelled for tonight.',
@@ -204,12 +206,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'edu_1', title: 'Curious Inquiry', mood: 'Inquisitive marimba', bpm: 105, licence: 'CC0 Openverse' },
       { id: 'edu_2', title: 'Library Stroll', mood: 'Gentle acoustic curiosity', bpm: 98, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'Everything you were taught about memory in school is backward.',
       'The surprising psychological trick used to make complex topics stick.',
       'How ancient mathematicians calculated the circumference without calculators.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Active recall beats passive highlighting by over three hundred percent.',
       'When you struggle to retrieve an answer, neural pathways strengthen.',
       'Embrace the friction of forgetting — it is proof your brain is learning.',
@@ -232,12 +234,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'mot_1', title: 'Unbroken Focus', mood: 'Epic rising strings', bpm: 100, licence: 'CC0 Openverse' },
       { id: 'mot_2', title: 'Quiet Discipline', mood: 'Deep resonant piano', bpm: 90, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'Nobody is coming to save your schedule. You have to build it.',
       'The difference between wishing and executing is a single uncomfortable hour.',
       'Stop waiting for motivation when discipline is already available.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Discipline means showing up when the novelty has completely faded.',
       'Your future self is built entirely on the choices you make today.',
       'Eliminate the option to quit.',
@@ -260,12 +262,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'prf_1', title: 'Crisp Texture', mood: 'Upbeat organic groove', bpm: 112, licence: 'CC0 Openverse' },
       { id: 'prf_2', title: 'Kitchen Rhythms', mood: 'Warm acoustic percussion', bpm: 108, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'The secret to making restaurant-quality sourdough with zero kneading.',
       'Why this unassuming coffee gadget replaced every machine in my kitchen.',
       'Testing viral street food so you do not have to wait in line.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'High hydration dough develops structure naturally through folding.',
       'Letting it cold-ferment for forty-eight hours unlocks incredible depth.',
       'Listen to that crust shatter.',
@@ -288,12 +290,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'cin_1', title: 'Anamorphic Dusk', mood: 'Cinematic ambient drone', bpm: 80, licence: 'CC0 Openverse' },
       { id: 'cin_2', title: 'Echoes in Rain', mood: 'Melancholic piano chords', bpm: 85, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'We spend our lives rushing toward moments we later wish we could slow down.',
       'There is a specific kind of quiet only found in cities at 4 AM.',
       'Light changes everything if you are willing to watch long enough.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Shadows lengthen across empty pavements.',
       'The world breathes out while everyone else sleeps.',
       'Notice the details that vanish in the daylight.',
@@ -316,12 +318,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'dd_1', title: '11 PM Room Tone', mood: 'Silent ambient room tone', bpm: 75, licence: 'CC0 Openverse' },
       { id: 'dd_2', title: 'Late Night Screen Glow', mood: 'Minimal acoustic chord', bpm: 80, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       '12:30 am, phone screen glowing in the dark — why are we still shipping?',
       'Building in public means watching your worst assumptions fail in real time.',
       'The quietest hours are when real work actually happens.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'Twelve thirty am and your thumb keeps moving.',
       'Another feature shipped that nobody asked for yet.',
       'Views first, then earnings — staying honest about the process.',
@@ -344,12 +346,12 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
       { id: 'tc_1', title: 'Cold Case Archive', mood: 'Tense investigative drone', bpm: 88, licence: 'CC0 Openverse' },
       { id: 'tc_2', title: 'Missing Hour', mood: 'Ominous slow pulse', bpm: 82, licence: 'CC0 Openverse' },
     ],
-    sampleHooks: [
+    hookExemplars: [
       'At 11:42 PM, the security cameras recorded a detail investigators missed for years.',
       'The unsolved disappearance that left detectives baffled by a single phone call.',
       'Three witnesses heard the exact same sound, yet all gave different locations.',
     ],
-    sampleScriptLines: [
+    scriptStyleExemplars: [
       'The clock on the wall had stopped at precisely midnight.',
       'No signs of forced entry, yet the back door was unlocked.',
       'What happened in those missing forty minutes remains unexplained.',
