@@ -63,8 +63,19 @@ import {
   retimeScenesToVoice,
   type VoiceLineTiming,
 } from '../src/lib/coherenceLint';
+import { buildLintInputs, relintRun } from '../src/lib/lintInputs';
 import type { SceneVisualRecord } from '../src/lib/assetVerification';
+import { createHash } from 'node:crypto';
 import { callMultiLlmChain } from './multiLlm';
+import { groundingState } from './groundingStore';
+import {
+  buildGroundingRunRecord,
+  buildGroundingTopicKey,
+  buildUngroundedPromptNote,
+  classifyGrounding429,
+  scanUnverifiedClaims,
+  type GroundingRunRecord,
+} from '../src/lib/groundingPolicy';
 import { generateVoiceoverWithChain } from './voiceChain';
 import { runRealEyesAndEarsOnRun } from './eyesAndEars';
 import {
@@ -88,6 +99,20 @@ export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
 export const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 
 const PIPELINE_TOTAL_DEADLINE_MS = 75_000;
+const JUDGE_PREAMBLE = `You are a blunt, independent stranger scrolling Instagram Reels at 12:30 AM in India (age 18-28). You do NOT know or care about the creator.
+Judge picture and sound separately and together. You MUST fail generic hooks, weak sound-off readability, stock/AI slop, or robotic voice lines.
+
+`;
+
+const JUDGE_RUBRIC = `Score 1-10 honestly on:
+- hook2SecScore (would a stranger stop scrolling in 2 seconds?)
+- soundOffReadabilityScore (does it work completely muted at night?)
+- voiceAuthenticityScore (does it sound like a real 11 PM text/person, not an AI?)
+- originalityVsSlopScore (could ONLY this creator have said this, or is it generic?)
+- audioMatchScore (does the voice/silence fit the feeling without sounding fake?)
+- nightComfortScore (comfortable on a dim phone at night, no glare/clutter?)
+Also provide separate pictureReview, soundReview, strangerSummary, and concrete suggestedFix. Return JSON.`;
+
 const STAGE_TIMEOUTS_MS = {
   stage1Trends: 12_000,
   stage2Script: 30_000,
@@ -709,11 +734,16 @@ export async function probeGeminiConnection(
     const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks?.length ?? 0;
     groundingOk = true;
     groundingStatusCode = 200;
+    groundingState.recordOutcome(keySource, { ok: true });
     groundingDetail = `Google Search Grounding active (${chunks} source chunk(s)) in ${Date.now() - t1}ms.`;
   } catch (err) {
     const parsed = parseGeminiApiError(err);
     groundingOk = false;
     groundingStatusCode = parsed.httpStatus;
+    if (parsed.httpStatus === 429) {
+      const verdict = classifyGrounding429({ retryAfterSec: parsed.retryAfterSec, detail: parsed.detail });
+      groundingState.recordOutcome(keySource, { ok: false, verdict, detail: parsed.detail });
+    }
     groundingDetail = parsed.isQuotaOrRateLimit
       ? `HTTP 429 (${parsed.code}) on Search Grounding: ${parsed.detail}. Pipeline falls back to creator-owned material without inventing web trends.`
       : `HTTP ${parsed.httpStatus} (${parsed.code}): ${parsed.detail}`;
@@ -1061,8 +1091,28 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  try {
-    const { result: stage1Res, elapsedMs } = await callGeminiStage(
+  const groundingKeyId = workspace.geminiKeySource ?? 'platform';
+  const groundingTopicKey = buildGroundingTopicKey({ creatorId: workspace.id, day: todayIso, focus: workspace.niche });
+  const cachedTrends = groundingState.getCachedResult<TrendSignal[]>(groundingTopicKey);
+  const groundingDecision = groundingState.decide(groundingKeyId, { callsThisRun: 0 });
+  let groundingRecord: GroundingRunRecord;
+  let groundingCallsMade = 0;
+
+  if (cachedTrends) {
+    trendsChecked = cachedTrends;
+    trendFreshnessNote = `Reused today's ${cachedTrends.length} searched signal(s); no new grounded call.`;
+    groundingRecord = buildGroundingRunRecord({ status: 'ok', reason: trendFreshnessNote, callsMade: 0, cachedResult: true });
+  } else if (!groundingDecision.useGrounding) {
+    trendFreshnessNote = groundingDecision.reason;
+    groundingRecord = buildGroundingRunRecord({
+      status: groundingDecision.probe ? 'unavailable-429' : 'skipped',
+      reason: groundingDecision.reason,
+      callsMade: 0,
+      probe: groundingDecision.probe,
+    });
+  } else try {
+    groundingCallsMade = 1;
+    const callRadar = () => callGeminiStage(
       () =>
         ai.models.generateContent({
           model: TEXT_MODEL,
@@ -1081,6 +1131,15 @@ Return ONLY valid JSON:
         deadlineMs,
       }
     );
+    const { result: stage1Res, elapsedMs } = await callRadar().catch(async (err) => {
+      if (!(err instanceof PipelineStageError) || err.httpStatus !== 429) throw err;
+      const verdict = classifyGrounding429({ retryAfterSec: err.retryAfterSec, detail: err.detail || err.message });
+      // One short backoff, only for a clear per-minute limit. 10 s is a PLACEHOLDER ceiling.
+      if (verdict.kind !== 'per_minute' || !verdict.retryAfterSec || verdict.retryAfterSec > 10) throw err;
+      await new Promise((r) => setTimeout(r, verdict.retryAfterSec! * 1000));
+      return callRadar();
+    });
+    groundingState.recordOutcome(groundingKeyId, { ok: true });
 
     const s1Usage = stage1Res.usageMetadata;
     const s1Cost = calculateStageCost({
@@ -1122,6 +1181,14 @@ Return ONLY valid JSON:
         freshTwist: t.freshTwist ?? '',
       };
     });
+    // No search sources means nothing was grounded, so the "trends" are model memory.
+    if (verifiedUrls.length === 0) trendsChecked = [];
+    else if (trendsChecked.length > 0) groundingState.setCachedResult(groundingTopicKey, trendsChecked);
+    groundingRecord = buildGroundingRunRecord({
+      status: verifiedUrls.length > 0 ? 'ok' : 'unavailable-error',
+      reason: verifiedUrls.length > 0 ? 'Grounded search returned sources.' : 'The grounded call returned no search sources.',
+      callsMade: groundingCallsMade,
+    });
     trendFreshnessNote =
       trendsChecked.length > 0
         ? `Live web search returned ${trendsChecked.length} dated signal(s) on ${todayIso}.`
@@ -1150,6 +1217,18 @@ Return ONLY valid JSON:
     );
     trendFreshnessNote = note;
     trendsChecked = [];
+    const is429 = parsed.httpStatus === 429;
+    const verdict = is429
+      ? classifyGrounding429({ retryAfterSec: err instanceof PipelineStageError ? err.retryAfterSec : undefined, detail: parsed.detail })
+      : undefined;
+    const probe = verdict ? groundingState.recordOutcome(groundingKeyId, { ok: false, verdict, detail: parsed.detail }) : undefined;
+    groundingRecord = buildGroundingRunRecord({
+      status: is429 ? 'unavailable-429' : 'unavailable-error',
+      reason: note,
+      callsMade: groundingCallsMade,
+      kind429: verdict?.kind,
+      probe,
+    });
     logStage(runId, '1. Market Radar (US Trends)', 'FALLBACK', {
       httpStatus: parsed.httpStatus,
       code: parsed.code,
@@ -1348,7 +1427,8 @@ Return structured JSON matching the exact schema.`;
   };
 
   const stage2Multi = await callMultiLlmChain({
-    prompt: stage2Prompt,
+    prompt: groundingRecord.factsNotSearchVerified ? `${stage2Prompt}\n\n${buildUngroundedPromptNote()}` : stage2Prompt,
+    stage: 'Script',
     keySource,
     expectJson: true,
     geminiResponseSchema: stage2Schema,
@@ -1976,10 +2056,7 @@ Return structured JSON matching the exact schema.`;
     : `Eyes & Ears analysis unavailable: ${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'}.`;
 
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
-  const stage4Prompt = `You are a blunt, independent stranger scrolling Instagram Reels at 12:30 AM in India (age 18-28). You do NOT know or care about the creator.
-Judge picture and sound separately and together. You MUST fail generic hooks, weak sound-off readability, stock/AI slop, or robotic voice lines.
-
-CANDIDATE VIDEO:
+  const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
 - Title: ${stage2Data.title}
 - Recommended format: ${recommendedFormat}
 - Hook at 0.0s: "${stage2Data.hook}"
@@ -1999,14 +2076,7 @@ CANDIDATE VIDEO:
 - Scenes:
 ${normalizedScenes.map((s) => `  S${s.sceneNumber} (${s.durationSec}s${s.beatSynced ? `, ${s.beatCount} beats` : ''}, ${s.visualSourceType}): SCREEN="${s.onScreenCaption}" | ${audioWavBase64 ? `VOICE="${s.voiceoverLine}"` : 'VOICE=none (text-led)'}`).join('\n')}
 
-Score 1-10 honestly on:
-- hook2SecScore (would a stranger stop scrolling in 2 seconds?)
-- soundOffReadabilityScore (does it work completely muted at night?)
-- voiceAuthenticityScore (does it sound like a real 11 PM text/person, not an AI?)
-- originalityVsSlopScore (could ONLY this creator have said this, or is it generic?)
-- audioMatchScore (does the voice/silence fit the feeling without sounding fake?)
-- nightComfortScore (comfortable on a dim phone at night, no glare/clutter?)
-Also provide separate pictureReview, soundReview, strangerSummary, and concrete suggestedFix. Return JSON.`;
+${JUDGE_RUBRIC}`;
 
   const budgetBeforeS4 = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
   if (!budgetBeforeS4.allowed) {
@@ -2084,6 +2154,7 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
 
   const stage4Multi = await callMultiLlmChain({
     prompt: stage4Prompt,
+    stage: 'Critique',
     keySource,
     expectJson: true,
     geminiResponseSchema: stage4Schema,
@@ -2144,6 +2215,12 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
         : 'Single-provider notice: Only Gemini is configured in this workspace. Add OpenAI, Grok, or OpenRouter keys for cross-provider review.',
   });
 
+  // Hashes the fixed instructions and schema, not the reel under review.
+  critique.judgePromptHash = createHash('sha256')
+    .update(JUDGE_PREAMBLE + JUDGE_RUBRIC + JSON.stringify(stage4Schema))
+    .digest('hex')
+    .slice(0, 12);
+
   logStage(runId, '4. Independent Stranger Critique', 'OK', {
     provider: stage4Multi.provider,
     model: critiqueModel,
@@ -2196,47 +2273,19 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
   // run must not pass as ready. Measured STT lines override the estimated voice
   // windows when they exist; otherwise the estimated windows are checked and
   // labelled as estimated.
-  const sttByScene = new Map<number, { startSec: number; endSec: number }>();
-  if (eyesAndEars.transcriptLines.length === normalizedScenes.length) {
-    eyesAndEars.transcriptLines.forEach((line, idx) => {
-      sttByScene.set(idx + 1, { startSec: line.startSec, endSec: line.endSec });
-    });
-  }
-  let sceneStartCursor = 0;
   const coherenceLint = lintRunCoherence(
-    normalizedScenes.map((sc) => {
-      const sceneStartSec = sceneStartCursor;
-      const sceneEndSec = sceneStartCursor + sc.durationSec;
-      sceneStartCursor = sceneEndSec;
-      const asset = sc.visualAssetId
-        ? workspace.materials.find((m) => m.id === sc.visualAssetId)
-        : undefined;
-      const frame = eyesAndEars.frames.find((f) => f.sceneNumber === sc.sceneNumber);
-      const record = sceneVisualRecords.find((r) => r.sceneIndex === sc.sceneNumber);
-      const sttWindow = sttByScene.get(sc.sceneNumber);
-      const isTextCard = sc.visualSourceType === 'text_card';
-      return {
-        sceneNumber: sc.sceneNumber,
-        sceneStartSec,
-        sceneEndSec,
-        voiceLineStartSec: sttWindow ? sttWindow.startSec : sc.voiceLineStartSec,
-        voiceLineEndSec: sttWindow ? sttWindow.endSec : sc.voiceLineEndSec,
-        voiceTimingSource: sttWindow ? 'measured_stt' : voiceTimingSource,
-        concreteNouns: sc.concreteNouns ?? [],
-        assetTags: asset?.tags ?? [],
-        eyesDescription: frame ? `${frame.action} ${frame.onScreenText}`.trim() : undefined,
-        assetMoodTag: asset?.moodTag,
-        captionStyle: sc.captionAnimation ?? reelRecipe.caption.style,
-        transitionIn: sc.transitionIn,
-        kenBurnsPreset: sc.kenBurnsPreset,
-        musicBpm: musicTrack?.bpm ?? null,
-        assetVerified: isTextCard ? true : Boolean(record?.verification.ok),
-        isTextCard,
-        recipe: reelRecipe,
-      };
+    buildLintInputs({
+      scenes: normalizedScenes,
+      materials: workspace.materials,
+      recipe: reelRecipe,
+      eyesAndEars,
+      musicBpm: musicTrack?.bpm,
+      voiceTimingSource: voiceTimingSource ?? 'none',
+      hasVoiceTrack: Boolean(audioWavBase64),
+      isAssetVerified: (n) => Boolean(sceneVisualRecords.find((r) => r.sceneIndex === n)?.verification.ok),
     })
   );
-  if (sttByScene.size > 0) {
+  if (audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length) {
     voiceTimingSource = 'measured_stt';
   }
   // Attach the per-scene lint to the scenes themselves so the run view can show it.
@@ -2307,6 +2356,29 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
     thumbnailOptions,
     recipe: reelRecipe,
     coherenceLint,
+    grounding: groundingRecord,
+    unverifiedClaims: groundingRecord.factsNotSearchVerified
+      ? scanUnverifiedClaims([
+          { where: 'hook', text: stage2Data.hook },
+          { where: 'post caption', text: primaryCaption?.text ?? '' },
+          ...normalizedScenes.flatMap((s) => [
+            { where: `scene ${s.sceneNumber} voice`, text: s.voiceoverLine },
+            { where: `scene ${s.sceneNumber} on-screen`, text: s.onScreenCaption },
+          ]),
+        ])
+      : [],
+    stageResilience: [stage2Multi.resilience, stage4Multi.resilience],
+    recipeOverrides: [
+      effectiveKaraokeStyle !== reelRecipe.caption.karaokeStyle
+        ? `karaoke style ${effectiveKaraokeStyle} (recipe: ${reelRecipe.caption.karaokeStyle})`
+        : '',
+      captionAnimationOverride && captionAnimationOverride !== reelRecipe.caption.style
+        ? `caption animation ${captionAnimationOverride} (recipe: ${reelRecipe.caption.style})`
+        : '',
+      transitionOverride && !reelRecipe.edit.transitionSet.includes(transitionOverride)
+        ? `transition ${transitionOverride} (outside the recipe's set)`
+        : '',
+    ].filter(Boolean),
     voiceTimingSource,
     voiceLineTimings,
     karaokeStyle: effectiveKaraokeStyle,
@@ -2472,7 +2544,11 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
         ...orig,
         onScreenCaption: edit.onScreenCaption.trim(),
         voiceoverLine: edit.voiceoverLine.trim(),
-        durationSec: Math.max(3, Math.min(8, Math.round(edit.durationSec || orig.durationSec))),
+        // With a voice track the duration comes from the audio and is not the model's to change.
+        durationSec: run.audioWavBase64
+          ? orig.durationSec
+          : Math.max(3, Math.min(8, Math.round(edit.durationSec || orig.durationSec))),
+        voiceStale: Boolean(run.audioWavBase64) && (orig.voiceStale || edit.voiceoverLine.trim() !== orig.voiceoverLine),
       };
     });
     if (updatedRun.scenes[0]) {
@@ -2480,6 +2556,23 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     }
   }
 
+  if (run.grounding?.factsNotSearchVerified) {
+    updatedRun.unverifiedClaims = scanUnverifiedClaims([
+      { where: 'hook', text: updatedRun.hook },
+      { where: 'post caption', text: updatedRun.caption },
+      ...updatedRun.scenes.flatMap((s) => [
+        { where: `scene ${s.sceneNumber} voice`, text: s.voiceoverLine },
+        { where: `scene ${s.sceneNumber} on-screen`, text: s.onScreenCaption },
+      ]),
+    ]);
+  }
+  if (affectedPart !== 'captions') {
+    updatedRun.coherenceLint = relintRun(updatedRun, workspace.materials);
+    updatedRun.scenes = updatedRun.scenes.map((sc) => ({
+      ...sc,
+      coherenceLint: updatedRun.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
+    }));
+  }
   const usedMaterials = workspace.materials.filter((m) => updatedRun.usedCreatorMaterialIds.includes(m.id));
   updatedRun.technicalChecks = buildTechnicalChecks({
     scenes: updatedRun.scenes,
@@ -2535,7 +2628,6 @@ export async function draftSafeInboxReply(params: {
   category: string;
 }): Promise<{ draftedReply: string; warnings: string[]; cost: StageCostBreakdown }> {
   const { workspace, rawText, category } = params;
-  const ai = getAiClient(workspace.geminiKeySource ?? 'platform');
   const safeText = sanitizeUntrustedText(rawText);
 
   const prompt = `You are drafting a short, natural reply in the voice of ${workspace.handle} (${workspace.voiceProfile.tone}; language: ${workspace.voiceProfile.languageMix}).
@@ -2552,34 +2644,26 @@ ${safeText}
 
 Write ONLY the plain reply text.`;
 
-  const draftCall = await runTextStageWithQuotaFallback({
-    runId: `inbox-${Date.now()}`,
+  const draft = await callMultiLlmChain({
+    prompt,
     stage: 'Inbox Safe Reply Draft',
-    preferredModel: TEXT_MODEL,
+    keySource: workspace.geminiKeySource ?? 'platform',
     timeoutMs: STAGE_TIMEOUTS_MS.inboxDraft,
-    maxAttempts: 2,
-    invoke: (model, useThinkingLow) =>
-      ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: useThinkingLow ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : undefined,
-      }),
+    geminiOnly: true,
   });
 
-  const res = draftCall.result;
-  const usage = res.usageMetadata;
   const cost = calculateStageCost({
     stage: 'Inbox Safe Reply Draft',
-    model: draftCall.usedModel,
-    inputTokens: usage?.promptTokenCount,
-    outputTokens: usage?.candidatesTokenCount,
-    thoughtTokens: usage?.thoughtsTokenCount,
-    durationMs: draftCall.elapsedMs,
-    status: draftCall.fallbackReason ? 'fallback' : 'ok',
-    errorMessage: draftCall.fallbackReason,
+    model: draft.model,
+    inputTokens: draft.inputTokens,
+    outputTokens: draft.outputTokens,
+    thoughtTokens: draft.thoughtTokens,
+    durationMs: draft.elapsedMs,
+    status: draft.usedFallback ? 'fallback' : 'ok',
+    errorMessage: draft.fallbackSummary,
   });
 
-  const guard = validateSafeInboxDraft((res.text ?? '').trim().slice(0, 500));
+  const guard = validateSafeInboxDraft(draft.text.slice(0, 500));
   return {
     draftedReply: guard.safeDraft,
     warnings: guard.warnings,

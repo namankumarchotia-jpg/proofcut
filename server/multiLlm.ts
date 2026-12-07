@@ -1,6 +1,16 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { GeminiKeySource, LlmProviderId, ProviderKeyPresence } from '../src/types/studio';
 
+import {
+  CircuitBreaker,
+  StageChainError,
+  runStageWithFallbackChain,
+  summarizeAttempts,
+  type ChainStep,
+  type StageResilienceRecord,
+} from '../src/lib/llmResilience';
+import { FAILURE_MODE_26 } from '../src/lib/failureModes';
+
 export const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 export const OPENAI_FALLBACK_MODEL = 'gpt-4o-mini';
@@ -242,6 +252,17 @@ export interface MultiLlmResult {
   outputTokens: number;
   thoughtTokens: number;
   elapsedMs: number;
+  resilience: StageResilienceRecord;
+}
+
+/** Process-wide, so a model that keeps returning 503 is skipped by later runs too. */
+const breaker = new CircuitBreaker();
+
+interface StepOutput {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
 }
 
 /**
@@ -251,7 +272,8 @@ export interface MultiLlmResult {
  *   3. Grok / xAI (grok-3-mini)
  *   4. OpenRouter Free Models (llama-3.3-70b-instruct:free, gemma-3-27b-it:free)
  *
- * Every attempted model and reason is logged in attemptedChain (zero API key characters ever logged).
+ * Retries, backoff, the circuit breaker and the per-stage record live in
+ * src/lib/llmResilience.ts. No API key characters are ever logged.
  */
 export async function callMultiLlmChain(params: {
   prompt: string;
@@ -260,205 +282,137 @@ export async function callMultiLlmChain(params: {
   geminiResponseSchema?: unknown;
   timeoutMs?: number;
   imageParts?: Array<{ mimeType: string; dataBase64: string }>;
+  stage?: string;
+  /** Keeps the prompt with Google only (used for third-party inbox messages). */
+  geminiOnly?: boolean;
 }): Promise<MultiLlmResult> {
-  const startAll = Date.now();
   const timeoutMs = params.timeoutMs ?? 24_000;
   const keySource = params.keySource ?? 'platform';
-  const attemptedChain: string[] = [];
-  const failureNotes: string[] = [];
+  const hasImages = Boolean(params.imageParts && params.imageParts.length > 0);
+  const steps: ChainStep<StepOutput>[] = [];
+  const notConfigured: string[] = [];
 
   const googleKeys: Array<{ label: string; key: string }> = [];
   const k1 = resolveGoogleKeyPrimary(keySource);
   if (k1) googleKeys.push({ label: 'Google Key #1', key: k1 });
   const k2 = resolveGoogleKeySecondary(keySource);
   if (k2 && k2 !== k1) googleKeys.push({ label: 'Google Key #2', key: k2 });
+  if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
 
-  // 1. Gemini (Google) — Primary then Flash-Lite fallback
-  if (googleKeys.length === 0) {
-    attemptedChain.push('gemini: skipped (no Google key configured)');
-    failureNotes.push('Google Gemini key not present in server environment.');
-  } else {
-    for (const gk of googleKeys) {
-      const ai = makeGeminiClient(gk.key);
-      for (const model of [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]) {
-        const label = `gemini/${model} (${gk.label})`;
-        try {
-          const contents =
-            params.imageParts && params.imageParts.length > 0
-              ? {
-                  parts: [
-                    ...params.imageParts.map((img) => ({
-                      inlineData: { mimeType: img.mimeType, data: img.dataBase64 },
-                    })),
-                    { text: params.prompt },
-                  ],
-                }
-              : params.prompt;
-
+  for (const gk of googleKeys) {
+    const ai = makeGeminiClient(gk.key);
+    for (const model of [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]) {
+      const id = `gemini/${model} (${gk.label})`;
+      steps.push({
+        id,
+        provider: 'gemini',
+        model,
+        keyGroup: gk.label,
+        invoke: async ({ timeoutMs: budget }) => {
+          const contents = hasImages
+            ? {
+                parts: [
+                  ...params.imageParts!.map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.dataBase64 } })),
+                  { text: params.prompt },
+                ],
+              }
+            : params.prompt;
           const config: Record<string, unknown> = {};
-          if (model === GEMINI_PRIMARY_MODEL) {
-            config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-          }
+          if (model === GEMINI_PRIMARY_MODEL) config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
           if (params.expectJson) {
             config.responseMimeType = 'application/json';
-            if (params.geminiResponseSchema) {
-              config.responseSchema = params.geminiResponseSchema;
-            }
+            if (params.geminiResponseSchema) config.responseSchema = params.geminiResponseSchema;
           }
-
+          let timer: NodeJS.Timeout | undefined;
           const res = await Promise.race([
             ai.models.generateContent({ model, contents, config }),
-            new Promise<never>((_r, reject) =>
-              setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`)), timeoutMs)
-            ),
-          ]);
-
+            new Promise<never>((_r, reject) => {
+              timer = setTimeout(() => reject(new Error(`${id} timed out after ${Math.round(budget / 1000)}s`)), budget);
+            }),
+          ]).finally(() => clearTimeout(timer));
           const text = (res.text ?? '').trim();
-          if (!text) throw new Error(`${label} returned empty response.`);
-
-          attemptedChain.push(`${label}: OK`);
-          const usedFallback = failureNotes.length > 0 || model !== GEMINI_PRIMARY_MODEL;
+          if (!text) throw new Error(`${id} returned empty response.`);
           return {
             text,
-            provider: 'gemini',
-            model,
-            attemptedChain,
-            usedFallback,
-            fallbackSummary: usedFallback ? failureNotes.join(' -> ') : undefined,
             inputTokens: res.usageMetadata?.promptTokenCount ?? 0,
             outputTokens: res.usageMetadata?.candidatesTokenCount ?? 0,
             thoughtTokens: res.usageMetadata?.thoughtsTokenCount ?? 0,
-            elapsedMs: Date.now() - startAll,
           };
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const is429 = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
-          const shortErr = is429
-            ? `${label} hit HTTP 429 quota/rate limit`
-            : `${label} failed (${msg.replace(/\s+/g, ' ').slice(0, 140)})`;
-          attemptedChain.push(`${label}: FAIL (${is429 ? 'HTTP 429' : 'error'})`);
-          failureNotes.push(shortErr);
-        }
-      }
-    }
-  }
-
-  // 2. OpenAI fallback (text + vision)
-  const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
-  if (openaiKey) {
-    const label = `openai/${OPENAI_FALLBACK_MODEL}`;
-    try {
-      const res = await callOpenAiCompatibleChat({
-        provider: 'openai',
-        url: 'https://api.openai.com/v1/chat/completions',
-        apiKey: openaiKey,
-        model: OPENAI_FALLBACK_MODEL,
-        prompt: params.prompt,
-        expectJson: params.expectJson,
-        timeoutMs,
-        imageParts: params.imageParts,
+        },
       });
-      attemptedChain.push(`${label}: OK`);
-      return {
-        text: res.text,
-        provider: 'openai',
-        model: OPENAI_FALLBACK_MODEL,
-        attemptedChain,
-        usedFallback: true,
-        fallbackSummary: `${failureNotes.join(' -> ')} -> switched cleanly to OpenAI (${OPENAI_FALLBACK_MODEL}).`,
-        inputTokens: res.inputTokens,
-        outputTokens: res.outputTokens,
-        thoughtTokens: 0,
-        elapsedMs: Date.now() - startAll,
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      attemptedChain.push(`${label}: FAIL`);
-      failureNotes.push(msg);
     }
-  } else {
-    attemptedChain.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
   }
 
-  // 3. Grok / xAI fallback (text)
-  const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
-  if (grokKey && (!params.imageParts || params.imageParts.length === 0)) {
-    const label = `grok/${GROK_FALLBACK_MODEL}`;
-    try {
-      const res = await callOpenAiCompatibleChat({
-        provider: 'grok',
-        url: 'https://api.x.ai/v1/chat/completions',
-        apiKey: grokKey,
-        model: GROK_FALLBACK_MODEL,
-        prompt: params.prompt,
-        expectJson: params.expectJson,
-        timeoutMs,
-      });
-      attemptedChain.push(`${label}: OK`);
-      return {
-        text: res.text,
-        provider: 'grok',
-        model: GROK_FALLBACK_MODEL,
-        attemptedChain,
-        usedFallback: true,
-        fallbackSummary: `${failureNotes.join(' -> ')} -> switched cleanly to Grok (${GROK_FALLBACK_MODEL}).`,
-        inputTokens: res.inputTokens,
-        outputTokens: res.outputTokens,
-        thoughtTokens: 0,
-        elapsedMs: Date.now() - startAll,
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      attemptedChain.push(`${label}: FAIL`);
-      failureNotes.push(msg);
-    }
-  } else if (!grokKey) {
-    attemptedChain.push(`grok/${GROK_FALLBACK_MODEL}: skipped (no XAI_API_KEY/GROK_API_KEY)`);
-  }
-
-  // 4. OpenRouter Free Models fallback (text)
-  const openRouterKey = readNonEmptyEnv('OPENROUTER_API_KEY');
-  if (openRouterKey && (!params.imageParts || params.imageParts.length === 0)) {
-    for (const freeModel of OPENROUTER_FREE_MODELS) {
-      const label = `openrouter/${freeModel}`;
-      try {
-        const res = await callOpenAiCompatibleChat({
-          provider: 'openrouter',
-          url: 'https://openrouter.ai/api/v1/chat/completions',
-          apiKey: openRouterKey,
-          model: freeModel,
+  const addCompatible = (provider: 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
+    steps.push({
+      id: `${provider}/${model}`,
+      provider,
+      model,
+      keyGroup: provider,
+      invoke: async ({ timeoutMs: budget }) => ({
+        ...(await callOpenAiCompatibleChat({
+          provider,
+          url,
+          apiKey,
+          model,
           prompt: params.prompt,
           expectJson: params.expectJson,
-          timeoutMs,
-          extraHeaders: {
-            'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
-            'X-Title': 'ProofCut Creator Studio',
-          },
+          timeoutMs: budget,
+          imageParts: provider === 'openai' ? params.imageParts : undefined,
+          extraHeaders,
+        })),
+        thoughtTokens: 0,
+      }),
+    });
+  };
+
+  if (!params.geminiOnly) {
+    const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
+    if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
+    else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
+
+    const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
+    if (grokKey && !hasImages) addCompatible('grok', 'https://api.x.ai/v1/chat/completions', grokKey, GROK_FALLBACK_MODEL);
+    else if (!grokKey) notConfigured.push(`grok/${GROK_FALLBACK_MODEL}: skipped (no XAI_API_KEY/GROK_API_KEY)`);
+
+    const openRouterKey = readNonEmptyEnv('OPENROUTER_API_KEY');
+    if (openRouterKey && !hasImages) {
+      for (const freeModel of OPENROUTER_FREE_MODELS) {
+        addCompatible('openrouter', 'https://openrouter.ai/api/v1/chat/completions', openRouterKey, freeModel, {
+          'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
+          'X-Title': 'ProofCut Creator Studio',
         });
-        attemptedChain.push(`${label}: OK`);
-        return {
-          text: res.text,
-          provider: 'openrouter',
-          model: freeModel,
-          attemptedChain,
-          usedFallback: true,
-          fallbackSummary: `${failureNotes.join(' -> ')} -> switched cleanly to OpenRouter Free (${freeModel}).`,
-          inputTokens: res.inputTokens,
-          outputTokens: res.outputTokens,
-          thoughtTokens: 0,
-          elapsedMs: Date.now() - startAll,
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        attemptedChain.push(`${label}: FAIL`);
-        failureNotes.push(msg);
       }
-    }
-  } else if (!openRouterKey) {
-    attemptedChain.push('openrouter/free: skipped (no OPENROUTER_API_KEY)');
+    } else if (!openRouterKey) notConfigured.push('openrouter/free: skipped (no OPENROUTER_API_KEY)');
   }
 
-  throw new Error(
-    `All configured Multi-LLM providers failed or were unavailable. Chain tried: ${attemptedChain.join(' | ')}. Details: ${failureNotes.join('; ')}`
-  );
+  try {
+    const { result, record } = await runStageWithFallbackChain<StepOutput>({
+      stage: params.stage ?? 'LLM call',
+      steps,
+      // PLACEHOLDER until a baseline exists: three attempt windows per stage.
+      deadlineMs: timeoutMs * 3,
+      attemptTimeoutMs: timeoutMs,
+      breaker,
+      overloadMessage: FAILURE_MODE_26.userMessage,
+    });
+    return {
+      ...result,
+      provider: record.providerUsed as LlmProviderId,
+      model: record.modelUsed as string,
+      attemptedChain: [...summarizeAttempts(record), ...notConfigured],
+      usedFallback: record.fellBack,
+      fallbackSummary: record.fellBack
+        ? [record.userMessage, `Fallback from ${record.modelRequested}: ${record.fallbackReason}`].filter(Boolean).join(' ')
+        : undefined,
+      elapsedMs: record.elapsedMs,
+      resilience: record,
+    };
+  } catch (err) {
+    if (!(err instanceof StageChainError)) throw err;
+    throw new StageChainError(
+      `All configured Multi-LLM providers failed or were unavailable. ${err.message} ${notConfigured.join(' | ')}`.trim(),
+      err.record
+    );
+  }
 }

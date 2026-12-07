@@ -18,6 +18,7 @@
  *        allow-lists.
  *   L5 — music is inside the recipe's energy/BPM range.
  *   L6 — asset verified on disk (Issue 1's verifyAsset).
+ *   T1 — the transitions into and out of a scene fit inside its duration.
  *
  * Fallback ladder (per scene): next candidate → one re-query using the nouns plus a
  * metaphor map → text card (the caption itself as kinetic typography on a plain
@@ -39,7 +40,7 @@ import {
   type ReelRecipe,
 } from './reelRecipe';
 
-export type CoherenceLintRuleId = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6';
+export type CoherenceLintRuleId = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'T1';
 
 export interface CoherenceLintResult {
   rule: CoherenceLintRuleId;
@@ -61,6 +62,29 @@ export interface CoherenceLintReport {
   checkedAt: string;
 }
 
+const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+const sameWord = (a: string, b: string): boolean =>
+  a === b || a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`;
+
+/**
+ * The one noun matcher used by candidate ranking and lint L2. Whole words only
+ * ("fund" does not match "refund"); simple s/es plurals match; a multi-word noun
+ * must appear as consecutive words. Each text is matched on its own.
+ */
+export function matchNouns(nouns: string[], texts: string[]): string[] {
+  const haystacks = texts.map(words);
+  return nouns
+    .map((n) => n.toLowerCase().trim())
+    .filter((n) => {
+      const needle = words(n);
+      return (
+        needle.length > 0 &&
+        haystacks.some((h) => h.some((_, i) => needle.every((w, j) => h[i + j] !== undefined && sameWord(h[i + j], w))))
+      );
+    });
+}
+
 export interface RankedCandidate<T> {
   candidate: T;
   overlapCount: number;
@@ -76,12 +100,8 @@ export function rankCandidatesByTagOverlap<T extends { id: string; tags?: string
   candidates: T[],
   concreteNouns: string[]
 ): RankedCandidate<T>[] {
-  const nouns = concreteNouns.map((n) => n.toLowerCase().trim()).filter(Boolean);
   const ranked = candidates.map((candidate, index) => {
-    const haystack = [...(candidate.tags ?? []), candidate.title ?? '']
-      .join(' ')
-      .toLowerCase();
-    const matchedNouns = nouns.filter((n) => n.length > 0 && haystack.includes(n));
+    const matchedNouns = matchNouns(concreteNouns, [...(candidate.tags ?? []), candidate.title ?? '']);
     return { candidate, overlapCount: matchedNouns.length, matchedNouns, index };
   });
   ranked.sort((a, b) => b.overlapCount - a.overlapCount || a.index - b.index);
@@ -179,30 +199,25 @@ export function retimeScenesToVoice<T extends { durationSec: number; voiceoverLi
   let cutsSnapped = 0;
   const out = scenes.map((sc, i) => {
     const timing = voiceLineTimings[i];
-    let startSec = cursor;
+    // A scene always starts at the previous cut, so scenes tile the timeline:
+    // a snapped cut or a speech lead-in moves time between scenes, never drops it.
+    const startSec = cursor;
+    const nextTiming = voiceLineTimings[i + 1];
     let endSec: number;
     if (timing) {
-      // The scene starts when its line starts; the line must end inside the scene.
-      startSec = timing.startSec;
-      endSec = Math.min(
-        RECIPE_MAX_SCENE_SEC,
-        Math.max(
-          timing.endSec + RECIPE_LINE_PAUSE_SEC / 2,
-          startSec + RECIPE_MIN_SCENE_SEC
-        )
-      );
-      // A line that runs past the max scene length keeps its full window (never cut speech).
-      if (timing.endSec > startSec + RECIPE_MAX_SCENE_SEC) {
-        endSec = timing.endSec + RECIPE_LINE_PAUSE_SEC / 2;
-      }
+      // Voice wins: the scene ends where the next line starts. No maximum is
+      // applied, so speech is never cut. Only the last scene has a minimum.
+      endSec = nextTiming ? nextTiming.startSec : Math.max(timing.endSec, startSec + RECIPE_MIN_SCENE_SEC);
     } else {
       endSec = startSec + Math.max(RECIPE_MIN_SCENE_SEC, Math.min(RECIPE_MAX_SCENE_SEC, sc.durationSec || 4));
     }
-    // Gap-only beat snap on the cut (the scene's end boundary).
-    const snap = snapCutToBeatGap(endSec, beatTimestampsSec, speechWindows);
-    if (snap.snapped) {
-      endSec = snap.snappedSec;
-      cutsSnapped += 1;
+    // Gap-only beat snap on real cuts (the end of the reel is not a cut).
+    if (i < scenes.length - 1) {
+      const snap = snapCutToBeatGap(endSec, beatTimestampsSec, speechWindows);
+      if (snap.snapped) {
+        endSec = snap.snappedSec;
+        cutsSnapped += 1;
+      }
     }
     const durationSec = Math.round((endSec - startSec) * 100) / 100;
     cursor = endSec;
@@ -234,6 +249,14 @@ export interface LintSceneInput {
   assetVerified: boolean;
   isTextCard: boolean;
   recipe: ReelRecipe;
+  /** False only when the reel has no voice track at all (text-led). */
+  hasVoiceTrack?: boolean;
+  /** True when the line was edited after the voice audio was generated. */
+  voiceStale?: boolean;
+  /** Length of the transition into this scene; omitted for the first scene. Enables T1. */
+  transitionDurationSec?: number;
+  /** Length of the transition into the next scene, if any. */
+  nextTransitionDurationSec?: number;
 }
 
 export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
@@ -245,6 +268,14 @@ export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
       rule: 'L1',
       passed: true,
       reason: 'Text card — caption is the scene; no voice line to fit inside a window.',
+    });
+  } else if (input.hasVoiceTrack === false) {
+    results.push({ rule: 'L1', passed: true, reason: 'Text-led reel: there is no voice track that could straddle a cut.' });
+  } else if (input.voiceStale) {
+    results.push({
+      rule: 'L1',
+      passed: false,
+      reason: 'The voice line was edited after the audio was generated, so the audio no longer says this line. Regenerate the voice.',
     });
   } else if (input.voiceLineStartSec == null || input.voiceLineEndSec == null) {
     results.push({
@@ -277,10 +308,7 @@ export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
       reason: 'Text card — no footage to match against the nouns.',
     });
   } else {
-    const haystack = [...input.assetTags, input.eyesDescription ?? ''].join(' ').toLowerCase();
-    const matched = input.concreteNouns
-      .map((n) => n.toLowerCase().trim())
-      .filter((n) => n.length > 0 && haystack.includes(n));
+    const matched = matchNouns(input.concreteNouns, [...input.assetTags, input.eyesDescription ?? '']);
     if (matched.length > 0) {
       results.push({
         rule: 'L2',
@@ -371,6 +399,20 @@ export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
       rule: 'L6',
       passed: false,
       reason: 'Asset was not verified on disk — the scene must not be treated as having a real visual.',
+    });
+  }
+
+  // T1 — the transitions on this scene fit inside it. Uses the renderers' own lengths.
+  if (input.transitionDurationSec != null || input.nextTransitionDurationSec != null) {
+    const needed = (input.transitionDurationSec ?? 0) + (input.nextTransitionDurationSec ?? 0);
+    const length = input.sceneEndSec - input.sceneStartSec;
+    results.push({
+      rule: 'T1',
+      passed: length >= needed - 0.001,
+      reason:
+        length >= needed - 0.001
+          ? `Transitions (${needed.toFixed(2)}s) fit inside the ${length.toFixed(2)}s scene.`
+          : `Transitions need ${needed.toFixed(2)}s but the scene lasts ${length.toFixed(2)}s, so they overlap.`,
     });
   }
 

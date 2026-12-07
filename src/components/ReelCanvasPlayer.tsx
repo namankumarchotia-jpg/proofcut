@@ -385,7 +385,7 @@ export function ReelCanvasPlayer({
     const resolvedTransition: SceneTransitionType =
       effectiveTransitionOverride !== 'auto'
         ? effectiveTransitionOverride
-        : currentItem.scene.transitionIn ?? (currentIdx % 2 === 1 ? 'whip_pan' : 'crossfade');
+        : currentItem.scene.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade';
 
     const transState =
       prevItem && sceneElapsed < getTransitionDurationSec(resolvedTransition)

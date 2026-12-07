@@ -48,6 +48,9 @@ import {
   assignEditingCraftToScenes,
 } from './src/lib/editingEffects';
 import { renderRunToServerWebm } from './server/serverRender';
+import { describeGroundingProbe, scanUnverifiedClaims } from './src/lib/groundingPolicy';
+import { relintRun } from './src/lib/lintInputs';
+import { groundingState } from './server/groundingStore';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
 import { RECIPE_PRESET_IDS, type ReelRecipePresetId } from './src/lib/reelRecipe';
 import { verifyAssetRecord } from './server/stockMedia';
@@ -336,7 +339,7 @@ async function startServer() {
         status: geminiKeyPresent ? 'Waiting' : 'Not connected yet',
         checkedAt,
         detail: geminiKeyPresent
-          ? 'Click "Test Selected Key Connection" to check whether live Search Grounding quota is active on the selected key.'
+          ? describeGroundingProbe(groundingState.getProbe('platform')).detail
           : 'Requires GEMINI_API_KEY.',
       },
       ...getStaticIntegrationChecks(),
@@ -433,7 +436,7 @@ async function startServer() {
         detail: gemini.groundingDetail,
         missingRequirement: gemini.groundingOk
           ? undefined
-          : 'Enable Paid Tier Search Grounding quota in Google Cloud / AI Studio billing to unlock live US trend search.',
+          : 'None required: reels still run without Search Grounding, and unverified claims are labelled.',
       },
       openverseCheck,
       ...getStaticIntegrationChecks(),
@@ -1685,6 +1688,21 @@ async function startServer() {
         eyesAndEars: run.eyesAndEars,
       });
       run.selectedThumbnailId = undefined;
+      if (run.grounding?.factsNotSearchVerified) {
+        run.unverifiedClaims = scanUnverifiedClaims([
+          { where: 'hook', text: run.hook },
+          { where: 'post caption', text: run.caption },
+          ...run.scenes.flatMap((s) => [
+            { where: `scene ${s.sceneNumber} voice`, text: s.voiceoverLine },
+            { where: `scene ${s.sceneNumber} on-screen`, text: s.onScreenCaption },
+          ]),
+        ]);
+      }
+      run.coherenceLint = relintRun(run, ws.materials);
+      run.scenes = run.scenes.map((sc) => ({
+        ...sc,
+        coherenceLint: run.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
+      }));
       appendAuditEvent(ws, {
         stage: 'Version Restore',
         action: `Restored v${snap.version} on "${run.title}"`,

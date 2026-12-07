@@ -6,10 +6,11 @@ import {
   lintRunCoherence,
   lintSceneCoherence,
   rankCandidatesByTagOverlap,
+  retimeScenesToVoice,
   snapCutToBeatGap,
   type LintSceneInput,
 } from './coherenceLint';
-import { createRecipe } from './reelRecipe';
+import { RECIPE_MIN_SCENE_SEC, createRecipe } from './reelRecipe';
 
 function baseInput(overrides: Partial<LintSceneInput> = {}): LintSceneInput {
   return {
@@ -133,6 +134,71 @@ describe('Voice-line timing derivation', () => {
   it('returns null when there is no audio duration to derive from', () => {
     assert.equal(deriveVoiceLineDurations([{ text: 'Hello.' }], 0), null);
     assert.equal(deriveVoiceLineDurations([], 10), null);
+  });
+});
+
+describe('Re-time scenes to voice (Round 13 gap 2-S3)', () => {
+  // Reported repro: a 16s voice with 4 lines. Before the fix the scenes came
+  // out [3.93, 3.93, 0.34, -3.74] — 4.46s against 16s of audio, with a
+  // negative scene — because RECIPE_MAX_SCENE_SEC capped an absolute
+  // timestamp and half of each 0.3s pause fell between scenes unaccounted.
+  it('tiles 4 scenes across a 16s voice with no negative scene and no dropped time', () => {
+    const lines = [
+      'Index funds grow slowly while inflation eats your savings',
+      'Compounding rewards the patient and punishes the impatient trader',
+      'Start early with small amounts and let time work',
+      'Your future self will thank you for starting today',
+    ];
+    const derived = deriveVoiceLineDurations(
+      lines.map((text) => ({ text })),
+      16
+    );
+    assert.ok(derived);
+    const scenes = lines.map((voiceoverLine) => ({ durationSec: 2.61, voiceoverLine }));
+    const { scenes: retimed } = retimeScenesToVoice(scenes, derived.timings, []);
+    const durations = retimed.map((s) => s.durationSec);
+    assert.deepEqual(durations, [4.08, 4.08, 4.08, 3.78]);
+    assert.ok(durations.every((d) => d >= RECIPE_MIN_SCENE_SEC));
+    const total = durations.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total - 16) < 0.05, `scene durations sum to ${total}s, expected ~16s`);
+  });
+
+  it('never cuts speech: a single long line keeps its full window', () => {
+    const derived = deriveVoiceLineDurations(
+      [{ text: 'Index funds are not a get-rich-quick scheme.' }],
+      16
+    );
+    assert.ok(derived);
+    const { scenes: retimed } = retimeScenesToVoice(
+      [{ durationSec: 2.61, voiceoverLine: 'Index funds are not a get-rich-quick scheme.' }],
+      derived.timings,
+      []
+    );
+    assert.ok(Math.abs(retimed[0].durationSec - 16) < 0.05);
+  });
+
+  it('keeps the full 16s when beats snap the cuts', () => {
+    const lines = [
+      'Index funds grow slowly while inflation eats your savings',
+      'Compounding rewards the patient and punishes the impatient trader',
+      'Start early with small amounts and let time work',
+      'Your future self will thank you for starting today',
+    ];
+    const derived = deriveVoiceLineDurations(
+      lines.map((text) => ({ text })),
+      16
+    );
+    assert.ok(derived);
+    const scenes = lines.map((voiceoverLine) => ({ durationSec: 2.61, voiceoverLine }));
+    // Beats inside the 0.3s pauses between lines (gaps ~3.78–4.08, 7.86–8.16, 11.94–12.24).
+    // The earlier local fix dropped time here: it started each scene at its line
+    // start instead of the previous cut, so a snapped cut left a gap unaccounted.
+    const { scenes: retimed, cutsSnapped } = retimeScenesToVoice(scenes, derived.timings, [4.0, 8.0, 12.0]);
+    const durations = retimed.map((s) => s.durationSec);
+    assert.ok(cutsSnapped >= 1, `expected at least one snapped cut, got ${cutsSnapped}`);
+    assert.ok(durations.every((d) => d >= RECIPE_MIN_SCENE_SEC));
+    const total = durations.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total - 16) < 0.05, `scene durations sum to ${total}s, expected ~16s`);
   });
 });
 
