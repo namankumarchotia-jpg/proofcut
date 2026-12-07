@@ -27,6 +27,7 @@ import { exportScriptToFountain } from '../lib/screenplayParser';
 import { ReelCanvasPlayer } from './ReelCanvasPlayer';
 import { TimelineWaveformTrack } from './TimelineWaveformTrack';
 import { ThemePicker } from './ThemePicker';
+import { AutoThemePanel } from './AutoThemePanel';
 import { VoiceRecorder } from './VoiceRecorder';
 import {
   type HumanVoiceTake,
@@ -34,7 +35,19 @@ import {
   loadHumanVoiceTake,
   selectVoiceoverSource,
 } from '../lib/humanVoice';
-import { THEME_PACKS, type CustomThemeInput, type ThemeId, type ThemePack } from '../lib/themeSystem';
+import { THEME_PACKS, type CustomThemeInput, type ThemeId } from '../lib/themeSystem';
+import {
+  applyAutoThemeAcceptance,
+  applyManualThemeSelection,
+  canStartGeneration,
+  confirmThemeWorkflowState,
+  createInitialThemeWorkflowState,
+  formatAutoThemeDirectiveForPrompt,
+  updateRunSettingsManually,
+  type AutoThemeRunSettings,
+  type AutoThemeSuggestion,
+  type StudioThemeWorkflowState,
+} from '../lib/autoTheme';
 
 interface StudioViewProps {
   workspace: CreatorWorkspace;
@@ -87,7 +100,15 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     setHumanVoiceTake(loadHumanVoiceTake(workspace.id));
   }, [workspace.id]);
 
-  const [selectedThemeId, setSelectedThemeId] = useState<ThemeId | 'custom' | null>(null);
+  const [themeWorkflow, setThemeWorkflow] = useState<StudioThemeWorkflowState>(() =>
+    createInitialThemeWorkflowState()
+  );
+  const selectedThemeId = themeWorkflow.selectedThemeId;
+  const themeConfirmed = themeWorkflow.themeConfirmed;
+  const autoThemeAccepted = themeWorkflow.autoThemeAccepted;
+  const runSettings = themeWorkflow.runSettings;
+  const [studioGenerating, setStudioGenerating] = useState(false);
+
   const [customTheme, setCustomTheme] = useState<CustomThemeInput>({
     name: 'Custom Theme',
     primaryColor: '#3b82f6',
@@ -96,7 +117,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     musicMood: 'Custom ambient groove',
     pacingSecondsPerScene: 3.5,
   });
-  const [themeConfirmed, setThemeConfirmed] = useState(false);
 
   const activeThemePack = useMemo(() => {
     if (selectedThemeId === 'custom') {
@@ -250,10 +270,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   async function handleReworkFailedRun() {
-    if (!selectedRun) return;
+    if (!selectedRun || !canStartGeneration(themeWorkflow)) return;
     setReworkBusy(true);
     setErrorMsg(null);
     try {
+      const directive = formatAutoThemeDirectiveForPrompt(
+        runSettings,
+        activeThemePack?.name ?? 'Confirmed Theme'
+      );
       const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
         `/api/creators/${workspace.id}/studio/make-reel`,
         {
@@ -264,17 +288,71 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             strictPassCheck: false,
             includeVoiceover: Boolean(selectedRun.audioWavBase64),
             ttsVoiceName: selectedRun.audioVoiceName,
-            licensedMusicAssetId: selectedRun.licensedMusicAssetId,
+            licensedMusicAssetId: beatSyncTrackId || selectedRun.licensedMusicAssetId,
+            karaokeStyle,
+            focusPrompt: directive,
           },
         }
       );
       onWorkspaceUpdated(data.workspace);
       setSelectedRunId(data.run.id);
-      setStatusNotice(`Created reworked run "${data.run.title}" using Stranger Critique feedback.`);
+      setStatusNotice(`Created reworked run "${data.run.title}" using Stranger Critique feedback + confirmed theme rules.`);
     } catch (err) {
       setErrorMsg(formatApiErrorForUi(err));
     } finally {
       setReworkBusy(false);
+    }
+  }
+
+  async function handleGenerateWithConfirmedTheme() {
+    if (!canStartGeneration(themeWorkflow) || workspace.systemPaused) return;
+    setStudioGenerating(true);
+    setErrorMsg(null);
+    setStatusNotice(null);
+    try {
+      const directive = formatAutoThemeDirectiveForPrompt(
+        runSettings,
+        activeThemePack?.name ?? 'Confirmed Theme'
+      );
+      const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/studio/make-reel`,
+        {
+          method: 'POST',
+          timeoutMs: 95_000,
+          body: {
+            focusPrompt: directive,
+            strictPassCheck: false,
+            includeVoiceover: true,
+            licensedMusicAssetId: beatSyncTrackId || undefined,
+            karaokeStyle,
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setSelectedRunId(data.run.id);
+      setStatusNotice(`Generated "${data.run.title}" using ${activeThemePack?.name ?? 'confirmed theme'} and active run settings.`);
+    } catch (err) {
+      setErrorMsg(formatApiErrorForUi(err));
+    } finally {
+      setStudioGenerating(false);
+    }
+  }
+
+  function handleAcceptAutoTheme(suggestion: AutoThemeSuggestion) {
+    const nextState = applyAutoThemeAcceptance(themeWorkflow, suggestion);
+    setThemeWorkflow(nextState);
+    if (nextState.runSettings) {
+      setKaraokeStyle(nextState.runSettings.karaokeStyle);
+    }
+    setStatusNotice(
+      `Applied Auto Theme "${suggestion.themePack.name}" to ThemePicker and run settings. Review or tweak any rule below, then click "Confirm Theme & Enable Pipeline".`
+    );
+  }
+
+  function handleRunSettingEdit<K extends keyof AutoThemeRunSettings>(field: K, value: AutoThemeRunSettings[K]) {
+    setThemeWorkflow((prev) => updateRunSettingsManually(prev, { [field]: value }));
+    if (field === 'karaokeStyle') {
+      setKaraokeStyle(value as KaraokeCaptionStyleId);
     }
   }
 
@@ -445,67 +523,66 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     setStatusNotice(`Exported "${selectedRun.title}" as Fountain (.fountain).`);
   }
 
-  if (!selectedRun) {
-    return (
-      <div className="border border-[#26262e] bg-[#111114] p-6 text-sm text-[#f3f2ee]">
-        No runs yet for {workspace.handle}. Go to Overview and press <strong className="text-[#d9a441]">Run Agent Team Now</strong>.
-      </div>
-    );
-  }
-
-  const isPassedToday = selectedRun.decision === 'nothing_worth_making';
-  const isFailedCritique = selectedRun.approvalStatus === 'blocked_failed_critique';
-  const isApproved =
-    selectedRun.approvalStatus === 'approved_ready_to_post' ||
-    selectedRun.approvalStatus === 'posted_manually';
-  const activeHookScore =
-    selectedRun.hookScore ??
-    computeHookScore({
-      hook: selectedRun.hook,
-      scenes: selectedRun.scenes,
-      audioWavBase64: selectedRun.audioWavBase64,
-      eyesAndEars: selectedRun.eyesAndEars,
-    });
+  const isPassedToday = selectedRun ? selectedRun.decision === 'nothing_worth_making' : false;
+  const isFailedCritique = selectedRun ? selectedRun.approvalStatus === 'blocked_failed_critique' : false;
+  const isApproved = selectedRun
+    ? selectedRun.approvalStatus === 'approved_ready_to_post' ||
+      selectedRun.approvalStatus === 'posted_manually'
+    : false;
+  const activeHookScore = selectedRun
+    ? selectedRun.hookScore ??
+      computeHookScore({
+        hook: selectedRun.hook,
+        scenes: selectedRun.scenes,
+        audioWavBase64: selectedRun.audioWavBase64,
+        eyesAndEars: selectedRun.eyesAndEars,
+      })
+    : null;
   const activeRetentionRead =
-    selectedRun.retentionRead ?? computeRetentionRead(selectedRun.scenes, activeHookScore);
-  const approvalGate = canApproveReel(selectedRun);
+    selectedRun && activeHookScore
+      ? selectedRun.retentionRead ?? computeRetentionRead(selectedRun.scenes, activeHookScore)
+      : null;
+  const approvalGate = selectedRun ? canApproveReel(selectedRun) : null;
+  const pipelineUnlocked = canStartGeneration(themeWorkflow);
 
   return (
     <div className="space-y-6">
       {/* Run Selector Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
-        <div>
-          <p className="text-xs font-mono text-[#8f8d85]">
-            Selected Run · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
-            {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
-          </p>
-          <p className="text-[11px] font-mono text-[#a8a69e]">
-            Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
-            {summarizeRunModels(selectedRun.costBreakdown)}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <h2 className="text-lg font-semibold text-[#f3f2ee]">{selectedRun.title}</h2>
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 border border-[#d9a441] text-[#d9a441] bg-[#1c180e]">
-              {voiceSelection.displayVoiceLabel}
-            </span>
-            <span className="text-xs font-mono px-2 py-0.5 border border-[#2e2e38] text-[#8f8d85] bg-[#0e0e12]">
-              {formatHumanVoiceStatus(humanVoiceTake)}
-            </span>
+      {selectedRun && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
+          <div>
+            <p className="text-xs font-mono text-[#8f8d85]">
+              Selected Run · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
+              {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
+            </p>
+            <p className="text-[11px] font-mono text-[#a8a69e]">
+              Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
+              {summarizeRunModels(selectedRun.costBreakdown)}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <h2 className="text-lg font-semibold text-[#f3f2ee]">{selectedRun.title}</h2>
+              <span className="text-xs font-mono font-semibold px-2 py-0.5 border border-[#d9a441] text-[#d9a441] bg-[#1c180e]">
+                {voiceSelection.displayVoiceLabel}
+              </span>
+              <span className="text-xs font-mono px-2 py-0.5 border border-[#2e2e38] text-[#8f8d85] bg-[#0e0e12]">
+                {formatHumanVoiceStatus(humanVoiceTake)}
+              </span>
+            </div>
           </div>
+          <select
+            aria-label="Select reel run"
+            value={selectedRun.id}
+            onChange={(e) => setSelectedRunId(e.target.value)}
+            className="text-xs font-mono border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] px-2.5 py-2 max-w-full sm:max-w-xs focus:outline-none focus:border-[#d9a441]"
+          >
+            {workspace.reelRuns.map((r) => (
+              <option key={r.id} value={r.id}>
+                [{r.approvalStatus.replace(/_/g, ' ')}] {r.title}
+              </option>
+            ))}
+          </select>
         </div>
-        <select
-          aria-label="Select reel run"
-          value={selectedRun.id}
-          onChange={(e) => setSelectedRunId(e.target.value)}
-          className="text-xs font-mono border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] px-2.5 py-2 max-w-full sm:max-w-xs focus:outline-none focus:border-[#d9a441]"
-        >
-          {workspace.reelRuns.map((r) => (
-            <option key={r.id} value={r.id}>
-              [{r.approvalStatus.replace(/_/g, ' ')}] {r.title}
-            </option>
-          ))}
-        </select>
-      </div>
+      )}
 
       {errorMsg && (
         <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-3 text-sm font-mono text-[#f3f2ee]">
@@ -518,26 +595,166 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         </div>
       )}
 
+      {/* AUTO THEME PLANNER (Research-backed 15-rule step wired into ThemePicker + Run Settings) */}
+      <AutoThemePanel
+        acceptedThemeId={selectedThemeId}
+        autoThemeAccepted={autoThemeAccepted}
+        isConfirmed={themeConfirmed}
+        onAcceptSuggestion={handleAcceptAutoTheme}
+      />
+
       {/* REQUIRED THEME PICKER (No silent default; generation blocked until confirmed) */}
       <ThemePicker
         selectedThemeId={selectedThemeId}
         customTheme={customTheme}
         isConfirmed={themeConfirmed}
+        autoThemeAccepted={autoThemeAccepted}
         onThemeSelected={(id, cust) => {
-          setSelectedThemeId(id);
           if (cust) setCustomTheme(cust);
-          setThemeConfirmed(false);
+          setThemeWorkflow((prev) => {
+            const next = applyManualThemeSelection(prev, id, cust);
+            if (next.runSettings) {
+              setKaraokeStyle(next.runSettings.karaokeStyle);
+            }
+            return next;
+          });
         }}
         onConfirmTheme={() => {
           if (selectedThemeId) {
-            setThemeConfirmed(true);
+            setThemeWorkflow((prev) => confirmThemeWorkflowState(prev));
             setStatusNotice(`Theme confirmed: ${selectedThemeId === 'custom' ? customTheme.name : THEME_PACKS[selectedThemeId]?.name}. Reel pipeline unlocked.`);
           }
         }}
       />
 
-      {/* Honest "Nothing Worth Making Today" or Cost-Stopped State */}
-      {isPassedToday ? (
+      {/* Editable Run Settings Drawer (Populated on Accept or manual pack pick; editable before confirming) */}
+      {runSettings && (
+        <section
+          aria-label="Active Run Settings"
+          className="border border-[#26262e] bg-[#111114] p-4 space-y-3 text-xs text-[#f3f2ee]"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#26262e] pb-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#f3f2ee]">
+                Studio Run Settings{' '}
+                <span className="font-mono text-[11px] text-[#d9a441]">
+                  ({runSettings.acceptedFromAutoTheme ? 'From Auto Theme — Editable' : 'Manual Pack Defaults — Editable'})
+                </span>
+              </h3>
+              <p className="text-[11px] text-[#a8a69e]">
+                Adjust hook style, pacing, caption style, or music rules before confirming and generating.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateWithConfirmedTheme}
+              disabled={!pipelineUnlocked || studioGenerating || workspace.systemPaused}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0 cursor-pointer"
+            >
+              {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              {studioGenerating ? 'Generating Reel...' : 'Generate New Reel with Theme & Rules'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="run-setting-hook" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+                Hook Style
+              </label>
+              <input
+                id="run-setting-hook"
+                type="text"
+                value={runSettings.hookStyle}
+                onChange={(e) => handleRunSettingEdit('hookStyle', e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="run-setting-pacing" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+                Pacing (sec/scene) &amp; Length
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  id="run-setting-pacing"
+                  type="number"
+                  min={1.5}
+                  max={8.0}
+                  step={0.1}
+                  value={runSettings.pacingSecondsPerScene}
+                  onChange={(e) =>
+                    handleRunSettingEdit('pacingSecondsPerScene', Math.max(1.5, Number(e.target.value) || 3.0))
+                  }
+                  className="w-20 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono"
+                />
+                <input
+                  aria-label="Target clip length"
+                  type="text"
+                  value={runSettings.targetLengthLabel}
+                  onChange={(e) => handleRunSettingEdit('targetLengthLabel', e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="run-setting-caption" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+                Caption Style &amp; Density
+              </label>
+              <select
+                id="run-setting-caption"
+                value={runSettings.karaokeStyle}
+                onChange={(e) => handleRunSettingEdit('karaokeStyle', e.target.value as KaraokeCaptionStyleId)}
+                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+              >
+                <option value="bold_pop">Bold Pop (Hormozi High-Contrast)</option>
+                <option value="quiet_11pm">Quiet 11 PM (Subtle Editorial)</option>
+                <option value="minimal">Minimal (Clean Sensory Labels)</option>
+                <option value="hinglish">Hinglish Punch</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="run-setting-music" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+                Music Mood &amp; Ending
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  id="run-setting-music"
+                  type="text"
+                  value={runSettings.musicMood}
+                  onChange={(e) => handleRunSettingEdit('musicMood', e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+                />
+                <select
+                  aria-label="Loop strategy"
+                  value={runSettings.loopStrategy}
+                  onChange={(e) =>
+                    handleRunSettingEdit('loopStrategy', e.target.value as 'seamless_loop' | 'clean_payoff_end')
+                  }
+                  className="px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono text-[11px]"
+                >
+                  <option value="seamless_loop">Loop</option>
+                  <option value="clean_payoff_end">Clean End</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] font-mono text-[#8f8d85]">
+            Mix: {runSettings.musicMixNote} · Caption spec: {runSettings.captionRulesSummary}
+            {!pipelineUnlocked ? ' · Click "Confirm Theme & Enable Pipeline" above to unlock generation.' : ''}
+          </p>
+        </section>
+      )}
+
+      {!selectedRun ? (
+        <div className="border border-[#26262e] bg-[#111114] p-6 text-sm text-[#f3f2ee]">
+          No runs yet for {workspace.handle}. Confirm a theme above and click{' '}
+          <strong className="text-[#d9a441]">Generate New Reel with Theme &amp; Rules</strong>, or go to Overview and press{' '}
+          <strong className="text-[#d9a441]">Run Agent Team Now</strong>.
+        </div>
+      ) : isPassedToday ? (
         <div className="border border-[#d9a441] p-5 bg-[#111114] space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-[#d9a441]">
@@ -565,13 +782,13 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
           )}
         </div>
-      ) : !themeConfirmed ? (
+      ) : !pipelineUnlocked ? (
         <div className="border border-[#d9a441] bg-[#16161b] p-6 text-center space-y-3 font-mono">
           <p className="text-sm font-semibold text-[#d9a441]">
             [THEME SELECTION REQUIRED]
           </p>
           <p className="text-xs text-[#f3f2ee]">
-            ProofCut has no silent default theme. Please select a theme pack above and click &quot;Confirm Theme &amp; Enable Pipeline&quot; to review reels and script outputs.
+            ProofCut has no silent default theme. Use Auto Theme above (then click Accept Suggestion) or pick a theme pack, review your run settings, and click &quot;Confirm Theme &amp; Enable Pipeline&quot; to unlock generation and review outputs.
           </p>
         </div>
       ) : (
@@ -618,69 +835,71 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
 
             {/* First-3s Hook Score & Plain Retention Read (Estimate) */}
-            <div className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
-              <div className="flex items-baseline justify-between border-b border-[#26262e] pb-2">
-                <h3 className="text-sm font-semibold text-[#f3f2ee]">
-                  First-3s Hook Score &amp; Retention Read
-                </h3>
-                <span className="text-xs font-mono font-semibold text-[#d9a441] tabular-nums">
-                  {activeHookScore.score}/10
-                </span>
-              </div>
-
-              <div className="text-[11px] font-mono text-[#a8a69e] flex flex-wrap gap-3">
-                <span>
-                  Hook in 0–3s:{' '}
-                  <strong className="text-[#f3f2ee]">
-                    {activeHookScore.hookAppearsInFirst3Sec ? 'YES' : 'NO'}
-                  </strong>
-                </span>
-                <span>
-                  Transcript:{' '}
-                  <strong className="text-[#f3f2ee]">
-                    {activeHookScore.transcriptAvailable ? 'Available' : 'Empty'}
-                  </strong>
-                </span>
-                <span className="text-[#8f8d85]">Separate from Stranger 2s Hook</span>
-              </div>
-
-              <div className="space-y-1.5 text-xs">
-                {activeHookScore.reasons.map((r) => (
-                  <div key={r.factor} className="border border-[#26262e] bg-[#0e0e12] p-2 space-y-0.5">
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <strong className="text-[#f3f2ee]">{r.label}</strong>
-                      <span className="text-[#d9a441] tabular-nums">
-                        {r.points}/{r.maxPoints}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#b5b3aa]">{r.evidence}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t border-[#26262e] pt-2.5 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-[#f3f2ee]">Retention Read</h4>
-                  <span className="text-[10px] font-mono text-[#d9a441]">ESTIMATE ONLY</span>
+            {activeHookScore && activeRetentionRead && (
+              <div className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
+                <div className="flex items-baseline justify-between border-b border-[#26262e] pb-2">
+                  <h3 className="text-sm font-semibold text-[#f3f2ee]">
+                    First-3s Hook Score &amp; Retention Read
+                  </h3>
+                  <span className="text-xs font-mono font-semibold text-[#d9a441] tabular-nums">
+                    {activeHookScore.score}/10
+                  </span>
                 </div>
-                <p className="text-[10px] font-mono text-[#8f8d85]">
-                  {activeRetentionRead.disclaimer}
-                </p>
-                <div className="space-y-1">
-                  {activeRetentionRead.points.map((pt) => (
-                    <div key={pt.stage} className="border border-[#26262e] bg-[#0e0e12] p-2 text-[11px]">
-                      <div className="flex items-center justify-between font-mono">
-                        <strong className="text-[#f3f2ee]">
-                          {pt.label} ({pt.timeRangeSec})
-                        </strong>
-                        <span className="text-[#d9a441]">[{pt.risk.toUpperCase()} RISK]</span>
+
+                <div className="text-[11px] font-mono text-[#a8a69e] flex flex-wrap gap-3">
+                  <span>
+                    Hook in 0–3s:{' '}
+                    <strong className="text-[#f3f2ee]">
+                      {activeHookScore.hookAppearsInFirst3Sec ? 'YES' : 'NO'}
+                    </strong>
+                  </span>
+                  <span>
+                    Transcript:{' '}
+                    <strong className="text-[#f3f2ee]">
+                      {activeHookScore.transcriptAvailable ? 'Available' : 'Empty'}
+                    </strong>
+                  </span>
+                  <span className="text-[#8f8d85]">Separate from Stranger 2s Hook</span>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  {activeHookScore.reasons.map((r) => (
+                    <div key={r.factor} className="border border-[#26262e] bg-[#0e0e12] p-2 space-y-0.5">
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <strong className="text-[#f3f2ee]">{r.label}</strong>
+                        <span className="text-[#d9a441] tabular-nums">
+                          {r.points}/{r.maxPoints}
+                        </span>
                       </div>
-                      <p className="text-[#b5b3aa] mt-0.5">{pt.reason}</p>
+                      <p className="text-[11px] text-[#b5b3aa]">{r.evidence}</p>
                     </div>
                   ))}
                 </div>
+
+                <div className="border-t border-[#26262e] pt-2.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-[#f3f2ee]">Retention Read</h4>
+                    <span className="text-[10px] font-mono text-[#d9a441]">ESTIMATE ONLY</span>
+                  </div>
+                  <p className="text-[10px] font-mono text-[#8f8d85]">
+                    {activeRetentionRead.disclaimer}
+                  </p>
+                  <div className="space-y-1">
+                    {activeRetentionRead.points.map((pt) => (
+                      <div key={pt.stage} className="border border-[#26262e] bg-[#0e0e12] p-2 text-[11px]">
+                        <div className="flex items-center justify-between font-mono">
+                          <strong className="text-[#f3f2ee]">
+                            {pt.label} ({pt.timeRangeSec})
+                          </strong>
+                          <span className="text-[#d9a441]">[{pt.risk.toUpperCase()} RISK]</span>
+                        </div>
+                        <p className="text-[#b5b3aa] mt-0.5">{pt.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Creator Approval Gate */}
             <div className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
@@ -717,7 +936,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                     ))}
                   </div>
 
-                  {!isApproved && !approvalGate.allowed && (
+                  {!isApproved && approvalGate && !approvalGate.allowed && (
                     <div
                       role="status"
                       className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]"
@@ -731,7 +950,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                     <button
                       type="button"
                       onClick={() => handleDecision('approve')}
-                      disabled={approvalBusy || isApproved || !approvalGate.allowed}
+                      disabled={approvalBusy || isApproved || !approvalGate?.allowed}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-50 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -1401,63 +1620,65 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       )}
 
       {/* Full-Width Measured Per-Stage Cost & Token Accounting */}
-      <section className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
-          <h3 className="text-sm font-semibold text-[#f3f2ee]">
-            Measured Cost & Stage Breakdown (Token Estimate)
-          </h3>
-          <span className="text-xs font-mono font-semibold text-[#d9a441] tabular-nums">
-            Total: {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
-          </span>
-        </div>
-        <p className="text-[11px] font-mono text-[#a8a69e]">
-          Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
-          {summarizeRunModels(selectedRun.costBreakdown)} · Calculated from Gemini usageMetadata token counts (estimate, not a billing charge).
-        </p>
-        {selectedRun.costBreakdown.length === 0 ? (
-          <p className="text-xs font-mono text-[#8f8d85]">
-            No billable Gemini API stages recorded on this run.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[11px] font-mono border-collapse border border-[#26262e]">
-              <thead>
-                <tr className="bg-[#16161b] text-left text-[#a8a69e]">
-                  <th className="border border-[#26262e] px-2 py-1">Stage</th>
-                  <th className="border border-[#26262e] px-2 py-1">Model</th>
-                  <th className="border border-[#26262e] px-2 py-1">Tokens (In/Out/Th)</th>
-                  <th className="border border-[#26262e] px-2 py-1">Time</th>
-                  <th className="border border-[#26262e] px-2 py-1">Cost ($ / ₹)</th>
-                  <th className="border border-[#26262e] px-2 py-1">Status / Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selectedRun.costBreakdown.map((st, idx) => (
-                  <tr key={idx} className="text-[#e2e0d8]">
-                    <td className="border border-[#26262e] px-2 py-1 align-top">{st.stage}</td>
-                    <td className="border border-[#26262e] px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
-                    <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
-                      {st.inputTokens}/{st.outputTokens}/{st.thoughtTokens}
-                    </td>
-                    <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
-                      {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : '—'}
-                    </td>
-                    <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
-                      {formatUsd(st.costUsd)} ({formatInr(st.costInr)})
-                    </td>
-                    <td className="border border-[#26262e] px-2 py-1 align-top break-words">
-                      <span className={(st.status ?? 'ok') === 'ok' ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
-                        [{(st.status ?? 'ok').toUpperCase()}]
-                      </span>{' '}
-                      {st.errorMessage ?? ''}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {selectedRun && (
+        <section className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
+            <h3 className="text-sm font-semibold text-[#f3f2ee]">
+              Measured Cost & Stage Breakdown (Token Estimate)
+            </h3>
+            <span className="text-xs font-mono font-semibold text-[#d9a441] tabular-nums">
+              Total: {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
+            </span>
           </div>
-        )}
-      </section>
+          <p className="text-[11px] font-mono text-[#a8a69e]">
+            Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
+            {summarizeRunModels(selectedRun.costBreakdown)} · Calculated from Gemini usageMetadata token counts (estimate, not a billing charge).
+          </p>
+          {selectedRun.costBreakdown.length === 0 ? (
+            <p className="text-xs font-mono text-[#8f8d85]">
+              No billable Gemini API stages recorded on this run.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[11px] font-mono border-collapse border border-[#26262e]">
+                <thead>
+                  <tr className="bg-[#16161b] text-left text-[#a8a69e]">
+                    <th className="border border-[#26262e] px-2 py-1">Stage</th>
+                    <th className="border border-[#26262e] px-2 py-1">Model</th>
+                    <th className="border border-[#26262e] px-2 py-1">Tokens (In/Out/Th)</th>
+                    <th className="border border-[#26262e] px-2 py-1">Time</th>
+                    <th className="border border-[#26262e] px-2 py-1">Cost ($ / ₹)</th>
+                    <th className="border border-[#26262e] px-2 py-1">Status / Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedRun.costBreakdown.map((st, idx) => (
+                    <tr key={idx} className="text-[#e2e0d8]">
+                      <td className="border border-[#26262e] px-2 py-1 align-top">{st.stage}</td>
+                      <td className="border border-[#26262e] px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
+                      <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                        {st.inputTokens}/{st.outputTokens}/{st.thoughtTokens}
+                      </td>
+                      <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                        {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : '—'}
+                      </td>
+                      <td className="border border-[#26262e] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                        {formatUsd(st.costUsd)} ({formatInr(st.costInr)})
+                      </td>
+                      <td className="border border-[#26262e] px-2 py-1 align-top break-words">
+                        <span className={(st.status ?? 'ok') === 'ok' ? 'text-[#d9a441]' : 'text-[#a8a69e]'}>
+                          [{(st.status ?? 'ok').toUpperCase()}]
+                        </span>{' '}
+                        {st.errorMessage ?? ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

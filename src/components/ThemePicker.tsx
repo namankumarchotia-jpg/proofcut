@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { THEME_LIST, THEME_PACKS, type CustomThemeInput, type ThemeId, type ThemePack } from '../lib/themeSystem';
 
 interface ThemePickerProps {
@@ -7,6 +7,7 @@ interface ThemePickerProps {
   onThemeSelected: (themeId: ThemeId | 'custom', custom?: CustomThemeInput) => void;
   onConfirmTheme: () => void;
   isConfirmed: boolean;
+  autoThemeAccepted?: boolean;
 }
 
 export function ThemePicker({
@@ -15,6 +16,7 @@ export function ThemePicker({
   onThemeSelected,
   onConfirmTheme,
   isConfirmed,
+  autoThemeAccepted = false,
 }: ThemePickerProps) {
   const [isCustomMode, setIsCustomMode] = useState<boolean>(selectedThemeId === 'custom');
   const [customName, setCustomName] = useState(customTheme?.name || 'Custom Theme');
@@ -23,6 +25,10 @@ export function ThemePicker({
   const [bgHex, setBgHex] = useState(customTheme?.bgHex || '#0a0f18');
   const [musicMood, setMusicMood] = useState(customTheme?.musicMood || 'Custom ambient groove');
   const [pacing, setPacing] = useState(customTheme?.pacingSecondsPerScene || 3.5);
+
+  useEffect(() => {
+    setIsCustomMode(selectedThemeId === 'custom');
+  }, [selectedThemeId]);
 
   function handleSelectPack(id: ThemeId) {
     setIsCustomMode(false);
@@ -53,7 +59,12 @@ export function ThemePicker({
             No silent default exists. Pick one of 11 distinct professional theme packs or configure a custom theme to govern visual style, hook tone, caption pacing, and music.
           </p>
         </div>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          {autoThemeAccepted && (
+            <span className="font-mono text-[11px] text-[#e2e0d8] px-2 py-1 border border-[#343440] bg-[#16161b]">
+              [AUTO THEME APPLIED]
+            </span>
+          )}
           {isConfirmed ? (
             <span className="font-mono text-xs text-[#d9a441] font-semibold px-2.5 py-1 border border-[#d9a441] bg-[#1c180e]">
               [THEME LOCKED]

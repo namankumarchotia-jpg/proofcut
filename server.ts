@@ -1351,6 +1351,14 @@ async function startServer() {
         typeof req.body?.licensedMusicAssetId === 'string' && req.body.licensedMusicAssetId
           ? req.body.licensedMusicAssetId
           : undefined;
+      const karaokeStyleRaw = req.body?.karaokeStyle;
+      const karaokeStyle =
+        karaokeStyleRaw === 'quiet_11pm' ||
+        karaokeStyleRaw === 'bold_pop' ||
+        karaokeStyleRaw === 'minimal' ||
+        karaokeStyleRaw === 'hinglish'
+          ? karaokeStyleRaw
+          : undefined;
       const reworkFromRunId = typeof req.body?.reworkFromRunId === 'string' ? req.body.reworkFromRunId : undefined;
       const reworkFromRun = reworkFromRunId ? ws.reelRuns.find((r) => r.id === reworkFromRunId) : undefined;
 
@@ -1362,6 +1370,7 @@ async function startServer() {
         ttsVoiceName,
         licensedMusicAssetId,
         reworkFromRun,
+        karaokeStyle,
       });
 
       ws.reelRuns.unshift(run);
