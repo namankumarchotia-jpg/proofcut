@@ -44,6 +44,9 @@ import {
   loadHumanVoiceTake,
   selectVoiceoverSource,
 } from '../lib/humanVoice';
+import { describeStageRecord } from '../lib/llmResilience';
+import { FACTS_NOT_VERIFIED_LABEL } from '../lib/groundingPolicy';
+import { describeJudgeChange } from '../lib/judgeRecord';
 import { THEME_PACKS, type CustomThemeInput, type ThemeId } from '../lib/themeSystem';
 import {
   applyAutoThemeAcceptance,
@@ -1355,6 +1358,48 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               )}
             </section>
 
+            {(selectedRun.grounding || selectedRun.stageResilience) && (
+              <div className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs text-[#f3f2ee] space-y-1">
+                {selectedRun.stageResilience?.map((r) => (
+                  <p key={r.stage}>
+                    {describeStageRecord(r)}
+                    {r.userMessage ? ` — ${r.userMessage}` : ''}
+                  </p>
+                ))}
+                {selectedRun.recipeOverrides?.map((o) => (
+                  <p key={o}>Recipe override: {o}</p>
+                ))}
+                {selectedRun.scenes.map((sc) =>
+                  sc.candidateLog?.length ? (
+                    <details key={sc.sceneNumber}>
+                      <summary>
+                        Scene {sc.sceneNumber} footage candidates
+                        {sc.fallbackRung === 'text_card' ? ' (none matched: text card)' : ''}
+                      </summary>
+                      {sc.candidateLog.map((c, i) => (
+                        <p key={i}>
+                          {c.chosen ? 'Chosen: ' : ''}
+                          {c.provider} · {c.title} · search “{c.query}” · matched: {c.matchedNouns.join(', ') || 'nothing'}
+                        </p>
+                      ))}
+                    </details>
+                  ) : null
+                )}
+                {selectedRun.grounding?.factsNotSearchVerified && (
+                  <>
+                    <p className="text-[#d9a441]">
+                      {FACTS_NOT_VERIFIED_LABEL}: {selectedRun.grounding.reason}
+                    </p>
+                    {selectedRun.unverifiedClaims?.map((c, i) => (
+                      <p key={i}>
+                        {c.where}: “{c.text}” — {c.label}
+                      </p>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+
             {/* Independent Stranger Critique (Picture & Sound Separately + Together) */}
             {selectedRun.critique && (
               <section className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
@@ -1368,6 +1413,15 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   </span>
                 </div>
 
+                {(() => {
+                  const previous = workspace.reelRuns
+                    .slice(workspace.reelRuns.findIndex((r) => r.id === selectedRun.id) + 1)
+                    .find((r) => r.critique);
+                  const note = previous?.critique ? describeJudgeChange(selectedRun.critique, previous.critique) : null;
+                  return note ? (
+                    <p className="text-xs text-[#d9a441]">Compared with “{previous!.title}”: {note}</p>
+                  ) : null;
+                })()}
                 <p className="text-xs font-mono text-[#a8a69e] bg-[#0e0e12] border border-[#26262e] p-2">
                   {selectedRun.critique.singleProviderNotice}
                 </p>

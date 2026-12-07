@@ -318,7 +318,7 @@ export async function searchPixabayVideos(query: string): Promise<StockCandidate
       .slice(0, 5);
     items.push({
       id: `pxv-${hit.id ?? items.length}`,
-      title: tags.length > 0 ? `Pixabay Video — ${tags.slice(0, 3).join(', ')}` : `Pixabay Video (${cleanQ})`,
+      title: tags.length > 0 ? `Pixabay Video — ${tags.slice(0, 3).join(', ')}` : 'Pixabay Video (untagged)',
       mediaUrl: clipUrl,
       sourcePageUrl: hit.pageURL || 'https://pixabay.com/videos/',
       creatorCredit: (hit.user || 'Pixabay Contributor').trim(),
@@ -380,7 +380,7 @@ export async function searchPixabayImages(query: string): Promise<StockCandidate
       .slice(0, 5);
     items.push({
       id: `pxi-${hit.id ?? items.length}`,
-      title: tags.length > 0 ? `Pixabay Photo — ${tags.slice(0, 3).join(', ')}` : `Pixabay Photo (${cleanQ})`,
+      title: tags.length > 0 ? `Pixabay Photo — ${tags.slice(0, 3).join(', ')}` : 'Pixabay Photo (untagged)',
       mediaUrl: imgUrl,
       sourcePageUrl: hit.pageURL || 'https://pixabay.com/',
       creatorCredit: (hit.user || 'Pixabay Contributor').trim(),
@@ -429,7 +429,7 @@ export async function searchOpenverseImages(query: string): Promise<StockCandida
 
     items.push({
       id: `ovi-${item.id ?? items.length}`,
-      title: (item.title || `Openverse Image (${cleanQ})`).trim().slice(0, 110),
+      title: (item.title || 'Openverse Image (untitled)').trim().slice(0, 110),
       mediaUrl: item.url,
       sourcePageUrl: item.foreign_landing_url || item.url,
       creatorCredit: (item.creator || 'Unknown creator').trim().slice(0, 80),
@@ -438,8 +438,7 @@ export async function searchOpenverseImages(query: string): Promise<StockCandida
       licence: normalizeLicenceLabel(item.license, item.license_version),
       tags: (item.tags ?? [])
         .map((t) => (t.name || '').trim())
-        .filter(Boolean)
-        .slice(0, 5),
+        .filter(Boolean),
     });
   }
   return items;
@@ -549,20 +548,13 @@ export async function downloadAndCacheStockAsset(params: {
     mimeType,
     mediaKind: candidate.mediaType,
     sourcePageUrl: candidate.sourcePageUrl,
-    tags: [candidate.provider.toLowerCase().replace(/\s+/g, '_'), ...candidate.tags].slice(0, 6),
+    tags: [candidate.provider.toLowerCase().replace(/\s+/g, '_'), ...candidate.tags],
     verifiedAt: verification.checkedAt,
     verifiedBytes: verification.bytes,
     verification,
   };
 }
 
-const GENERAL_VISUAL_FALLBACKS = [
-  'city night lights street',
-  'minimal desk coffee workspace',
-  'indian rupees finance wallet',
-  'urban subway train night',
-  'sunset window architectural shadows',
-];
 
 /**
  * Ensures EVERY scene in a generated ReelRun has a real, locally cached visual asset
@@ -644,15 +636,14 @@ export async function sourceRealVisualsForScenes(params: {
       lookupMemeTemplateByName(sc.visualDescription) ?? lookupMemeTemplateByName(reelTitle);
     const kbClipMatch =
       lookupClipSourceByName(sc.visualDescription) ?? lookupClipSourceByName(sc.soundCue);
-    const fallbackQuery = GENERAL_VISUAL_FALLBACKS[i % GENERAL_VISUAL_FALLBACKS.length];
     const queries = Array.from(
       new Set(
         [
+          concreteNouns.join(' '),
           primaryQuery,
           kbMemeMatch?.searchKeywords ?? '',
           kbClipMatch?.searchKeywords ?? '',
           titleQuery,
-          fallbackQuery,
         ].filter(Boolean)
       )
     );
@@ -660,8 +651,11 @@ export async function sourceRealVisualsForScenes(params: {
     let cachedAsset: AssetProvenance | null = null;
     let fallbackRung: 'candidate' | 'requery' = 'candidate';
     const errorsForScene: string[] = [];
+    const candidateLog: NonNullable<ReelScene['candidateLog']> = [];
+    // A scene the script marked as a text card is not searched at all.
+    const wantsTextCard = textCardAllowed && sc.visualIntent === 'textCard';
 
-    for (let qi = 0; qi < queries.length; qi++) {
+    for (let qi = 0; !wantsTextCard && qi < queries.length; qi++) {
       const q = queries[qi];
       if (cachedAsset) break;
 
@@ -687,7 +681,18 @@ export async function sourceRealVisualsForScenes(params: {
       // Rank cheaply first: overlap between the scene's concrete nouns and each
       // hit's tags. Only the chosen one is downloaded (and then verified on disk).
       const ranked = rankCandidatesByTagOverlap(candidates, concreteNouns);
-      for (const { candidate: cand } of ranked) {
+      // Top 5 per query are kept for the run view (5 is a PLACEHOLDER).
+      const logged = ranked.slice(0, 5).map((r) => ({
+        query: q,
+        provider: r.candidate.provider,
+        title: r.candidate.title,
+        matchedNouns: r.matchedNouns,
+        chosen: false,
+      }));
+      candidateLog.push(...logged);
+      for (const [rank, { candidate: cand, overlapCount }] of ranked.entries()) {
+        // Ranked by overlap, so the first zero ends the list: irrelevant stock is never used.
+        if (overlapCount === 0) break;
         if (usedUrls.has(cand.mediaUrl) || usedUrls.has(cand.sourcePageUrl)) continue;
         try {
           const downloaded = await downloadAndCacheStockAsset({
@@ -711,6 +716,7 @@ export async function sourceRealVisualsForScenes(params: {
           cachedAsset = downloaded;
           fallbackRung = qi === 0 ? 'candidate' : 'requery';
           providersUsed.add(cand.provider);
+          if (logged[rank]) logged[rank].chosen = true;
           sceneVisualRecords.push(
             buildVerifiedSceneRecord({ sceneIndex: sceneNumber, asset: downloaded, verification })
           );
@@ -734,6 +740,7 @@ export async function sourceRealVisualsForScenes(params: {
           visualSourceType: 'text_card',
           visualAssetId: undefined,
           fallbackRung: 'text_card',
+          candidateLog,
         });
         continue;
       }
@@ -752,6 +759,7 @@ export async function sourceRealVisualsForScenes(params: {
       visualSourceType: 'licensed_stock',
       visualAssetId: cachedAsset.id,
       fallbackRung,
+      candidateLog,
     });
   }
 

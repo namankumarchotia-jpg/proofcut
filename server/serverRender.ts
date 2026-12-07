@@ -234,7 +234,7 @@ export function renderRunToServerWebm(params: {
           sceneIndex: idx,
           durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
           transitionIn:
-            params.transitionOverride ?? sc.transitionIn ?? (idx % 2 === 1 ? 'whip_pan' : 'crossfade'),
+            params.transitionOverride ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
           kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
           punchInAtSec: null,
           filePath: '',
@@ -263,7 +263,7 @@ export function renderRunToServerWebm(params: {
         sceneIndex: idx,
         durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
         transitionIn:
-          params.transitionOverride ?? sc.transitionIn ?? (idx % 2 === 1 ? 'whip_pan' : 'crossfade'),
+          params.transitionOverride ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
         kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
         punchInAtSec: typeof sc.punchInAtSec === 'number' ? sc.punchInAtSec : null,
         filePath: found.filePath,

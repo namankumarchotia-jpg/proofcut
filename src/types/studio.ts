@@ -143,6 +143,10 @@ export interface ReelScene {
   /** Measured or estimated window of the spoken line inside the reel timeline. */
   voiceLineStartSec?: number;
   voiceLineEndSec?: number;
+  /** Ranked footage candidates examined for this scene, with the nouns each matched. */
+  candidateLog?: { query: string; provider: string; title: string; matchedNouns: string[]; chosen: boolean }[];
+  /** The line was edited after the voice audio was generated. */
+  voiceStale?: boolean;
 }
 
 export interface AudioLoudnessReport {
@@ -227,6 +231,7 @@ export interface StrangerCritique {
   soundReview: string;
   failedReasons: string[];
   suggestedFix: string;
+  judgePromptHash?: string;
   reviewerModel: string;
   singleProviderNotice: string;
 }
@@ -393,6 +398,13 @@ export interface ReelRun {
   voiceTimingSource?: 'estimated_from_measured_total' | 'measured_stt' | 'none';
   /** Per-line spoken windows used to re-time the scenes. Estimated unless measured_stt. */
   voiceLineTimings?: import('../lib/coherenceLint').VoiceLineTiming[];
+  /** Search Grounding outcome for this run. */
+  /** Human choices that differ from the Reel Recipe. */
+  recipeOverrides?: string[];
+  grounding?: import('../lib/groundingPolicy').GroundingRunRecord;
+  unverifiedClaims?: import('../lib/groundingPolicy').UnverifiedClaim[];
+  /** Which model was asked and which answered, per stage. */
+  stageResilience?: import('../lib/llmResilience').StageResilienceRecord[];
   serverRenderedWebmUrl?: string;
   serverRenderedAt?: string;
   brandKitSnapshot?: BrandKit;
