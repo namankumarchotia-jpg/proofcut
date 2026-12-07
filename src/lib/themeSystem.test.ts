@@ -26,8 +26,8 @@ test('theme system: every theme has distinct visual identity, hooks, script line
     assert.ok(pack.primaryColor.startsWith('#'));
     assert.ok(pack.accentColor.startsWith('#'));
     assert.ok(pack.bgHex.startsWith('#'));
-    assert.ok(pack.sampleHooks.length >= 3);
-    assert.ok(pack.sampleScriptLines.length >= 3);
+    assert.ok(pack.hookExemplars.length >= 3);
+    assert.ok(pack.scriptStyleExemplars.length >= 3);
     assert.ok(pack.musicTracks.length >= 2);
     assert.ok(pack.pacingSecondsPerScene > 1);
   }

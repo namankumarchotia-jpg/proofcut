@@ -55,6 +55,7 @@ import {
   confirmThemeWorkflowState,
   createInitialThemeWorkflowState,
   formatAutoThemeDirectiveForPrompt,
+  hasReelTopic,
   updateRunSettingsManually,
   type AutoThemeRunSettings,
   type AutoThemeSuggestion,
@@ -161,8 +162,8 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         pacingSecondsPerScene: customTheme.pacingSecondsPerScene,
         musicMood: customTheme.musicMood,
         musicTracks: [],
-        sampleHooks: ['Custom hook idea for this theme.'],
-        sampleScriptLines: ['Custom script line one.', 'Custom script line two.'],
+        hookExemplars: [],
+        scriptStyleExemplars: [],
       };
     }
     if (selectedThemeId && THEME_PACKS[selectedThemeId]) {
@@ -297,7 +298,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   async function handleReworkFailedRun() {
-    if (!selectedRun || !canStartGeneration(themeWorkflow)) return;
+    if (!selectedRun || !canStartGeneration(themeWorkflow) || !hasReelTopic(themeWorkflow)) return;
     setReworkBusy(true);
     setErrorMsg(null);
     try {
@@ -321,6 +322,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
+            topic: runSettings?.sourceTopic,
             themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
             recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
             recipeOverrideReason: recipeTouched
@@ -340,7 +342,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   async function handleGenerateWithConfirmedTheme() {
-    if (!canStartGeneration(themeWorkflow) || workspace.systemPaused) return;
+    if (!canStartGeneration(themeWorkflow) || workspace.systemPaused || !hasReelTopic(themeWorkflow)) return;
     setStudioGenerating(true);
     setErrorMsg(null);
     setStatusNotice(null);
@@ -356,6 +358,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           timeoutMs: 95_000,
           body: {
             focusPrompt: directive,
+            topic: runSettings?.sourceTopic,
             strictPassCheck: false,
             includeVoiceover: true,
             licensedMusicAssetId: beatSyncTrackId || undefined,
@@ -694,7 +697,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             <button
               type="button"
               onClick={handleGenerateWithConfirmedTheme}
-              disabled={!pipelineUnlocked || studioGenerating || workspace.systemPaused}
+              disabled={!pipelineUnlocked || studioGenerating || workspace.systemPaused || !hasReelTopic(themeWorkflow)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0 cursor-pointer"
             >
               {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
@@ -703,6 +706,20 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="run-setting-topic" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+                Reel Topic (required — the hook is written fresh for this)
+              </label>
+              <input
+                id="run-setting-topic"
+                type="text"
+                value={runSettings.sourceTopic ?? ''}
+                onChange={(e) => handleRunSettingEdit('sourceTopic', e.target.value)}
+                placeholder="e.g. Index fund returns 2015–2025"
+                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee]"
+              />
+            </div>
+
             <div>
               <label htmlFor="run-setting-hook" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
                 Hook Style
@@ -804,9 +821,25 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
           </div>
 
+          <div className="border border-[#26262e] bg-[#0e0e12] p-3">
+            <p className="text-[11px] font-mono text-[#a8a69e] mb-1">
+              Hook direction (examples, not your hook) — {runSettings.hookAngle || 'no angle set'}
+            </p>
+            {runSettings.hookStyleExemplars && runSettings.hookStyleExemplars.length > 0 ? (
+              <ul className="list-disc list-inside text-[11px] text-[#8f8d85] space-y-0.5">
+                {runSettings.hookStyleExemplars.map((ex, i) => (
+                  <li key={i}>{ex}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[11px] font-mono text-[#8f8d85]">No style exemplars for this theme.</p>
+            )}
+          </div>
+
           <p className="text-[11px] font-mono text-[#8f8d85]">
             Mix: {runSettings.musicMixNote} · Caption spec: {runSettings.captionRulesSummary}
             {!pipelineUnlocked ? ' · Click "Confirm Theme & Enable Pipeline" above to unlock generation.' : ''}
+            {!hasReelTopic(themeWorkflow) ? ' · Add a Reel Topic above — generation stays disabled without one.' : ''}
           </p>
 
           {/* REEL RECIPE — one coherent strategy combination per reel (Round 12 §2.3).

@@ -1,5 +1,6 @@
 import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
 import { getDefaultCaptionAnimationForTheme } from './editingEffects';
+import { buildTopicPromptSection } from './hookGuard';
 import {
   THEME_PACKS,
   type CaptionStyleChoice,
@@ -161,7 +162,7 @@ export interface AutoThemeRuleCitation {
 export interface AutoThemeHookSuggestion {
   archetype: string;
   firstFrameDirective: string;
-  suggestedHookLine: string;
+  suggestedHookLine: string; // Now holds a hook-angle brief (direction for the LLM), NOT a finished hook line.
   muteLegibilityRule: string;
   ctaDirective: string;
   emotionFramingNote: string;
@@ -217,7 +218,8 @@ export interface AutoThemeSuggestion {
 export interface AutoThemeRunSettings {
   themeId: ThemeId | 'custom' | null;
   hookStyle: string;
-  primaryHookTemplate: string;
+  hookStyleExemplars: string[];
+  hookAngle: string;
   pacingSecondsPerScene: number;
   targetLengthLabel: string;
   loopStrategy: 'seamless_loop' | 'clean_payoff_end';
@@ -228,7 +230,7 @@ export interface AutoThemeRunSettings {
   musicMixNote: string;
   voiceMixPct: number;
   acceptedFromAutoTheme: boolean;
-  sourceTopic?: string;
+  sourceTopic: string;
   appliedRuleNumbers: DecisionRuleNumber[];
 }
 
@@ -628,18 +630,15 @@ function cleanTopicLabel(rawTopic: string): string {
   return trimmed.length > 0 ? trimmed : 'your niche topic';
 }
 
-function buildHookLine(topic: string, pack: ThemePack, goal: AutoThemeGoal, lowArousal: boolean): string {
-  const shortTopic = topic.length > 56 ? `${topic.slice(0, 53)}...` : topic;
-  if (goal === 'saves') {
-    return `Save this ${shortTopic} checklist — the exact 3 moves most people miss before starting.`;
-  }
-  if (goal === 'reach_shares') {
-    return `Send this to a friend struggling with ${shortTopic}: here is the 1-second truth nobody mentions.`;
-  }
-  if (lowArousal) {
-    return `Why ${shortTopic} feels heavy — and the surprising shift that unlocks real momentum today.`;
-  }
-  return `${pack.sampleHooks[0]} (Focused on ${shortTopic})`;
+function buildHookAngleBrief(topic: string, pack: ThemePack, goal: AutoThemeGoal, lowArousal: boolean): string {
+  const label = lowArousal
+    ? 'heavy-feeling reframe to momentum'
+    : goal === 'saves'
+    ? 'save-worthy checklist'
+    : goal === 'reach_shares'
+    ? 'send-to-a-friend truth'
+    : 'bold hook in pack style';
+  return topic.trim() ? `angle: ${label} · topic: ${topic.trim()}` : `angle: ${label}`;
 }
 
 /**
@@ -760,7 +759,7 @@ export function suggestAutoTheme(rawInput: AutoThemeInput): AutoThemeSuggestion 
   const hookStyle: AutoThemeHookSuggestion = {
     archetype: themePack.hookStyle,
     firstFrameDirective: `Frame 0 (0.0–1.0 s): Mid-action visual contrast (${themePack.framing}) + 4–6 word on-screen tension question.`,
-    suggestedHookLine: buildHookLine(normalizedInput.topicOrNiche, themePack, normalizedInput.goal, lowArousalDetected),
+    suggestedHookLine: buildHookAngleBrief(normalizedInput.topicOrNiche, themePack, normalizedInput.goal, lowArousalDetected),
     muteLegibilityRule: 'Must be 100% understandable on mute: burn the opening premise into frame 0 inside safe zones.',
     ctaDirective,
     emotionFramingNote,
@@ -1048,7 +1047,8 @@ export function buildRunSettingsFromSuggestion(suggestion: AutoThemeSuggestion):
   return {
     themeId: suggestion.themeId,
     hookStyle: suggestion.hookStyle.archetype,
-    primaryHookTemplate: suggestion.hookStyle.suggestedHookLine,
+    hookAngle: suggestion.hookStyle.suggestedHookLine,
+    hookStyleExemplars: [...suggestion.themePack.hookExemplars],
     pacingSecondsPerScene: suggestion.pacing.pacingSecondsPerScene,
     targetLengthLabel: suggestion.pacing.targetLengthLabel,
     loopStrategy: suggestion.pacing.loopStrategy,
@@ -1056,7 +1056,7 @@ export function buildRunSettingsFromSuggestion(suggestion: AutoThemeSuggestion):
     captionAnimationDefault: getDefaultCaptionAnimationForTheme({
       karaokeStyle: suggestion.captionRules.karaokeStyle,
       themeId: suggestion.themeId,
-      sceneCaption: suggestion.hookStyle.suggestedHookLine,
+      sceneCaption: undefined,
     }),
     captionRulesSummary: `${suggestion.captionRules.wordsPerScreen} · swap ${suggestion.captionRules.swapCadenceSec}`,
     musicMood: suggestion.musicRules.mood,
@@ -1091,20 +1091,26 @@ export function applyAutoThemeAcceptance(
 export function applyManualThemeSelection(
   prev: StudioThemeWorkflowState,
   themeId: ThemeId | 'custom',
-  custom?: CustomThemeInput
+  custom?: CustomThemeInput,
+  topic?: string
 ): StudioThemeWorkflowState {
   if (themeId === 'custom') {
     const nextRunSettings: AutoThemeRunSettings = prev.runSettings
       ? {
           ...prev.runSettings,
           themeId: 'custom',
+          hookAngle: 'Custom creator hook direction',
+          hookStyleExemplars: [],
+          sourceTopic: (topic ?? prev.runSettings.sourceTopic ?? '').trim(),
           pacingSecondsPerScene: custom?.pacingSecondsPerScene ?? prev.runSettings.pacingSecondsPerScene,
           musicMood: custom?.musicMood ?? prev.runSettings.musicMood,
         }
       : {
           themeId: 'custom',
           hookStyle: 'Custom creator hook',
-          primaryHookTemplate: 'Custom hook opening',
+          hookAngle: 'Custom creator hook direction',
+          hookStyleExemplars: [],
+          sourceTopic: (topic ?? '').trim(),
           pacingSecondsPerScene: custom?.pacingSecondsPerScene ?? 3.5,
           targetLengthLabel: '15–30s focused cut',
           loopStrategy: 'clean_payoff_end',
@@ -1127,24 +1133,30 @@ export function applyManualThemeSelection(
 
   const pack = THEME_PACKS[themeId];
   const nextKaraoke = mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id);
+  const sourceTopic = (topic ?? prev.runSettings?.sourceTopic ?? '').trim();
   const nextRunSettings: AutoThemeRunSettings = prev.runSettings
     ? {
         ...prev.runSettings,
         themeId: pack.id,
         hookStyle: pack.hookStyle,
+        hookAngle: buildHookAngleBrief(sourceTopic, pack, 'balanced', false),
+        hookStyleExemplars: [...pack.hookExemplars],
+        sourceTopic,
         pacingSecondsPerScene: pack.pacingSecondsPerScene,
         musicMood: pack.musicMood,
         karaokeStyle: nextKaraoke,
         captionAnimationDefault: getDefaultCaptionAnimationForTheme({
           karaokeStyle: nextKaraoke,
           themeId: pack.id,
-          sceneCaption: pack.sampleHooks[0],
+          sceneCaption: undefined,
         }),
       }
     : {
         themeId: pack.id,
         hookStyle: pack.hookStyle,
-        primaryHookTemplate: pack.sampleHooks[0] ?? '',
+        hookAngle: buildHookAngleBrief(sourceTopic, pack, 'balanced', false),
+        hookStyleExemplars: [...pack.hookExemplars],
+        sourceTopic,
         pacingSecondsPerScene: pack.pacingSecondsPerScene,
         targetLengthLabel: pack.pacingSecondsPerScene <= 3.0 ? '<15s tight cut' : '15–30s focused cut',
         loopStrategy: pack.pacingSecondsPerScene <= 3.0 ? 'seamless_loop' : 'clean_payoff_end',
@@ -1152,7 +1164,7 @@ export function applyManualThemeSelection(
         captionAnimationDefault: getDefaultCaptionAnimationForTheme({
           karaokeStyle: nextKaraoke,
           themeId: pack.id,
-          sceneCaption: pack.sampleHooks[0],
+          sceneCaption: undefined,
         }),
         captionRulesSummary: `Pack default (${pack.defaultCaptionStyle}) · legible on mute`,
         musicMood: pack.musicMood,
@@ -1195,21 +1207,35 @@ export function confirmThemeWorkflowState(prev: StudioThemeWorkflowState): Studi
 }
 
 export function canStartGeneration(state: StudioThemeWorkflowState): boolean {
-  return Boolean(state.selectedThemeId && state.themeConfirmed);
+  return Boolean(state.selectedThemeId && state.themeConfirmed && hasReelTopic(state));
+}
+
+export class TopicRequiredError extends Error {
+  constructor(message = 'A reel topic is required before generating. Set a topic first.') {
+    super(message);
+    this.name = 'TopicRequiredError';
+  }
+}
+
+export function hasReelTopic(state: StudioThemeWorkflowState): boolean {
+  return Boolean(state.runSettings?.sourceTopic?.trim());
 }
 
 export function formatAutoThemeDirectiveForPrompt(
   runSettings: AutoThemeRunSettings | null,
   themeName: string
 ): string {
-  if (!runSettings) return `Theme: ${themeName}`;
+  if (!runSettings || !runSettings.sourceTopic?.trim()) {
+    throw new TopicRequiredError();
+  }
   const parts = [
-    `Topic/Niche: ${runSettings.sourceTopic || themeName}`,
+    buildTopicPromptSection(runSettings.sourceTopic, runSettings.hookStyleExemplars),
+    `HOOK STYLE: ${runSettings.hookStyle}`,
+    `HOOK ANGLE: ${runSettings.hookAngle}`,
     `Theme Pack: ${themeName}`,
-    `Hook Style: ${runSettings.hookStyle} (Sample line: "${runSettings.primaryHookTemplate}")`,
     `Pacing: ${runSettings.pacingSecondsPerScene}s/scene, target length ${runSettings.targetLengthLabel}, ending: ${runSettings.loopStrategy === 'seamless_loop' ? 'seamless loop (end = start)' : 'clean payoff ending'}`,
     `Captions: ${runSettings.karaokeStyle} (${runSettings.captionRulesSummary})`,
     `Music: ${runSettings.musicMood} (${runSettings.musicMixNote})`,
   ];
-  return parts.join(' | ');
+  return parts.join('\n');
 }
