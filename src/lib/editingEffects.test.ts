@@ -10,6 +10,7 @@ import {
   transformTextForAnimation,
 } from './editingEffects';
 import { buildAssSubtitleForRun } from './assBuilder';
+import { createRecipe } from './reelRecipe';
 import { KNOWLEDGE_BOOK_ENTRIES } from '../data/knowledgeBook';
 import type { ReelRun, ReelScene } from '../types/studio';
 
@@ -239,6 +240,36 @@ test('assignEditingCraftToScenes enriches every scene with Ken Burns, transition
   assert.ok(enriched.every((s) => Boolean(s.kenBurnsPreset)));
   assert.ok(enriched.every((s) => Boolean(s.captionAnimation)));
   assert.ok(typeof enriched[0].punchInAtSec === 'number');
+});
+
+test('assignEditingCraftToScenes with a Reel Recipe uses only the recipe allow-lists', () => {
+  // Calm Night: caption typewriter, transitions crossfade only, Ken Burns
+  // zoom_in_center/zoom_out_center only, NO punch-ins.
+  const calm = createRecipe('calm_night', 'auto', 'test');
+  const enriched = assignEditingCraftToScenes({
+    scenes: makeSampleScenes(),
+    karaokeStyle: 'quiet_11pm',
+    recipe: calm,
+  });
+  assert.equal(enriched.length, 3);
+  assert.ok(enriched.every((s) => s.captionAnimation === 'typewriter'));
+  assert.equal(enriched[1].transitionIn, 'crossfade');
+  assert.equal(enriched[2].transitionIn, 'crossfade');
+  assert.ok(
+    enriched.every((s) => s.kenBurnsPreset === 'zoom_in_center' || s.kenBurnsPreset === 'zoom_out_center')
+  );
+  assert.ok(enriched.every((s) => s.punchInAtSec === null), 'calm recipe must never punch in');
+
+  // Punchy Hook: scramble_decode captions, whip_pan/zoom_cut transitions, punch-ins on.
+  const punchy = createRecipe('punchy_hook', 'auto', 'test');
+  const fast = assignEditingCraftToScenes({
+    scenes: makeSampleScenes(),
+    karaokeStyle: 'bold_pop',
+    recipe: punchy,
+  });
+  assert.ok(fast.every((s) => s.captionAnimation === 'scramble_decode'));
+  assert.ok(fast.every((s) => !s.transitionIn || s.transitionIn === 'whip_pan' || s.transitionIn === 'zoom_cut'));
+  assert.ok(typeof fast[0].punchInAtSec === 'number');
 });
 
 test('buildAssSubtitleForRun generates valid libass scripts for all 18 Knowledge Book animations', () => {

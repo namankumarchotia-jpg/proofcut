@@ -86,6 +86,43 @@ export function ReelCanvasPlayer({
     loaded: 0,
     failedUrls: [],
   });
+  // Server-side visual verification (the SAME disk check the writer used). A
+  // browser preload failure is a playback problem, never a disk failure — the
+  // two are shown separately and worded as what they are.
+  const [visualVerification, setVisualVerification] = useState<{
+    checkedAt: string;
+    allOk: boolean;
+    scenes: Array<{ sceneNumber: number; isTextCard: boolean; ok: boolean; reason: string; line: string }>;
+  } | null>(null);
+  const [preloadNonce, setPreloadNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setVisualVerification(null);
+    fetch(
+      `/api/creators/${encodeURIComponent(run.creatorId)}/runs/${encodeURIComponent(run.id)}/verify-visuals`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setVisualVerification(data);
+      })
+      .catch(() => {
+        // Verification unavailable — the player still plays; no false warning.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [run.id, run.creatorId]);
+
+  function retryFailedPlayback() {
+    for (const url of mediaLoadStats.failedUrls) {
+      brokenUrlsRef.current.delete(url);
+      loadedImagesRef.current.delete(url);
+      loadedVideosRef.current.delete(url);
+    }
+    setMediaLoadStats({ loaded: 0, failedUrls: [] });
+    setPreloadNonce((n) => n + 1);
+  }
 
   const activeBrandKit = useMemo(
     () => brandKit ?? run.brandKitSnapshot ?? createDefaultBrandKit(),
@@ -161,7 +198,9 @@ export function ReelCanvasPlayer({
     return `data:${run.audioMimeType || 'audio/wav'};base64,${run.audioWavBase64}`;
   }, [humanVoiceTake, run.audioWavBase64, run.audioMimeType]);
 
-  // Preload both image and video visual assets and surface load errors visibly
+  // Preload both image and video visual assets. A preload failure here is a
+  // BROWSER playback problem only — it never means the file is missing on disk
+  // (that is what the server verify-visuals check above answers).
   useEffect(() => {
     let active = true;
     const seen = new Set<string>();
@@ -229,7 +268,7 @@ export function ReelCanvasPlayer({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sceneTimeline]);
+  }, [sceneTimeline, preloadNonce]);
 
   useEffect(() => {
     setIsPlaying(false);
@@ -393,6 +432,14 @@ export function ReelCanvasPlayer({
       // Keep scrim balanced so real stock visuals remain clearly visible under crisp captions
       const effectiveScrim = Math.min(0.42, activeBrandKit.scrimOpacity || 0.38);
       ctx.fillStyle = `rgba(0, 0, 0, ${effectiveScrim})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    } else if (
+      currentItem.scene.visualSourceType === 'text_card' ||
+      currentItem.scene.fallbackRung === 'text_card'
+    ) {
+      // Text card — no footage by design. Plain matte; the caption renderer below
+      // draws the on-screen text. This is not an error and never shows the red box.
+      ctx.fillStyle = '#0a0a0a';
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     } else {
       const isBrokenOrMissing =
@@ -1178,9 +1225,23 @@ export function ReelCanvasPlayer({
 
       {/* Honest Audio, Ducking Mix & Scene Visual Provenance Summary near Player */}
       <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-2 text-[11px] font-mono text-[#d5d3cb] leading-relaxed">
-        {mediaLoadStats.failedUrls.length > 0 && (
+        {visualVerification && !visualVerification.allOk && (
           <div className="border border-red-500/60 bg-red-950/30 p-2 text-red-200 text-[10px]">
-            Warning: {mediaLoadStats.failedUrls.length} scene visual file(s) failed to load on disk. Re-run this topic to fetch fresh footage.
+            Visual check (server, {new Date(visualVerification.checkedAt).toLocaleTimeString()}):
+            {visualVerification.scenes
+              .filter((s) => !s.ok)
+              .map((s) => (
+                <div key={s.sceneNumber}>{s.line}</div>
+              ))}
+          </div>
+        )}
+        {mediaLoadStats.failedUrls.length > 0 && (
+          <div className="border border-[#d9a441]/60 bg-[#1a1408] p-2 text-[#f3e2b8] text-[10px]">
+            Couldn&apos;t play {mediaLoadStats.failedUrls.length} visual(s) in this browser
+            (playback only — the files are verified on the server).{' '}
+            <button type="button" className="underline" onClick={retryFailedPlayback}>
+              Retry playback
+            </button>
           </div>
         )}
         <p>

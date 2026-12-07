@@ -27,6 +27,8 @@ interface ResolvedSceneMedia {
   punchInAtSec: number | null;
   filePath: string;
   isVideo: boolean;
+  /** No footage fits this scene — render a plain matte; the caption is the scene. */
+  isTextCard: boolean;
 }
 
 function resolveLocalMediaFile(
@@ -225,6 +227,22 @@ export function renderRunToServerWebm(params: {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `proofcut-${run.id}-`));
   try {
     const resolvedScenes: ResolvedSceneMedia[] = run.scenes.map((sc, idx) => {
+      // Text-card scenes carry no file by design: the caption itself is the scene.
+      // They render on a plain matte (lavfi color input) instead of failing loudly.
+      if (sc.visualSourceType === 'text_card' || sc.fallbackRung === 'text_card') {
+        return {
+          sceneIndex: idx,
+          durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
+          transitionIn:
+            params.transitionOverride ?? sc.transitionIn ?? (idx % 2 === 1 ? 'whip_pan' : 'crossfade'),
+          kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
+          punchInAtSec: null,
+          filePath: '',
+          isVideo: false,
+          isTextCard: true,
+        };
+      }
+
       const boundAsset = sc.visualAssetId
         ? workspace.materials.find((m) => m.id === sc.visualAssetId)
         : undefined;
@@ -250,6 +268,7 @@ export function renderRunToServerWebm(params: {
         punchInAtSec: typeof sc.punchInAtSec === 'number' ? sc.punchInAtSec : null,
         filePath: found.filePath,
         isVideo: found.isVideo,
+        isTextCard: false,
       };
     });
 
@@ -298,7 +317,10 @@ export function renderRunToServerWebm(params: {
 
     resolvedScenes.forEach((sc, i) => {
       const clipDur = clipPaddedDurations[i];
-      if (sc.isVideo) {
+      if (sc.isTextCard) {
+        // Plain matte for the text card — the ASS captions carry the motion.
+        ffmpegArgs.push('-f', 'lavfi', '-t', String(clipDur), '-i', 'color=c=0x0a0a0a:s=720x1280:r=25');
+      } else if (sc.isVideo) {
         ffmpegArgs.push('-stream_loop', '-1', '-t', String(clipDur), '-i', sc.filePath);
       } else {
         ffmpegArgs.push('-loop', '1', '-t', String(clipDur), '-i', sc.filePath);
@@ -319,7 +341,9 @@ export function renderRunToServerWebm(params: {
     const filterParts: string[] = [];
     resolvedScenes.forEach((sc, i) => {
       const clipDur = clipPaddedDurations[i];
-      const vFilter = sc.isVideo
+      const vFilter = sc.isTextCard
+        ? `fps=${FPS},scale=540:960,format=yuv420p,setsar=1`
+        : sc.isVideo
         ? buildMotionCropForVideo({
             preset: sc.kenBurnsPreset,
             clipDurationSec: clipDur,

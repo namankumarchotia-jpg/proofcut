@@ -2,7 +2,12 @@ export type AssetOrigin =
   | 'creator_original'
   | 'licensed_stock'
   | 'ai_generated_reference'
-  | 'licensed_audio';
+  | 'licensed_audio'
+  | 'text_card';
+
+import type { SceneCoherenceLint } from '../lib/coherenceLint';
+import type { ReelRecipe, ReelVisualIntent } from '../lib/reelRecipe';
+import type { AssetVerificationResult } from '../lib/assetVerification';
 
 export type AssetKind =
   | 'long_video_transcript'
@@ -35,6 +40,12 @@ export interface AssetProvenance {
   beatTimestampsSec?: number[];
   moodTag?: string;
   tags: string[];
+  /** When the downloaded file was verified on disk (exists, non-zero, decodable). */
+  verifiedAt?: string;
+  /** File size in bytes at verification time. */
+  verifiedBytes?: number;
+  /** Full verification result (ok / reason / decode check). */
+  verification?: AssetVerificationResult;
 }
 
 export interface VoiceEditExample {
@@ -121,6 +132,17 @@ export interface ReelScene {
   transitionIn?: SceneTransitionType;
   kenBurnsPreset?: KenBurnsPreset;
   punchInAtSec?: number | null;
+  /** How the footage is meant to relate to the line: a literal picture of it, a visual metaphor, or a text card (no footage). */
+  visualIntent?: ReelVisualIntent;
+  /** Concrete nouns the footage must show (used to rank candidates and for lint L2). */
+  concreteNouns?: string[];
+  /** Which rung of the fallback ladder supplied this scene's visual: a ranked candidate, a re-query, or a text card. */
+  fallbackRung?: 'candidate' | 'requery' | 'text_card';
+  /** Deterministic coherence lint for this scene (L1–L6). A failure blocks approval. */
+  coherenceLint?: SceneCoherenceLint;
+  /** Measured or estimated window of the spoken line inside the reel timeline. */
+  voiceLineStartSec?: number;
+  voiceLineEndSec?: number;
 }
 
 export interface AudioLoudnessReport {
@@ -363,6 +385,14 @@ export interface ReelRun {
   targetPacingSec?: number;
   loopStrategy?: 'seamless_loop' | 'clean_payoff_end';
   beatTimestampsSec?: number[];
+  /** The one Reel Recipe chosen for this run (before any asset fetch), with chosenBy and reason logged. */
+  recipe?: ReelRecipe;
+  /** Deterministic coherence lint (L1–L6) for the whole run. Any failure blocks approval. */
+  coherenceLint?: import('../lib/coherenceLint').CoherenceLintReport;
+  /** Where the per-line voice timings came from: apportioned from the measured total audio, or measured STT lines. */
+  voiceTimingSource?: 'estimated_from_measured_total' | 'measured_stt' | 'none';
+  /** Per-line spoken windows used to re-time the scenes. Estimated unless measured_stt. */
+  voiceLineTimings?: import('../lib/coherenceLint').VoiceLineTiming[];
   serverRenderedWebmUrl?: string;
   serverRenderedAt?: string;
   brandKitSnapshot?: BrandKit;

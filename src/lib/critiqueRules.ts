@@ -137,7 +137,7 @@ export function shouldPassToday(council: CouncilArgument[], strictMode: boolean)
 }
 
 export function canApproveReel(
-  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId'>
+  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint'>
 ): {
   allowed: boolean;
   reason?: string;
@@ -155,6 +155,17 @@ export function canApproveReel(
     return {
       allowed: false,
       reason: 'Failed Stranger Critique. A failed video is shown as failed and can never be approved.',
+    };
+  }
+  // Coherence lint (L1–L6): a run with a lint failure must not pass as ready.
+  // The caption does not fit its picture, or a voice line straddles a cut.
+  if (run.coherenceLint && !run.coherenceLint.allPassed) {
+    const failed = run.coherenceLint.failedRules
+      .map((f) => `Scene ${f.sceneNumber} ${f.rule}`)
+      .join(', ');
+    return {
+      allowed: false,
+      reason: `Coherence check failed (${failed}). Fix the caption/picture mismatch before approval — a run with a failed lint cannot pass as ready.`,
     };
   }
   if (!run.hookScore) {

@@ -18,6 +18,12 @@ import {
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import { canApproveReel } from '../lib/critiqueRules';
 import {
+  RECIPE_PRESET_IDS,
+  RECIPE_PRESET_LABELS,
+  suggestRecipePreset,
+  type ReelRecipePresetId,
+} from '../lib/reelRecipe';
+import {
   buildClipHandoverPack,
   buildSafeHashtagPack,
   computeClipRetentionCurve,
@@ -110,6 +116,21 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const themeConfirmed = themeWorkflow.themeConfirmed;
   const autoThemeAccepted = themeWorkflow.autoThemeAccepted;
   const runSettings = themeWorkflow.runSettings;
+  // Reel Recipe: Auto Theme suggests one preset; the creator can override it
+  // before generation (the override is logged). Nothing is sent to the server
+  // until the creator picks a preset — otherwise the pipeline suggests the same
+  // preset from the theme and run settings.
+  const [recipePresetId, setRecipePresetId] = useState<ReelRecipePresetId | null>(null);
+  const [recipeTouched, setRecipeTouched] = useState(false);
+  const suggestedRecipe = useMemo(
+    () =>
+      suggestRecipePreset({
+        themeId: selectedThemeId === 'custom' ? null : selectedThemeId,
+        karaokeStyle,
+        pacingSecondsPerScene: runSettings?.pacingSecondsPerScene ?? null,
+      }),
+    [selectedThemeId, karaokeStyle, runSettings?.pacingSecondsPerScene]
+  );
   const [studioGenerating, setStudioGenerating] = useState(false);
 
   const [customTheme, setCustomTheme] = useState<CustomThemeInput>({
@@ -297,6 +318,11 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
+            themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
+            recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
+            recipeOverrideReason: recipeTouched
+              ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
+              : undefined,
           },
         }
       );
@@ -334,6 +360,11 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             targetPacingSec: runSettings?.pacingSecondsPerScene,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
+            themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
+            recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
+            recipeOverrideReason: recipeTouched
+              ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
+              : undefined,
           },
         }
       );
@@ -350,6 +381,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   function handleAcceptAutoTheme(suggestion: AutoThemeSuggestion) {
     const nextState = applyAutoThemeAcceptance(themeWorkflow, suggestion);
     setThemeWorkflow(nextState);
+    // A new theme means a new recipe suggestion — clear any earlier override.
+    setRecipePresetId(null);
+    setRecipeTouched(false);
     if (nextState.runSettings) {
       setKaraokeStyle(nextState.runSettings.karaokeStyle);
     }
@@ -771,6 +805,44 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             Mix: {runSettings.musicMixNote} · Caption spec: {runSettings.captionRulesSummary}
             {!pipelineUnlocked ? ' · Click "Confirm Theme & Enable Pipeline" above to unlock generation.' : ''}
           </p>
+
+          {/* REEL RECIPE — one coherent strategy combination per reel (Round 12 §2.3).
+              Auto Theme suggests a preset; the creator can override it before
+              generation (the override is logged with the run). */}
+          <div className="border-t border-[#26262e] pt-3">
+            <label htmlFor="run-setting-recipe" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
+              Reel Recipe — caption, transitions, effects, music &amp; mood, chosen once
+            </label>
+            <select
+              id="run-setting-recipe"
+              value={recipeTouched && recipePresetId ? recipePresetId : 'auto'}
+              onChange={(e) => {
+                if (e.target.value === 'auto') {
+                  setRecipePresetId(null);
+                  setRecipeTouched(false);
+                } else {
+                  setRecipePresetId(e.target.value as ReelRecipePresetId);
+                  setRecipeTouched(true);
+                }
+              }}
+              className="w-full sm:w-auto px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs font-mono"
+            >
+              <option value="auto">
+                Auto — suggested: {RECIPE_PRESET_LABELS[suggestedRecipe.presetId]}
+              </option>
+              {RECIPE_PRESET_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {RECIPE_PRESET_LABELS[id]}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] font-mono text-[#8f8d85] mt-1">
+              Suggested: {suggestedRecipe.reason}
+              {recipeTouched && recipePresetId
+                ? ` · Override: ${RECIPE_PRESET_LABELS[recipePresetId]} (logged as a human choice).`
+                : ' · The same suggestion is used automatically if you leave this on Auto.'}
+            </p>
+          </div>
         </section>
       )}
 
@@ -1373,6 +1445,80 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                     </div>
                   );
                 })()}
+              </section>
+            )}
+
+            {/* Reel Recipe & Coherence Lint L1–L6 (Round 12 §2.3) — deterministic pass/fail, not a score.
+                Any failed rule blocks approval; the run must not pass as ready. */}
+            {selectedRun.recipe && (
+              <section className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#26262e] pb-2">
+                  <h3 className="text-sm font-semibold text-[#f3f2ee]">
+                    Reel Recipe &amp; Caption–Picture Coherence (L1–L6)
+                  </h3>
+                  <span
+                    className={`text-xs font-mono ${
+                      selectedRun.coherenceLint
+                        ? selectedRun.coherenceLint.allPassed
+                          ? 'text-[#d9a441]'
+                          : 'text-[#f87171]'
+                        : 'text-[#a8a69e]'
+                    }`}
+                  >
+                    [
+                    {selectedRun.coherenceLint
+                      ? selectedRun.coherenceLint.allPassed
+                        ? 'LINT PASSED'
+                        : 'LINT FAILED — BLOCKED FROM APPROVAL'
+                      : 'LINT NOT RUN'}
+                    ]
+                  </span>
+                </div>
+                <p className="text-xs font-mono text-[#b5b3aa]">
+                  Recipe: {RECIPE_PRESET_LABELS[selectedRun.recipe.presetId] ?? selectedRun.recipe.presetId} ·{' '}
+                  {selectedRun.recipe.chosenBy === 'human' ? 'Chosen by creator' : 'Suggested by Auto Theme'} ·{' '}
+                  {selectedRun.recipe.reason}
+                </p>
+                {selectedRun.voiceTimingSource && (
+                  <p className="text-[11px] font-mono text-[#8f8d85]">
+                    Voice timings:{' '}
+                    {selectedRun.voiceTimingSource === 'measured_stt'
+                      ? 'measured from the spoken audio (STT lines)'
+                      : selectedRun.voiceTimingSource === 'estimated_from_measured_total'
+                        ? 'estimated from the measured total audio duration (word share)'
+                        : 'none — text-led run'}
+                  </p>
+                )}
+                {selectedRun.coherenceLint ? (
+                  <div className="space-y-2">
+                    {selectedRun.coherenceLint.scenes.map((sceneLint) => (
+                      <div key={sceneLint.sceneNumber} className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1">
+                        <p className="text-xs font-mono font-semibold text-[#f3f2ee]">
+                          Scene {sceneLint.sceneNumber} —{' '}
+                          <span className={sceneLint.passed ? 'text-[#d9a441]' : 'text-[#f87171]'}>
+                            {sceneLint.passed ? 'PASS' : 'FAIL'}
+                          </span>
+                          {selectedRun.scenes.find((s) => s.sceneNumber === sceneLint.sceneNumber)?.fallbackRung ===
+                            'text_card' && ' · text card (no footage — caption is the scene)'}
+                        </p>
+                        <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#b5b3aa]">
+                          {sceneLint.results.map((r) => (
+                            <li key={r.rule}>
+                              <span className={r.passed ? 'text-[#d9a441]' : 'text-[#f87171]'}>
+                                [{r.passed ? 'PASS' : 'FAIL'}]
+                              </span>{' '}
+                              {r.rule}: {r.reason}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#8f8d85]">
+                    This run was made before the coherence lint existed, so no lint result is stored.
+                  </p>
+                )}
               </section>
             )}
 

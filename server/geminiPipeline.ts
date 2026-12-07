@@ -29,7 +29,6 @@ import {
 } from '../src/lib/critiqueRules';
 import {
   BEAT_DETECTOR_METHOD_LABEL,
-  alignScenesToBeatGrid,
   normalizeWavBase64,
   sanitizeGeminiVoiceName,
 } from '../src/lib/audioProcessing';
@@ -52,6 +51,19 @@ import type {
 } from '../src/types/studio';
 import { assignEditingCraftToScenes } from '../src/lib/editingEffects';
 import { hasRealEyesAndEarsEvidence } from '../src/lib/eyesAndEars';
+import {
+  createRecipe,
+  suggestRecipePreset,
+  type ReelRecipe,
+  type ReelRecipePresetId,
+} from '../src/lib/reelRecipe';
+import {
+  deriveVoiceLineDurations,
+  lintRunCoherence,
+  retimeScenesToVoice,
+  type VoiceLineTiming,
+} from '../src/lib/coherenceLint';
+import type { SceneVisualRecord } from '../src/lib/assetVerification';
 import { callMultiLlmChain } from './multiLlm';
 import { generateVoiceoverWithChain } from './voiceChain';
 import { runRealEyesAndEarsOnRun } from './eyesAndEars';
@@ -879,6 +891,12 @@ export async function generateFullReelRun(params: {
   captionAnimationOverride?: CaptionAnimationStyleId;
   transitionOverride?: SceneTransitionType;
   batchJobId?: string;
+  /** Reel Recipe preset picked in the Studio UI (Auto Theme suggestion accepted, or a human override). */
+  recipePresetId?: ReelRecipePresetId;
+  /** Reason logged with a human recipe override. */
+  recipeOverrideReason?: string;
+  /** Active theme id, used only to suggest a recipe preset when none was sent. */
+  themeId?: string;
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
   const runId = `run-${runStartMs}`;
@@ -897,6 +915,9 @@ export async function generateFullReelRun(params: {
     captionAnimationOverride,
     transitionOverride,
     batchJobId,
+    recipePresetId,
+    recipeOverrideReason,
+    themeId,
   } = params;
   const activeBrandKit = sanitizeBrandKit(workspace.brandKit, createDefaultBrandKit());
   const effectiveKaraokeStyle: KaraokeCaptionStyleId = karaokeStyle ?? activeBrandKit.defaultCaptionStyle;
@@ -1246,6 +1267,9 @@ INSTRUCTIONS:
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
 4. Produce 4 tight scenes (total 16–26s). Scene 1 MUST put the specific hook on screen at 0.0s. Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
 5. Also generate YouTube Shorts handover title + description.
+6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
+   - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
+   - concreteNouns: 1–4 concrete nouns the footage must show (e.g. "phone", "savings", "rain", "window"), so footage can be ranked by what it actually depicts. Never invent a noun that is not in the line or the picture.
 
 Return structured JSON matching the exact schema.`;
 
@@ -1289,6 +1313,8 @@ Return structured JSON matching the exact schema.`;
             voiceoverLine: { type: Type.STRING },
             soundCue: { type: Type.STRING },
             safeZoneNote: { type: Type.STRING },
+            visualIntent: { type: Type.STRING },
+            concreteNouns: { type: Type.ARRAY, items: { type: Type.STRING } },
           },
           required: [
             'sceneNumber',
@@ -1299,6 +1325,8 @@ Return structured JSON matching the exact schema.`;
             'voiceoverLine',
             'soundCue',
             'safeZoneNote',
+            'visualIntent',
+            'concreteNouns',
           ],
         },
       },
@@ -1452,6 +1480,32 @@ Return structured JSON matching the exact schema.`;
     };
   }
 
+  // ── Reel Recipe (Round 12 §2.3): ONE coherent strategy combination per reel,
+  // chosen once, before any asset is fetched. Every later stage reads this recipe;
+  // no stage may pick its own caption style, transition set, pacing, effect set or
+  // music on its own. Auto Theme suggests the preset; a preset sent by the Studio
+  // UI is a human choice (accepted suggestion or override) and is logged as such.
+  const reelRecipe: ReelRecipe = recipePresetId
+    ? createRecipe(
+        recipePresetId,
+        'human',
+        recipeOverrideReason ?? `Preset "${recipePresetId}" chosen in the Studio before generation.`
+      )
+    : (() => {
+        const suggestion = suggestRecipePreset({
+          themeId: themeId ?? null,
+          karaokeStyle: effectiveKaraokeStyle,
+          pacingSecondsPerScene: targetPacingSec ?? null,
+        });
+        return createRecipe(suggestion.presetId, 'auto', `Auto Theme suggestion: ${suggestion.reason}`);
+      })();
+  logStage(runId, 'Recipe', 'OK', {
+    presetId: reelRecipe.presetId,
+    chosenBy: reelRecipe.chosenBy,
+    mood: reelRecipe.mood,
+    reason: reelRecipe.reason,
+  });
+
   // Resolve selected music asset or automatically fetch a real Openverse audio bed
   let musicAsset = licensedMusicAssetId
     ? workspace.materials.find(
@@ -1468,6 +1522,9 @@ Return structured JSON matching the exact schema.`;
       workspaceMood: workspace.brandKit?.defaultMusicMood,
     });
     if (musicPref.shouldAttachMusic) {
+      // First downloadable track whose BPM is outside the recipe range — kept
+      // only if no later candidate fits the range (see the loop below).
+      let outOfRangeMusic: AssetProvenance | undefined;
       // Try live Openverse Audio search + local cache download first
       try {
         let ovSearch = await searchOpenverseTracks({
@@ -1514,17 +1571,39 @@ Return structured JSON matching the exact schema.`;
               )} KB local audio)`,
               tags: ['openverse', 'licensed_audio', tr.mood],
             };
-            workspace.materials.unshift(newMusic);
-            musicAsset = newMusic;
-            logStage(runId, '2A. Openverse Music Bed', 'OK', {
-              title: newMusic.title,
-              licence: newMusic.licence,
-              bpm: newMusic.bpm,
-            });
-            break;
+            // Prefer a track inside the recipe's BPM range (lint L5 checks this at
+            // the end). An out-of-range track is kept only as a fallback if no
+            // later candidate fits the range.
+            const bpm = analyzed.bpmResult.bpm;
+            const inRange =
+              bpm == null ||
+              (bpm >= reelRecipe.music.bpmRange[0] && bpm <= reelRecipe.music.bpmRange[1]);
+            if (inRange) {
+              workspace.materials.unshift(newMusic);
+              musicAsset = newMusic;
+              logStage(runId, '2A. Openverse Music Bed', 'OK', {
+                title: newMusic.title,
+                licence: newMusic.licence,
+                bpm: newMusic.bpm,
+              });
+              break;
+            }
+            if (!outOfRangeMusic) outOfRangeMusic = newMusic;
           } catch {
             // Try next candidate track if remote host blocks download
           }
+        }
+        // No candidate fit the recipe's BPM range — use the first downloadable
+        // track instead of going music-less. The coherence lint (L5) will flag it.
+        if (!musicAsset && outOfRangeMusic) {
+          workspace.materials.unshift(outOfRangeMusic);
+          musicAsset = outOfRangeMusic;
+          logStage(runId, '2A. Openverse Music Bed', 'OK', {
+            title: outOfRangeMusic.title,
+            licence: outOfRangeMusic.licence,
+            bpm: outOfRangeMusic.bpm,
+            note: `BPM ${outOfRangeMusic.bpm} is outside the recipe range ${reelRecipe.music.bpmRange[0]}–${reelRecipe.music.bpmRange[1]}; lint L5 will flag it.`,
+          });
         }
       } catch (ovErr) {
         logStage(runId, '2A. Openverse Music Bed', 'FALLBACK', {
@@ -1574,23 +1653,39 @@ Return structured JSON matching the exact schema.`;
         ? `Track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, ducked 20–26 dB under voice)`
         : 'No music — voice/silence only',
       safeZoneNote: sc.safeZoneNote || 'Center safe zone (x:38-452, y:24%-68%)',
+      // Stage 2 now authors these; default when the model omits them.
+      visualIntent:
+        sc.visualIntent === 'metaphor' || sc.visualIntent === 'textCard'
+          ? sc.visualIntent
+          : 'literal',
+      concreteNouns: (sc.concreteNouns ?? [])
+        .map((n) => String(n).trim().toLowerCase())
+        .filter(Boolean)
+        .slice(0, 4),
     };
   });
 
   // Fetch & locally cache real scene visuals from Pixabay (images/video) and Openverse (images).
   // Fail loudly if ANY scene has no verified visual asset on disk so a reel NEVER renders black.
+  // Text-card scenes (no footage fits) are the honest exception — they carry no file.
   let sourcedScenes: ReelScene[];
+  let sceneVisualRecords: SceneVisualRecord[] = [];
+  let textCardScenes: number[] = [];
   try {
     const sourced = await sourceRealVisualsForScenes({
       workspace,
       scenes: draftScenes,
       reelTitle: stage2Data.title,
+      recipe: reelRecipe,
     });
     sourcedScenes = sourced.scenes;
+    sceneVisualRecords = sourced.sceneVisualRecords;
+    textCardScenes = sourced.textCardScenes;
     logStage(runId, '2B. Scene Visual Sourcing', 'OK', {
       scenesCount: sourcedScenes.length,
       providersUsed: sourced.providersUsed,
       fetchedCount: sourced.fetchedAssets.length,
+      textCardScenes,
     });
   } catch (visErr) {
     throw new PipelineStageError({
@@ -1606,20 +1701,20 @@ Return structured JSON matching the exact schema.`;
     });
   }
 
-  const beatAligned = alignScenesToBeatGrid(
-    sourcedScenes,
-    musicAsset ? (musicAsset.bpm ?? null) : null,
-    {
-      targetSceneSec: targetPacingSec,
-      beatTimestampsSec: musicAsset?.beatTimestampsSec,
-    }
-  );
+  // Scene durations come from the voice, never from the beat grid (Round 12 §2.3).
+  // The old alignScenesToBeatGrid call overwrote every scene length with a beat
+  // multiple (4-beat bars → 2.61s at 92 BPM) — that is what squeezed a 15-word
+  // caption into a 2.61s scene while the voice said different words. Durations
+  // are re-timed after the voice stage (below); the beat timestamps are kept only
+  // for gap-only snapping, which never moves speech.
+  const beatTimestampsSec = musicAsset?.beatTimestampsSec ?? [];
 
-  const normalizedScenes: ReelScene[] = assignEditingCraftToScenes({
-    scenes: beatAligned.scenes,
+  let normalizedScenes: ReelScene[] = assignEditingCraftToScenes({
+    scenes: sourcedScenes,
     karaokeStyle: effectiveKaraokeStyle,
     captionAnimationOverride,
     preferredTransition: transitionOverride,
+    recipe: reelRecipe,
   });
   const musicDuckGain = computeMusicDuckingGain(includeVoiceover);
 
@@ -1631,8 +1726,9 @@ Return structured JSON matching the exact schema.`;
         licence: musicAsset.licence || 'licence unknown',
         sourcePageUrl: musicAsset.sourcePageUrl,
         bpm: musicAsset.bpm ?? null,
-        beatSynced: beatAligned.beatSynced,
-        beatSyncNote: beatAligned.beatSyncNote,
+        // Updated by the re-time pass below (gap-only beat snap, never moving speech).
+        beatSynced: false,
+        beatSyncNote: 'Cuts are snapped to the beat only inside pause gaps; speech is never moved.',
         beatTimestampsSec: musicAsset.beatTimestampsSec,
         beatDetectorMethod: BEAT_DETECTOR_METHOD_LABEL,
         volumeRatio: musicDuckGain,
@@ -1678,6 +1774,46 @@ Return structured JSON matching the exact schema.`;
       attemptedChain: voiceResult.attemptedChain,
       costUsd: voiceResult.stageCost.costUsd,
     });
+  }
+
+  // ── Re-time scenes to the voice (Round 12 §2.3) ─
+  // Scene durations come from the spoken lines' measured timing, never from the
+  // beat grid. Each line gets its word share of the MEASURED total audio
+  // duration (labelled estimated — this app's STT returns line-level, not
+  // word-level, timestamps). Cuts snap to the beat only inside pause gaps.
+  let voiceLineTimings: VoiceLineTiming[] = [];
+  let voiceTimingSource: ReelRun['voiceTimingSource'] = 'none';
+  if (audioWavBase64 && audioLoudness?.durationSec) {
+    const derived = deriveVoiceLineDurations(
+      normalizedScenes.map((s) => ({ text: s.voiceoverLine })),
+      audioLoudness.durationSec
+    );
+    if (derived) {
+      voiceLineTimings = derived.timings;
+      voiceTimingSource = derived.voiceTimingSource;
+      const reTimed = retimeScenesToVoice(normalizedScenes, voiceLineTimings, beatTimestampsSec);
+      normalizedScenes = reTimed.scenes.map((s) => ({
+        ...s,
+        // Punch-ins were placed on the old durations — clamp inside the new window.
+        punchInAtSec:
+          s.punchInAtSec == null
+            ? s.punchInAtSec
+            : Math.max(0.3, Math.min(s.durationSec - 0.3, s.punchInAtSec)),
+      }));
+      if (musicTrack) {
+        musicTrack.beatSynced = reTimed.cutsSnapped > 0;
+        musicTrack.beatSyncNote =
+          reTimed.cutsSnapped > 0
+            ? `${reTimed.cutsSnapped} cut(s) snapped to the beat grid inside pause gaps only; speech was never moved.`
+            : 'No cut landed on a beat inside a pause gap; cuts stay on sentence boundaries.';
+      }
+      logStage(runId, '3A. Re-time Scenes to Voice', 'OK', {
+        voiceTimingSource,
+        totalAudioSec: audioLoudness.durationSec,
+        cutsSnapped: reTimed.cutsSnapped,
+        sceneDurationsSec: normalizedScenes.map((s) => s.durationSec),
+      });
+    }
   }
 
   // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
@@ -2054,6 +2190,65 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
     eyesAndEars,
   });
 
+  // ── Coherence lint L1–L6 (Round 12 §2.3.4) ─
+  // Deterministic pass/fail per scene — not a score. A failure here means the
+  // caption does not fit its picture (or the voice line straddles a cut), and the
+  // run must not pass as ready. Measured STT lines override the estimated voice
+  // windows when they exist; otherwise the estimated windows are checked and
+  // labelled as estimated.
+  const sttByScene = new Map<number, { startSec: number; endSec: number }>();
+  if (eyesAndEars.transcriptLines.length === normalizedScenes.length) {
+    eyesAndEars.transcriptLines.forEach((line, idx) => {
+      sttByScene.set(idx + 1, { startSec: line.startSec, endSec: line.endSec });
+    });
+  }
+  let sceneStartCursor = 0;
+  const coherenceLint = lintRunCoherence(
+    normalizedScenes.map((sc) => {
+      const sceneStartSec = sceneStartCursor;
+      const sceneEndSec = sceneStartCursor + sc.durationSec;
+      sceneStartCursor = sceneEndSec;
+      const asset = sc.visualAssetId
+        ? workspace.materials.find((m) => m.id === sc.visualAssetId)
+        : undefined;
+      const frame = eyesAndEars.frames.find((f) => f.sceneNumber === sc.sceneNumber);
+      const record = sceneVisualRecords.find((r) => r.sceneIndex === sc.sceneNumber);
+      const sttWindow = sttByScene.get(sc.sceneNumber);
+      const isTextCard = sc.visualSourceType === 'text_card';
+      return {
+        sceneNumber: sc.sceneNumber,
+        sceneStartSec,
+        sceneEndSec,
+        voiceLineStartSec: sttWindow ? sttWindow.startSec : sc.voiceLineStartSec,
+        voiceLineEndSec: sttWindow ? sttWindow.endSec : sc.voiceLineEndSec,
+        voiceTimingSource: sttWindow ? 'measured_stt' : voiceTimingSource,
+        concreteNouns: sc.concreteNouns ?? [],
+        assetTags: asset?.tags ?? [],
+        eyesDescription: frame ? `${frame.action} ${frame.onScreenText}`.trim() : undefined,
+        assetMoodTag: asset?.moodTag,
+        captionStyle: sc.captionAnimation ?? reelRecipe.caption.style,
+        transitionIn: sc.transitionIn,
+        kenBurnsPreset: sc.kenBurnsPreset,
+        musicBpm: musicTrack?.bpm ?? null,
+        assetVerified: isTextCard ? true : Boolean(record?.verification.ok),
+        isTextCard,
+        recipe: reelRecipe,
+      };
+    })
+  );
+  if (sttByScene.size > 0) {
+    voiceTimingSource = 'measured_stt';
+  }
+  // Attach the per-scene lint to the scenes themselves so the run view can show it.
+  normalizedScenes = normalizedScenes.map((sc) => ({
+    ...sc,
+    coherenceLint: coherenceLint.scenes.find((s) => s.sceneNumber === sc.sceneNumber),
+  }));
+  logStage(runId, 'Coherence Lint L1–L6', coherenceLint.allPassed ? 'OK' : 'FAIL', {
+    allPassed: coherenceLint.allPassed,
+    failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
+  });
+
   const totals = sumCostBreakdown(costs);
   logStage(runId, 'Pipeline', 'OK', {
     durationMs: Date.now() - runStartMs,
@@ -2110,6 +2305,10 @@ Also provide separate pictureReview, soundReview, strangerSummary, and concrete 
     hookScore,
     retentionRead,
     thumbnailOptions,
+    recipe: reelRecipe,
+    coherenceLint,
+    voiceTimingSource,
+    voiceLineTimings,
     karaokeStyle: effectiveKaraokeStyle,
     captionAnimationDefault: captionAnimationOverride ?? normalizedScenes[0]?.captionAnimation,
     targetPacingSec,

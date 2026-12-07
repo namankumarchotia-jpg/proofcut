@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  deriveVoiceLineDurations,
+  lintBlocksApproval,
+  lintRunCoherence,
+  lintSceneCoherence,
+  rankCandidatesByTagOverlap,
+  snapCutToBeatGap,
+  type LintSceneInput,
+} from './coherenceLint';
+import { createRecipe } from './reelRecipe';
+
+function baseInput(overrides: Partial<LintSceneInput> = {}): LintSceneInput {
+  return {
+    sceneNumber: 1,
+    sceneStartSec: 0,
+    sceneEndSec: 2.61,
+    voiceLineStartSec: 0.1,
+    voiceLineEndSec: 2.4,
+    voiceTimingSource: 'measured_stt',
+    concreteNouns: ['phone', 'savings'],
+    assetTags: ['phone', 'person', 'screen'],
+    eyesDescription: 'a close-up of a phone on a desk',
+    assetMoodTag: 'finance',
+    captionStyle: 'split_flap',
+    transitionIn: 'crossfade',
+    kenBurnsPreset: 'pan_left_to_right',
+    musicBpm: 92,
+    assetVerified: true,
+    isTextCard: false,
+    recipe: createRecipe('serious_explainer', 'auto', 'test'),
+    ...overrides,
+  };
+}
+
+describe('Coherence lint L1–L6 (deterministic, not a score)', () => {
+  it('passes all six rules when the caption, voice, picture and recipe agree', () => {
+    const report = lintSceneCoherence(baseInput());
+    assert.equal(report.passed, true, report.results.map((r) => `${r.rule}:${r.reason}`).join(' | '));
+    assert.deepEqual(
+      report.results.map((r) => r.rule),
+      ['L1', 'L2', 'L3', 'L4', 'L5', 'L6']
+    );
+  });
+
+  it('L1 fails when the voice line straddles the scene cut (the Index Fund Realism bug)', () => {
+    // Scene 1 caption was 15 words in a 2.61s scene while the voice said different
+    // words — the line did not fit inside the scene window.
+    const report = lintSceneCoherence(
+      baseInput({ voiceLineStartSec: 0.1, voiceLineEndSec: 3.4, sceneEndSec: 2.61 })
+    );
+    const l1 = report.results.find((r) => r.rule === 'L1');
+    assert.equal(l1?.passed, false);
+    assert.equal(report.passed, false);
+  });
+
+  it('L2 fails when no concrete noun appears in the footage tags or Eyes description', () => {
+    const report = lintSceneCoherence(
+      baseInput({ concreteNouns: ['index', 'fund'], assetTags: ['rain', 'window', 'night'], eyesDescription: 'rain on a window at night' })
+    );
+    const l2 = report.results.find((r) => r.rule === 'L2');
+    assert.equal(l2?.passed, false);
+    assert.ok(l2?.reason.includes('index'));
+    assert.ok(l2?.reason.includes('does not illustrate'));
+  });
+
+  it('L2 passes on a text card and L6 is skipped for it', () => {
+    const report = lintSceneCoherence(baseInput({ isTextCard: true, assetVerified: false }));
+    assert.equal(report.results.find((r) => r.rule === 'L2')?.passed, true);
+    assert.equal(report.results.find((r) => r.rule === 'L6')?.passed, true);
+  });
+
+  it('L4 fails when the caption style or transition is outside the recipe', () => {
+    const report = lintSceneCoherence(baseInput({ captionStyle: 'rgb_glitch' }));
+    assert.equal(report.results.find((r) => r.rule === 'L4')?.passed, false);
+    const report2 = lintSceneCoherence(baseInput({ transitionIn: 'whip_pan' }));
+    assert.equal(report2.results.find((r) => r.rule === 'L4')?.passed, false);
+  });
+
+  it('L5 passes when no music BPM is measured and fails outside the recipe range', () => {
+    assert.equal(lintSceneCoherence(baseInput({ musicBpm: null })).results.find((r) => r.rule === 'L5')?.passed, true);
+    assert.equal(lintSceneCoherence(baseInput({ musicBpm: 140 })).results.find((r) => r.rule === 'L5')?.passed, false);
+  });
+
+  it('any lint failure blocks approval', () => {
+    const clean = lintRunCoherence([baseInput()]);
+    assert.equal(clean.allPassed, true);
+    assert.equal(lintBlocksApproval(clean), false);
+    const dirty = lintRunCoherence([baseInput({ assetVerified: false })]);
+    assert.equal(dirty.allPassed, false);
+    assert.equal(lintBlocksApproval(dirty), true);
+    assert.deepEqual(
+      dirty.failedRules.map((f) => `${f.sceneNumber}:${f.rule}`),
+      ['1:L6']
+    );
+  });
+});
+
+describe('Candidate ranking by tag overlap', () => {
+  it('ranks the candidate whose tags match the concrete nouns first, keeping order on ties', () => {
+    const ranked = rankCandidatesByTagOverlap(
+      [
+        { id: 'a', tags: ['rain', 'window'] },
+        { id: 'b', tags: ['phone', 'savings', 'desk'] },
+        { id: 'c', tags: ['phone', 'screen'] },
+      ],
+      ['phone', 'savings']
+    );
+    assert.deepEqual(ranked.map((r) => r.candidate.id), ['b', 'c', 'a']);
+    assert.equal(ranked[0].overlapCount, 2);
+    assert.deepEqual(ranked[0].matchedNouns, ['phone', 'savings']);
+    assert.equal(ranked[2].overlapCount, 0);
+  });
+});
+
+describe('Voice-line timing derivation', () => {
+  it('apportions the measured total audio duration by word count and sums to the total', () => {
+    const out = deriveVoiceLineDurations(
+      [{ text: 'Index funds are slow.' }, { text: 'Inflation is the silent tax on your savings, every single year.' }],
+      10
+    );
+    assert.ok(out);
+    assert.equal(out.voiceTimingSource, 'estimated_from_measured_total');
+    assert.equal(out.timings.length, 2);
+    assert.ok(out.timings.every((t) => t.estimated));
+    // Second (longer) line gets the longer window.
+    assert.ok(out.timings[1].endSec - out.timings[1].startSec > out.timings[0].endSec - out.timings[0].startSec);
+    // Last line ends at the measured total (within rounding).
+    assert.ok(Math.abs(out.timings[1].endSec - 10) < 0.05);
+  });
+
+  it('returns null when there is no audio duration to derive from', () => {
+    assert.equal(deriveVoiceLineDurations([{ text: 'Hello.' }], 0), null);
+    assert.equal(deriveVoiceLineDurations([], 10), null);
+  });
+});
+
+describe('Gap-only beat snap', () => {
+  it('snaps a cut to a beat inside a gap and never moves a cut into speech', () => {
+    const beats = [2.61, 5.22, 7.83];
+    const speech = [
+      { startSec: 0, endSec: 2.4 },
+      { startSec: 2.7, endSec: 5.0 },
+    ];
+    // 2.61 lies in the gap between the two lines (2.4–2.7) → snap allowed.
+    const ok = snapCutToBeatGap(2.55, beats, speech);
+    assert.equal(ok.snapped, true);
+    assert.equal(ok.snappedSec, 2.61);
+    // 5.22 is inside the second line's speech window (2.7–5.0)? No — 5.22 is after 5.0,
+    // but within tolerance of cut 5.1 it is in a gap too. Use a cut inside speech instead:
+    const blocked = snapCutToBeatGap(5.22, beats, [{ startSec: 5.0, endSec: 7.0 }]);
+    assert.equal(blocked.snapped, false);
+    assert.equal(blocked.snappedSec, 5.22);
+  });
+
+  it('leaves the cut on the sentence boundary when no beat is close enough', () => {
+    const res = snapCutToBeatGap(3.0, [2.61, 5.22], []);
+    assert.equal(res.snapped, false);
+    assert.equal(res.snappedSec, 3.0);
+  });
+});

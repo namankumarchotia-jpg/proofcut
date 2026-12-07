@@ -49,6 +49,9 @@ import {
 } from './src/lib/editingEffects';
 import { renderRunToServerWebm } from './server/serverRender';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
+import { RECIPE_PRESET_IDS, type ReelRecipePresetId } from './src/lib/reelRecipe';
+import { verifyAssetRecord } from './server/stockMedia';
+import { formatVerificationLine } from './src/lib/assetVerification';
 import {
   buildThumbnailOptionsBlueprint,
   computeHookScore,
@@ -1471,6 +1474,21 @@ async function startServer() {
           : undefined;
       const reworkFromRunId = typeof req.body?.reworkFromRunId === 'string' ? req.body.reworkFromRunId : undefined;
       const reworkFromRun = reworkFromRunId ? ws.reelRuns.find((r) => r.id === reworkFromRunId) : undefined;
+      // Reel Recipe preset picked in the Studio (Auto Theme suggestion accepted, or
+      // a human override). Invalid values are ignored — the pipeline suggests one.
+      const recipePresetId = RECIPE_PRESET_IDS.includes(
+        req.body?.recipePresetId as ReelRecipePresetId
+      )
+        ? (req.body.recipePresetId as ReelRecipePresetId)
+        : undefined;
+      const recipeOverrideReason =
+        typeof req.body?.recipeOverrideReason === 'string' && req.body.recipeOverrideReason.trim()
+          ? req.body.recipeOverrideReason.trim().slice(0, 200)
+          : undefined;
+      const themeId =
+        typeof req.body?.themeId === 'string' && req.body.themeId.trim()
+          ? req.body.themeId.trim().slice(0, 80)
+          : undefined;
 
       const run = await generateFullReelRun({
         workspace: ws,
@@ -1485,6 +1503,9 @@ async function startServer() {
         loopStrategy,
         captionAnimationOverride,
         transitionOverride,
+        recipePresetId,
+        recipeOverrideReason,
+        themeId,
       });
 
       ws.reelRuns.unshift(run);
@@ -1760,6 +1781,75 @@ async function startServer() {
       res.json({ run, workspace: ws });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Decision update failed' });
+    }
+  });
+
+  // Re-verify every scene's recorded visual on disk, using the SAME check the
+  // writer used (verifyAssetRecord). The player calls this instead of trusting
+  // preload errors: a browser playback failure is not a disk failure, and the
+  // old "failed to load on disk" warning was computed from preload events that
+  // never checked the disk at all. Text-card scenes have no file by design.
+  app.get('/api/creators/:id/runs/:runId/verify-visuals', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const scenes = run.scenes.map((sc) => {
+        if (sc.visualSourceType === 'text_card' || sc.fallbackRung === 'text_card') {
+          return {
+            sceneNumber: sc.sceneNumber,
+            isTextCard: true,
+            ok: true,
+            reason: 'ok',
+            line: `Scene ${sc.sceneNumber} · text card · no file to verify — caption is the scene.`,
+          };
+        }
+        const asset = sc.visualAssetId
+          ? ws.materials.find((m) => m.id === sc.visualAssetId)
+          : undefined;
+        const verification = verifyAssetRecord(
+          ws.id,
+          asset?.mediaUrl,
+          asset?.mediaKind === 'image' ? 'image' : 'video'
+        );
+        return {
+          sceneNumber: sc.sceneNumber,
+          isTextCard: false,
+          ok: verification.ok,
+          reason: verification.reason,
+          bytes: verification.bytes,
+          decodeChecked: verification.decodeChecked,
+          mediaUrl: asset?.mediaUrl,
+          line: formatVerificationLine({
+            sceneIndex: sc.sceneNumber,
+            mediaType: asset?.mediaKind === 'image' ? 'image' : 'video',
+            assetId: asset?.id ?? '',
+            cachePath: asset?.mediaUrl ?? '(no recorded asset)',
+            bytes: verification.bytes,
+            sourceUrl: asset?.mediaUrl ?? '',
+            pageUrl: asset?.sourcePageUrl ?? '',
+            licence: asset?.licence ?? '',
+            author: asset?.creatorCredit ?? '',
+            verifiedAt: verification.checkedAt,
+            verification,
+          }),
+        };
+      });
+      res.json({
+        runId: run.id,
+        checkedAt: new Date().toISOString(),
+        allOk: scenes.every((s) => s.ok),
+        scenes,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Visual verification failed' });
     }
   });
 

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { execFileSync } from 'child_process';
 import type { AssetProvenance, CreatorWorkspace, ReelScene } from '../src/types/studio';
 import { isSafeOpenverseAudioUrl } from '../src/lib/audioProcessing';
 import {
@@ -10,6 +11,13 @@ import {
   lookupClipSourceByName,
   lookupMemeTemplateByName,
 } from '../src/data/knowledgeBook';
+import { rankCandidatesByTagOverlap } from '../src/lib/coherenceLint';
+import {
+  buildSceneVisualRecord,
+  type AssetVerificationResult,
+  type SceneVisualRecord,
+} from '../src/lib/assetVerification';
+import type { ReelRecipe } from '../src/lib/reelRecipe';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
@@ -124,6 +132,139 @@ export function localAssetFileExists(creatorId: string, mediaUrl?: string): bool
   return false;
 }
 
+/** Resolves a recorded mediaUrl to its on-disk path, or null when it is not a local file. */
+export function resolveMediaPath(creatorId: string, mediaUrl?: string): string | null {
+  if (!mediaUrl || typeof mediaUrl !== 'string') return null;
+  if (mediaUrl.startsWith('data:')) return null;
+  const folderPrefixes: Array<{ prefix: string; subDir: string }> = [
+    { prefix: `/api/creators/${creatorId}/media/`, subDir: 'media' },
+    { prefix: `/api/creators/${creatorId}/videos/`, subDir: 'videos' },
+    { prefix: `/api/creators/${creatorId}/audio/`, subDir: 'audio' },
+  ];
+  for (const { prefix, subDir } of folderPrefixes) {
+    if (mediaUrl.startsWith(prefix)) {
+      const fname = path.basename(mediaUrl.slice(prefix.length));
+      const baseDir = path.resolve(DATA_ROOT, creatorId, subDir);
+      const candidate = path.resolve(baseDir, fname);
+      return candidate.startsWith(baseDir + path.sep) ? candidate : null;
+    }
+  }
+  if (mediaUrl.startsWith('/')) {
+    const cleaned = mediaUrl.replace(/^\/+/, '');
+    const candidate = path.resolve(PUBLIC_ROOT, cleaned);
+    return candidate.startsWith(PUBLIC_ROOT + path.sep) ? candidate : null;
+  }
+  return null;
+}
+
+function sniffMediaKind(buf: Buffer, expected: 'video' | 'image'): boolean {
+  if (buf.length < 12) return false;
+  // JPEG
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return expected === 'image';
+  // PNG
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return expected === 'image';
+  // WebP: RIFF....WEBP
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    return expected === 'image';
+  }
+  // WebM/EBML
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return expected === 'video';
+  // MP4/MOV: 'ftyp' at offset 4
+  if (buf.toString('ascii', 4, 8) === 'ftyp') return expected === 'video';
+  return false;
+}
+
+/**
+ * Strict on-disk verification for one downloaded file: exists, non-zero size, and
+ * decodable (magic-byte signature always; ffprobe when available for video).
+ * This is the single check both the writer and the warning use — a scene's visual
+ * is recorded ONLY after this returns ok.
+ */
+export function verifyAssetOnDisk(filePath: string, kind: 'video' | 'image'): AssetVerificationResult {
+  const checkedAt = new Date().toISOString();
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    return { ok: false, bytes: 0, kind, reason: 'missing', checkedAt, decodeChecked: false };
+  }
+  if (!stat.isFile() || stat.size <= 0) {
+    return { ok: false, bytes: stat.size, kind, reason: 'size_0', checkedAt, decodeChecked: false };
+  }
+  let header: Buffer;
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    header = Buffer.alloc(12);
+    fs.readSync(fd, header, 0, 12, 0);
+    fs.closeSync(fd);
+  } catch {
+    return { ok: false, bytes: stat.size, kind, reason: 'decode_failed', checkedAt, decodeChecked: false };
+  }
+  if (!sniffMediaKind(header, kind)) {
+    return { ok: false, bytes: stat.size, kind, reason: 'decode_failed', checkedAt, decodeChecked: true };
+  }
+  // ffprobe when available (video): proves the container actually decodes.
+  if (kind === 'video') {
+    try {
+      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', filePath], {
+        timeout: 10_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return { ok: true, bytes: stat.size, kind, reason: 'ok', checkedAt, decodeChecked: true };
+    } catch (err) {
+      // ffprobe not installed (ENOENT): fall back to the magic-byte signature
+      // checked above. Any other failure means ffprobe ran and the container
+      // did not decode — that is a real decode failure, not a missing tool.
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT') {
+        return { ok: true, bytes: stat.size, kind, reason: 'ok', checkedAt, decodeChecked: true };
+      }
+      return { ok: false, bytes: stat.size, kind, reason: 'decode_failed', checkedAt, decodeChecked: true };
+    }
+  }
+  return { ok: true, bytes: stat.size, kind, reason: 'ok', checkedAt, decodeChecked: true };
+}
+
+/** Verifies a recorded mediaUrl on disk using the same check the writer used. */
+export function verifyAssetRecord(
+  creatorId: string,
+  mediaUrl: string | undefined,
+  kind: 'video' | 'image'
+): AssetVerificationResult {
+  const filePath = resolveMediaPath(creatorId, mediaUrl);
+  if (!filePath) {
+    return {
+      ok: false,
+      bytes: 0,
+      kind,
+      reason: mediaUrl ? 'path_mismatch' : 'missing',
+      checkedAt: new Date().toISOString(),
+      decodeChecked: false,
+    };
+  }
+  return verifyAssetOnDisk(filePath, kind);
+}
+
+/** Builds the per-scene visual record for an already-verified downloaded asset. */
+export function buildVerifiedSceneRecord(input: {
+  sceneIndex: number;
+  asset: AssetProvenance;
+  verification: AssetVerificationResult;
+}): SceneVisualRecord {
+  return buildSceneVisualRecord({
+    sceneIndex: input.sceneIndex,
+    mediaType: input.asset.mediaKind === 'image' ? 'image' : 'video',
+    assetId: input.asset.id,
+    cachePath: input.asset.mediaUrl ?? '',
+    bytes: input.verification.bytes,
+    sourceUrl: input.asset.mediaUrl ?? '',
+    pageUrl: input.asset.sourcePageUrl ?? '',
+    licence: input.asset.licence,
+    author: input.asset.creatorCredit,
+    verification: input.verification,
+  });
+}
+
 export async function searchPixabayVideos(query: string): Promise<StockCandidate[]> {
   const key = getPixabayKey();
   if (!key) return [];
@@ -154,6 +295,7 @@ export async function searchPixabayVideos(query: string): Promise<StockCandidate
       tags?: string;
       user?: string;
       videos?: {
+        large?: { url?: string };
         medium?: { url?: string };
         small?: { url?: string };
         tiny?: { url?: string };
@@ -163,8 +305,11 @@ export async function searchPixabayVideos(query: string): Promise<StockCandidate
 
   const items: StockCandidate[] = [];
   for (const hit of data.hits ?? []) {
+    // Prefer the largest rendition first (large → medium → small → tiny). The
+    // download step enforces the 25 MB cap, so a large rendition that is too
+    // big fails loudly there instead of silently degrading to a thumbnail.
     const clipUrl =
-      hit.videos?.medium?.url || hit.videos?.small?.url || hit.videos?.tiny?.url || '';
+      hit.videos?.large?.url || hit.videos?.medium?.url || hit.videos?.small?.url || hit.videos?.tiny?.url || '';
     if (!clipUrl || !isSafeOpenverseAudioUrl(clipUrl)) continue;
     const tags = (hit.tags || '')
       .split(',')
@@ -376,6 +521,20 @@ export async function downloadAndCacheStockAsset(params: {
   const targetPath = path.join(mediaDir, safeFilename);
   fs.writeFileSync(targetPath, buf);
 
+  // Verify on disk BEFORE recording: exists, non-zero size, decodable. A file
+  // that fails verification is deleted and never recorded as the scene's visual.
+  const verification = verifyAssetOnDisk(targetPath, candidate.mediaType);
+  if (!verification.ok) {
+    try {
+      fs.unlinkSync(targetPath);
+    } catch {
+      // Already gone or not removable; the record is what matters — it is not made.
+    }
+    throw new Error(
+      `Downloaded ${candidate.provider} asset failed on-disk verification for scene ${sceneNumber} (${verification.reason}).`
+    );
+  }
+
   return {
     id: assetId,
     title: candidate.title,
@@ -391,6 +550,9 @@ export async function downloadAndCacheStockAsset(params: {
     mediaKind: candidate.mediaType,
     sourcePageUrl: candidate.sourcePageUrl,
     tags: [candidate.provider.toLowerCase().replace(/\s+/g, '_'), ...candidate.tags].slice(0, 6),
+    verifiedAt: verification.checkedAt,
+    verifiedBytes: verification.bytes,
+    verification,
   };
 }
 
@@ -411,38 +573,69 @@ export async function sourceRealVisualsForScenes(params: {
   workspace: CreatorWorkspace;
   scenes: ReelScene[];
   reelTitle: string;
+  /** The run's Reel Recipe. Its visual.textCardAllowed decides the last fallback rung. */
+  recipe?: ReelRecipe | null;
 }): Promise<{
   scenes: ReelScene[];
   fetchedAssets: AssetProvenance[];
   providersUsed: string[];
+  /** One verified record per scene that has a file; the single source of truth for the warning. */
+  sceneVisualRecords: SceneVisualRecord[];
+  /** Scene numbers that fell back to a text card (no footage). */
+  textCardScenes: number[];
 }> {
-  const { workspace, scenes, reelTitle } = params;
+  const { workspace, scenes, reelTitle, recipe } = params;
+  const textCardAllowed = recipe ? recipe.visual.textCardAllowed : true;
   const fetchedAssets: AssetProvenance[] = [];
   const providersUsed = new Set<string>();
   const usedUrls = new Set<string>();
   const usedLocalMediaUrls = new Set<string>();
+  const sceneVisualRecords: SceneVisualRecord[] = [];
+  const textCardScenes: number[] = [];
 
   const resolvedScenes: ReelScene[] = [];
   const sceneErrors: string[] = [];
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
-    // Preserve creator_original uploaded image/video ONLY if its file genuinely exists on disk
+    const sceneNumber = sc.sceneNumber || i + 1;
+    // Concrete nouns the footage must show (Stage 2), else keywords from the description.
+    const concreteNouns =
+      sc.concreteNouns && sc.concreteNouns.length > 0
+        ? sc.concreteNouns
+        : extractVisualSearchKeywords(sc.visualDescription, reelTitle).split(/\s+/).filter(Boolean);
+    // Preserve creator_original uploaded image/video ONLY if it verifies on disk
     const existingAsset = sc.visualAssetId
       ? workspace.materials.find((m) => m.id === sc.visualAssetId)
       : undefined;
     if (
       existingAsset &&
       existingAsset.origin === 'creator_original' &&
-      localAssetFileExists(workspace.id, existingAsset.mediaUrl)
+      existingAsset.mediaUrl
     ) {
-      resolvedScenes.push({
-        ...sc,
-        visualSourceType: 'creator_original',
-        visualAssetId: existingAsset.id,
-      });
-      if (existingAsset.mediaUrl) usedLocalMediaUrls.add(existingAsset.mediaUrl);
-      continue;
+      const existingVerification = verifyAssetRecord(
+        workspace.id,
+        existingAsset.mediaUrl,
+        existingAsset.mediaKind === 'image' ? 'image' : 'video'
+      );
+      if (existingVerification.ok) {
+        resolvedScenes.push({
+          ...sc,
+          visualSourceType: 'creator_original',
+          visualAssetId: existingAsset.id,
+          fallbackRung: 'candidate',
+        });
+        sceneVisualRecords.push(
+          buildVerifiedSceneRecord({
+            sceneIndex: sceneNumber,
+            asset: existingAsset,
+            verification: existingVerification,
+          })
+        );
+        if (existingAsset.mediaUrl) usedLocalMediaUrls.add(existingAsset.mediaUrl);
+        continue;
+      }
+      // An unverified creator upload is not kept — fall through to stock sourcing.
     }
 
     const primaryQuery = extractVisualSearchKeywords(sc.visualDescription, reelTitle);
@@ -465,13 +658,15 @@ export async function sourceRealVisualsForScenes(params: {
     );
 
     let cachedAsset: AssetProvenance | null = null;
+    let fallbackRung: 'candidate' | 'requery' = 'candidate';
     const errorsForScene: string[] = [];
 
-    for (const q of queries) {
+    for (let qi = 0; qi < queries.length; qi++) {
+      const q = queries[qi];
       if (cachedAsset) break;
 
       // Collect candidates across Pixabay Video, Pixabay Photo, and Openverse Image
-      const candidates: StockCandidate[] = [];
+      let candidates: StockCandidate[] = [];
       try {
         const [pxVideos, pxPhotos, ovImages] = await Promise.all([
           searchPixabayVideos(q).catch(() => []),
@@ -489,21 +684,37 @@ export async function sourceRealVisualsForScenes(params: {
         errorsForScene.push(err instanceof Error ? err.message : 'search error');
       }
 
-      for (const cand of candidates) {
+      // Rank cheaply first: overlap between the scene's concrete nouns and each
+      // hit's tags. Only the chosen one is downloaded (and then verified on disk).
+      const ranked = rankCandidatesByTagOverlap(candidates, concreteNouns);
+      for (const { candidate: cand } of ranked) {
         if (usedUrls.has(cand.mediaUrl) || usedUrls.has(cand.sourcePageUrl)) continue;
         try {
           const downloaded = await downloadAndCacheStockAsset({
             creatorId: workspace.id,
             candidate: cand,
-            sceneNumber: sc.sceneNumber || i + 1,
+            sceneNumber,
           });
-          if (localAssetFileExists(workspace.id, downloaded.mediaUrl)) {
-            usedUrls.add(cand.mediaUrl);
-            usedUrls.add(cand.sourcePageUrl);
-            cachedAsset = downloaded;
-            providersUsed.add(cand.provider);
-            break;
+          // downloadAndCacheStockAsset already verified on disk before returning;
+          // re-check the recorded path so the record and the warning share one source.
+          const verification = verifyAssetRecord(
+            workspace.id,
+            downloaded.mediaUrl,
+            downloaded.mediaKind === 'image' ? 'image' : 'video'
+          );
+          if (!verification.ok) {
+            errorsForScene.push(`${cand.provider}: downloaded file failed verification (${verification.reason})`);
+            continue;
           }
+          usedUrls.add(cand.mediaUrl);
+          usedUrls.add(cand.sourcePageUrl);
+          cachedAsset = downloaded;
+          fallbackRung = qi === 0 ? 'candidate' : 'requery';
+          providersUsed.add(cand.provider);
+          sceneVisualRecords.push(
+            buildVerifiedSceneRecord({ sceneIndex: sceneNumber, asset: downloaded, verification })
+          );
+          break;
         } catch (dlErr) {
           errorsForScene.push(
             `${cand.provider}: ${dlErr instanceof Error ? dlErr.message : 'download error'}`
@@ -513,8 +724,21 @@ export async function sourceRealVisualsForScenes(params: {
     }
 
     if (!cachedAsset) {
+      // Fallback ladder, last rung: a text card. The caption itself becomes kinetic
+      // typography on a plain background in the recipe's caption style — an honest
+      // result, not irrelevant stock. Text-card scenes skip the loud-fail below.
+      if (textCardAllowed) {
+        textCardScenes.push(sceneNumber);
+        resolvedScenes.push({
+          ...sc,
+          visualSourceType: 'text_card',
+          visualAssetId: undefined,
+          fallbackRung: 'text_card',
+        });
+        continue;
+      }
       sceneErrors.push(
-        `Scene ${sc.sceneNumber || i + 1} ("${primaryQuery}"): ${
+        `Scene ${sceneNumber} ("${primaryQuery}"): ${
           errorsForScene.slice(0, 3).join('; ') || 'No downloadable visual returned by Pixabay or Openverse'
         }`
       );
@@ -527,10 +751,12 @@ export async function sourceRealVisualsForScenes(params: {
       ...sc,
       visualSourceType: 'licensed_stock',
       visualAssetId: cachedAsset.id,
+      fallbackRung,
     });
   }
 
-  // Final hard verification: NEVER return scenes without verified local visuals
+  // Final hard verification: NEVER return scenes without verified local visuals,
+  // except text-card scenes (which have no file by design).
   if (sceneErrors.length > 0 || resolvedScenes.length !== scenes.length) {
     throw new Error(
       `Could not fetch real visuals for all scenes (black screen prevented). ${sceneErrors.join(' | ')}`
@@ -538,10 +764,21 @@ export async function sourceRealVisualsForScenes(params: {
   }
 
   for (const sc of resolvedScenes) {
+    if (sc.visualSourceType === 'text_card') continue;
     const asset = workspace.materials.find((m) => m.id === sc.visualAssetId);
-    if (!asset || !localAssetFileExists(workspace.id, asset.mediaUrl)) {
+    if (!asset) {
       throw new Error(
-        `Visual asset verification failed on Scene ${sc.sceneNumber}: file missing on disk.`
+        `Visual asset verification failed on Scene ${sc.sceneNumber}: no recorded asset.`
+      );
+    }
+    const verification = verifyAssetRecord(
+      workspace.id,
+      asset.mediaUrl,
+      asset.mediaKind === 'image' ? 'image' : 'video'
+    );
+    if (!verification.ok) {
+      throw new Error(
+        `Visual asset verification failed on Scene ${sc.sceneNumber}: file ${verification.reason} on disk.`
       );
     }
   }
@@ -550,5 +787,7 @@ export async function sourceRealVisualsForScenes(params: {
     scenes: resolvedScenes,
     fetchedAssets,
     providersUsed: Array.from(providersUsed),
+    sceneVisualRecords,
+    textCardScenes,
   };
 }

@@ -77,6 +77,55 @@ test('canApproveReel hard-blocks approval on failed critique or cost-stopped run
   );
 });
 
+test('canApproveReel blocks approval when the coherence lint failed (L1–L6)', () => {
+  const passingCritique = {
+    verdict: 'PASS' as const,
+    overallScore: 8,
+    hook2SecScore: 8,
+    soundOffReadabilityScore: 8,
+    voiceAuthenticityScore: 7,
+    originalityVsSlopScore: 7,
+    audioMatchScore: 8,
+    nightComfortScore: 8,
+    strangerSummary: 'Strong',
+    pictureReview: 'Strong',
+    soundReview: 'Strong',
+    failedReasons: [],
+    suggestedFix: 'None',
+    reviewerModel: 'gemini-4-hydrogen',
+    singleProviderNotice: 'Single provider',
+  };
+  const base = {
+    decision: 'made' as const,
+    approvalStatus: 'pending_creator_approval' as const,
+    critique: passingCritique,
+    hookScore: { score: 9 } as never,
+    selectedThumbnailId: 'first_frame' as never,
+  };
+  // A failed lint blocks even with a passing critique, hook score and thumbnail.
+  const blocked = canApproveReel({
+    ...base,
+    coherenceLint: {
+      allPassed: false,
+      failedRules: [{ sceneNumber: 1, rule: 'L1' as const, reason: 'Voice line straddles the cut.' }],
+      scenes: [],
+      checkedAt: new Date().toISOString(),
+    },
+  });
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.reason?.includes('Scene 1 L1'));
+  // A passed lint does not block.
+  assert.equal(
+    canApproveReel({
+      ...base,
+      coherenceLint: { allPassed: true, failedRules: [], scenes: [], checkedAt: new Date().toISOString() },
+    }).allowed,
+    true
+  );
+  // Runs made before the lint existed (no coherenceLint) are unaffected.
+  assert.equal(canApproveReel(base).allowed, true);
+});
+
 test('shouldPassToday halts when majority votes pass or strict skeptic vetoes', () => {
   const veto = shouldPassToday(
     [

@@ -5,6 +5,7 @@ import type {
   ReelScene,
   SceneTransitionType,
 } from '../types/studio';
+import type { ReelRecipe } from './reelRecipe';
 
 export interface CaptionAnimationSpec {
   id: CaptionAnimationStyleId;
@@ -451,6 +452,11 @@ export function transformTextForAnimation(params: {
 /**
  * Enriches scenes with cohesive Ken Burns motion, beat/line Zoom Punch-Ins,
  * transitions (crossfade, whip_pan, zoom_cut), and theme-matched 18-style animations.
+ *
+ * When a Reel Recipe is passed, the recipe governs: its caption style, its
+ * transition set, its Ken Burns set, and whether punch-ins are allowed at all.
+ * Nothing here picks a style independently — that is what the recipe is for
+ * (Round 12 §2.3). Without a recipe the old theme-based defaults apply.
  */
 export function assignEditingCraftToScenes(params: {
   scenes: ReelScene[];
@@ -458,17 +464,21 @@ export function assignEditingCraftToScenes(params: {
   captionAnimationOverride?: CaptionAnimationStyleId;
   preferredTransition?: SceneTransitionType;
   themeId?: string;
+  recipe?: ReelRecipe;
 }): ReelScene[] {
-  const { scenes, karaokeStyle, captionAnimationOverride, preferredTransition, themeId } = params;
-  const transitionCycle: SceneTransitionType[] =
-    karaokeStyle === 'quiet_11pm' || karaokeStyle === 'minimal'
+  const { scenes, karaokeStyle, captionAnimationOverride, preferredTransition, themeId, recipe } = params;
+  const transitionCycle: readonly SceneTransitionType[] =
+    recipe?.edit.transitionSet ??
+    (karaokeStyle === 'quiet_11pm' || karaokeStyle === 'minimal'
       ? ['crossfade', 'crossfade', 'zoom_cut']
-      : ['whip_pan', 'zoom_cut', 'crossfade'];
+      : ['whip_pan', 'zoom_cut', 'crossfade']);
+  const kenBurnsCycle: readonly KenBurnsPreset[] = recipe?.edit.kenBurns ?? KEN_BURNS_PRESETS;
 
   return scenes.map((sc, idx) => {
     const captionAnimation =
       captionAnimationOverride ??
       sc.captionAnimation ??
+      recipe?.caption.style ??
       getDefaultCaptionAnimationForTheme({
         karaokeStyle,
         themeId,
@@ -482,16 +492,17 @@ export function assignEditingCraftToScenes(params: {
         : sc.transitionIn ?? preferredTransition ?? transitionCycle[(idx - 1) % transitionCycle.length];
 
     const kenBurnsPreset =
-      sc.kenBurnsPreset ?? KEN_BURNS_PRESETS[idx % KEN_BURNS_PRESETS.length];
+      sc.kenBurnsPreset ?? kenBurnsCycle[idx % kenBurnsCycle.length];
 
     // Add zoom punch-in on hook (scene 1) or key emphasis scenes (numbers, questions, reveals)
+    // — only when the recipe allows punch-ins (a calm recipe never gets them).
     const hasKeyPunchSignal =
       idx === 0 ||
       /\d|%|\?|!|stop|never|why|actually|truth|secret/i.test(sc.onScreenCaption);
     const punchInAtSec =
       typeof sc.punchInAtSec === 'number'
         ? sc.punchInAtSec
-        : hasKeyPunchSignal
+        : hasKeyPunchSignal && (recipe ? recipe.edit.punchIns : true)
         ? Math.round(Math.min(Math.max(0.35, sc.durationSec * 0.38), sc.durationSec - 0.5) * 100) / 100
         : null;
 
