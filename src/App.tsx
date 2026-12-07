@@ -30,7 +30,7 @@ const TABS: { id: TabId; label: string }[] = [
 
 export default function App() {
   const [creators, setCreators] = useState<CreatorSummary[]>([]);
-  const [activeCreatorId, setActiveCreatorId] = useState<string>('dead_deeds');
+  const [activeCreatorId, setActiveCreatorId] = useState<string>('creator_workspace');
   const [workspace, setWorkspace] = useState<CreatorWorkspace | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [focusedRunId, setFocusedRunId] = useState<string | undefined>(undefined);
@@ -156,7 +156,7 @@ export default function App() {
     const resp = await fetch(`/api/creators/${id}`, { method: 'DELETE' });
     if (resp.ok) {
       await refreshCreators();
-      setActiveCreatorId('dead_deeds');
+      setActiveCreatorId('creator_workspace');
       setActiveTab('overview');
     }
   }
@@ -176,7 +176,7 @@ export default function App() {
                 AI NATIVE SOCIAL MEDIA AGENT TEAM
               </h1>
               <p className="text-sm text-[#a8a69e] font-mono">
-                {workspace?.handle ?? '@dead_deeds'} — views first, then earning
+                {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — views first, then earning
               </p>
             </div>
 
@@ -192,7 +192,7 @@ export default function App() {
               >
                 {creators.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.handle} ({c.followers} followers){c.systemPaused ? ' [PAUSED]' : ''}
+                    {c.displayName} ({c.handle}) · {c.followers} followers{c.systemPaused ? ' [PAUSED]' : ''}
                   </option>
                 ))}
               </select>
@@ -375,7 +375,7 @@ export default function App() {
       {/* Plain Dark Footer */}
       <footer className="border-t border-[#26262e] mt-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap justify-between gap-2 text-xs font-mono text-[#7b7972]">
-          <span>Local-first workspace · data/creators/{workspace?.id ?? 'dead_deeds'}/workspace.json</span>
+          <span>Local-first workspace · data/creators/{workspace?.id ?? 'creator_workspace'}/workspace.json</span>
           <span>Human approval required · Auto-publish disabled · No voice cloning</span>
         </div>
       </footer>

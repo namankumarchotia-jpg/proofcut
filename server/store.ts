@@ -682,9 +682,19 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
 
 export function initCreatorStorage(): void {
   ensureDir(DATA_ROOT);
+  const defaultCreatorFile = resolveWorkspacePath('creator_workspace');
+  if (!fs.existsSync(defaultCreatorFile)) {
+    saveCreatorWorkspace(createDeadDeedsSeed());
+  }
   const deadDeedsFile = resolveWorkspacePath('dead_deeds');
   if (!fs.existsSync(deadDeedsFile)) {
-    saveCreatorWorkspace(createDeadDeedsSeed());
+    const sampleSeed = createDeadDeedsSeed();
+    saveCreatorWorkspace({
+      ...sampleSeed,
+      id: 'dead_deeds',
+      handle: '@dead_deeds',
+      displayName: 'Dead Deeds (Sample)',
+    });
   }
   const demoFile = resolveWorkspacePath('studio_demo_ananya');
   if (!fs.existsSync(demoFile)) {
@@ -726,8 +736,8 @@ export function saveCreatorWorkspace(workspace: CreatorWorkspace): void {
 }
 
 export function deleteCreatorWorkspace(creatorId: string): boolean {
-  if (creatorId === 'dead_deeds') {
-    throw new Error('Cannot delete the primary Stage 1 founder workspace (@dead_deeds). Export or edit instead.');
+  if (creatorId === 'creator_workspace' || creatorId === 'dead_deeds') {
+    throw new Error('Cannot delete the default workspace (@creator) or sample workspace (@dead_deeds). Export or edit instead.');
   }
   const filePath = resolveWorkspacePath(creatorId);
   if (!fs.existsSync(filePath)) return false;
@@ -763,8 +773,8 @@ export function listCreatorSummaries(): CreatorSummary[] {
   }
 
   return summaries.sort((a, b) => {
-    if (a.id === 'dead_deeds') return -1;
-    if (b.id === 'dead_deeds') return 1;
+    if (a.id === 'creator_workspace') return -1;
+    if (b.id === 'creator_workspace') return 1;
     return a.handle.localeCompare(b.handle);
   });
 }

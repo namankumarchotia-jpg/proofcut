@@ -1157,7 +1157,7 @@ export function SetupHealthView({
               Export Full JSON Backup
             </a>
 
-            {workspace.id !== 'dead_deeds' && !confirmDelete && (
+            {workspace.id !== 'creator_workspace' && workspace.id !== 'dead_deeds' && !confirmDelete && (
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
@@ -1168,7 +1168,7 @@ export function SetupHealthView({
               </button>
             )}
 
-            {confirmDelete && workspace.id !== 'dead_deeds' && (
+            {confirmDelete && workspace.id !== 'creator_workspace' && workspace.id !== 'dead_deeds' && (
               <div className="flex items-center gap-2 border border-[#d9a441] p-2 bg-[#16161b]">
                 <span className="font-semibold text-[#f3f2ee]">Confirm permanent wipe?</span>
                 <button

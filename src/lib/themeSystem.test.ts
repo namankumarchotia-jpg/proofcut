@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { THEME_LIST, THEME_PACKS, type ThemeId } from './themeSystem';
@@ -39,10 +41,24 @@ test('theme system: Dead Deeds is present as one optional theme but not silent d
   assert.equal(defaultThemeId, null, 'No silent default theme is permitted');
 });
 
-test('neutral workspace & identity wiring: no default workspace/voice identity is hardcoded to Dead Deeds', () => {
-  // Verify neutral workspace defaults
-  const neutralId = 'creator_workspace';
-  const neutralHandle = '@creator';
-  assert.notEqual(neutralId, 'dead_deeds');
-  assert.notEqual(neutralHandle, '@dead_deeds');
+test('neutral workspace & identity wiring: App, server store, and HTML default to creator_workspace / @creator', () => {
+  const root = process.cwd();
+  const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf-8');
+  const storeSrc = fs.readFileSync(path.join(root, 'server/store.ts'), 'utf-8');
+  const indexSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf-8');
+
+  assert.match(appSrc, /useState<string>\('creator_workspace'\)/);
+  assert.doesNotMatch(appSrc, /useState<string>\('dead_deeds'\)/);
+  assert.match(appSrc, /setActiveCreatorId\('creator_workspace'\)/);
+  assert.match(appSrc, /Independent Creator/);
+  assert.match(appSrc, /@creator/);
+
+  assert.match(storeSrc, /id:\s*'creator_workspace'/);
+  assert.match(storeSrc, /handle:\s*'@creator'/);
+  assert.match(storeSrc, /displayName:\s*'Independent Creator'/);
+  assert.match(storeSrc, /if \(a\.id === 'creator_workspace'\) return -1;/);
+  assert.match(storeSrc, /function createDeadDeedsSeed\(\)/);
+
+  assert.match(indexSrc, /@creator/);
+  assert.doesNotMatch(indexSrc, /@dead_deeds/);
 });
