@@ -17,7 +17,8 @@ import type {
   AgencyPlatform,
   CreatorWorkspace,
 } from '../types/studio';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
+import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { AGENCY_STEPS, agencyStep, plainError } from '../lib/uxNav';
@@ -38,14 +39,6 @@ const ghostBtn =
 const sectionCls = 'border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4';
 const headingCls = 'text-sm font-semibold text-[#111827]';
 
-function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Could not read that file.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 const STATUS_LABEL: Record<AgencyClipDraftRecord['status'], string> = {
   clip_plan: 'Plan saved — add the video file to build it',
@@ -105,7 +98,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
   const [clipFile, setClipFile] = useState<{
     name: string;
     mimeType: string;
-    dataUrl: string;
+    raw: File;
+    sizeBytes: number;
   } | null>(null);
 
   useEffect(() => {
@@ -202,6 +196,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
     run(async () => {
       if (!selectedClient || !clipItem) throw new Error('Pick a client and a library item first.');
       const style = styles.find((s) => s.id === styleId);
+      const uploaded = clipFile ? await uploadMediaFile(workspace.id, clipFile.raw) : null;
       const data = await apiFetchJson<{
         clip: AgencyClipDraftRecord;
         warnings: string[];
@@ -221,7 +216,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           avgShotLengthSec: style?.patterns.avgShotLengthSec,
           filename: clipFile?.name,
           mimeType: clipFile?.mimeType,
-          base64Data: clipFile?.dataUrl,
+          uploadId: uploaded?.uploadId,
         },
       });
       onWorkspaceUpdated(data.workspace);
@@ -244,10 +239,18 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
       setNotice('Decision recorded. Approval unlocks download/manual posting only — nothing publishes automatically.');
     });
 
-  const onClipFile = async (e: ChangeEvent<HTMLInputElement>) => {
+  const onClipFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setClipFile({ name: file.name, mimeType: file.type, dataUrl: await readFile(file) });
+    const validation = validateUploadMedia({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
+    if (!validation.ok) {
+      setClipFile(null);
+      setError(validation.errors.join(' '));
+      return;
+    }
+    setError(null);
+    setClipFile({ name: file.name, mimeType: file.type, raw: file, sizeBytes: file.size });
   };
 
   const togglePlatform = (p: AgencyPlatform) =>
@@ -508,9 +511,9 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Client's video file (optional — without it, this saves a plan only)</label>
-              <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp" onChange={onClipFile} className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]" />
-              {clipFile && <p className="text-[11px] text-[#6B7280] mt-1">{clipFile.name} ready — this moment will be trimmed and made vertical.</p>}
+              <label className={labelCls}>Client's video file (optional, max 3 GB incl. MKV/AVI — without it, this saves a plan only)</label>
+              <input type="file" accept={UPLOAD_ACCEPT} onChange={onClipFile} className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]" />
+              {clipFile && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {clipFile.name} · {formatUploadMb(clipFile.sizeBytes)} ready — this moment will be trimmed and made vertical.</p>}
             </div>
           </div>
           <button type="button" className={goldBtn} disabled={busy} onClick={buildClip}>

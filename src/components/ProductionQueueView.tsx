@@ -25,7 +25,8 @@ import type {
 } from '../types/studio';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { formatInr, formatUsd } from '../lib/costCalculator';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
+import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { UploadToReelView } from './UploadToReelView';
 import { MediaSourcesView } from './MediaSourcesView';
 import { AgencyClientsView } from './AgencyClientsView';
@@ -88,6 +89,8 @@ export function ProductionQueueView({
   const [reframeFile, setReframeFile] = useState<{
     name: string;
     mimeType: string;
+    raw: File;
+    sizeBytes: number;
     dataUrl: string;
     naturalW: number;
     naturalH: number;
@@ -334,7 +337,13 @@ export function ProductionQueueView({
     if (!file) return;
     setReframeError(null);
     setReframeNotice(null);
-    const isImage = file.type.startsWith('image/');
+    const validation = validateUploadMedia({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
+    if (!validation.ok || !validation.kind) {
+      setReframeFile(null);
+      setReframeError(validation.errors.join(' '));
+      return;
+    }
+    const isImage = validation.kind === 'image';
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
@@ -344,6 +353,8 @@ export function ProductionQueueView({
           setReframeFile({
             name: file.name,
             mimeType: file.type || 'image/png',
+            raw: file,
+            sizeBytes: file.size,
             dataUrl,
             naturalW: img.naturalWidth || 1920,
             naturalH: img.naturalHeight || 1080,
@@ -355,6 +366,8 @@ export function ProductionQueueView({
         setReframeFile({
           name: file.name,
           mimeType: file.type || 'video/mp4',
+          raw: file,
+          sizeBytes: file.size,
           dataUrl,
           naturalW: 1920,
           naturalH: 1080,
@@ -374,16 +387,17 @@ export function ProductionQueueView({
     setReframeError(null);
     setReframeNotice(null);
     try {
+      const uploaded = await uploadMediaFile(workspace.id, reframeFile.raw);
       const data = await apiFetchJson<{
         clip: { sourceFilename: string; trackingHonestNote: string; outputWidth: number; outputHeight: number };
         workspace: CreatorWorkspace;
       }>(`/api/creators/${workspace.id}/reframe-video`, {
         method: 'POST',
-        timeoutMs: 60_000,
+        timeoutMs: 120_000,
         body: {
           filename: reframeFile.name,
           mimeType: reframeFile.mimeType,
-          base64Data: reframeFile.dataUrl,
+          uploadId: uploaded.uploadId,
           subjectXNorm: subjectX / 100,
           subjectYNorm: subjectY / 100,
           addToMaterials: true,
@@ -886,12 +900,12 @@ export function ProductionQueueView({
               <div className="lg:col-span-5 space-y-3 text-xs">
                 <div>
                   <label htmlFor="reframe-file-input" className="block font-medium text-[#111827] mb-1">
-                    Upload landscape or square video / image (max 12 MB)
+                    Upload landscape or square video / image (incl. MKV/AVI, max 3 GB)
                   </label>
                   <input
                     id="reframe-file-input"
                     type="file"
-                    accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
+                    accept={UPLOAD_ACCEPT}
                     onChange={handleReframeFileChange}
                     className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]"
                   />
