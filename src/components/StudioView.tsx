@@ -18,6 +18,17 @@ import {
 import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { canApproveReel } from '../lib/critiqueRules';
 import {
+  GENERATION_STAGES,
+  buildApprovalAssets,
+  describeApprovalState,
+  filterStyleCards,
+  generateButtonState,
+  generationStageIndex,
+  pacingPreview,
+  resolveEffectivePacing,
+  styleCard,
+} from '../lib/studioUx';
+import {
   RECIPE_PRESET_IDS,
   RECIPE_PRESET_LABELS,
   suggestRecipePreset,
@@ -177,6 +188,17 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   // before generation (the override is logged). Nothing is sent to the server
   // until the creator picks a preset — otherwise the pipeline suggests the same
   // preset from the theme and run settings.
+  // Single source of truth for pacing: a picked learned style's measured
+  // pace overrides the theme pacing. The field, the picker note, the recipe
+  // suggestion and the make-reel request all read this, so they agree.
+  const effectivePacing = useMemo(
+    () =>
+      resolveEffectivePacing({
+        themePacingSec: runSettings?.pacingSecondsPerScene ?? null,
+        learnedStyle: selectedLearnedStyle,
+      }),
+    [runSettings?.pacingSecondsPerScene, selectedLearnedStyle]
+  );
   const [recipePresetId, setRecipePresetId] = useState<ReelRecipePresetId | null>(null);
   const [recipeTouched, setRecipeTouched] = useState(false);
   const suggestedRecipe = useMemo(
@@ -184,17 +206,21 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       suggestRecipePreset({
         themeId: selectedThemeId === 'custom' ? null : selectedThemeId,
         karaokeStyle,
-        pacingSecondsPerScene: runSettings?.pacingSecondsPerScene ?? null,
+        pacingSecondsPerScene: effectivePacing.seconds,
       }),
-    [selectedThemeId, karaokeStyle, runSettings?.pacingSecondsPerScene]
+    [selectedThemeId, karaokeStyle, effectivePacing.seconds]
   );
   const [studioGenerating, setStudioGenerating] = useState(false);
+  const [generationElapsedSec, setGenerationElapsedSec] = useState(0);
+  const [generationStage, setGenerationStage] = useState<string | null>(null);
+  const [styleQuery, setStyleQuery] = useState('');
+  const [stylePacingBand, setStylePacingBand] = useState<'all' | 'fast' | 'medium' | 'slow'>('all');
 
   const [customTheme, setCustomTheme] = useState<CustomThemeInput>({
     name: 'Custom Theme',
-    primaryColor: '#3b82f6',
-    accentColor: '#1d4ed8',
-    bgHex: '#0a0f18',
+    primaryColor: '#d9a441',
+    accentColor: '#e5b354',
+    bgHex: '#0a0a0b',
     musicMood: 'Custom ambient groove',
     pacingSecondsPerScene: 3.5,
   });
@@ -353,6 +379,8 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   async function handleReworkFailedRun() {
     if (!selectedRun || !canStartGeneration(themeWorkflow) || !hasReelTopic(themeWorkflow)) return;
     setReworkBusy(true);
+    setGenerationElapsedSec(0);
+    setGenerationStage(null);
     setErrorMsg(null);
     try {
       const directive = formatAutoThemeDirectiveForPrompt(
@@ -368,9 +396,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             ttsVoiceName: selectedRun.audioVoiceName,
             licensedMusicAssetId: beatSyncTrackId || selectedRun.licensedMusicAssetId,
             karaokeStyle,
-            targetPacingSec: selectedLearnedStyle
-              ? Math.min(8.5, Math.max(1.5, selectedLearnedStyle.patterns.avgShotLengthSec))
-              : runSettings?.pacingSecondsPerScene,
+            targetPacingSec: effectivePacing.seconds,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
@@ -383,10 +409,13 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               : undefined,
         },
         {
-          onProgress: (job) =>
+          onProgress: (job) => {
+            setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
+            if (job.stage) setGenerationStage(job.stage);
             setStatusNotice(
               `Generating… ${job.stage ?? 'Working'} (${job.progress ?? 0}% · ${Math.round((job.elapsedMs ?? 0) / 1000)}s${job.lastProvider ? ` · ${job.lastProvider}` : ''}${typeof job.costUsd === 'number' ? ` · $${job.costUsd.toFixed(4)}` : ''})`
-            ),
+            );
+          },
         }
       );
       onWorkspaceUpdated(data.workspace);
@@ -402,6 +431,8 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   async function handleGenerateWithConfirmedTheme() {
     if (!canStartGeneration(themeWorkflow) || workspace.systemPaused || !hasReelTopic(themeWorkflow)) return;
     setStudioGenerating(true);
+    setGenerationElapsedSec(0);
+    setGenerationStage(null);
     setErrorMsg(null);
     setStatusNotice(null);
     try {
@@ -418,9 +449,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             includeVoiceover: true,
             licensedMusicAssetId: beatSyncTrackId || undefined,
             karaokeStyle,
-            targetPacingSec: selectedLearnedStyle
-              ? Math.min(8.5, Math.max(1.5, selectedLearnedStyle.patterns.avgShotLengthSec))
-              : runSettings?.pacingSecondsPerScene,
+            targetPacingSec: effectivePacing.seconds,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             learnedStyle: selectedLearnedStyle ?? undefined,
@@ -431,10 +460,13 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               : undefined,
         },
         {
-          onProgress: (job) =>
+          onProgress: (job) => {
+            setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
+            if (job.stage) setGenerationStage(job.stage);
             setStatusNotice(
               `Generating… ${job.stage ?? 'Working'} (${job.progress ?? 0}% · ${Math.round((job.elapsedMs ?? 0) / 1000)}s${job.lastProvider ? ` · ${job.lastProvider}` : ''}${typeof job.costUsd === 'number' ? ` · $${job.costUsd.toFixed(4)}` : ''})`
-            ),
+            );
+          },
         }
       );
       onWorkspaceUpdated(data.workspace);
@@ -596,7 +628,8 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       selectedRun,
       workspace.handle,
       selectedRun.brandKitSnapshot ?? activeBrandKit,
-      Boolean(latestCoverUrl)
+      Boolean(latestCoverUrl),
+      workspace.materials
     );
     const jsonBlob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
     const jsonUrl = URL.createObjectURL(jsonBlob);
@@ -613,7 +646,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       coverLink.click();
     }
     setStatusNotice(
-      `Downloaded Clip Handover Pack (${selectedRun.captionOptions.length} captions, safe hashtag pack, beat-sync cut sheet, AI disclosure${latestCoverUrl ? ', + cover.png' : ''}).`
+      `Downloaded Clip Handover Pack (${selectedRun.captionOptions.length} captions, safe hashtag pack, beat-sync cut sheet, licence sheet, QA line, AI disclosure${latestCoverUrl ? ', + cover.png' : ''}).`
     );
   }
 
@@ -655,6 +688,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       ? selectedRun.retentionRead ?? computeRetentionRead(selectedRun.scenes, activeHookScore)
       : null;
   const approvalGate = selectedRun ? canApproveReel(selectedRun) : null;
+  const approvalState = selectedRun ? describeApprovalState(selectedRun) : null;
+  const generateState = generateButtonState({
+    generating: studioGenerating,
+    pipelineUnlocked: canStartGeneration(themeWorkflow),
+    systemPaused: workspace.systemPaused,
+    hasTopic: hasReelTopic(themeWorkflow),
+    elapsedSec: generationElapsedSec,
+  });
   const pipelineUnlocked = canStartGeneration(themeWorkflow);
 
   return (
@@ -757,15 +798,21 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 Adjust hook style, pacing, caption style, or music rules before confirming and generating.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleGenerateWithConfirmedTheme}
-              disabled={!pipelineUnlocked || studioGenerating || workspace.systemPaused || !hasReelTopic(themeWorkflow)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0 cursor-pointer"
-            >
-              {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              {studioGenerating ? 'Generating Reel...' : 'Generate New Reel with Theme & Rules'}
-            </button>
+            <div className="shrink-0 sm:text-right">
+              <button
+                type="button"
+                onClick={handleGenerateWithConfirmedTheme}
+                disabled={generateState.disabled}
+                aria-describedby="generate-hint"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                {generateState.label}
+              </button>
+              <p id="generate-hint" role="status" className="text-[11px] text-[#a8a69e] mt-1.5 max-w-xs">
+                {generateState.hint}
+              </p>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -798,20 +845,28 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
 
             <div>
               <label htmlFor="run-setting-pacing" className="block text-[11px] font-mono text-[#a8a69e] mb-1">
-                Pacing (sec/scene) &amp; Length
+                Pacing (sec/scene) —{' '}
+                <span className="text-[#d9a441]">{effectivePacing.sourceLabel}</span> &amp; Length
               </label>
               <div className="flex gap-1.5">
                 <input
                   id="run-setting-pacing"
                   type="number"
                   min={1.5}
-                  max={8.0}
+                  max={8.5}
                   step={0.1}
-                  value={runSettings.pacingSecondsPerScene}
+                  value={effectivePacing.seconds}
+                  disabled={effectivePacing.source === 'learned_style'}
+                  aria-describedby="pacing-effective-note"
+                  title={
+                    effectivePacing.source === 'learned_style'
+                      ? 'Set by the learned style below. Choose "No learned style" to edit theme pacing.'
+                      : undefined
+                  }
                   onChange={(e) =>
                     handleRunSettingEdit('pacingSecondsPerScene', Math.max(1.5, Number(e.target.value) || 3.0))
                   }
-                  className="w-20 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono"
+                  className="w-20 px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono disabled:opacity-70 disabled:cursor-not-allowed"
                 />
                 <input
                   aria-label="Target clip length"
@@ -884,6 +939,66 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
           </div>
 
+          <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1.5">
+            <label htmlFor="run-setting-learned-style" className="block text-[11px] font-mono text-[#a8a69e]">
+              Learned style for this reel (optional — its measured pace replaces theme pacing)
+            </label>
+            <select
+              id="run-setting-learned-style"
+              value={selectedLearnedStyleId ?? ''}
+              onChange={(e) => setSelectedLearnedStyleId(e.target.value || null)}
+              className="w-full sm:w-auto max-w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#111114] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
+            >
+              <option value="">No learned style — use theme pacing ({runSettings.pacingSecondsPerScene}s/scene)</option>
+              {learnedStyles.map((style) => (
+                <option key={style.id} value={style.id}>
+                  {style.sourceLabel} — ~{style.patterns.avgShotLengthSec}s/shot
+                </option>
+              ))}
+            </select>
+            <p id="pacing-effective-note" role="status" className="text-[11px] text-[#a8a69e]">
+              {effectivePacing.detail}
+            </p>
+            {(() => {
+              const preview = pacingPreview(effectivePacing.seconds, runSettings.targetLengthLabel);
+              return preview ? (
+                <p className="text-xs font-mono text-[#d9a441]">{preview.label}</p>
+              ) : null;
+            })()}
+            {(studioGenerating || reworkBusy) && (
+              <div role="status" aria-label="Generation progress" className="border-t border-[#26262e] pt-2 space-y-1">
+                <p className="text-[11px] font-mono text-[#a8a69e]">
+                  Making your reel — {generationElapsedSec}s elapsed
+                  {generationStage ? ` · now: ${generationStage}` : ''}
+                </p>
+                <ol className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono">
+                  {GENERATION_STAGES.map((stage, idx) => {
+                    const current = generationStageIndex(generationStage);
+                    const state = current === -1 ? 'todo' : idx < current ? 'done' : idx === current ? 'now' : 'todo';
+                    return (
+                      <li
+                        key={stage.id}
+                        className={
+                          state === 'now'
+                            ? 'text-[#d9a441] font-semibold'
+                            : state === 'done'
+                              ? 'text-[#f3f2ee]'
+                              : 'text-[#8f8d85]'
+                        }
+                      >
+                        {state === 'done' ? '✓ ' : state === 'now' ? '● ' : '○ '}
+                        {stage.label}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="text-[11px] text-[#8f8d85]">
+                  Keep this tab open. The finished reel lands in the approval queue — auto-publish is off.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="border border-[#26262e] bg-[#0e0e12] p-3">
             <p className="text-[11px] font-mono text-[#a8a69e] mb-1">
               Hook direction (examples, not your hook) — {runSettings.hookAngle || 'no angle set'}
@@ -949,10 +1064,17 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       <KnowledgeBookPanel />
 
       {!selectedRun ? (
-        <div className="border border-[#26262e] bg-[#111114] p-6 text-sm text-[#f3f2ee]">
-          No runs yet for {workspace.handle}. Confirm a theme above and click{' '}
-          <strong className="text-[#d9a441]">Generate New Reel with Theme &amp; Rules</strong>, or go to Overview and press{' '}
-          <strong className="text-[#d9a441]">Run Agent Team Now</strong>.
+        <div className="border border-[#26262e] bg-[#111114] p-6 text-sm text-[#f3f2ee] space-y-3">
+          <h3 className="text-base font-semibold">No reels yet for {workspace.handle}</h3>
+          <ol className="list-decimal list-inside space-y-1 text-[#b5b3aa]">
+            <li>Pick a theme above (or accept the Auto Theme suggestion) and confirm it.</li>
+            <li>Add a reel topic, and optionally a learned style — the pacing shown is the pacing that will apply.</li>
+            <li>Click <strong className="text-[#d9a441]">Generate reel</strong>. The result waits here for your approval; auto-publish is off, so nothing posts without you.</li>
+          </ol>
+          <p className="text-xs text-[#8f8d85]">
+            Prefer the one-button route? Go to Overview and press{' '}
+            <strong className="text-[#d9a441]">Run Agent Team Now</strong>.
+          </p>
         </div>
       ) : isPassedToday ? (
         <div className="border border-[#d9a441] p-5 bg-[#111114] space-y-4">
@@ -1039,62 +1161,113 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               </div>
               {learnedStyles.length > 0 && (
                 <div className="space-y-2 pt-1">
-                  <p className="text-xs font-mono text-[#a8a69e]">Saved styles</p>
-                  {learnedStyles.map((s) => (
-                    <div
-                      key={s.id}
-                      className="flex items-center justify-between gap-2 border border-[#2e2e38] bg-[#0e0e12] px-2.5 py-2"
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#f3f2ee]">
+                      Style library ({learnedStyles.length})
+                    </p>
+                    <p className="text-[11px] font-mono text-[#8f8d85]">each measured from one video (n=1)</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="search"
+                      value={styleQuery}
+                      onChange={(e) => setStyleQuery(e.target.value)}
+                      placeholder="Search creator or niche…"
+                      aria-label="Search style library"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
+                    />
+                    <select
+                      value={stylePacingBand}
+                      onChange={(e) => setStylePacingBand(e.target.value as typeof stylePacingBand)}
+                      aria-label="Filter styles by pacing"
+                      className="px-2 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs text-[#f3f2ee] truncate">{s.sourceLabel}</p>
-                        <p className="text-[11px] font-mono text-[#8f8d85]">
-                          ~{s.patterns.avgShotLengthSec}s/shot · {s.patterns.cutsPerMinute}{' '}
-                          cuts/min · {s.patterns.pacing} ·{' '}
-                          {new Date(s.analyzedAt).toLocaleDateString()}
+                      <option value="all">All pacing</option>
+                      <option value="fast">Fast</option>
+                      <option value="medium">Medium</option>
+                      <option value="slow">Slow</option>
+                    </select>
+                  </div>
+                  {(() => {
+                    const cards = filterStyleCards(
+                      learnedStyles.map((style) => styleCard(style, isDistilledStyleId(style.id))),
+                      styleQuery,
+                      stylePacingBand
+                    );
+                    if (cards.length === 0) {
+                      return (
+                        <p className="text-xs text-[#a8a69e]">
+                          No styles match that search. Clear the search or pick another pacing band.
                         </p>
+                      );
+                    }
+                    return (
+                      <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                        {cards.map((card) => {
+                          const selected = selectedLearnedStyleId === card.id;
+                          return (
+                            <article
+                              key={card.id}
+                              className={`border p-3 space-y-1.5 ${
+                                selected ? 'border-[#d9a441] bg-[#16161b]' : 'border-[#2e2e38] bg-[#0e0e12]'
+                              }`}
+                            >
+                              <div className="flex items-baseline justify-between gap-2">
+                                <h4 className="text-xs font-semibold text-[#f3f2ee]">{card.creator}</h4>
+                                <span className="text-[11px] font-mono text-[#8f8d85] shrink-0">
+                                  {card.isDistilled ? 'Distilled' : 'Your style'} · {card.sampleLabel}
+                                </span>
+                              </div>
+                              {card.niche && <p className="text-[11px] text-[#a8a69e]">{card.niche}</p>}
+                              <p className="text-[11px] font-mono text-[#b5b3aa]">
+                                ~{card.pacingSec}s/shot · {card.cutsPerMinute} cuts/min · {card.pacingLabel} pacing
+                              </p>
+                              <p className="text-[11px] text-[#8f8d85] line-clamp-2">Captions: {card.captionStyle}</p>
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedLearnedStyleId(selected ? null : card.id)}
+                                  className={`px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
+                                    selected
+                                      ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441]'
+                                      : 'border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441]'
+                                  }`}
+                                >
+                                  {selected ? 'Selected for next reel' : 'Use on next reel'}
+                                </button>
+                                {card.sourceUrl && (
+                                  <a
+                                    href={card.sourceUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-[11px] underline text-[#a8a69e] hover:text-[#d9a441]"
+                                  >
+                                    Source video
+                                  </a>
+                                )}
+                                {!card.isDistilled && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      deleteLearnedStyle(card.id);
+                                      setLearnedStyles(listAllLearnedStyles());
+                                      if (selectedLearnedStyleId === card.id) setSelectedLearnedStyleId(null);
+                                    }}
+                                    className="text-[11px] font-mono text-[#8f8d85] hover:text-[#f3f2ee] cursor-pointer"
+                                  >
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
                       </div>
-                      {isDistilledStyleId(s.id) ? (
-                        <span className="text-[11px] font-mono text-[#8f8d85] shrink-0">
-                          Distilled
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            deleteLearnedStyle(s.id);
-                            setLearnedStyles(listAllLearnedStyles());
-                            if (selectedLearnedStyleId === s.id) setSelectedLearnedStyleId(null);
-                          }}
-                          className="text-[11px] font-mono text-[#8f8d85] hover:text-[#f3f2ee] cursor-pointer shrink-0"
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <label
-                    htmlFor="learned-style-select"
-                    className="block text-[11px] font-mono text-[#a8a69e]"
-                  >
-                    Use on next reel
-                  </label>
-                  <select
-                    id="learned-style-select"
-                    value={selectedLearnedStyleId ?? ''}
-                    onChange={(e) => setSelectedLearnedStyleId(e.target.value || null)}
-                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
-                  >
-                    <option value="">No learned style — use theme defaults</option>
-                    {learnedStyles.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.sourceLabel}
-                      </option>
-                    ))}
-                  </select>
+                    );
+                  })()}
                   {selectedLearnedStyle && (
                     <p className="text-xs text-[#a8a69e]">
-                      Will apply: pacing ~{selectedLearnedStyle.patterns.avgShotLengthSec}
-                      s/shot, transitions{' '}
+                      {effectivePacing.detail} Transitions{' '}
                       {selectedLearnedStyle.patterns.transitions.join(', ') || 'none noted'},
                       captions {selectedLearnedStyle.patterns.captionStyle}.
                       {(() => {
@@ -1217,29 +1390,144 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             {/* Creator Approval Gate */}
             <div className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
               <div className="flex items-center justify-between border-b border-[#26262e] pb-2">
-                <h3 className="text-sm font-semibold text-[#f3f2ee]">Creator Approval &amp; Handover</h3>
-                <span className="text-xs font-mono text-[#8f8d85]">Auto-publish: OFF</span>
+                <h3 className="text-sm font-semibold text-[#f3f2ee]">Approval Centre</h3>
+                <span className="text-xs font-mono font-semibold text-[#d9a441]">Auto-publish: OFF — you approve &amp; post</span>
               </div>
 
-              {isFailedCritique ? (
-                <div className="border border-[#d9a441] bg-[#16161b] p-3 space-y-3">
-                  <p className="text-sm font-semibold text-[#d9a441]">
-                    [FAILED STRANGER CRITIQUE — BLOCKED FROM APPROVAL]
+              <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-2 text-xs">
+                <p>
+                  <span className="font-mono text-[#a8a69e]">Hook: </span>
+                  <strong className="text-[#f3f2ee]">{selectedRun.hook || 'No hook recorded'}</strong>
+                </p>
+                <p className="font-mono text-[11px] text-[#a8a69e]">
+                  {selectedRun.scenes.length} scenes ·{' '}
+                  {selectedRun.scenes.reduce((sum, sc) => sum + sc.durationSec, 0).toFixed(1)}s total
+                  {selectedRun.targetPacingSec ? ` · target pacing ${selectedRun.targetPacingSec}s/scene` : ''}
+                  {selectedRun.critique
+                    ? ` · Critique ${selectedRun.critique.overallScore}/10 (${selectedRun.critique.verdict})`
+                    : ' · Critique pending'}
+                </p>
+                <ol className="space-y-1">
+                  {selectedRun.scenes.map((sc) => (
+                    <li key={sc.sceneNumber} className="flex gap-2">
+                      <span className="font-mono text-[#d9a441] shrink-0">
+                        {sc.sceneNumber}. {sc.durationSec.toFixed(1)}s
+                      </span>
+                      <span className="text-[#b5b3aa]">{sc.onScreenCaption}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p>
+                  <span className="font-mono text-[#a8a69e]">Chosen caption: </span>
+                  <span className="text-[#e2e0d8]">{editedCaption || selectedRun.caption || 'None picked yet'}</span>
+                </p>
+                {(() => {
+                  const assets = buildApprovalAssets(selectedRun, workspace.materials);
+                  return assets.length > 0 ? (
+                    <div>
+                      <p className="font-mono text-[11px] text-[#a8a69e] mb-1">Assets &amp; licences</p>
+                      <ul className="space-y-1">
+                        {assets.map((a, idx) => (
+                          <li key={idx} className="text-[#b5b3aa]">
+                            <span className="text-[#f3f2ee]">{a.role}:</span> {a.title} — {a.licence}
+                            {a.credit ? ` · credit ${a.credit}` : ''}
+                            {a.licenceUnknown ? (
+                              <span className="text-[#d9a441]"> · check licence before commercial use</span>
+                            ) : null}
+                            {a.sourceUrl ? (
+                              <>
+                                {' · '}
+                                <a href={a.sourceUrl} target="_blank" rel="noreferrer" className="underline hover:text-[#d9a441]">
+                                  source
+                                </a>
+                              </>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#8f8d85]">
+                      No third-party asset licences recorded for this run.
+                    </p>
+                  );
+                })()}
+              </div>
+
+              {approvalState && (
+                <div
+                  role="status"
+                  className={`border p-3 space-y-2 ${
+                    approvalState.state === 'blocked' || approvalState.state === 'waiting'
+                      ? 'border-[#d9a441] bg-[#16161b]'
+                      : 'border-[#26262e] bg-[#0e0e12]'
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-[#f3f2ee]">
+                    {approvalState.headline}
+                    {selectedRun.critique
+                      ? ` · Stranger Critique ${selectedRun.critique.overallScore}/10 (${selectedRun.critique.verdict})`
+                      : ''}
+                    {selectedRun.coherenceLint
+                      ? selectedRun.coherenceLint.allPassed
+                        ? ' · Coherence check passed'
+                        : ' · Coherence check failed'
+                      : ''}
                   </p>
-                  <p className="text-xs text-[#e2e0d8]">
-                    A failed video is never shown as ready. Fix the flagged issues or start a new run.
-                  </p>
+                  {approvalState.reasons.length > 0 && (
+                    <div>
+                      <p className="text-[11px] font-mono text-[#a8a69e] mb-1">Why it cannot be approved yet</p>
+                      <ul className="list-disc list-inside text-xs text-[#e2e0d8] space-y-0.5">
+                        {approvalState.reasons.map((r, idx) => (
+                          <li key={idx}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {approvalState.fixes.length > 0 && (
+                    <div>
+                      <p className="text-[11px] font-mono text-[#a8a69e] mb-1">What to do next</p>
+                      <ul className="list-disc list-inside text-xs text-[#b5b3aa] space-y-0.5">
+                        {approvalState.fixes.map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(isFailedCritique || approvalState?.state === 'blocked') && (
+                <div className="space-y-1.5">
                   <button
                     type="button"
                     onClick={handleReworkFailedRun}
-                    disabled={reworkBusy || workspace.systemPaused}
-                    className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
+                    disabled={
+                      reworkBusy || workspace.systemPaused || !pipelineUnlocked || !hasReelTopic(themeWorkflow)
+                    }
+                    aria-describedby="rework-hint"
+                    className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                   >
                     {reworkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                    {reworkBusy ? 'Reworking from Stranger Notes...' : 'Rework Using Stranger Feedback'}
+                    {reworkBusy
+                      ? `Reworking…${generationElapsedSec > 0 ? ` (${generationElapsedSec}s so far)` : ''}`
+                      : 'Rework using critique feedback'}
                   </button>
+                  <p id="rework-hint" className="text-[11px] text-[#a8a69e]">
+                    {reworkBusy
+                      ? 'Making a new version that answers the critique notes. Keep this tab open; it will land back here for approval.'
+                      : workspace.systemPaused
+                        ? 'Rework is paused with the system. Resume (top bar) to rework.'
+                        : !pipelineUnlocked
+                          ? 'Confirm a theme above first — rework uses the confirmed theme and run settings.'
+                          : !hasReelTopic(themeWorkflow)
+                            ? 'Add a reel topic in Studio Run Settings above first — rework needs one.'
+                            : 'Creates a new version from the critique notes at the pacing shown above. This run stays blocked; nothing posts automatically.'}
+                  </p>
                 </div>
-              ) : (
+              )}
+
+              {!isFailedCritique && (
                 <>
                   <div className="text-xs text-[#b5b3aa] space-y-1 font-mono bg-[#0e0e12] border border-[#26262e] p-2.5">
                     <p>Suggested time: {selectedRun.suggestedPostTimeIst}</p>
@@ -1249,22 +1537,17 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                     ))}
                   </div>
 
-                  {!isApproved && approvalGate && !approvalGate.allowed && (
-                    <div
-                      role="status"
-                      className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]"
-                    >
-                      <strong className="text-[#d9a441]">[APPROVAL BLOCKED]</strong>{' '}
-                      {approvalGate.reason}
-                    </div>
-                  )}
-
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => handleDecision('approve')}
                       disabled={approvalBusy || isApproved || !approvalGate?.allowed}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-50 cursor-pointer"
+                      title={
+                        !isApproved && approvalGate && !approvalGate.allowed
+                          ? approvalGate.reason
+                          : undefined
+                      }
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Check className="w-3.5 h-3.5" />
                       {isApproved ? 'Approved by Creator' : 'Approve for Manual Posting'}
@@ -1724,7 +2007,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                       selectedRun.coherenceLint
                         ? selectedRun.coherenceLint.allPassed
                           ? 'text-[#d9a441]'
-                          : 'text-[#f87171]'
+                          : 'text-[#f3f2ee] underline underline-offset-2'
                         : 'text-[#a8a69e]'
                     }`}
                   >
@@ -1770,7 +2053,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                       <div key={sceneLint.sceneNumber} className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1">
                         <p className="text-xs font-mono font-semibold text-[#f3f2ee]">
                           Scene {sceneLint.sceneNumber} —{' '}
-                          <span className={sceneLint.passed ? 'text-[#d9a441]' : 'text-[#f87171]'}>
+                          <span className={sceneLint.passed ? 'text-[#d9a441]' : 'text-[#f3f2ee] underline underline-offset-2'}>
                             {sceneLint.passed ? 'PASS' : 'FAIL'}
                           </span>
                           {selectedRun.scenes.find((s) => s.sceneNumber === sceneLint.sceneNumber)?.fallbackRung ===
@@ -1779,7 +2062,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                         <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#b5b3aa]">
                           {sceneLint.results.map((r) => (
                             <li key={r.rule}>
-                              <span className={r.passed ? 'text-[#d9a441]' : 'text-[#f87171]'}>
+                              <span className={r.passed ? 'text-[#d9a441]' : 'text-[#f3f2ee] underline underline-offset-2'}>
                                 [{r.passed ? 'PASS' : 'FAIL'}]
                               </span>{' '}
                               {r.rule}: {r.reason}

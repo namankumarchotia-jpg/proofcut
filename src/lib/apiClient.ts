@@ -227,6 +227,7 @@ export async function makeReelAndWait<T>(
     { method: 'POST', timeoutMs: 30_000, body }
   );
   if (!started.jobId) return started;
+  const jobStartedAt = Date.now();
   const pollMs = opts.pollMs ?? 3_000;
   const maxWaitMs = opts.maxWaitMs ?? 5 * 60_000;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -245,7 +246,7 @@ export async function makeReelAndWait<T>(
       `/api/creators/${creatorId}/studio/make-reel/${started.jobId}`,
       { timeoutMs: 30_000 }
     );
-    opts.onProgress?.(job);
+    opts.onProgress?.({ ...job, elapsedMs: job.elapsedMs ?? Date.now() - jobStartedAt });
     if (job.status === 'done') return job;
     if (job.status === 'error') {
       throw new ApiRequestError({

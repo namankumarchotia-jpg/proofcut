@@ -2155,6 +2155,7 @@ Return structured JSON matching the exact schema.`;
   }
 
   // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
+  onProgress?.({ stage: '3B. Eyes & Ears Inspection', progress: 72 });
   const usedMaterials = workspace.materials.filter(
     (m) =>
       (stage2Data.usedCreatorMaterialIds ?? []).includes(m.id) ||
