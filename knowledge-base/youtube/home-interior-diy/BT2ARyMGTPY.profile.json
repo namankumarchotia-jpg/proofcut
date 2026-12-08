@@ -1,0 +1,46 @@
+{
+  "id": "learned-home-interior-diy-BT2ARyMGTPY",
+  "sourceLabel": "Shea McGee \u2014 Home & Interior / DIY",
+  "sourceUrl": "https://www.youtube.com/watch?v=BT2ARyMGTPY",
+  "analyzedAt": "2026-12-08T05:06:42.253791Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.6,
+    "cutsPerMinute": 16.7,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "crossfade"
+    ],
+    "captionStyle": "Elegant serif text for tips, small numbering 'No. 01' above, white minimalist product info cards with item illustrations",
+    "captionAnimation": "gentle fade in",
+    "effects": [
+      "ken burns slow zoom",
+      "split-screen",
+      "before and after comparisons",
+      "on-screen product graphic cards"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "bright, airy, high-key, warm neutral palette, polished interior aesthetic",
+    "hookStyle": "direct address to camera with host introducing the home makeover project followed by a fast-paced B-roll montage",
+    "structure": [
+      "hook",
+      "backstory",
+      "before and after reveal",
+      "entryway walkthrough with tips",
+      "living room walkthrough with tips",
+      "outro"
+    ],
+    "strengths": [
+      "seamless integration of archived construction footage",
+      "high-quality B-roll usage to illustrate specific design points",
+      "educational tip overlays provide value to the viewer"
+    ],
+    "replicate": [
+      "use elegant serif typography for educational tip overlays",
+      "utilize slow pans and zooms on static images to maintain visual energy",
+      "crossfade between 'before' photos and 'after' footage to highlight changes",
+      "insert clean product information cards when specific furniture is mentioned"
+    ]
+  }
+}

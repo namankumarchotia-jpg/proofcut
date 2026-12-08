@@ -1,0 +1,43 @@
+{
+  "id": "learned-art-design-JqBjDb9xd_o",
+  "sourceLabel": "Devon Rodriguez \u2014 Art & Design",
+  "sourceUrl": "https://www.youtube.com/watch?v=JqBjDb9xd_o",
+  "analyzedAt": "2026-12-08T04:42:01.291511Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.5,
+    "cutsPerMinute": 13,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white all-caps sans-serif, centered bottom-third",
+    "captionAnimation": "words pop in one at a time",
+    "effects": [
+      "macro close-ups",
+      "zoom punch-ins",
+      "speed ramping"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, high contrast, cinematic color grade with deep blacks",
+    "hookStyle": "fast-paced montage alternating between the artist and his subject",
+    "structure": [
+      "process montage",
+      "interaction and reveal",
+      "process montage",
+      "interaction and reveal",
+      "process montage",
+      "interaction and reveal"
+    ],
+    "strengths": [
+      "high-quality macro videography of the art process",
+      "seamless transitions between music and diegetic subway sounds",
+      "engaging emotional payoff through long-take reactions"
+    ],
+    "replicate": [
+      "sync montage cuts exactly to the musical beat",
+      "use extreme macro shots for textural art details",
+      "maintain a raw handheld feel for the interaction segments to ground the piece"
+    ]
+  }
+}

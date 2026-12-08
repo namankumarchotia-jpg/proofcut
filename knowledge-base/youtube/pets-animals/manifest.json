@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "pets-animals",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:38:33.169727Z",
+  "videos": [
+    {
+      "id": "learned-pets-animals-XBvhlMLoFrs",
+      "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+      "sourceUrl": "https://www.youtube.com/watch?v=XBvhlMLoFrs",
+      "category": "pets-animals",
+      "source": "youtube",
+      "profilePath": "youtube/pets-animals/XBvhlMLoFrs.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:38:33.169140Z"
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "horror-true-crime",
+  "videoCount": 1,
+  "models": [
+    "gemini-3.1-flash-lite"
+  ],
+  "updatedAt": "2026-12-08T05:27:15.092612Z",
+  "videos": [
+    {
+      "id": "learned-horror-true-crime-gjySnrspD7E",
+      "sourceLabel": "Bailey Sarian \u2014 Horror & True Crime",
+      "sourceUrl": "https://www.youtube.com/watch?v=gjySnrspD7E",
+      "category": "horror-true-crime",
+      "source": "youtube",
+      "profilePath": "youtube/horror-true-crime/gjySnrspD7E.profile.json",
+      "model": "gemini-3.1-flash-lite",
+      "analyzedAt": "2026-12-08T05:27:15.092075Z"
+    }
+  ],
+  "failures": []
+}

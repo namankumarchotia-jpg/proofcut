@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "self-improvement-motivation",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:01:40.179918Z",
+  "videos": [
+    {
+      "id": "learned-self-improvement-motivation-Ga1sYKQ7BzA",
+      "sourceLabel": "Jay Shetty \u2014 Self-Improvement & Motivation",
+      "sourceUrl": "https://www.youtube.com/watch?v=Ga1sYKQ7BzA",
+      "category": "self-improvement-motivation",
+      "source": "youtube",
+      "profilePath": "youtube/self-improvement-motivation/Ga1sYKQ7BzA.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:01:40.179342Z"
+    }
+  ],
+  "failures": []
+}

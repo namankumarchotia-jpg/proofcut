@@ -1,3 +1,5 @@
+import { DISTILLED_KNOWLEDGE_BOOK_ENTRIES } from './distilledKnowledgeBook';
+
 export type KnowledgeEntryType =
   | 'meme_template'
   | 'bgm_music_sfx'
@@ -794,6 +796,11 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
       'Evaluated for kinetic 3D browser explainers (coins crashing, blocks stacking); marked honestly as Evaluated (not installed in bundle).',
     keywords: ['react three rapier', 'physics', 'fall', 'crash', 'bounce', 'threejs', '3d'],
   },
+  // Distilled Gemini-measured editing patterns (29 profiles, 8 Dec 2026).
+  // Defined in ./distilledKnowledgeBook; spread here so every Knowledge Book
+  // reader (lookup, search, resolveKnowledgeBookContextForRun, the panel)
+  // sees them as part of the book ProofCut actually reads.
+  ...DISTILLED_KNOWLEDGE_BOOK_ENTRIES,
 ];
 
 function normalizeMatchText(raw: string): string {
@@ -979,6 +986,13 @@ export function resolveKnowledgeBookContextForRun(params: {
   if (matchedMusic) {
     lines.push(
       `- Music Reference Requested: "${matchedMusic.name}"${matchedMusic.artist ? ` by ${matchedMusic.artist}` : ''} (${matchedMusic.sourceLabel} · Licence: ${matchedMusic.licence}).`
+    );
+  }
+  for (const entry of matchedEntries.filter((e) =>
+    e.category.startsWith('Distilled Editing Patterns')
+  )) {
+    lines.push(
+      `- Distilled Editing Pattern Requested: "${entry.name}" — ${(entry.patternRules ?? []).slice(0, 2).join('; ')} (${entry.sourceLabel.split(' — ')[0]}; licence: ${entry.licence}).`
     );
   }
   if (matchedRepurpose) {

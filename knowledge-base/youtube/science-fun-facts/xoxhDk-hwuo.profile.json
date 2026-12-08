@@ -1,0 +1,50 @@
+{
+  "id": "learned-science-fun-facts-xoxhDk-hwuo",
+  "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+  "sourceUrl": "https://www.youtube.com/watch?v=xoxhDk-hwuo",
+  "analyzedAt": "2026-12-08T04:53:59.546707Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.5,
+    "cutsPerMinute": 24,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "rewind glitch",
+      "split-screen",
+      "fades"
+    ],
+    "captionStyle": "white sans-serif dialogue captions, small white labels for technical components",
+    "captionAnimation": "static pop-in",
+    "effects": [
+      "split-screen grid",
+      "slow motion",
+      "digital rewind effect",
+      "red circle overlays",
+      "ken burns zoom on photos",
+      "night vision"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, natural, high-saturation workshop footage juxtaposed with raw security and phone camera footage",
+    "hookStyle": "immediate high-stakes action followed by a 4-camera split-screen payoff and a literal rewind to the beginning",
+    "structure": [
+      "hook",
+      "backstory",
+      "prototyping/design",
+      "engineering deep dive",
+      "setup",
+      "payoff montage",
+      "lesson/conclusion"
+    ],
+    "strengths": [
+      "uses multi-angle split screens to show different perspectives of a single moment",
+      "effective use of visual aids like red circles to draw attention in wide security shots",
+      "seamless transition from backstory into technical build"
+    ],
+    "replicate": [
+      "use a 'rewind' transition to bridge a hook with the chronological beginning",
+      "employ a 4-way split screen for multi-camera synchronized action",
+      "label internal components with floating text to explain engineering details without stopping the flow"
+    ]
+  }
+}

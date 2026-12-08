@@ -1,0 +1,49 @@
+{
+  "id": "learned-fashion-styling-KXbQ6CGG-hw",
+  "sourceLabel": "Chiara Ferragni \u2014 Fashion & Styling",
+  "sourceUrl": "https://www.youtube.com/watch?v=KXbQ6CGG-hw",
+  "analyzedAt": "2026-12-08T04:45:19.883765Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.7,
+    "cutsPerMinute": 12.8,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "white flash"
+    ],
+    "captionStyle": "white sans-serif subtitles on a semi-transparent gray rounded box",
+    "captionAnimation": "static",
+    "effects": [
+      "light leaks",
+      "shallow depth of field",
+      "bokeh",
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, high saturation, warm skin tones, clean fashion aesthetic",
+    "hookStyle": "minimalist title cards followed by a direct-to-camera greeting",
+    "structure": [
+      "intro",
+      "closet tour",
+      "commute interview",
+      "fashion show coverage",
+      "fan engagement",
+      "backstory",
+      "second show coverage",
+      "outro",
+      "next episode teaser"
+    ],
+    "strengths": [
+      "seamless blending of interview and observational footage",
+      "elegant typography consistent with brand identity",
+      "effective use of b-roll to illustrate narrative points"
+    ],
+    "replicate": [
+      "use high-contrast serif fonts for titles",
+      "incorporate behind-the-scenes car interviews",
+      "use white flash transitions for outfit changes",
+      "apply a bright high-key color grade"
+    ]
+  }
+}

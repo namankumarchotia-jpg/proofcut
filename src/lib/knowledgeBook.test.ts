@@ -166,3 +166,29 @@ test('resolveKnowledgeBookContextForRun resolves requested meme, motion style, m
   assert.match(ctx.promptSummary, /DgmXngdP84M/);
   assert.match(ctx.promptSummary, /8–12 Seconds/i);
 });
+
+
+test('knowledgeBook includes the 6 distilled Gemini-measured entries in the book ProofCut reads', () => {
+  const distilled = KNOWLEDGE_BOOK_ENTRIES.filter((e) =>
+    e.id.startsWith('kb-distilled-')
+  );
+  assert.equal(distilled.length, 6);
+  for (const entry of distilled) {
+    assert.equal(entry.entryType, 'editing_method');
+    assert.match(entry.licence, /licence unknown/i);
+    assert.ok((entry.patternRules ?? []).length > 0, `${entry.id} needs patternRules`);
+  }
+  // Standalone entries stay labelled n=1; grouped entries cite their n.
+  assert.ok(distilled.some((e) => e.name.includes('(n=1)')));
+  assert.ok(distilled.some((e) => e.name.includes('(n=9)')));
+  // Lookup by name and run-context matching both reach distilled entries.
+  const fast = lookupEditingMethodByName('fast on-beat hard-cut pacing');
+  assert.ok(fast, 'distilled fast entry should be lookup-able by alias');
+  assert.equal(fast.id, 'kb-distilled-fast-onbeat');
+  const ctx = resolveKnowledgeBookContextForRun({
+    focusPrompt: 'use fast on-beat hard-cut pacing for this reel',
+  });
+  assert.ok(ctx.matchedEntries.some((e) => e.id === 'kb-distilled-fast-onbeat'));
+  assert.match(ctx.promptSummary, /Distilled Editing Pattern Requested/);
+  assert.match(ctx.promptSummary, /1\.5s/);
+});

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "dating-relationships",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:00:27.053242Z",
+  "videos": [
+    {
+      "id": "learned-dating-relationships-tIw1G-C-Iww",
+      "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+      "sourceUrl": "https://www.youtube.com/watch?v=tIw1G-C-Iww",
+      "category": "dating-relationships",
+      "source": "youtube",
+      "profilePath": "youtube/dating-relationships/tIw1G-C-Iww.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:00:27.052634Z"
+    }
+  ],
+  "failures": []
+}

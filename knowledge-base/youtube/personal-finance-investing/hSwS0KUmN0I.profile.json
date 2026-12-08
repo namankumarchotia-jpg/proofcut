@@ -1,0 +1,45 @@
+{
+  "id": "learned-personal-finance-investing-hSwS0KUmN0I",
+  "sourceLabel": "Vivian Tu \u2014 Personal Finance & Investing",
+  "sourceUrl": "https://www.youtube.com/watch?v=hSwS0KUmN0I",
+  "analyzedAt": "2026-12-08T05:08:21.863268Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.8,
+    "cutsPerMinute": 21.6,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "bold sans-serif lesson numbers, branded lower thirds, yellow and blue ad text",
+    "captionAnimation": "pop-in",
+    "effects": [
+      "zoom punch-in",
+      "lower third titles",
+      "branded graphic overlays"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "vibrant and warm with studio lighting and high saturation",
+    "hookStyle": "rapid-fire montage of key quotes and takeaways",
+    "structure": [
+      "hook montage",
+      "brand intro",
+      "mid-roll advertisement",
+      "vox media transition",
+      "host introduction",
+      "32-point listicle",
+      "outro/cta"
+    ],
+    "strengths": [
+      "energetic intro keeps retention high",
+      "clear numbered signposting for a long list",
+      "punch-ins effectively emphasize verbal points"
+    ],
+    "replicate": [
+      "use zoom punch-ins for verbal emphasis every 5-10 seconds",
+      "create a high-intensity quote montage as the hook",
+      "apply consistent numbered overlays for list-based content"
+    ]
+  }
+}

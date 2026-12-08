@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "science-fun-facts",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:53:59.547314Z",
+  "videos": [
+    {
+      "id": "learned-science-fun-facts-xoxhDk-hwuo",
+      "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+      "sourceUrl": "https://www.youtube.com/watch?v=xoxhDk-hwuo",
+      "category": "science-fun-facts",
+      "source": "youtube",
+      "profilePath": "youtube/science-fun-facts/xoxhDk-hwuo.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:53:59.546707Z"
+    }
+  ],
+  "failures": []
+}

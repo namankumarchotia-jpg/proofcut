@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "music-musicians",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:51:28.265151Z",
+  "videos": [
+    {
+      "id": "learned-music-musicians-6gTmyhRM6k0",
+      "sourceLabel": "Charlie Puth \u2014 Music & Musicians",
+      "sourceUrl": "https://www.youtube.com/watch?v=6gTmyhRM6k0",
+      "category": "music-musicians",
+      "source": "youtube",
+      "profilePath": "youtube/music-musicians/6gTmyhRM6k0.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:51:28.264386Z"
+    }
+  ],
+  "failures": []
+}

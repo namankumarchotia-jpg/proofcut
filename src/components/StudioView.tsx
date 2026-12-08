@@ -44,6 +44,12 @@ import {
   loadHumanVoiceTake,
   selectVoiceoverSource,
 } from '../lib/humanVoice';
+import {
+  deleteLearnedStyle,
+  saveLearnedStyle,
+  type LearnedEditingStyle,
+} from '../lib/videoLearning';
+import { isDistilledStyleId, listAllLearnedStyles } from '../lib/distilledStyles';
 import { describeStageRecord } from '../lib/llmResilience';
 import { FACTS_NOT_VERIFIED_LABEL } from '../lib/groundingPolicy';
 import { describeJudgeChange } from '../lib/judgeRecord';
@@ -108,6 +114,52 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const [humanVoiceTake, setHumanVoiceTake] = useState<HumanVoiceTake | null>(() =>
     loadHumanVoiceTake(workspace.id)
   );
+
+  // Learn from Video (Round 16): the creator's own styles saved in the
+  // browser, plus the 29 bundled distilled styles (listAllLearnedStyles).
+  // The picked style is sent with the next make-reel request.
+  const [learnedStyles, setLearnedStyles] = useState<LearnedEditingStyle[]>(() =>
+    listAllLearnedStyles()
+  );
+  const [learnVideoUrl, setLearnVideoUrl] = useState('');
+  const [learnVideoLabel, setLearnVideoLabel] = useState('');
+  const [analyzingVideo, setAnalyzingVideo] = useState(false);
+  const [selectedLearnedStyleId, setSelectedLearnedStyleId] = useState<string | null>(null);
+  const selectedLearnedStyle =
+    learnedStyles.find((s) => s.id === selectedLearnedStyleId) ?? null;
+
+  async function handleAnalyzeVideo() {
+    const url = learnVideoUrl.trim();
+    const label = learnVideoLabel.trim() || url || 'Reference video';
+    if (!url) {
+      setErrorMsg('Paste a YouTube URL for the reference video first.');
+      return;
+    }
+    setAnalyzingVideo(true);
+    setErrorMsg(null);
+    try {
+      const data = await apiFetchJson<{ style: LearnedEditingStyle }>(
+        '/api/video-learning/analyze',
+        {
+          method: 'POST',
+          timeoutMs: 300_000,
+          body: { sourceLabel: label, youtubeUrl: url },
+        }
+      );
+      if (!saveLearnedStyle(data.style)) {
+        throw new Error('Could not save the learned style in this browser.');
+      }
+      setLearnedStyles(listAllLearnedStyles());
+      setSelectedLearnedStyleId(data.style.id);
+      setStatusNotice(
+        `Learned the editing style of "${data.style.sourceLabel}" — ~${data.style.patterns.avgShotLengthSec}s per shot, ${data.style.patterns.cutsPerMinute} cuts/min, ${data.style.patterns.pacing} pacing. It is picked for your next reel below.`
+      );
+    } catch (err) {
+      setErrorMsg(formatApiErrorForUi(err));
+    } finally {
+      setAnalyzingVideo(false);
+    }
+  }
 
   useEffect(() => {
     setHumanVoiceTake(loadHumanVoiceTake(workspace.id));
@@ -318,11 +370,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             ttsVoiceName: selectedRun.audioVoiceName,
             licensedMusicAssetId: beatSyncTrackId || selectedRun.licensedMusicAssetId,
             karaokeStyle,
-            targetPacingSec: runSettings?.pacingSecondsPerScene,
+            targetPacingSec: selectedLearnedStyle
+              ? Math.min(8.5, Math.max(1.5, selectedLearnedStyle.patterns.avgShotLengthSec))
+              : runSettings?.pacingSecondsPerScene,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
             topic: runSettings?.sourceTopic,
+            learnedStyle: selectedLearnedStyle ?? undefined,
             themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
             recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
             recipeOverrideReason: recipeTouched
@@ -363,9 +418,12 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             includeVoiceover: true,
             licensedMusicAssetId: beatSyncTrackId || undefined,
             karaokeStyle,
-            targetPacingSec: runSettings?.pacingSecondsPerScene,
+            targetPacingSec: selectedLearnedStyle
+              ? Math.min(8.5, Math.max(1.5, selectedLearnedStyle.patterns.avgShotLengthSec))
+              : runSettings?.pacingSecondsPerScene,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
+            learnedStyle: selectedLearnedStyle ?? undefined,
             themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
             recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
             recipeOverrideReason: recipeTouched
@@ -940,6 +998,105 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               activeVoiceLabel={voiceSelection.displayVoiceLabel}
               onTakeChange={(take) => setHumanVoiceTake(take)}
             />
+
+            {/* Learn from Video (Round 16): learn editing by watching a reference video */}
+            <section className="border border-[#26262e] p-4 bg-[#111114] space-y-3">
+              <h3 className="text-sm font-semibold text-[#f3f2ee]">Learn from Video</h3>
+              <p className="text-xs text-[#a8a69e]">
+                Paste a YouTube link to a reel you like. ProofCut watches how it is
+                edited — cut speed, transitions, captions, music sync — and saves
+                that editing style so your next reel can copy it.
+              </p>
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={learnVideoUrl}
+                  onChange={(e) => setLearnVideoUrl(e.target.value)}
+                  placeholder="YouTube URL, e.g. https://www.youtube.com/watch?v=..."
+                  className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
+                />
+                <input
+                  type="text"
+                  value={learnVideoLabel}
+                  onChange={(e) => setLearnVideoLabel(e.target.value)}
+                  placeholder="Label for this style (optional)"
+                  className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAnalyzeVideo}
+                  disabled={analyzingVideo || !learnVideoUrl.trim()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {analyzingVideo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  {analyzingVideo ? 'Analyzing video…' : 'Analyze video'}
+                </button>
+              </div>
+              {learnedStyles.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-mono text-[#a8a69e]">Saved styles</p>
+                  {learnedStyles.map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 border border-[#2e2e38] bg-[#0e0e12] px-2.5 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs text-[#f3f2ee] truncate">{s.sourceLabel}</p>
+                        <p className="text-[11px] font-mono text-[#8f8d85]">
+                          ~{s.patterns.avgShotLengthSec}s/shot · {s.patterns.cutsPerMinute}{' '}
+                          cuts/min · {s.patterns.pacing} ·{' '}
+                          {new Date(s.analyzedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {isDistilledStyleId(s.id) ? (
+                        <span className="text-[11px] font-mono text-[#8f8d85] shrink-0">
+                          Distilled
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteLearnedStyle(s.id);
+                            setLearnedStyles(listAllLearnedStyles());
+                            if (selectedLearnedStyleId === s.id) setSelectedLearnedStyleId(null);
+                          }}
+                          className="text-[11px] font-mono text-[#8f8d85] hover:text-[#f3f2ee] cursor-pointer shrink-0"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <label
+                    htmlFor="learned-style-select"
+                    className="block text-[11px] font-mono text-[#a8a69e]"
+                  >
+                    Use on next reel
+                  </label>
+                  <select
+                    id="learned-style-select"
+                    value={selectedLearnedStyleId ?? ''}
+                    onChange={(e) => setSelectedLearnedStyleId(e.target.value || null)}
+                    className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs focus:outline-none focus:border-[#d9a441]"
+                  >
+                    <option value="">No learned style — use theme defaults</option>
+                    {learnedStyles.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.sourceLabel}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedLearnedStyle && (
+                    <p className="text-xs text-[#a8a69e]">
+                      Will apply: pacing ~{selectedLearnedStyle.patterns.avgShotLengthSec}
+                      s/shot, transitions{' '}
+                      {selectedLearnedStyle.patterns.transitions.join(', ') || 'none noted'},
+                      captions {selectedLearnedStyle.patterns.captionStyle}.
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
 
             <div className="border border-[#26262e] p-4 bg-[#111114] space-y-4">
               <div className="flex items-center justify-between border-b border-[#26262e] pb-2 text-xs font-mono text-[#a8a69e]">

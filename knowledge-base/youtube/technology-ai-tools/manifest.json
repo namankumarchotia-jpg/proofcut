@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "technology-ai-tools",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:53:14.260986Z",
+  "videos": [
+    {
+      "id": "learned-technology-ai-tools-vBag4KrnxS0",
+      "sourceLabel": "Parker Prompts \u2014 Technology & AI Tools",
+      "sourceUrl": "https://www.youtube.com/watch?v=vBag4KrnxS0",
+      "category": "technology-ai-tools",
+      "source": "youtube",
+      "profilePath": "youtube/technology-ai-tools/vBag4KrnxS0.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:53:14.260404Z"
+    }
+  ],
+  "failures": []
+}

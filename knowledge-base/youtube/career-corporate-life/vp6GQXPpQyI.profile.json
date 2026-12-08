@@ -1,0 +1,37 @@
+{
+  "id": "learned-career-corporate-life-vp6GQXPpQyI",
+  "sourceLabel": "Corporate Natalie \u2014 Career & Corporate Life",
+  "sourceUrl": "https://www.youtube.com/watch?v=vp6GQXPpQyI",
+  "analyzedAt": "2026-12-08T04:39:28.536445Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.1,
+    "cutsPerMinute": 11.6,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "white sans-serif with thin black shadow, lowercase, bottom-centered; hook text in white rectangle with black text at top",
+    "captionAnimation": "pop-in words synced to speech",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "clean, bright office lighting, high saturation",
+    "hookStyle": "static text box at top of screen describing the character archetype",
+    "structure": [
+      "hook",
+      "comedic sketch montage",
+      "punchline payoff"
+    ],
+    "strengths": [
+      "consistent text placement keeps eyes focused",
+      "jump cuts are used effectively to skip dead air between jokes"
+    ],
+    "replicate": [
+      "maintain the hook text at the top for the entire duration",
+      "use a zoom-in on the face for the final punchline at 0:28",
+      "center captions in the lower third for readability"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "art-design",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:42:01.292076Z",
+  "videos": [
+    {
+      "id": "learned-art-design-JqBjDb9xd_o",
+      "sourceLabel": "Devon Rodriguez \u2014 Art & Design",
+      "sourceUrl": "https://www.youtube.com/watch?v=JqBjDb9xd_o",
+      "category": "art-design",
+      "source": "youtube",
+      "profilePath": "youtube/art-design/JqBjDb9xd_o.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:42:01.291511Z"
+    }
+  ],
+  "failures": []
+}

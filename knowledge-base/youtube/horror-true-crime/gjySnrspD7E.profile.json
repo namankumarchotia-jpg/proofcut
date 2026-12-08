@@ -1,0 +1,38 @@
+{
+  "id": "learned-horror-true-crime-gjySnrspD7E",
+  "sourceLabel": "Bailey Sarian \u2014 Horror & True Crime",
+  "sourceUrl": "https://www.youtube.com/watch?v=gjySnrspD7E",
+  "analyzedAt": "2026-12-08T05:27:15.092075Z",
+  "model": "gemini-3.1-flash-lite",
+  "patterns": {
+    "avgShotLengthSec": 45.45,
+    "cutsPerMinute": 1.32,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold black and white, sans serif font, lower left corner, fixed position",
+    "captionAnimation": "none",
+    "effects": [
+      "zoom punch-in",
+      "static image overlay"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "high contrast, saturated",
+    "hookStyle": "host directly speaking to camera in a friendly, conversational manner",
+    "structure": [
+      "host introduction",
+      "sponsorship segment",
+      "true crime story details",
+      "outro"
+    ],
+    "strengths": [
+      "consistent branding with visual placement",
+      "effective use of static images for visual context"
+    ],
+    "replicate": [
+      "use consistent lower-third text placement for sponsors",
+      "maintain a single camera angle for the majority of the video for intimacy"
+    ]
+  }
+}

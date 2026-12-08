@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "gaming",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:39:58.899587Z",
+  "videos": [
+    {
+      "id": "learned-gaming-uz4kL66Iwa0",
+      "sourceLabel": "IShowSpeed \u2014 Gaming",
+      "sourceUrl": "https://www.youtube.com/watch?v=uz4kL66Iwa0",
+      "category": "gaming",
+      "source": "youtube",
+      "profilePath": "youtube/gaming/uz4kL66Iwa0.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:39:58.899020Z"
+    }
+  ],
+  "failures": []
+}

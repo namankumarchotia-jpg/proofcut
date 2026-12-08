@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "history-documentary",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:20:49.783636Z",
+  "videos": [
+    {
+      "id": "learned-history-documentary-SQcWh4xmK0k",
+      "sourceLabel": "Dan Snow \u2014 History & Documentary",
+      "sourceUrl": "https://www.youtube.com/watch?v=SQcWh4xmK0k",
+      "category": "history-documentary",
+      "source": "youtube",
+      "profilePath": "youtube/history-documentary/SQcWh4xmK0k.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:20:49.783057Z"
+    }
+  ],
+  "failures": []
+}

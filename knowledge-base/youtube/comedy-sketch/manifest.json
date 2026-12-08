@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "comedy-sketch",
+  "updatedAt": "2026-12-08T04:29:57.017730Z",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "videos": [
+    {
+      "id": "learned-khaby-gl5IyDR9s5U",
+      "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+      "sourceUrl": "https://www.youtube.com/watch?v=gl5IyDR9s5U",
+      "analyzedAt": "2026-12-08T04:29:57.017730Z",
+      "model": "gemini-3-flash-preview",
+      "profilePath": "knowledge-base/youtube/comedy-sketch/gl5IyDR9s5U.profile.json"
+    }
+  ],
+  "failures": [
+    {
+      "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+      "sourceUrl": "https://www.youtube.com/watch?v=gl5IyDR9s5U",
+      "category": "comedy-sketch",
+      "model": "gemini-2.5-flash",
+      "error": "404: This model models/gemini-2.5-flash is no longer available to new users.",
+      "at": "2026-12-08T04:29:57.017730Z"
+    },
+    {
+      "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+      "sourceUrl": "https://www.youtube.com/watch?v=gl5IyDR9s5U",
+      "category": "comedy-sketch",
+      "model": "gemini-3.5-flash-lite",
+      "error": "503: model currently experiencing high demand",
+      "at": "2026-12-08T04:29:57.017730Z"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "health-wellness",
+  "videoCount": 0,
+  "models": [],
+  "updatedAt": "2026-12-08T05:57:07.897393Z",
+  "videos": [],
+  "failures": [
+    {
+      "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",
+      "sourceUrl": "https://www.youtube.com/watch?v=RTgJSQtvo88",
+      "category": "health-wellness",
+      "source": "youtube",
+      "error": "Timeout on gemini-3-flash-preview: Traceback (most recent call last):\n  File \"/home/hatch/workspace/custom-connectors/custom.gemini/bin/analyze_video.py\", line 103, in <module>\n    main()\n  File \"/home/hatch/workspace/custom-connectors/custom.gemini/bin/analyze_video.py\", line 80, in main\n    with urllib.request.build_opener(NoRedirect()).open(req, timeout=180) as resp:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/urllib/request.py\", line 515, in open\n    response = self._open(req, data)\n               ^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/urllib/request.py\", ",
+      "at": "2026-12-08T05:16:58.201513Z"
+    },
+    {
+      "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",
+      "sourceUrl": "https://www.youtube.com/watch?v=RTgJSQtvo88",
+      "category": "health-wellness",
+      "source": "youtube",
+      "error": "HTTP 429 on gemini-3-flash-preview at 300s timeout retry (8 Dec 2026 11:27 IST): free-tier generate_content quota limit 20/day, model gemini-3-flash, please retry in 2h2m50s (~13:30 IST). Batch stopped, no further model attempted per 429 rule.",
+      "at": "2026-12-08T05:57:07.897393Z"
+    }
+  ]
+}

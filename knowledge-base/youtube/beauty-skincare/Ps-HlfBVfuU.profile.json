@@ -1,0 +1,52 @@
+{
+  "id": "learned-beauty-skincare-Ps-HlfBVfuU",
+  "sourceLabel": "Huda Kattan \u2014 Beauty & Skincare",
+  "sourceUrl": "https://www.youtube.com/watch?v=Ps-HlfBVfuU",
+  "analyzedAt": "2026-12-08T04:59:05.617497Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.6,
+    "cutsPerMinute": 23.0,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "crossfade"
+    ],
+    "captionStyle": "Bold white sans-serif all-caps for headers; product names in small white text within rounded grey boxes; italicized subtext",
+    "captionAnimation": "headers pop into frame; product boxes slide up from the bottom; text elements appear with a quick scale-up animation",
+    "effects": [
+      "zoom punch-ins",
+      "graphic thermometer overlay",
+      "picture-in-picture social media comments",
+      "split-screen before/after comparisons"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "Clean, bright, high-key studio lighting with warm skin tones and high saturation",
+    "hookStyle": "Bold claim accompanied by a centered text overlay 'NO FILTERS BABY' in the first 2 seconds",
+    "structure": [
+      "hook",
+      "personal history and narrative",
+      "skincare preparation",
+      "makeup primer and foundation",
+      "concealer and color correction",
+      "contouring and face sculpting",
+      "liquid blush application",
+      "setting and baking process",
+      "powder blush and final touches",
+      "result comparison",
+      "vlog wear-test",
+      "outro"
+    ],
+    "strengths": [
+      "Uses punch-ins effectively to maintain engagement during long talking segments",
+      "Product overlays provide clear visual information without interrupting the flow",
+      "Social proof is visually integrated through comment overlays"
+    ],
+    "replicate": [
+      "Use punch-ins every 5-10 seconds to emphasize points",
+      "Place the main hook text overlay at the 0:02 mark",
+      "Include a 'wear test' segment at the end to prove product efficacy",
+      "Use rounded-rect grey boxes for clean product identification"
+    ]
+  }
+}

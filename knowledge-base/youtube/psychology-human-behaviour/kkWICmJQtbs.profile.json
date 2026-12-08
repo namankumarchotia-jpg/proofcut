@@ -1,0 +1,45 @@
+{
+  "id": "learned-psychology-human-behaviour-kkWICmJQtbs",
+  "sourceLabel": "Dr. Nicole LePera \u2014 Psychology & Human Behaviour",
+  "sourceUrl": "https://www.youtube.com/watch?v=kkWICmJQtbs",
+  "analyzedAt": "2026-12-08T04:54:57.180400Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.4,
+    "cutsPerMinute": 17.6,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "film burn",
+      "light leak"
+    ],
+    "captionStyle": "bold white sans-serif on solid purple or orange background cards",
+    "captionAnimation": "fade in",
+    "effects": [
+      "zoom punch-in",
+      "ken burns slow zoom",
+      "stock footage overlays",
+      "graphic title cards"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm studio lighting with clean, natural skin tones",
+    "hookStyle": "direct address to camera with immediate visual storytelling via b-roll",
+    "structure": [
+      "hook",
+      "scientific case studies",
+      "conceptual breakdown",
+      "thematic synthesis",
+      "actionable steps",
+      "cta"
+    ],
+    "strengths": [
+      "highly effective use of b-roll to maintain visual interest during long scientific explanations",
+      "clear organizational structure using numbered graphics"
+    ],
+    "replicate": [
+      "use punch-in shots for speaker emphasis every 15-20 seconds",
+      "alternate between studio footage and illustrative stock footage every 3.5 seconds",
+      "display key quotes on full-screen colored title cards to aid retention"
+    ]
+  }
+}

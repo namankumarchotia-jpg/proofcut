@@ -1,0 +1,48 @@
+{
+  "id": "learned-cars-automotive-6mdwWB9shMM",
+  "sourceLabel": "Supercar Blondie \u2014 Cars & Automotive",
+  "sourceUrl": "https://www.youtube.com/watch?v=6mdwWB9shMM",
+  "analyzedAt": "2026-12-08T04:57:18.598715Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.9,
+    "cutsPerMinute": 10.1,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "light leak",
+      "digital slide"
+    ],
+    "captionStyle": "white sans-serif callouts with geometric lines for technical specs, minimalist Instagram tags in bottom right",
+    "captionAnimation": "social tags pop in, technical callouts use line drawing and fade-in animations",
+    "effects": [
+      "picture-in-picture comparisons",
+      "3D render overlays",
+      "zoom punch-ins",
+      "fast-cut cinematic montages",
+      "motion graphics callouts"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, vibrant natural lighting with high clarity and warm saturation",
+    "hookStyle": "direct address to camera with high-energy verbal announcement and a physical reveal of the car",
+    "structure": [
+      "hook",
+      "the big reveal",
+      "personal history and storytelling",
+      "technical feature walkaround",
+      "brand and engine specs",
+      "price reveal",
+      "outro and call to action"
+    ],
+    "strengths": [
+      "seamless transitions between live vlog and 3D animations",
+      "excellent use of historical b-roll to build emotional connection",
+      "rhythmic editing in cinematic breaks maintains viewer energy"
+    ],
+    "replicate": [
+      "use geometric line callouts for technical specifications as seen at 3:18",
+      "break up long dialogue sections with 10-second high-energy montages",
+      "incorporate archival photos and footage for narrative depth"
+    ]
+  }
+}

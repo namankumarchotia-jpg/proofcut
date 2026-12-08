@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "fitness-gym",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:55:54.120458Z",
+  "videos": [
+    {
+      "id": "learned-fitness-gym-xTwXdusvyKA",
+      "sourceLabel": "Chris Bumstead \u2014 Fitness & Gym",
+      "sourceUrl": "https://www.youtube.com/watch?v=xTwXdusvyKA",
+      "category": "fitness-gym",
+      "source": "youtube",
+      "profilePath": "youtube/fitness-gym/xTwXdusvyKA.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:55:54.119844Z"
+    }
+  ],
+  "failures": []
+}
