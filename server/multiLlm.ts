@@ -22,10 +22,21 @@ export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 export const META_MODEL_API_MODEL = 'muse-spark-1.3';
 export const META_MODEL_API_CHAT_URL = 'https://api.meta.ai/v1/chat/completions';
 export const OPENAI_FALLBACK_MODEL = 'gpt-4o-mini';
-export const GROK_FALLBACK_MODEL = 'grok-3-mini';
+// grok-3-mini was delisted by xAI (live HTTP 400, 8 Dec 2026); grok-4.3 is
+// the documented current fast model / redirect target for retired Grok ids.
+export const GROK_FALLBACK_MODEL = 'grok-4.3';
+// Groq (not Grok): free tier, no card, OpenAI-compatible. Opt-in via GROQ_API_KEY.
+export const GROQ_FREE_MODEL = 'llama-3.3-70b-versatile';
+export const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+// Old ids (llama-3.3-70b-instruct:free, gemma-3-27b-it:free) returned
+// HTTP 404 live on 8 Dec 2026 — removed from OpenRouter's free catalogue.
+// openrouter/free is the documented free router (auto-selects a free model),
+// so it survives catalogue churn; concrete ids verified in the Nov/Dec 2026
+// free catalogue follow as backups.
 export const OPENROUTER_FREE_MODELS = [
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'google/gemma-3-27b-it:free',
+  'openrouter/free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
 ] as const;
 
 function readNonEmptyEnv(name: string): string | null {
@@ -85,6 +96,7 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
   const meta = Boolean(resolveMetaModelApiKey());
   const openai = Boolean(readNonEmptyEnv('OPENAI_API_KEY'));
   const grok = Boolean(readNonEmptyEnv('XAI_API_KEY') || readNonEmptyEnv('GROK_API_KEY'));
+  const groq = Boolean(readNonEmptyEnv('GROQ_API_KEY'));
   const openrouter = Boolean(readNonEmptyEnv('OPENROUTER_API_KEY'));
   const elevenlabs = Boolean(readNonEmptyEnv('ELEVENLABS_API_KEY'));
 
@@ -136,13 +148,24 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
     {
       id: 'grok',
       providerName: 'Grok (xAI)',
-      role: 'Multi-LLM Council fallback #4 (grok-3-mini)',
+      role: 'Multi-LLM Council fallback #4 (grok-4.3)',
       envVarsChecked: ['XAI_API_KEY', 'GROK_API_KEY'],
       present: grok,
       covers: ['Clip ranking / council fallback', 'Hook & caption rewrites'],
       howToConfigure: grok
         ? 'Present in server runtime environment.'
         : 'Add XAI_API_KEY (or GROK_API_KEY) in AI Studio Settings > Secrets (or local .env on desktop) and restart.',
+    },
+    {
+      id: 'groq',
+      providerName: 'Groq (Free Tier)',
+      role: 'Multi-LLM Council free fallback (llama-3.3-70b-versatile)',
+      envVarsChecked: ['GROQ_API_KEY'],
+      present: groq,
+      covers: ['Free-tier fallback when Gemini is rate-limited'],
+      howToConfigure: groq
+        ? 'Present in server runtime environment.'
+        : 'Free: create a key at console.groq.com/keys (no card) and add GROQ_API_KEY in AI Studio Settings > Secrets. Skipped cleanly when absent.',
     },
     {
       id: 'openrouter',
@@ -191,7 +214,7 @@ function summarizeExternalError(providerLabel: string, status: number, bodyText:
 }
 
 async function callOpenAiCompatibleChat(params: {
-  provider: 'meta' | 'openai' | 'grok' | 'openrouter';
+  provider: 'meta' | 'openai' | 'grok' | 'groq' | 'openrouter';
   url: string;
   apiKey: string;
   model: string;
@@ -312,8 +335,8 @@ interface StepOutput {
  *      (user opted in by adding the key; avoids dead Gemini retries eating the deadline)
  *   2. Gemini (Google Key #1: gemini-4-hydrogen -> gemini-3.1-flash-lite; Google Key #2 if present)
  *   3. OpenAI (gpt-4o-mini)
- *   4. Grok / xAI (grok-3-mini)
- *   5. OpenRouter Free Models (llama-3.3-70b-instruct:free, gemma-3-27b-it:free)
+ *   4. Grok / xAI (grok-4.3, paid) and Groq free tier (llama-3.3-70b-versatile, GROQ_API_KEY)
+ *   5. OpenRouter free router + free models (openrouter/free, gemma-4-31b-it:free, nemotron-3.5-lightning:free)
  *
  * Retries, backoff, the circuit breaker and the per-stage record live in
  * src/lib/llmResilience.ts. No API key characters are ever logged.
@@ -350,7 +373,7 @@ export async function callMultiLlmChain(params: {
   if (k2 && k2 !== k1) googleKeys.push({ label: 'Google Key #2', key: k2 });
   if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
 
-  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
+  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
     steps.push({
       id: `${provider}/${model}`,
       provider,
@@ -434,6 +457,10 @@ export async function callMultiLlmChain(params: {
     const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
     if (grokKey && !hasImages) addCompatible('grok', 'https://api.x.ai/v1/chat/completions', grokKey, GROK_FALLBACK_MODEL);
     else if (!grokKey) notConfigured.push(`grok/${GROK_FALLBACK_MODEL}: skipped (no XAI_API_KEY/GROK_API_KEY)`);
+
+    const groqKey = readNonEmptyEnv('GROQ_API_KEY');
+    if (groqKey && !hasImages) addCompatible('groq', GROQ_CHAT_URL, groqKey, GROQ_FREE_MODEL);
+    else if (!groqKey) notConfigured.push(`groq/${GROQ_FREE_MODEL}: skipped (no GROQ_API_KEY — free tier, console.groq.com/keys)`);
 
     const openRouterKey = readNonEmptyEnv('OPENROUTER_API_KEY');
     if (openRouterKey && !hasImages) {

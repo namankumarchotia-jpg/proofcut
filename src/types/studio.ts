@@ -236,7 +236,7 @@ export interface StrangerCritique {
   singleProviderNotice: string;
 }
 
-export type LlmProviderId = 'gemini' | 'meta' | 'openai' | 'grok' | 'openrouter';
+export type LlmProviderId = 'gemini' | 'meta' | 'openai' | 'grok' | 'groq' | 'openrouter';
 
 export type VoicePathId = 'elevenlabs_paid' | 'gemini_tts' | 'edge_tts' | 'text_led';
 
