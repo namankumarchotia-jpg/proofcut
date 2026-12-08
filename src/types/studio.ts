@@ -410,6 +410,8 @@ export interface ReelRun {
   brandKitSnapshot?: BrandKit;
   savedReelsUsedCount?: number;
   batchJobId?: string;
+  /** Deterministic generation-quality repairs applied once (pacing, caption/voice, lint) — plain-language audit trail, no LLM call. */
+  generationRepairs?: string[];
 }
 
 export type InboxCategory =

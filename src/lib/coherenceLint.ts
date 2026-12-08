@@ -19,6 +19,8 @@
  *   L5 — music is inside the recipe's energy/BPM range.
  *   L6 — asset verified on disk (Issue 1's verifyAsset).
  *   T1 — the transitions into and out of a scene fit inside its duration.
+ *   C1 — on-screen text is authored short text, never a copy of the voiceover,
+ *        and the voiceover contains no digits (PR-A generation quality).
  *
  * Fallback ladder (per scene): next candidate → one re-query using the nouns plus a
  * metaphor map → text card (the caption itself as kinetic typography on a plain
@@ -39,8 +41,9 @@ import {
   RECIPE_MIN_SCENE_SEC,
   type ReelRecipe,
 } from './reelRecipe';
+import { checkCaptionVoiceMismatch } from './generationQuality';
 
-export type CoherenceLintRuleId = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'T1';
+export type CoherenceLintRuleId = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'T1' | 'C1';
 
 export interface CoherenceLintResult {
   rule: CoherenceLintRuleId;
@@ -257,6 +260,9 @@ export interface LintSceneInput {
   transitionDurationSec?: number;
   /** Length of the transition into the next scene, if any. */
   nextTransitionDurationSec?: number;
+  /** On-screen text + spoken line for rule C1; omitted by older callers. */
+  onScreenCaption?: string;
+  voiceoverLine?: string;
 }
 
 export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
@@ -414,6 +420,20 @@ export function lintSceneCoherence(input: LintSceneInput): SceneCoherenceLint {
           ? `Transitions (${needed.toFixed(2)}s) fit inside the ${length.toFixed(2)}s scene.`
           : `Transitions need ${needed.toFixed(2)}s but the scene lasts ${length.toFixed(2)}s, so they overlap.`,
     });
+  }
+
+  // C1 — caption/voice hard rules (only when the caller supplies both texts).
+  if (input.onScreenCaption != null && input.voiceoverLine != null) {
+    const issues = checkCaptionVoiceMismatch(input.onScreenCaption, input.voiceoverLine);
+    results.push(
+      issues.length === 0
+        ? {
+            rule: 'C1',
+            passed: true,
+            reason: 'On-screen text is authored short text (not a copy of the voiceover) and the voiceover has no digits.',
+          }
+        : { rule: 'C1', passed: false, reason: issues.map((i) => i.reason).join(' ') }
+    );
   }
 
   return {

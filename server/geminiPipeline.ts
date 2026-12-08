@@ -91,9 +91,20 @@ import {
   HookFreshnessError,
 } from '../src/lib/hookGuard';
 import {
+  applyLearnedStyleToRecipe,
   buildLearnedStylePromptBlock,
   type LearnedEditingStyle,
 } from '../src/lib/videoLearning';
+import {
+  VISION_SKIPPED_LABEL,
+  buildPacingPromptSection,
+  enforcePacingPlan,
+  pacingAcceptance,
+  planLearnedPacing,
+  repairCaptionVoiceScenes,
+  repairLintFailuresOnce,
+  visionStatusLabel,
+} from '../src/lib/generationQuality';
 import {
   computeMusicDuckingGain,
   inferMusicMoodFromRun,
@@ -1308,6 +1319,13 @@ Return ONLY valid JSON:
   // craft is summarised for the Stage 2 prompt. It never changes the topic,
   // the hook guard, or any other stage.
   const learnedStyleBlock = learnedStyle ? buildLearnedStylePromptBlock(learnedStyle) : '';
+  // PR-A: learned pacing is a plan, not prompt decoration. The measured
+  // avgShotLengthSec (or explicit targetPacingSec) sets scene count,
+  // per-scene seconds and the spoken-word budget, enforced below.
+  const pacingPlan = planLearnedPacing(
+    learnedStyle?.patterns.avgShotLengthSec ?? targetPacingSec
+  );
+  const generationRepairs: string[] = [];
   const kbContext = resolveKnowledgeBookContextForRun({
     focusPrompt: safeFocus,
     karaokeStyle: effectiveKaraokeStyle,
@@ -1375,7 +1393,8 @@ INSTRUCTIONS:
    - ZERO colon headings (no "Lesson:", "Hook:").
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
-4. Produce 4 tight scenes (total 16–26s). Scene 1 MUST put the specific hook on screen at 0.0s. Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
+4. ${pacingPlan ? `Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s, learned-style pacing). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.` : 'Produce 4 tight scenes (total 16–26s).'} Scene 1 MUST put the specific hook on screen at 0.0s. Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
+${pacingPlan ? buildPacingPromptSection(pacingPlan) + '\n' : ''}   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -1415,7 +1434,7 @@ Return structured JSON matching the exact schema.`;
           type: Type.OBJECT,
           properties: {
             sceneNumber: { type: Type.INTEGER },
-            durationSec: { type: Type.INTEGER },
+            durationSec: { type: Type.NUMBER },
             visualSourceType: { type: Type.STRING },
             visualAssetId: { type: Type.STRING },
             visualDescription: { type: Type.STRING },
@@ -1666,7 +1685,7 @@ Return structured JSON matching the exact schema.`;
   // no stage may pick its own caption style, transition set, pacing, effect set or
   // music on its own. Auto Theme suggests the preset; a preset sent by the Studio
   // UI is a human choice (accepted suggestion or override) and is logged as such.
-  const reelRecipe: ReelRecipe = recipePresetId
+  const baseRecipe: ReelRecipe = recipePresetId
     ? createRecipe(
         recipePresetId,
         'human',
@@ -1680,11 +1699,19 @@ Return structured JSON matching the exact schema.`;
         });
         return createRecipe(suggestion.presetId, 'auto', `Auto Theme suggestion: ${suggestion.reason}`);
       })();
+  // PR-A: actually apply the learned style to the recipe (pacing,
+  // transitions, caption animation). applyLearnedStyleToRecipe existed
+  // but the pipeline never called it, so the style changed nothing.
+  const effectiveRecipe: ReelRecipe = learnedStyle
+    ? applyLearnedStyleToRecipe(baseRecipe, learnedStyle)
+    : pacingPlan
+      ? { ...baseRecipe, pacingSecondsPerScene: pacingPlan.perSceneSec }
+      : baseRecipe;
   logStage(runId, 'Recipe', 'OK', {
-    presetId: reelRecipe.presetId,
-    chosenBy: reelRecipe.chosenBy,
-    mood: reelRecipe.mood,
-    reason: reelRecipe.reason,
+    presetId: effectiveRecipe.presetId,
+    chosenBy: effectiveRecipe.chosenBy,
+    mood: effectiveRecipe.mood,
+    reason: effectiveRecipe.reason,
   });
 
   // Resolve selected music asset or automatically fetch a real Openverse audio bed
@@ -1758,7 +1785,7 @@ Return structured JSON matching the exact schema.`;
             const bpm = analyzed.bpmResult.bpm;
             const inRange =
               bpm == null ||
-              (bpm >= reelRecipe.music.bpmRange[0] && bpm <= reelRecipe.music.bpmRange[1]);
+              (bpm >= effectiveRecipe.music.bpmRange[0] && bpm <= effectiveRecipe.music.bpmRange[1]);
             if (inRange) {
               workspace.materials.unshift(newMusic);
               musicAsset = newMusic;
@@ -1783,7 +1810,7 @@ Return structured JSON matching the exact schema.`;
             title: outOfRangeMusic.title,
             licence: outOfRangeMusic.licence,
             bpm: outOfRangeMusic.bpm,
-            note: `BPM ${outOfRangeMusic.bpm} is outside the recipe range ${reelRecipe.music.bpmRange[0]}–${reelRecipe.music.bpmRange[1]}; lint L5 will flag it.`,
+            note: `BPM ${outOfRangeMusic.bpm} is outside the recipe range ${effectiveRecipe.music.bpmRange[0]}–${effectiveRecipe.music.bpmRange[1]}; lint L5 will flag it.`,
           });
         }
       } catch (ovErr) {
@@ -1812,7 +1839,7 @@ Return structured JSON matching the exact schema.`;
   }
 
   // Normalize draft scenes (preserving verified creator_original uploads if picked)
-  const draftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 5).map((sc, idx) => {
+  const rawDraftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, pacingPlan ? 12 : 5).map((sc, idx) => {
     const pickedCreatorAsset = sc.visualAssetId
       ? workspace.materials.find(
           (m) =>
@@ -1824,7 +1851,9 @@ Return structured JSON matching the exact schema.`;
 
     return {
       sceneNumber: idx + 1,
-      durationSec: Math.max(3, Math.min(8, Math.round(sc.durationSec || 5))),
+      durationSec: pacingPlan
+        ? pacingPlan.perSceneSec
+        : Math.max(3, Math.min(8, Math.round(sc.durationSec || 5))),
       visualSourceType: pickedCreatorAsset ? 'creator_original' : 'licensed_stock',
       visualAssetId: pickedCreatorAsset?.id,
       visualDescription: sc.visualDescription,
@@ -1846,6 +1875,36 @@ Return structured JSON matching the exact schema.`;
     };
   });
 
+  // PR-A generation quality, before sourcing/TTS (no extra LLM call):
+  // caption/voice guard first (digits spelled out, copied captions
+  // replaced), then learned-pacing enforcement (split/merge to the
+  // target scene count at the learned per-scene seconds).
+  const captionVoiceRepair = repairCaptionVoiceScenes(rawDraftScenes);
+  generationRepairs.push(
+    ...captionVoiceRepair.repairs.map((r) => `Scene ${r.sceneNumber}: ${r.action}`),
+    ...captionVoiceRepair.flags.map((r) => `Scene ${r.sceneNumber} FLAGGED: ${r.action}`)
+  );
+  let draftScenes = captionVoiceRepair.scenes;
+  if (pacingPlan) {
+    const paced = enforcePacingPlan(draftScenes, pacingPlan);
+    draftScenes = paced.scenes;
+    generationRepairs.push(...paced.repairs);
+    logStage(runId, '2A. Learned Pacing', 'OK', {
+      perSceneSec: pacingPlan.perSceneSec,
+      targetSceneCount: pacingPlan.targetSceneCount,
+      targetTotalSec: pacingPlan.targetTotalSec,
+      scenesCount: draftScenes.length,
+      sceneDurationsSec: draftScenes.map((s) => s.durationSec),
+      repairs: paced.repairs,
+    });
+  }
+  if (captionVoiceRepair.repairs.length > 0 || captionVoiceRepair.flags.length > 0) {
+    logStage(runId, '2A. Caption/Voice Guard', captionVoiceRepair.flags.length ? 'FALLBACK' : 'OK', {
+      repairs: captionVoiceRepair.repairs,
+      flags: captionVoiceRepair.flags,
+    });
+  }
+
   // Fetch & locally cache real scene visuals from Pixabay (images/video) and Openverse (images).
   // Fail loudly if ANY scene has no verified visual asset on disk so a reel NEVER renders black.
   // Text-card scenes (no footage fits) are the honest exception — they carry no file.
@@ -1857,7 +1916,7 @@ Return structured JSON matching the exact schema.`;
       workspace,
       scenes: draftScenes,
       reelTitle: stage2Data.title,
-      recipe: reelRecipe,
+      recipe: effectiveRecipe,
     });
     sourcedScenes = sourced.scenes;
     sceneVisualRecords = sourced.sceneVisualRecords;
@@ -1895,7 +1954,7 @@ Return structured JSON matching the exact schema.`;
     karaokeStyle: effectiveKaraokeStyle,
     captionAnimationOverride,
     preferredTransition: transitionOverride,
-    recipe: reelRecipe,
+    recipe: effectiveRecipe,
   });
   const musicDuckGain = computeMusicDuckingGain(includeVoiceover);
 
@@ -2071,7 +2130,7 @@ Return structured JSON matching the exact schema.`;
       analysisStatus: 'unavailable',
       unavailableReason: budgetForEyes.reason ?? 'Cost limit reached before Eyes & Ears inspection.',
       durationMs: 0,
-      visionProviderChain: [],
+      visionProviderChain: [VISION_SKIPPED_LABEL],
       visionModelUsed: 'unavailable',
       sttEngineUsed: 'Unavailable (cost limit reached)',
       desktopEngineStatus: 'Skipped — workspace cost cap reached before Eyes & Ears.',
@@ -2123,7 +2182,7 @@ Return structured JSON matching the exact schema.`;
         analysisStatus: 'unavailable',
         unavailableReason: reason,
         durationMs: 0,
-        visionProviderChain: [`Error: ${reason}`],
+        visionProviderChain: [VISION_SKIPPED_LABEL],
         visionModelUsed: 'unavailable',
         sttEngineUsed: 'Unavailable',
         desktopEngineStatus: reason,
@@ -2146,7 +2205,10 @@ Return structured JSON matching the exact schema.`;
         totalCostUsd: 0,
         totalCostInr: 0,
       };
-      logStage(runId, '3B. Eyes & Ears Inspection', 'FAIL', { error: reason });
+      logStage(runId, '3B. Eyes & Ears Inspection', 'FALLBACK', {
+        vision: VISION_SKIPPED_LABEL,
+        error: reason,
+      });
     }
   }
 
@@ -2154,7 +2216,76 @@ Return structured JSON matching the exact schema.`;
     ? `Eyes & Ears (${eyesAndEars.analysisStatus}, score ${eyesAndEars.traceableOverallScore}/10): ${eyesAndEars.scoreCitations
         .map((c) => `${c.dimension}: ${c.status === 'unavailable' ? `Unavailable (${c.unavailableReason})` : `${c.score}/10 — ${c.observedFact}`}`)
         .join(' | ')}`
-    : `Eyes & Ears analysis unavailable: ${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'}.`;
+    : `${visionStatusLabel(eyesAndEars)} — no visual evidence was scored or invented. (${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'})`;
+
+
+  // ── Coherence lint L1–L6 + C1, with ONE deterministic repair pass ──
+  // Sell-ready #2 (critique-and-repair loop, deterministic form): lint
+  // failures that are safe to fix without an LLM call (L1 timing re-tile,
+  // L4 recipe craft, T1 transition fit, C1 caption/voice) are repaired
+  // once, re-linted, and logged per scene; the Stranger Critique below
+  // is then the re-check on the repaired scenes. Extra LLM cost: zero —
+  // no second critique call is made, so the loop is cost-capped by
+  // construction. L2/L3/L5/L6 stay blocking (repair would invent
+  // evidence). A critique that still fails blocks approval as before;
+  // the human Rework action remains the next step, never auto-posting.
+  const runLint = () =>
+    lintRunCoherence(
+      buildLintInputs({
+        scenes: normalizedScenes,
+        materials: workspace.materials,
+        recipe: effectiveRecipe,
+        eyesAndEars,
+        musicBpm: musicTrack?.bpm,
+        voiceTimingSource: voiceTimingSource ?? 'none',
+        hasVoiceTrack: Boolean(audioWavBase64),
+        isAssetVerified: (n) =>
+          Boolean(sceneVisualRecords.find((r) => r.sceneIndex === n)?.verification.ok),
+      })
+    );
+  let coherenceLint = runLint();
+  if (!coherenceLint.allPassed) {
+    const sttWindows =
+      audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length
+        ? eyesAndEars.transcriptLines.map((l) => ({ startSec: l.startSec, endSec: l.endSec }))
+        : null;
+    const repaired = repairLintFailuresOnce({
+      scenes: normalizedScenes,
+      report: coherenceLint,
+      recipe: effectiveRecipe,
+      voiceWindows: sttWindows,
+      voiceAlreadyRecorded: Boolean(audioWavBase64),
+    });
+    normalizedScenes = repaired.scenes;
+    generationRepairs.push(...repaired.repairs, ...repaired.unrepaired);
+    coherenceLint = runLint();
+    logStage(runId, '3C. Lint Repair (once, deterministic)', coherenceLint.allPassed ? 'OK' : 'FALLBACK', {
+      repairs: repaired.repairs,
+      unrepaired: repaired.unrepaired,
+      allPassedAfterRepair: coherenceLint.allPassed,
+      failedRulesAfterRepair: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
+      extraLlmCalls: 0,
+    });
+  }
+  if (audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length) {
+    voiceTimingSource = 'measured_stt';
+  }
+  normalizedScenes = normalizedScenes.map((sc) => ({
+    ...sc,
+    coherenceLint: coherenceLint.scenes.find((s) => s.sceneNumber === sc.sceneNumber),
+  }));
+  logStage(runId, 'Coherence Lint L1–L6+C1', coherenceLint.allPassed ? 'OK' : 'FAIL', {
+    allPassed: coherenceLint.allPassed,
+    failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
+    vision: visionStatusLabel(eyesAndEars),
+  });
+  if (pacingPlan) {
+    const acceptance = pacingAcceptance(normalizedScenes, pacingPlan);
+    generationRepairs.push(acceptance.note);
+    logStage(runId, '3C. Pacing Acceptance (±25%)', acceptance.passed ? 'OK' : 'FALLBACK', {
+      ...acceptance,
+    });
+  }
 
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
@@ -2368,36 +2499,7 @@ ${JUDGE_RUBRIC}`;
     eyesAndEars,
   });
 
-  // ── Coherence lint L1–L6 (Round 12 §2.3.4) ─
-  // Deterministic pass/fail per scene — not a score. A failure here means the
-  // caption does not fit its picture (or the voice line straddles a cut), and the
-  // run must not pass as ready. Measured STT lines override the estimated voice
-  // windows when they exist; otherwise the estimated windows are checked and
-  // labelled as estimated.
-  const coherenceLint = lintRunCoherence(
-    buildLintInputs({
-      scenes: normalizedScenes,
-      materials: workspace.materials,
-      recipe: reelRecipe,
-      eyesAndEars,
-      musicBpm: musicTrack?.bpm,
-      voiceTimingSource: voiceTimingSource ?? 'none',
-      hasVoiceTrack: Boolean(audioWavBase64),
-      isAssetVerified: (n) => Boolean(sceneVisualRecords.find((r) => r.sceneIndex === n)?.verification.ok),
-    })
-  );
-  if (audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length) {
-    voiceTimingSource = 'measured_stt';
-  }
-  // Attach the per-scene lint to the scenes themselves so the run view can show it.
-  normalizedScenes = normalizedScenes.map((sc) => ({
-    ...sc,
-    coherenceLint: coherenceLint.scenes.find((s) => s.sceneNumber === sc.sceneNumber),
-  }));
-  logStage(runId, 'Coherence Lint L1–L6', coherenceLint.allPassed ? 'OK' : 'FAIL', {
-    allPassed: coherenceLint.allPassed,
-    failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
-  });
+  // Coherence lint + one deterministic repair pass ran before Stage 4 (above).
 
   const totals = sumCostBreakdown(costs);
   logStage(runId, 'Pipeline', 'OK', {
@@ -2455,7 +2557,7 @@ ${JUDGE_RUBRIC}`;
     hookScore,
     retentionRead,
     thumbnailOptions,
-    recipe: reelRecipe,
+    recipe: effectiveRecipe,
     coherenceLint,
     grounding: groundingRecord,
     unverifiedClaims: groundingRecord.factsNotSearchVerified
@@ -2470,13 +2572,13 @@ ${JUDGE_RUBRIC}`;
       : [],
     stageResilience: [stage2Multi.resilience, stage4Multi.resilience],
     recipeOverrides: [
-      effectiveKaraokeStyle !== reelRecipe.caption.karaokeStyle
-        ? `karaoke style ${effectiveKaraokeStyle} (recipe: ${reelRecipe.caption.karaokeStyle})`
+      effectiveKaraokeStyle !== effectiveRecipe.caption.karaokeStyle
+        ? `karaoke style ${effectiveKaraokeStyle} (recipe: ${effectiveRecipe.caption.karaokeStyle})`
         : '',
-      captionAnimationOverride && captionAnimationOverride !== reelRecipe.caption.style
-        ? `caption animation ${captionAnimationOverride} (recipe: ${reelRecipe.caption.style})`
+      captionAnimationOverride && captionAnimationOverride !== effectiveRecipe.caption.style
+        ? `caption animation ${captionAnimationOverride} (recipe: ${effectiveRecipe.caption.style})`
         : '',
-      transitionOverride && !reelRecipe.edit.transitionSet.includes(transitionOverride)
+      transitionOverride && !effectiveRecipe.edit.transitionSet.includes(transitionOverride)
         ? `transition ${transitionOverride} (outside the recipe's set)`
         : '',
     ].filter(Boolean),
@@ -2490,6 +2592,7 @@ ${JUDGE_RUBRIC}`;
     brandKitSnapshot: activeBrandKit,
     savedReelsUsedCount,
     batchJobId,
+    generationRepairs,
     versions: [
       {
         version: 1,
