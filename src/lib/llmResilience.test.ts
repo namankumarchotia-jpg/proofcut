@@ -59,3 +59,29 @@ describe('LLM fallback chain (fault injection, DIAGNOSIS 4.4)', () => {
     );
   });
 });
+
+describe('account-level provider blocking (PR-B)', () => {
+  it('402 benches the whole provider across per-model key groups in one stage', async () => {
+    let secondModelCalls = 0;
+    const steps: ChainStep<string>[] = [
+      { id: 'groq/m1', provider: 'groq', model: 'm1', keyGroup: 'groq/m1', invoke: async () => { throw http(402); } },
+      { id: 'groq/m2', provider: 'groq', model: 'm2', keyGroup: 'groq/m2', invoke: async () => { secondModelCalls += 1; return 'never'; } },
+      { id: 'openai/m', provider: 'openai', model: 'm', invoke: async () => 'paid last' },
+    ];
+    const { result, record } = await run(steps);
+    assert.equal(result, 'paid last');
+    assert.equal(secondModelCalls, 0);
+    assert.ok(record.skipped.some((x) => x.step === 'groq/m2' && x.reason.includes('402')));
+  });
+
+  it('400 blocks the key group but not other providers', async () => {
+    const steps: ChainStep<string>[] = [
+      step('a', [http(400)], 'g1'),
+      step('b', ['never'], 'g1'),
+      { id: 'c', provider: 'other', model: 'c', invoke: async () => 'ok-c' },
+    ];
+    const { result, record } = await run(steps);
+    assert.equal(result, 'ok-c');
+    assert.ok(record.skipped.some((x) => x.step === 'b'));
+  });
+});

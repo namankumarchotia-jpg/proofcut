@@ -67,6 +67,8 @@ import { buildLintInputs, relintRun } from '../src/lib/lintInputs';
 import type { SceneVisualRecord } from '../src/lib/assetVerification';
 import { createHash } from 'node:crypto';
 import { callMultiLlmChain } from './multiLlm';
+import { StageChainError } from '../src/lib/llmResilience';
+import type { ProviderAttemptSummary } from './makeReelJobs';
 import { groundingState } from './groundingStore';
 import {
   buildGroundingRunRecord,
@@ -120,7 +122,11 @@ export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
 export const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 
-const PIPELINE_TOTAL_DEADLINE_MS = 75_000;
+// Live evidence 8 Dec 2026: a successful generation took 91.7s via async
+// polling — above the old 75s cap, which multi-LLM stages bypassed anyway.
+// 180s is the bounded job budget (client polls up to 5 min); every LLM stage
+// now receives the remaining budget so no stage can run unbounded.
+const PIPELINE_TOTAL_DEADLINE_MS = 180_000;
 const JUDGE_PREAMBLE = `You are a blunt, independent stranger scrolling Instagram Reels at 12:30 AM in India (age 18-28). You do NOT know or care about the creator.
 Judge picture and sound separately and together. You MUST fail generic hooks, weak sound-off readability, stock/AI slop, or robotic voice lines.
 
@@ -241,6 +247,13 @@ export interface ParsedGeminiError {
 export class PipelineStageError extends Error {
   stage: string;
   model: string;
+  provider?: string;
+  providerAttempts?: ProviderAttemptSummary[];
+  /** Plain-language what happened + what to do next (idea #18). */
+  plainMessage?: string;
+  nextStep?: string;
+  /** Expandable technical chain detail, kept out of the headline error. */
+  chainDetail?: string[];
   httpStatus: number;
   code: string;
   detail?: string;
@@ -250,6 +263,11 @@ export class PipelineStageError extends Error {
   constructor(params: {
     stage: string;
     model: string;
+    provider?: string;
+    providerAttempts?: ProviderAttemptSummary[];
+    plainMessage?: string;
+    nextStep?: string;
+    chainDetail?: string[];
     httpStatus: number;
     code: string;
     message: string;
@@ -261,12 +279,73 @@ export class PipelineStageError extends Error {
     this.name = 'PipelineStageError';
     this.stage = params.stage;
     this.model = params.model;
+    this.provider = params.provider;
+    this.providerAttempts = params.providerAttempts;
+    this.plainMessage = params.plainMessage;
+    this.nextStep = params.nextStep;
+    this.chainDetail = params.chainDetail;
     this.httpStatus = params.httpStatus;
     this.code = params.code;
     this.detail = params.detail;
     this.retryAfterSec = params.retryAfterSec;
     this.elapsedMs = params.elapsedMs;
   }
+}
+
+/**
+ * A failed multi-LLM chain must reach the UI as a structured stage error
+ * (stage/code/provider/attempts), not collapse into a generic server error.
+ */
+export function toPipelineStageError(err: unknown, stage: string): PipelineStageError {
+  if (err instanceof PipelineStageError) return err;
+  if (err instanceof StageChainError) {
+    const attempts = err.record.attempts;
+    const last = attempts[attempts.length - 1];
+    const status = typeof last?.status === 'number' && last.status > 0 ? last.status : 502;
+    return new PipelineStageError({
+      stage,
+      model: last?.model ?? err.record.modelRequested,
+      provider: last?.provider,
+      providerAttempts: attempts.map((a) => ({
+        stage: err.record.stage,
+        provider: a.provider,
+        model: a.model,
+        status: a.status,
+        ms: a.ms,
+        detail: a.detail,
+      })),
+      httpStatus: status,
+      code: `PROVIDER_CHAIN_FAILED_${status}`,
+      plainMessage:
+        status === 402
+          ? 'A paid provider has no balance, and the free providers could not finish this stage.'
+          : status === 429
+            ? 'Providers are rate-limited right now and could not finish this stage.'
+            : 'No configured provider could finish this stage.',
+      nextStep:
+        status === 402
+          ? 'Add or check a free provider key (Groq/Cloudflare/OpenRouter) in Secrets, or top up the paid account, then generate again.'
+          : 'Wait a minute and generate again, or check provider health in Setup & Health.',
+      chainDetail: attempts.map(
+        (a) => `${a.provider}/${a.model}: ${a.status === 'ok' ? 'OK' : `HTTP ${a.status}`} in ${a.ms}ms`
+      ),
+      message: err.message,
+      detail: err.record.fallbackReason,
+      retryAfterSec: last?.retryAfterSec,
+      elapsedMs: err.record.elapsedMs,
+    });
+  }
+  const parsed = parseGeminiApiError(err);
+  return new PipelineStageError({
+    stage,
+    model: TEXT_MODEL,
+    httpStatus: parsed.httpStatus || 500,
+    code: parsed.code,
+    message: parsed.message,
+    detail: parsed.detail,
+    retryAfterSec: parsed.retryAfterSec,
+    elapsedMs: 0,
+  });
 }
 
 function logStage(
@@ -953,6 +1032,16 @@ export async function generateFullReelRun(params: {
   recipeOverrideReason?: string;
   /** Active theme id, used only to suggest a recipe preset when none was sent. */
   themeId?: string;
+  /** Structured job progress (stage/progress/provider attempts) for polling UI. */
+  onProgress?: (update: {
+    stage?: string;
+    progress?: number;
+    message?: string;
+    costUsd?: number;
+    costCapUsd?: number;
+    providerAttempt?: ProviderAttemptSummary;
+    providerAttempts?: ProviderAttemptSummary[];
+  }) => void;
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
   const runId = `run-${runStartMs}`;
@@ -976,6 +1065,7 @@ export async function generateFullReelRun(params: {
     recipePresetId,
     recipeOverrideReason,
     themeId,
+    onProgress,
   } = params;
   const activeBrandKit = sanitizeBrandKit(workspace.brandKit, createDefaultBrandKit());
   const effectiveKaraokeStyle: KaraokeCaptionStyleId = karaokeStyle ?? activeBrandKit.defaultCaptionStyle;
@@ -1093,6 +1183,7 @@ export async function generateFullReelRun(params: {
     ? `\nREWORK TARGET — Fix ONLY the weaknesses flagged by the Stranger Critique on previous run "${reworkFromRun.title}":\n- Previous hook: "${reworkFromRun.hook}"\n- Critique failures: ${(reworkFromRun.critique?.failedReasons ?? []).join('; ')}\n- Suggested fix: ${reworkFromRun.critique?.suggestedFix ?? 'Sharpen frame-0 hook and night readability.'}\n`
     : '';
 
+  onProgress?.({ stage: '1. Market Radar (US Trends)', progress: 8, costUsd: 0, costCapUsd: workspace.costLimits.maxPerReelUsd });
   // ── STAGE 1: Signals & US Market Radar (Google Search Grounding, non-blocking) ──
   let trendsChecked: TrendSignal[] = [];
   let trendFreshnessNote = '';
@@ -1265,6 +1356,7 @@ Return ONLY valid JSON:
     });
   }
 
+  onProgress?.({ stage: '2. Orchestrator, Council & Script', progress: 25 });
   // ── STAGE 2: Orchestrator & 3-Viewpoint Council + Content Engine ───────────
   const budgetAfterS1 = checkBudget(ESTIMATED_TEXT_STAGE_USD);
   if (!budgetAfterS1.allowed) {
@@ -1508,6 +1600,10 @@ Return structured JSON matching the exact schema.`;
       expectJson: true,
       geminiResponseSchema: stage2Schema,
       timeoutMs: STAGE_TIMEOUTS_MS.stage2Script,
+      budgetMs: Math.max(0, deadlineMs - Date.now()),
+      onAttempt: (a) => onProgress?.({ providerAttempt: a }),
+    }).catch((err) => {
+      throw toPipelineStageError(err, '2. Orchestrator, Council & Script');
     });
     const stage2Res = {
       text: stage2Multi.text,
@@ -1536,6 +1632,7 @@ Return structured JSON matching the exact schema.`;
       errorMessage: stage2Multi.fallbackSummary,
     });
     costs.push(s2Cost);
+    onProgress?.({ costUsd: sumCostBreakdown(costs).totalCostUsd });
     let stage2Data: Stage2ScriptData;
     try {
       stage2Data = extractJsonObject(stage2Res.text ?? '{}');
@@ -1983,6 +2080,7 @@ Return structured JSON matching the exact schema.`;
   const primaryCaption = captionOptions.find((c) => c.lintPassed) ?? captionOptions[0];
   const primaryHashtags = primaryCaption?.text.match(/#[A-Za-z0-9_]+/g) ?? [];
 
+  onProgress?.({ stage: '3. Voice Chain', progress: 62 });
   // ── STAGE 3: Voice Chain (ElevenLabs Paid balance-checked -> Gemini TTS -> edge-tts -> text-led) ─
   let audioWavBase64: string | undefined;
   let audioMimeType: string | undefined;
@@ -2287,6 +2385,7 @@ Return structured JSON matching the exact schema.`;
     });
   }
 
+  onProgress?.({ stage: '4. Independent Stranger Critique', progress: 82 });
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
 - Title: ${stage2Data.title}
@@ -2391,6 +2490,10 @@ ${JUDGE_RUBRIC}`;
     expectJson: true,
     geminiResponseSchema: stage4Schema,
     timeoutMs: STAGE_TIMEOUTS_MS.stage4Critique,
+    budgetMs: Math.max(0, deadlineMs - Date.now()),
+    onAttempt: (a) => onProgress?.({ providerAttempt: a }),
+  }).catch((err) => {
+    throw toPipelineStageError(err, '4. Independent Stranger Critique');
   });
 
   const stage4Res = { text: stage4Multi.text };
@@ -2410,6 +2513,7 @@ ${JUDGE_RUBRIC}`;
     errorMessage: stage4Multi.fallbackSummary,
   });
   costs.push(s4Cost);
+  onProgress?.({ stage: '4. Independent Stranger Critique', progress: 92, costUsd: sumCostBreakdown(costs).totalCostUsd });
 
   let rawCritique: {
     hook2SecScore: number;

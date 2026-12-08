@@ -381,6 +381,12 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+        },
+        {
+          onProgress: (job) =>
+            setStatusNotice(
+              `Generating… ${job.stage ?? 'Working'} (${job.progress ?? 0}% · ${Math.round((job.elapsedMs ?? 0) / 1000)}s${job.lastProvider ? ` · ${job.lastProvider}` : ''}${typeof job.costUsd === 'number' ? ` · $${job.costUsd.toFixed(4)}` : ''})`
+            ),
         }
       );
       onWorkspaceUpdated(data.workspace);
@@ -423,6 +429,12 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+        },
+        {
+          onProgress: (job) =>
+            setStatusNotice(
+              `Generating… ${job.stage ?? 'Working'} (${job.progress ?? 0}% · ${Math.round((job.elapsedMs ?? 0) / 1000)}s${job.lastProvider ? ` · ${job.lastProvider}` : ''}${typeof job.costUsd === 'number' ? ` · $${job.costUsd.toFixed(4)}` : ''})`
+            ),
         }
       );
       onWorkspaceUpdated(data.workspace);
