@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Clapperboard,
+  Film,
   Plus,
   RefreshCw,
   Trash2,
@@ -25,13 +26,14 @@ import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { formatInr, formatUsd } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import { UploadToReelView } from './UploadToReelView';
+import { MediaSourcesView } from './MediaSourcesView';
 import {
   KARAOKE_STYLE_LIST,
   computeReframeCropBox,
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
 
-type SubTabId = 'batch' | 'upload' | 'reframe' | 'brand' | 'schedule';
+type SubTabId = 'batch' | 'upload' | 'sources' | 'reframe' | 'brand' | 'schedule';
 
 interface ProductionQueueViewProps {
   workspace: CreatorWorkspace;
@@ -526,7 +528,7 @@ export function ProductionQueueView({
             Production & Queue — {workspace.handle}
           </h2>
           <p className="text-xs text-[#a8a69e]">
-            Sequential batch processing, Upload to Reel, FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
+            Sequential batch processing, Upload to Reel, Media Sources (stock / YouTube / Instagram / memes / excerpts), FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
@@ -534,6 +536,7 @@ export function ProductionQueueView({
             [
               { id: 'batch', label: `Batch Queue (${batchQueue.length})`, icon: Layers },
               { id: 'upload', label: `Upload to Reel (${(workspace.uploadReels ?? []).length})`, icon: Clapperboard },
+              { id: 'sources', label: `Media Sources (${(workspace.mediaSources ?? []).length})`, icon: Film },
               { id: 'reframe', label: `9:16 Reframe (${reframedClips.length})`, icon: Crop },
               { id: 'brand', label: 'Brand Kit & Saved Reels', icon: Palette },
               { id: 'schedule', label: `Schedule (${scheduledPosts.length})`, icon: Calendar },
@@ -824,6 +827,15 @@ export function ProductionQueueView({
       {/* ── SUB-TAB: UPLOAD TO REEL ─────────────────────────────────────────── */}
       {subTab === 'upload' && (
         <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+      )}
+
+      {/* ── SUB-TAB: MEDIA SOURCES ─────────────────────────────────────────── */}
+      {subTab === 'sources' && (
+        <MediaSourcesView
+          workspace={workspace}
+          onWorkspaceUpdated={onWorkspaceUpdated}
+          onOpenUploadToReel={() => setSubTab('upload')}
+        />
       )}
 
       {/* ── SUB-TAB 2: 9:16 VIDEO REFRAME ────────────────────────────────────── */}

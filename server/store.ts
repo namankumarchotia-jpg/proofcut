@@ -676,6 +676,7 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   ws.batchQueuePaused = Boolean(ws.batchQueuePaused);
   ws.reframedClips = Array.isArray(ws.reframedClips) ? ws.reframedClips : [];
   ws.uploadReels = Array.isArray(ws.uploadReels) ? ws.uploadReels : [];
+  ws.mediaSources = Array.isArray(ws.mediaSources) ? ws.mediaSources : [];
   ws.scheduledPosts = Array.isArray(ws.scheduledPosts) ? ws.scheduledPosts : [];
 
   return ws;

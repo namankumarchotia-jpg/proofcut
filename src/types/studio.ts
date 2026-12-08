@@ -572,6 +572,7 @@ export interface CreatorWorkspace {
   batchQueuePaused?: boolean;
   reframedClips?: ReframedClipRecord[];
   uploadReels?: UploadReelRecord[];
+  mediaSources?: MediaSourceRecord[];
   scheduledPosts?: ScheduledPostItem[];
 }
 
@@ -816,6 +817,59 @@ export interface UploadReelRecord {
   decisionNote?: string;
   createdAt: string;
   decidedAt?: string;
+}
+
+export type MediaSourcePlatform = 'stock' | 'youtube' | 'instagram' | 'meme_template' | 'excerpt';
+
+export type RightsDeclaration =
+  | 'own'
+  | 'creative_commons'
+  | 'reference_only'
+  | 'licensed_stock'
+  | 'user_uploaded_template'
+  | 'third_party_excerpt';
+
+export type MediaAllowedUse =
+  | 'footage'
+  | 'footage_import_pending'
+  | 'upload_required'
+  | 'reference_only'
+  | 'excerpt_pending_attestation';
+
+/**
+ * One Media Source Hub record. The rights lane is explicit: reference-only
+ * sources (another creator's YouTube/Instagram video) can never become
+ * footage; own/CC YouTube is import-pending until the user supplies the
+ * file; stock is licensed footage with attribution recorded.
+ */
+export interface MediaSourceRecord {
+  id: string;
+  platform: MediaSourcePlatform;
+  title: string;
+  sourceUrl: string;
+  sourcePageUrl?: string;
+  mediaUrl?: string;
+  mimeType?: string;
+  mediaKind?: 'image' | 'video';
+  creatorCredit: string;
+  licence: string;
+  licenceVerified: boolean;
+  attribution: string;
+  rightsDeclaration: RightsDeclaration;
+  allowedUse: MediaAllowedUse;
+  status: 'ready' | 'import_pending' | 'upload_required' | 'reference_only' | 'pending_attestation';
+  segmentStartSec?: number;
+  segmentEndSec?: number;
+  templateId?: string;
+  excerptPurpose?: 'meme' | 'commentary' | 'criticism';
+  commentary?: string;
+  attestedAt?: string;
+  topCaption?: string;
+  bottomCaption?: string;
+  materialId?: string;
+  uploadReelId?: string;
+  notes: string[];
+  createdAt: string;
 }
 
 export type ScheduleItemStatus = 'manual_handover_scheduled' | 'posted' | 'cancelled';
