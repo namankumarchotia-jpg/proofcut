@@ -9,7 +9,7 @@ import {
   formatUsd,
   getKeySourceDisplayLabel,
 } from '../lib/costCalculator';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { ScriptSourcesPanel } from './ScriptSourcesPanel';
 
@@ -224,18 +224,14 @@ export function OverviewView({
     setRunning(true);
     setRunError(null);
     try {
-      const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
-        `/api/creators/${workspace.id}/studio/make-reel`,
+      const data = await makeReelAndWait<{ run: ReelRun; workspace: CreatorWorkspace }>(
+        workspace.id,
         {
-          method: 'POST',
-          timeoutMs: 95_000,
-          body: {
             focusPrompt: focusPrompt.trim() || undefined,
             strictPassCheck,
             includeVoiceover,
             ttsVoiceName: includeVoiceover ? ttsVoiceName : undefined,
             licensedMusicAssetId: licensedMusicAssetId || undefined,
-          },
         }
       );
       onWorkspaceUpdated(data.workspace);

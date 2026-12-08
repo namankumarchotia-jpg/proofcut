@@ -145,11 +145,63 @@ export async function apiFetchJson<T>(
       });
     }
     throw new ApiRequestError({
-      message: err instanceof Error ? err.message : 'Network error while contacting local server.',
+      message:
+        err instanceof Error && /failed to fetch|networkerror|load failed/i.test(err.message)
+          ? 'Connection to the ProofCut server dropped before it answered (Failed to fetch). The preview proxy likely timed out during a long generation — check whether a new run appeared, then retry.'
+          : err instanceof Error
+            ? err.message
+            : 'Network error while contacting local server.',
       status: 0,
       code: 'NETWORK_ERROR',
     });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Make-reel is an async job: POST returns 202 {jobId}, then we poll.
+ * A single synchronous request held open for the whole pipeline is what
+ * the AI Studio preview proxy dropped as a bare "Failed to fetch".
+ * Falls back to a direct 201 response for older servers.
+ */
+export async function makeReelAndWait<T>(
+  creatorId: string,
+  body: unknown,
+  opts: { pollMs?: number; maxWaitMs?: number; sleep?: (ms: number) => Promise<void> } = {}
+): Promise<T> {
+  const started = await apiFetchJson<T & { jobId?: string; status?: string }>(
+    `/api/creators/${creatorId}/studio/make-reel`,
+    { method: 'POST', timeoutMs: 30_000, body }
+  );
+  if (!started.jobId) return started;
+  const pollMs = opts.pollMs ?? 3_000;
+  const maxWaitMs = opts.maxWaitMs ?? 5 * 60_000;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const deadline = Date.now() + maxWaitMs;
+  for (;;) {
+    if (Date.now() > deadline) {
+      throw new ApiRequestError({
+        message: `Generation is still running after ${Math.round(maxWaitMs / 1000)}s. It may finish in the background — refresh the run list before generating again.`,
+        status: 504,
+        code: 'CLIENT_TIMEOUT',
+        stage: 'Make Reel Job',
+      });
+    }
+    await sleep(pollMs);
+    const job = await apiFetchJson<T & { status: string; error?: string; stage?: string; code?: string; statusCode?: number; detail?: string }>(
+      `/api/creators/${creatorId}/studio/make-reel/${started.jobId}`,
+      { timeoutMs: 30_000 }
+    );
+    if (job.status === 'done') return job;
+    if (job.status === 'error') {
+      throw new ApiRequestError({
+        message: job.error || 'Reel generation failed.',
+        status: job.statusCode ?? 500,
+        stage: job.stage,
+        code: job.code,
+        detail: job.detail,
+      });
+    }
   }
 }

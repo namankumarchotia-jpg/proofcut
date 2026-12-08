@@ -108,3 +108,67 @@ describe('Meta Model API provider (paid, opt-in)', () => {
     assert.ok(res.attemptedChain.some((a) => a.toLowerCase().includes('meta') && a.includes('429')));
   });
 });
+
+describe('generation failure fix (8 Dec 2026)', () => {
+  it('Meta key present: Meta first with reasoning_effort low, Gemini not called', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const urls: string[] = [];
+    let body: Record<string, unknown> = {};
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      urls.push(String(url));
+      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return okJson('meta first');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'meta');
+    assert.deepEqual(urls, ['https://api.meta.ai/v1/chat/completions']);
+    assert.equal(body.reasoning_effort, 'low');
+  });
+
+  it('Meta empty content and malformed JSON fall through, never crash', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    let metaCalls = 0;
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes('api.meta.ai')) {
+        metaCalls += 1;
+        return metaCalls === 1
+          ? new Response(JSON.stringify({ choices: [{ message: { content: '' } }] }), { status: 200 })
+          : new Response('not json{', { status: 200 });
+      }
+      return okJson('openai fallback');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+  });
+
+  it('Meta content as parts array is parsed', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '{"a":' }, { type: 'text', text: '1}' }] } }] }),
+        { status: 200 }
+      )) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    assert.equal(res.text, '{"a":1}');
+  });
+
+  it('hung Meta call times out per-call and chain continues', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      if (String(url).includes('api.meta.ai')) {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted due to timeout'), { name: 'TimeoutError' }))
+          );
+        });
+      }
+      return Promise.resolve(okJson('after timeout'));
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 1_600 });
+    assert.equal(res.provider, 'openai');
+    assert.equal(res.text, 'after timeout');
+  });
+});

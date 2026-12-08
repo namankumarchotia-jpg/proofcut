@@ -232,6 +232,12 @@ async function callOpenAiCompatibleChat(params: {
   if (params.expectJson && params.provider !== 'openrouter' && params.provider !== 'meta') {
     payload.response_format = { type: 'json_object' };
   }
+  if (params.provider === 'meta') {
+    // muse-spark-1.3 defaults to reasoning_effort "high" (dev.meta.ai/docs/reasoning),
+    // which makes a script/critique call slow enough to blow stage timeouts.
+    // "low" is a documented value; "none" returns HTTP 400 on Spark.
+    payload.reasoning_effort = 'low';
+  }
 
   const resp = await fetch(params.url, {
     method: 'POST',
@@ -249,11 +255,22 @@ async function callOpenAiCompatibleChat(params: {
     throw new Error(summarizeExternalError(params.provider.toUpperCase(), resp.status, rawBody));
   }
 
-  const data = (await resp.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+  let data: {
+    choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
-  const text = data.choices?.[0]?.message?.content?.trim() ?? '';
+  try {
+    data = await resp.json();
+  } catch {
+    throw new Error(`${params.provider.toUpperCase()} (${params.model}) returned a non-JSON response body.`);
+  }
+  const rawContent = data.choices?.[0]?.message?.content;
+  const text = (typeof rawContent === 'string'
+    ? rawContent
+    : Array.isArray(rawContent)
+      ? rawContent.map((part) => part?.text ?? '').join('')
+      : ''
+  ).trim();
   if (!text) {
     throw new Error(`${params.provider.toUpperCase()} (${params.model}) returned empty content.`);
   }
@@ -291,8 +308,9 @@ interface StepOutput {
 
 /**
  * Multi-LLM Fallback Chain:
- *   1. Gemini (Google Key #1: gemini-4-hydrogen -> gemini-3.1-flash-lite; Google Key #2 if present)
- *   2. Meta Model API (muse-spark-1.3) — PAID, only when MODEL_API_KEY is set, else skipped
+ *   1. Meta Model API (muse-spark-1.3) — PAID, FIRST only when MODEL_API_KEY is set
+ *      (user opted in by adding the key; avoids dead Gemini retries eating the deadline)
+ *   2. Gemini (Google Key #1: gemini-4-hydrogen -> gemini-3.1-flash-lite; Google Key #2 if present)
  *   3. OpenAI (gpt-4o-mini)
  *   4. Grok / xAI (grok-3-mini)
  *   5. OpenRouter Free Models (llama-3.3-70b-instruct:free, gemma-3-27b-it:free)
@@ -317,12 +335,48 @@ export async function callMultiLlmChain(params: {
   const steps: ChainStep<StepOutput>[] = [];
   const notConfigured: string[] = [];
 
+  // When the user has deliberately added a paid Meta key, Meta goes FIRST.
+  // Evidence 8 Dec 2026: Gemini keys were 429/503, and Meta behind 4 Gemini
+  // steps (with 503 retries) never got a usable budget inside the stage
+  // deadline, so generation died even though Meta tested HTTP 200.
+  // Without a Meta key the order is unchanged (Gemini first, free tier).
+  const metaKeyEarly = params.geminiOnly ? null : resolveMetaModelApiKey();
+  const metaFirst = Boolean(metaKeyEarly && !hasImages);
+
   const googleKeys: Array<{ label: string; key: string }> = [];
   const k1 = resolveGoogleKeyPrimary(keySource);
   if (k1) googleKeys.push({ label: 'Google Key #1', key: k1 });
   const k2 = resolveGoogleKeySecondary(keySource);
   if (k2 && k2 !== k1) googleKeys.push({ label: 'Google Key #2', key: k2 });
   if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
+
+  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
+    steps.push({
+      id: `${provider}/${model}`,
+      provider,
+      model,
+      keyGroup: provider,
+      invoke: async ({ timeoutMs: budget }) => ({
+        ...(await callOpenAiCompatibleChat({
+          provider,
+          url,
+          apiKey,
+          model,
+          prompt: params.prompt,
+          expectJson: params.expectJson,
+          timeoutMs: budget,
+          imageParts: provider === 'openai' ? params.imageParts : undefined,
+          extraHeaders,
+        })),
+        thoughtTokens: 0,
+      }),
+    });
+  };
+
+
+  if (metaFirst && metaKeyEarly) {
+    addCompatible('meta', META_MODEL_API_CHAT_URL, metaKeyEarly, META_MODEL_API_MODEL);
+  }
 
   for (const gk of googleKeys) {
     const ai = makeGeminiClient(gk.key);
@@ -368,32 +422,9 @@ export async function callMultiLlmChain(params: {
     }
   }
 
-  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
-    steps.push({
-      id: `${provider}/${model}`,
-      provider,
-      model,
-      keyGroup: provider,
-      invoke: async ({ timeoutMs: budget }) => ({
-        ...(await callOpenAiCompatibleChat({
-          provider,
-          url,
-          apiKey,
-          model,
-          prompt: params.prompt,
-          expectJson: params.expectJson,
-          timeoutMs: budget,
-          imageParts: provider === 'openai' ? params.imageParts : undefined,
-          extraHeaders,
-        })),
-        thoughtTokens: 0,
-      }),
-    });
-  };
-
   if (!params.geminiOnly) {
     const metaKey = resolveMetaModelApiKey();
-    if (metaKey && !hasImages) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
+    if (metaKey && !hasImages && !metaFirst) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
     else if (!metaKey) notConfigured.push(`meta/${META_MODEL_API_MODEL}: skipped (no MODEL_API_KEY — optional paid provider)`);
 
     const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
@@ -420,8 +451,10 @@ export async function callMultiLlmChain(params: {
       stage: params.stage ?? 'LLM call',
       steps,
       // PLACEHOLDER until a baseline exists: three attempt windows per stage.
-      deadlineMs: timeoutMs * 3,
+      deadlineMs: timeoutMs * 2,
       attemptTimeoutMs: timeoutMs,
+      maxRetries: 1,
+      stopGroupOn429: true,
       breaker,
       overloadMessage: FAILURE_MODE_26.userMessage,
     });
