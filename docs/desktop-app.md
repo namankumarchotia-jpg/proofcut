@@ -127,3 +127,9 @@ the GitHub Actions workflow `.github/workflows/desktop-release.yml`
 false): it builds ARM64 + x64 NSIS installers and, only when the
 owner sets publish=true, creates the GitHub Release that installed
 apps auto-update from. Nothing is published by default.
+Note: the workflow file could not be pushed by the Muse GitHub App
+(403, no workflows permission). The owner adds
+`.github/workflows/desktop-release.yml` once via the GitHub web UI
+(content in the PR description / local tree), or grants the app
+workflows permission. Until then, build installers on a Windows
+machine with `npm run desktop:dist:win-arm64`.
