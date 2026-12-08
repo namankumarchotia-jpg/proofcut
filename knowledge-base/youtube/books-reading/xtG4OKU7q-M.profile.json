@@ -1,0 +1,54 @@
+{
+  "id": "learned-books-reading-xtG4OKU7q-M",
+  "sourceLabel": "Jack Edwards \u2014 Books & Reading",
+  "sourceUrl": "https://www.youtube.com/watch?v=xtG4OKU7q-M",
+  "analyzedAt": "2026-12-08T05:13:42.832486Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.5,
+    "cutsPerMinute": 24,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "zoom cut",
+      "flicker transition",
+      "digital glitch"
+    ],
+    "captionStyle": "italic white sans-serif, lowercase, centered bottom",
+    "captionAnimation": "fade-in, dynamic text sizing based on importance",
+    "effects": [
+      "zoom punch-in",
+      "ken burns image pans",
+      "static overlay",
+      "chromatic aberration glitch",
+      "distorted face filter",
+      "animated website scrolling"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, interior bookshelf lighting, slightly saturated reds",
+    "hookStyle": "humorous punchline with visual insert",
+    "structure": [
+      "hook",
+      "intro",
+      "thesis",
+      "criticism address",
+      "historical context",
+      "explanation of platform",
+      "counter-argument rebuttal",
+      "sponsored segment",
+      "nuanced critique",
+      "conclusion",
+      "call to action"
+    ],
+    "strengths": [
+      "Seamless integration of B-roll and screen captures",
+      "Dynamic use of punch-ins to maintain engagement",
+      "High-quality audio sync with visual inserts"
+    ],
+    "replicate": [
+      "Use distinct glitch transitions for chapter headers",
+      "Keep camera framing consistent while using zoom punch-ins for emphasis",
+      "Match B-roll movement speed to the pace of the narration"
+    ]
+  }
+}

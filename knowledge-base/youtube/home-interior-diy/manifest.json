@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "home-interior-diy",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:06:42.254370Z",
+  "videos": [
+    {
+      "id": "learned-home-interior-diy-BT2ARyMGTPY",
+      "sourceLabel": "Shea McGee \u2014 Home & Interior / DIY",
+      "sourceUrl": "https://www.youtube.com/watch?v=BT2ARyMGTPY",
+      "category": "home-interior-diy",
+      "source": "youtube",
+      "profilePath": "youtube/home-interior-diy/BT2ARyMGTPY.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:06:42.253791Z"
+    }
+  ],
+  "failures": []
+}

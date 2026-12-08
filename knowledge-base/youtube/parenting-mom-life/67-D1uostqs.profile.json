@@ -1,0 +1,42 @@
+{
+  "id": "learned-parenting-mom-life-67-D1uostqs",
+  "sourceLabel": "Dr. Becky Kennedy \u2014 Parenting & Mom Life",
+  "sourceUrl": "https://www.youtube.com/watch?v=67-D1uostqs",
+  "analyzedAt": "2026-12-08T05:02:57.538270Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 11.2,
+    "cutsPerMinute": 5.36,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, high contrast professional studio lighting with vibrant green background",
+    "hookStyle": "anecdotal story about a clinical observation to illustrate a concept",
+    "structure": [
+      "anecdotal hook",
+      "the problem defined",
+      "brand partnership intro",
+      "redefining the core concept",
+      "actionable common parenting mistakes",
+      "summary and perspective shift",
+      "outro and call to action"
+    ],
+    "strengths": [
+      "clean multicam switching between three angles to maintain interest",
+      "professional audio quality consistent with podcast standards",
+      "seamless integration of brand partnership into educational content"
+    ],
+    "replicate": [
+      "use alternating wide and close-up angles every 10-15 seconds",
+      "utilize high-quality depth of field with a consistent warm color grade",
+      "place the subject in a comfortable armchair for a conversational aesthetic"
+    ]
+  }
+}

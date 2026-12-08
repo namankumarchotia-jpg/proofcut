@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "books-reading",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:13:42.833050Z",
+  "videos": [
+    {
+      "id": "learned-books-reading-xtG4OKU7q-M",
+      "sourceLabel": "Jack Edwards \u2014 Books & Reading",
+      "sourceUrl": "https://www.youtube.com/watch?v=xtG4OKU7q-M",
+      "category": "books-reading",
+      "source": "youtube",
+      "profilePath": "youtube/books-reading/xtG4OKU7q-M.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:13:42.832486Z"
+    }
+  ],
+  "failures": []
+}

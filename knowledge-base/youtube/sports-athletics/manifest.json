@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "sports-athletics",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:52:17.094404Z",
+  "videos": [
+    {
+      "id": "learned-sports-athletics-A2FsgKoGD04",
+      "sourceLabel": "Dude Perfect \u2014 Sports & Athletics",
+      "sourceUrl": "https://www.youtube.com/watch?v=A2FsgKoGD04",
+      "category": "sports-athletics",
+      "source": "youtube",
+      "profilePath": "youtube/sports-athletics/A2FsgKoGD04.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:52:17.093821Z"
+    }
+  ],
+  "failures": []
+}

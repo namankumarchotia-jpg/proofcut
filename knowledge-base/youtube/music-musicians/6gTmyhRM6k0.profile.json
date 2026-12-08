@@ -1,0 +1,42 @@
+{
+  "id": "learned-music-musicians-6gTmyhRM6k0",
+  "sourceLabel": "Charlie Puth \u2014 Music & Musicians",
+  "sourceUrl": "https://www.youtube.com/watch?v=6gTmyhRM6k0",
+  "analyzedAt": "2026-12-08T04:51:28.264386Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.6,
+    "cutsPerMinute": 10.4,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "graphic wipe"
+    ],
+    "captionStyle": "bold white all-caps sans-serif lower thirds",
+    "captionAnimation": "fade-in",
+    "effects": [
+      "multi-cam switching",
+      "graphic overlays"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "vibrant studio lighting, high contrast, saturated colors",
+    "hookStyle": "direct verbal statement of premise",
+    "structure": [
+      "hook",
+      "challenge setup",
+      "equipment retrieval",
+      "live sampling",
+      "layering sounds",
+      "final track reveal",
+      "outro"
+    ],
+    "strengths": [
+      "comprehensive multi-cam coverage of a technical performance",
+      "clear visual focus on sound-making objects"
+    ],
+    "replicate": [
+      "use extreme close-ups for detail shots",
+      "state the core premise immediately at the start"
+    ]
+  }
+}

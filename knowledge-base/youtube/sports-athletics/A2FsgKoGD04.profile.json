@@ -1,0 +1,42 @@
+{
+  "id": "learned-sports-athletics-A2FsgKoGD04",
+  "sourceLabel": "Dude Perfect \u2014 Sports & Athletics",
+  "sourceUrl": "https://www.youtube.com/watch?v=A2FsgKoGD04",
+  "analyzedAt": "2026-12-08T04:52:17.093821Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.6,
+    "cutsPerMinute": 37.5,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "glitch transition",
+      "snap zoom"
+    ],
+    "captionStyle": "bold sans-serif white with red accents, lower-third banners, clean subtitles",
+    "captionAnimation": "pop-in, slide-in from side",
+    "effects": [
+      "zoom punch-in",
+      "split-screen",
+      "motion blur",
+      "digital distortion"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "vibrant, high-contrast, sunny and warm",
+    "hookStyle": "action-oriented cold open followed by high-energy title card",
+    "structure": [
+      "action hook",
+      "dynamic intro",
+      "themed trick shot montage",
+      "outro and call to action"
+    ],
+    "strengths": [
+      "perfect synchronization of trick shot payoff with music beats",
+      "variety in camera angles keeps repetitive tasks interesting"
+    ],
+    "replicate": [
+      "cut to a close-up exactly when an object makes impact",
+      "use a high-energy music track with a clear snare to guide the edit rhythm"
+    ]
+  }
+}

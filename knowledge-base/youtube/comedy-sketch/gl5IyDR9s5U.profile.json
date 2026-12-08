@@ -1,0 +1,36 @@
+{
+  "id": "learned-khaby-gl5IyDR9s5U",
+  "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+  "sourceUrl": "https://www.youtube.com/watch?v=gl5IyDR9s5U",
+  "analyzedAt": "2026-12-08T04:29:57.017730Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 29.0,
+    "cutsPerMinute": 1.03,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white all-caps on red background banner",
+    "captionAnimation": "none",
+    "effects": [],
+    "musicSync": "off-beat",
+    "colorLook": "natural, clean indoor lighting",
+    "hookStyle": "static text banner at top center in the first frame",
+    "structure": [
+      "demonstration of over-complicated hack",
+      "reaction to the hack",
+      "manual step-by-step replication",
+      "silent comedic punchline"
+    ],
+    "strengths": [
+      "minimalist editing allows the performance and comedic timing to drive the video",
+      "clear visual contrast between the two segments"
+    ],
+    "replicate": [
+      "use a single hard cut to transition between scenes",
+      "apply a static bold text banner for the hook",
+      "utilize long takes for physical comedy segments"
+    ]
+  }
+}

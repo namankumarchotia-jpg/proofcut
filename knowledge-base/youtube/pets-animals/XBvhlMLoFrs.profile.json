@@ -1,0 +1,39 @@
+{
+  "id": "learned-pets-animals-XBvhlMLoFrs",
+  "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+  "sourceUrl": "https://www.youtube.com/watch?v=XBvhlMLoFrs",
+  "analyzedAt": "2026-12-08T04:38:33.169140Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.5,
+    "cutsPerMinute": 24,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, vibrant, natural daylight",
+    "hookStyle": "tight close-up of subject performing the main action immediately",
+    "structure": [
+      "hook",
+      "prolonged action sequence",
+      "multi-angle showcase",
+      "payoff close-up"
+    ],
+    "strengths": [
+      "maintains subject centering across all shots",
+      "clear visual variety of a single action",
+      "pacing mirrors the steady movement of the subject"
+    ],
+    "replicate": [
+      "cut every 2 to 3 seconds",
+      "show the same action from at least three different camera angles",
+      "end the sequence with an extreme close-up of the subject"
+    ]
+  }
+}

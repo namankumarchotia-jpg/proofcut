@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "education-learning",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:04:39.426698Z",
+  "videos": [
+    {
+      "id": "learned-education-learning-76yqErAib5g",
+      "sourceLabel": "Ali Abdaal \u2014 Education & Learning",
+      "sourceUrl": "https://www.youtube.com/watch?v=76yqErAib5g",
+      "category": "education-learning",
+      "source": "youtube",
+      "profilePath": "youtube/education-learning/76yqErAib5g.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:04:39.426077Z"
+    }
+  ],
+  "failures": []
+}

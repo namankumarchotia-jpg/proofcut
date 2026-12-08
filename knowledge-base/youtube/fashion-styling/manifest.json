@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "fashion-styling",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:45:19.884326Z",
+  "videos": [
+    {
+      "id": "learned-fashion-styling-KXbQ6CGG-hw",
+      "sourceLabel": "Chiara Ferragni \u2014 Fashion & Styling",
+      "sourceUrl": "https://www.youtube.com/watch?v=KXbQ6CGG-hw",
+      "category": "fashion-styling",
+      "source": "youtube",
+      "profilePath": "youtube/fashion-styling/KXbQ6CGG-hw.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:45:19.883765Z"
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,40 @@
+{
+  "id": "learned-business-entrepreneurship-yUNoJ32eLBc",
+  "sourceLabel": "Steven Bartlett \u2014 Business & Entrepreneurship",
+  "sourceUrl": "https://www.youtube.com/watch?v=yUNoJ32eLBc",
+  "analyzedAt": "2026-12-08T05:31:35.384601Z",
+  "model": "gemini-3.1-flash-lite",
+  "patterns": {
+    "avgShotLengthSec": 8.1,
+    "cutsPerMinute": 7.4,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white and red all-caps, mid-screen text, varied words per screen",
+    "captionAnimation": "static display with occasional zoom effect",
+    "effects": [
+      "zoom punch-in",
+      "ken burns slow zoom"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "high contrast, cold studio lighting",
+    "hookStyle": "bold on-screen text with the guest speaking immediately",
+    "structure": [
+      "hook",
+      "interview questions",
+      "storytelling",
+      "product promotion",
+      "outro"
+    ],
+    "strengths": [
+      "clear audio and focus on subject matter",
+      "well-paced long-form interview",
+      "contextual on-screen graphics to support the narrative"
+    ],
+    "replicate": [
+      "use on-screen captions to emphasize key points in the guest's speech",
+      "use subtle zoom punch-ins to break up long static shots"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "parenting-mom-life",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T05:02:57.538887Z",
+  "videos": [
+    {
+      "id": "learned-parenting-mom-life-67-D1uostqs",
+      "sourceLabel": "Dr. Becky Kennedy \u2014 Parenting & Mom Life",
+      "sourceUrl": "https://www.youtube.com/watch?v=67-D1uostqs",
+      "category": "parenting-mom-life",
+      "source": "youtube",
+      "profilePath": "youtube/parenting-mom-life/67-D1uostqs.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T05:02:57.538270Z"
+    }
+  ],
+  "failures": []
+}

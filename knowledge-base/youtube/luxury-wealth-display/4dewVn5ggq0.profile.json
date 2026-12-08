@@ -1,0 +1,49 @@
+{
+  "id": "learned-luxury-wealth-display-4dewVn5ggq0",
+  "sourceLabel": "Olivia Palermo \u2014 Luxury & Wealth Display",
+  "sourceUrl": "https://www.youtube.com/watch?v=4dewVn5ggq0",
+  "analyzedAt": "2026-12-08T04:42:34.871361Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.2,
+    "cutsPerMinute": 18.7,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "blur pan",
+      "fade to black"
+    ],
+    "captionStyle": "white sans-serif subtitles at the bottom; static white sans-serif title text at the top",
+    "captionAnimation": "none",
+    "effects": [
+      "B&W filter",
+      "mirror effect",
+      "split screen",
+      "motion blur transition"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "polished, high-contrast, natural and vibrant skin tones",
+    "hookStyle": "direct address to camera combined with a central text overlay",
+    "structure": [
+      "hook",
+      "biography",
+      "career breakthrough",
+      "fashion style analysis",
+      "entrepreneurship",
+      "personal life",
+      "legacy",
+      "outro"
+    ],
+    "strengths": [
+      "excellent use of varied archival B-roll",
+      "logical narrative progression",
+      "consistent branding with top-screen text"
+    ],
+    "replicate": [
+      "use hard cuts every 3 seconds for a medium pace",
+      "maintain a static branding title at the top throughout",
+      "incorporate B&W filters for specific aesthetic shifts",
+      "use split screens during the call to action"
+    ]
+  }
+}

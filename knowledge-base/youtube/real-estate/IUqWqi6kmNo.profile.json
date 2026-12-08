@@ -1,0 +1,50 @@
+{
+  "id": "learned-real-estate-IUqWqi6kmNo",
+  "sourceLabel": "Ryan Serhant \u2014 Real Estate",
+  "sourceUrl": "https://www.youtube.com/watch?v=IUqWqi6kmNo",
+  "analyzedAt": "2026-12-08T05:11:26.525013Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 7.1,
+    "cutsPerMinute": 8.4,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "crossfade",
+      "whip pan",
+      "sliding panel"
+    ],
+    "captionStyle": "clean white sans-serif, uppercase titles, side-aligned informational blocks",
+    "captionAnimation": "fade in",
+    "effects": [
+      "slow zoom",
+      "zoom punch-in",
+      "split-screen grid",
+      "before-after overlays",
+      "drone aerials"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, high-end commercial, warm wood tones, natural light",
+    "hookStyle": "teasing a unique home feature followed by a cinematic drone title sequence",
+    "structure": [
+      "feature tease",
+      "drone title sequence",
+      "exterior entry",
+      "main floor tour",
+      "construction history beats",
+      "upper floor tours",
+      "rooftop finale",
+      "credits"
+    ],
+    "strengths": [
+      "highly dynamic use of b-roll",
+      "compelling side-by-side construction comparisons",
+      "smooth transitions between professional and vlog-style cameras"
+    ],
+    "replicate": [
+      "use top-down shots for room transitions",
+      "integrate construction progress clips with current tour",
+      "employ a grid-style montage for summary segments"
+    ]
+  }
+}

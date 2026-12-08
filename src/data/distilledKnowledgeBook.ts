@@ -1,0 +1,130 @@
+/**
+ * Distilled Knowledge Book entries — Gemini-measured editing patterns, 8 Dec 2026.
+ *
+ * Generated from the 29 saved profiles in knowledge-base/youtube/<category>/
+ * (Huberman health-wellness missing: timeout, then HTTP 429 on the 300s retry).
+ * Every number is computed from, or copied from, those profile JSON files;
+ * no metric was invented. Grouped entries cite n and every source video;
+ * standalone entries are labelled n=1 and are not niche rules. Long-form
+ * sources (>=5min) are noted as long-form, not presented as reel pacing.
+ * Licence for every entry: licence unknown.
+ *
+ * NOT yet merged into KNOWLEDGE_BOOK_ENTRIES, so
+ * resolveKnowledgeBookContextForRun does not select these yet. To activate,
+ * spread DISTILLED_KNOWLEDGE_BOOK_ENTRIES into KNOWLEDGE_BOOK_ENTRIES in
+ * ./knowledgeBook after review; matched entries then flow into the Stage 2
+ * prompt via kbContext.promptSummary, alongside the single-video Learn from
+ * Video learnedStyleBlock.
+ */
+import type { KnowledgeBookEntry } from './knowledgeBook';
+
+export const DISTILLED_KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
+  {
+    id: "kb-distilled-fast-onbeat",
+    name: "Distilled: Fast on-beat hard-cut pacing (n=4)",
+    aliases: ["fast on-beat hard-cut pacing", "distilled fast onbeat"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "multiple YouTube creators (see sourceLabel)",
+    sourcePostId: "wfTISOEGVqQ, lwReWlXl2Eo, A2FsgKoGD04, tIw1G-C-Iww",
+    sourceLabel: "Nick DiGiovanni — Food & Quick Recipes — https://www.youtube.com/watch?v=wfTISOEGVqQ (video wfTISOEGVqQ, 29 (29s, short-form <5min), model gemini-3-flash-preview, 1.2s avg shot, 50 cuts/min, fast, on-beat); Murad Osmann — Travel & Destinations — https://www.youtube.com/watch?v=lwReWlXl2Eo (video lwReWlXl2Eo, 1:26 (86s, short-form <5min), model gemini-3-flash-preview, 1.3s avg shot, 45 cuts/min, fast, on-beat); Dude Perfect — Sports & Athletics — https://www.youtube.com/watch?v=A2FsgKoGD04 (video A2FsgKoGD04, 5:04 (304s, long-form >=5min), model gemini-3-flash-preview, 1.6s avg shot, 37.5 cuts/min, fast, on-beat); Matthew Hussey — Dating & Relationships — https://www.youtube.com/watch?v=tIw1G-C-Iww (video tIw1G-C-Iww, 17:22 (1042s, long-form >=5min), model gemini-3-flash-preview, 1.9s avg shot, 31 cuts/min, fast, on-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=wfTISOEGVqQ",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of 4 user-picked YouTube videos on 8 Dec 2026 (models gemini-3-flash-preview); profiles in knowledge-base/youtube/<category>/. Grouping basis: Average shot under 2s, at least 31 cuts/min, pacing=fast and musicSync=on-beat in every profile; hard cut in all 4. All source URLs: https://www.youtube.com/watch?v=wfTISOEGVqQ, https://www.youtube.com/watch?v=lwReWlXl2Eo, https://www.youtube.com/watch?v=A2FsgKoGD04, https://www.youtube.com/watch?v=tIw1G-C-Iww",
+    whatItDoes: "Measured across 4 videos: mean 1.5s / median 1.45s average shot (range 1.2-1.9s), mean 40.88 / median 41.25 cuts/min (range 31-50). Pacing labels: {'fast': 4}. Music sync: {'on-beat': 4}. Transitions: hard cut (4/4), zoom punch-in (1/4), match cut (1/4), jump cut (1/4), glitch transition (1/4), snap zoom (1/4), zoom cut (1/4), crossfade (1/4). Long-form sources (>=5min) in this group: sports-athletics, dating-relationships. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: travel-destinations (caption-less videos as measured).",
+    whenToUseIt: "Use as a pacing/transition starting point only when the target reel's niche and length resemble these sources; check the per-video profiles before copying. n=4 across food-quick-recipes, travel-destinations, sports-athletics, dating-relationships — a cross-niche pattern, not a rule for any single niche.",
+    keywords: ["distilled", "gemini-measured", "pacing", "hard cut", "fast-onbeat", "food-quick-recipes", "travel-destinations", "sports-athletics", "dating-relationships"],
+    patternRules: ["Average shot: mean 1.5s, median 1.45s, range 1.2-1.9s (n=4)", "Cuts/min: mean 40.88, median 41.25, range 31-50 (n=4)", "Transitions measured: hard cut (4/4), zoom punch-in (1/4), match cut (1/4), jump cut (1/4), glitch transition (1/4), snap zoom (1/4), zoom cut (1/4), crossfade (1/4)", "Music sync counts: {'on-beat': 4} (n=4)", "Long-form sources (>=5min) in this group: sports-athletics, dating-relationships. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: travel-destinations (caption-less videos as measured).", "Source: YouTube, 4 videos analysed 8 Dec 2026, models gemini-3-flash-preview; licence unknown"],
+    searchKeywords: "food-quick-recipes travel-destinations sports-athletics dating-relationships",
+  },
+  {
+    id: "kb-distilled-medium-hardcut",
+    name: "Distilled: Medium hard-cut pacing, 2.5-3.6s shots (n=9)",
+    aliases: ["medium hard-cut pacing, 2.5-3.6s shots", "distilled medium hardcut"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "multiple YouTube creators (see sourceLabel)",
+    sourcePostId: "xtG4OKU7q-M, 76yqErAib5g, XBvhlMLoFrs, xoxhDk-hwuo, Ps-HlfBVfuU, hSwS0KUmN0I, 4dewVn5ggq0, kkWICmJQtbs, BT2ARyMGTPY",
+    sourceLabel: "Jack Edwards — Books & Reading — https://www.youtube.com/watch?v=xtG4OKU7q-M (video xtG4OKU7q-M, 34:27 (2067s, long-form >=5min), model gemini-3-flash-preview, 2.5s avg shot, 24 cuts/min, medium, off-beat); Ali Abdaal — Education & Learning — https://www.youtube.com/watch?v=76yqErAib5g (video 76yqErAib5g, 22:10 (1330s, long-form >=5min), model gemini-3-flash-preview, 2.5s avg shot, 24 cuts/min, medium, off-beat); Jiffpom — Pets & Animals — https://www.youtube.com/watch?v=XBvhlMLoFrs (video XBvhlMLoFrs, 15 (15s, short-form <5min), model gemini-3-flash-preview, 2.5s avg shot, 24 cuts/min, medium, on-beat); Mark Rober — Science & Fun Facts — https://www.youtube.com/watch?v=xoxhDk-hwuo (video xoxhDk-hwuo, 8:10 (490s, long-form >=5min), model gemini-3-flash-preview, 2.5s avg shot, 24 cuts/min, medium, on-beat); Huda Kattan — Beauty & Skincare — https://www.youtube.com/watch?v=Ps-HlfBVfuU (video Ps-HlfBVfuU, 16:10 (970s, long-form >=5min), model gemini-3-flash-preview, 2.6s avg shot, 23.0 cuts/min, medium, off-beat); Vivian Tu — Personal Finance & Investing — https://www.youtube.com/watch?v=hSwS0KUmN0I (video hSwS0KUmN0I, 25:11 (1511s, long-form >=5min), model gemini-3-flash-preview, 2.8s avg shot, 21.6 cuts/min, medium, on-beat); Olivia Palermo — Luxury & Wealth Display — https://www.youtube.com/watch?v=4dewVn5ggq0 (video 4dewVn5ggq0, 3:31 (211s, short-form <5min), model gemini-3-flash-preview, 3.2s avg shot, 18.7 cuts/min, medium, off-beat); Dr. Nicole LePera — Psychology & Human Behaviour — https://www.youtube.com/watch?v=kkWICmJQtbs (video kkWICmJQtbs, 9:16 (556s, long-form >=5min), model gemini-3-flash-preview, 3.4s avg shot, 17.6 cuts/min, medium, off-beat); Shea McGee — Home & Interior / DIY — https://www.youtube.com/watch?v=BT2ARyMGTPY (video BT2ARyMGTPY, 23:57 (1437s, long-form >=5min), model gemini-3-flash-preview, 3.6s avg shot, 16.7 cuts/min, medium, off-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=xtG4OKU7q-M",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of 9 user-picked YouTube videos on 8 Dec 2026 (models gemini-3-flash-preview); profiles in knowledge-base/youtube/<category>/. Grouping basis: Average shot 2.5-3.6s and 16.7-24 cuts/min in every profile; pacing=medium and hard cut in all 9. Music sync is mixed, so no music-sync rule is claimed for this group. All source URLs: https://www.youtube.com/watch?v=xtG4OKU7q-M, https://www.youtube.com/watch?v=76yqErAib5g, https://www.youtube.com/watch?v=XBvhlMLoFrs, https://www.youtube.com/watch?v=xoxhDk-hwuo, https://www.youtube.com/watch?v=Ps-HlfBVfuU, https://www.youtube.com/watch?v=hSwS0KUmN0I, https://www.youtube.com/watch?v=4dewVn5ggq0, https://www.youtube.com/watch?v=kkWICmJQtbs, https://www.youtube.com/watch?v=BT2ARyMGTPY",
+    whatItDoes: "Measured across 9 videos: mean 2.84s / median 2.6s average shot (range 2.5-3.6s), mean 21.51 / median 23.0 cuts/min (range 16.7-24). Pacing labels: {'medium': 9}. Music sync: {'off-beat': 6, 'on-beat': 3}. Transitions: hard cut (9/9), zoom cut (2/9), crossfade (2/9), flicker transition (1/9), digital glitch (1/9), zoom punch-in (1/9), overlap transition (1/9), overlay (1/9), rewind glitch (1/9), split-screen (1/9), fades (1/9), blur pan (1/9), fade to black (1/9), film burn (1/9), light leak (1/9). Long-form sources (>=5min) in this group: books-reading, education-learning, science-fun-facts, beauty-skincare, personal-finance-investing, psychology-human-behaviour, home-interior-diy. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: pets-animals (caption-less videos as measured).",
+    whenToUseIt: "Use as a pacing/transition starting point only when the target reel's niche and length resemble these sources; check the per-video profiles before copying. n=9 across books-reading, education-learning, pets-animals, science-fun-facts, beauty-skincare, personal-finance-investing, luxury-wealth-display, psychology-human-behaviour, home-interior-diy — a cross-niche pattern, not a rule for any single niche.",
+    keywords: ["distilled", "gemini-measured", "pacing", "hard cut", "medium-hardcut", "books-reading", "education-learning", "pets-animals", "science-fun-facts", "beauty-skincare", "personal-finance-investing", "luxury-wealth-display", "psychology-human-behaviour", "home-interior-diy"],
+    patternRules: ["Average shot: mean 2.84s, median 2.6s, range 2.5-3.6s (n=9)", "Cuts/min: mean 21.51, median 23.0, range 16.7-24 (n=9)", "Transitions measured: hard cut (9/9), zoom cut (2/9), crossfade (2/9), flicker transition (1/9), digital glitch (1/9), zoom punch-in (1/9), overlap transition (1/9), overlay (1/9), rewind glitch (1/9), split-screen (1/9), fades (1/9), blur pan (1/9), fade to black (1/9), film burn (1/9), light leak (1/9)", "Music sync counts: {'off-beat': 6, 'on-beat': 3} (n=9)", "Long-form sources (>=5min) in this group: books-reading, education-learning, science-fun-facts, beauty-skincare, personal-finance-investing, psychology-human-behaviour, home-interior-diy. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: pets-animals (caption-less videos as measured).", "Source: YouTube, 9 videos analysed 8 Dec 2026, models gemini-3-flash-preview; licence unknown"],
+    searchKeywords: "books-reading education-learning pets-animals science-fun-facts beauty-skincare personal-finance-investing luxury-wealth-display psychology-human-behaviour home-interior-diy",
+  },
+  {
+    id: "kb-distilled-slow-medium",
+    name: "Distilled: Slow-medium hard-cut pacing, 4.4-5.9s shots (n=9)",
+    aliases: ["slow-medium hard-cut pacing, 4.4-5.9s shots", "distilled slow medium"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "multiple YouTube creators (see sourceLabel)",
+    sourcePostId: "cyaFMYWA0Qk, JqBjDb9xd_o, SQcWh4xmK0k, vBag4KrnxS0, KXbQ6CGG-hw, vp6GQXPpQyI, xTwXdusvyKA, 6gTmyhRM6k0, 6mdwWB9shMM",
+    sourceLabel: "Gaur Gopal Das — Spirituality & Faith — https://www.youtube.com/watch?v=cyaFMYWA0Qk (video cyaFMYWA0Qk, 2:08 (128s, short-form <5min), model gemini-3-flash-preview, 4.4s avg shot, 13.1 cuts/min, slow, off-beat); Devon Rodriguez — Art & Design — https://www.youtube.com/watch?v=JqBjDb9xd_o (video JqBjDb9xd_o, 2:53 (173s, short-form <5min), model gemini-3-flash-preview, 4.5s avg shot, 13 cuts/min, slow, on-beat); Dan Snow — History & Documentary — https://www.youtube.com/watch?v=SQcWh4xmK0k (video SQcWh4xmK0k, 52:38 (3158s, long-form >=5min), model gemini-3-flash-preview, 4.5s avg shot, 13 cuts/min, slow, on-beat); Parker Prompts — Technology & AI Tools — https://www.youtube.com/watch?v=vBag4KrnxS0 (video vBag4KrnxS0, 8:01 (481s, long-form >=5min), model gemini-3-flash-preview, 4.5s avg shot, 13.3 cuts/min, medium, off-beat); Chiara Ferragni — Fashion & Styling — https://www.youtube.com/watch?v=KXbQ6CGG-hw (video KXbQ6CGG-hw, 3:53 (233s, short-form <5min), model gemini-3-flash-preview, 4.7s avg shot, 12.8 cuts/min, medium, on-beat); Corporate Natalie — Career & Corporate Life — https://www.youtube.com/watch?v=vp6GQXPpQyI (video vp6GQXPpQyI, 30 (30s, short-form <5min), model gemini-3-flash-preview, 5.1s avg shot, 11.6 cuts/min, slow, off-beat); Chris Bumstead — Fitness & Gym — https://www.youtube.com/watch?v=xTwXdusvyKA (video xTwXdusvyKA, 13:05 (785s, long-form >=5min), model gemini-3-flash-preview, 5.4s avg shot, 11.1 cuts/min, slow, on-beat); Charlie Puth — Music & Musicians — https://www.youtube.com/watch?v=6gTmyhRM6k0 (video 6gTmyhRM6k0, 4:29 (269s, short-form <5min), model gemini-3-flash-preview, 5.6s avg shot, 10.4 cuts/min, slow, off-beat); Supercar Blondie — Cars & Automotive — https://www.youtube.com/watch?v=6mdwWB9shMM (video 6mdwWB9shMM, 13:56 (836s, long-form >=5min), model gemini-3-flash-preview, 5.9s avg shot, 10.1 cuts/min, medium, on-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=cyaFMYWA0Qk",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of 9 user-picked YouTube videos on 8 Dec 2026 (models gemini-3-flash-preview); profiles in knowledge-base/youtube/<category>/. Grouping basis: Average shot 4.4-5.9s and 10.1-13.3 cuts/min in every profile; hard cut in all 9. Gemini pacing labels are mixed slow/medium in this band, so the band is defined by the measured numbers, not the label. Music sync is mixed, so no music-sync rule is claimed. All source URLs: https://www.youtube.com/watch?v=cyaFMYWA0Qk, https://www.youtube.com/watch?v=JqBjDb9xd_o, https://www.youtube.com/watch?v=SQcWh4xmK0k, https://www.youtube.com/watch?v=vBag4KrnxS0, https://www.youtube.com/watch?v=KXbQ6CGG-hw, https://www.youtube.com/watch?v=vp6GQXPpQyI, https://www.youtube.com/watch?v=xTwXdusvyKA, https://www.youtube.com/watch?v=6gTmyhRM6k0, https://www.youtube.com/watch?v=6mdwWB9shMM",
+    whatItDoes: "Measured across 9 videos: mean 4.96s / median 4.7s average shot (range 4.4-5.9s), mean 12.04 / median 12.8 cuts/min (range 10.1-13.3). Pacing labels: {'slow': 6, 'medium': 3}. Music sync: {'off-beat': 4, 'on-beat': 5}. Transitions: hard cut (9/9), digital slide (2/9), fade to black (1/9), crossfade (1/9), whip pan (1/9), zoom cut (1/9), smooth zoom (1/9), white flash (1/9), graphic wipe (1/9), light leak (1/9). Long-form sources (>=5min) in this group: history-documentary, technology-ai-tools, fitness-gym, cars-automotive. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: none (caption-less videos as measured).",
+    whenToUseIt: "Use as a pacing/transition starting point only when the target reel's niche and length resemble these sources; check the per-video profiles before copying. n=9 across spirituality-faith, art-design, history-documentary, technology-ai-tools, fashion-styling, career-corporate-life, fitness-gym, music-musicians, cars-automotive — a cross-niche pattern, not a rule for any single niche.",
+    keywords: ["distilled", "gemini-measured", "pacing", "hard cut", "slow-medium", "spirituality-faith", "art-design", "history-documentary", "technology-ai-tools", "fashion-styling", "career-corporate-life", "fitness-gym", "music-musicians", "cars-automotive"],
+    patternRules: ["Average shot: mean 4.96s, median 4.7s, range 4.4-5.9s (n=9)", "Cuts/min: mean 12.04, median 12.8, range 10.1-13.3 (n=9)", "Transitions measured: hard cut (9/9), digital slide (2/9), fade to black (1/9), crossfade (1/9), whip pan (1/9), zoom cut (1/9), smooth zoom (1/9), white flash (1/9), graphic wipe (1/9), light leak (1/9)", "Music sync counts: {'off-beat': 4, 'on-beat': 5} (n=9)", "Long-form sources (>=5min) in this group: history-documentary, technology-ai-tools, fitness-gym, cars-automotive. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: none (caption-less videos as measured).", "Source: YouTube, 9 videos analysed 8 Dec 2026, models gemini-3-flash-preview; licence unknown"],
+    searchKeywords: "spirituality-faith art-design history-documentary technology-ai-tools fashion-styling career-corporate-life fitness-gym music-musicians cars-automotive",
+  },
+  {
+    id: "kb-distilled-slow-sparse",
+    name: "Distilled: Slow sparse-cut pacing, 6.4-11.3s shots (n=5)",
+    aliases: ["slow sparse-cut pacing, 6.4-11.3s shots", "distilled slow sparse"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "multiple YouTube creators (see sourceLabel)",
+    sourcePostId: "uz4kL66Iwa0, IUqWqi6kmNo, yUNoJ32eLBc, 67-D1uostqs, Ga1sYKQ7BzA",
+    sourceLabel: "IShowSpeed — Gaming — https://www.youtube.com/watch?v=uz4kL66Iwa0 (video uz4kL66Iwa0, 31 (31s, short-form <5min), model gemini-3-flash-preview, 6.4s avg shot, 7.5 cuts/min, slow, off-beat); Ryan Serhant — Real Estate — https://www.youtube.com/watch?v=IUqWqi6kmNo (video IUqWqi6kmNo, 25:44 (1544s, long-form >=5min), model gemini-3-flash-preview, 7.1s avg shot, 8.4 cuts/min, medium, on-beat); Steven Bartlett — Business & Entrepreneurship — https://www.youtube.com/watch?v=yUNoJ32eLBc (video yUNoJ32eLBc, 1:45:56 (6356s, long-form >=5min), model gemini-3.1-flash-lite, 8.1s avg shot, 7.4 cuts/min, slow, off-beat); Dr. Becky Kennedy — Parenting & Mom Life — https://www.youtube.com/watch?v=67-D1uostqs (video 67-D1uostqs, 19:20 (1160s, long-form >=5min), model gemini-3-flash-preview, 11.2s avg shot, 5.36 cuts/min, slow, off-beat); Jay Shetty — Self-Improvement & Motivation — https://www.youtube.com/watch?v=Ga1sYKQ7BzA (video Ga1sYKQ7BzA, 18:26 (1106s, long-form >=5min), model gemini-3-flash-preview, 11.3s avg shot, 5.2 cuts/min, slow, off-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=uz4kL66Iwa0",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of 5 user-picked YouTube videos on 8 Dec 2026 (models gemini-3-flash-preview, gemini-3.1-flash-lite); profiles in knowledge-base/youtube/<category>/. Grouping basis: Average shot 6.4-11.3s and 5.2-8.4 cuts/min in every profile; hard cut in all 5. Music sync is mostly off-beat (4 of 5; Ryan Serhant is on-beat), so it is reported as a count, not a universal rule. All source URLs: https://www.youtube.com/watch?v=uz4kL66Iwa0, https://www.youtube.com/watch?v=IUqWqi6kmNo, https://www.youtube.com/watch?v=yUNoJ32eLBc, https://www.youtube.com/watch?v=67-D1uostqs, https://www.youtube.com/watch?v=Ga1sYKQ7BzA",
+    whatItDoes: "Measured across 5 videos: mean 8.82s / median 8.1s average shot (range 6.4-11.3s), mean 6.77 / median 7.4 cuts/min (range 5.2-8.4). Pacing labels: {'slow': 4, 'medium': 1}. Music sync: {'off-beat': 4, 'on-beat': 1}. Transitions: hard cut (5/5), crossfade (1/5), whip pan (1/5), sliding panel (1/5), zoom cut (1/5). Long-form sources (>=5min) in this group: real-estate, business-entrepreneurship, parenting-mom-life, self-improvement-motivation. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: gaming, parenting-mom-life, self-improvement-motivation (caption-less videos as measured).",
+    whenToUseIt: "Use as a pacing/transition starting point only when the target reel's niche and length resemble these sources; check the per-video profiles before copying. n=5 across gaming, real-estate, business-entrepreneurship, parenting-mom-life, self-improvement-motivation — a cross-niche pattern, not a rule for any single niche.",
+    keywords: ["distilled", "gemini-measured", "pacing", "hard cut", "slow-sparse", "gaming", "real-estate", "business-entrepreneurship", "parenting-mom-life", "self-improvement-motivation"],
+    patternRules: ["Average shot: mean 8.82s, median 8.1s, range 6.4-11.3s (n=5)", "Cuts/min: mean 6.77, median 7.4, range 5.2-8.4 (n=5)", "Transitions measured: hard cut (5/5), crossfade (1/5), whip pan (1/5), sliding panel (1/5), zoom cut (1/5)", "Music sync counts: {'off-beat': 4, 'on-beat': 1} (n=5)", "Long-form sources (>=5min) in this group: real-estate, business-entrepreneurship, parenting-mom-life, self-improvement-motivation. Their pacing reflects long-form editing; do not apply it to a 20-30s reel without scaling/checking against short-form examples. Empty captionStyle in: gaming, parenting-mom-life, self-improvement-motivation (caption-less videos as measured).", "Source: YouTube, 5 videos analysed 8 Dec 2026, models gemini-3-flash-preview, gemini-3.1-flash-lite; licence unknown"],
+    searchKeywords: "gaming real-estate business-entrepreneurship parenting-mom-life self-improvement-motivation",
+  },
+  {
+    id: "kb-distilled-comedy-sketch-n1",
+    name: "Distilled: Khaby Lame — Comedy & Sketch (n=1)",
+    aliases: ["khaby lame — comedy & sketch", "comedy-sketch"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "Khaby Lame",
+    sourcePostId: "gl5IyDR9s5U",
+    sourceLabel: "Khaby Lame — Comedy & Sketch — https://www.youtube.com/watch?v=gl5IyDR9s5U (video gl5IyDR9s5U, duration not recorded in video-durations-30.tsv, model gemini-3-flash-preview, 29.0s avg shot, 1.03 cuts/min, slow, off-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=gl5IyDR9s5U",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of one user-picked YouTube video on 8 Dec 2026 (model gemini-3-flash-preview); profile knowledge-base/youtube/comedy-sketch/gl5IyDR9s5U.profile.json. duration not recorded in video-durations-30.tsv.",
+    whatItDoes: "Single measured video (n=1, not a niche rule): 29.0s average shot, 1.03 cuts/min, pacing slow, music sync off-beat, transitions ['hard cut'], caption style 'bold white all-caps on red background banner', caption animation 'none', colour look 'natural, clean indoor lighting', hook style 'static text banner at top center in the first frame', structure ['demonstration of over-complicated hack', 'reaction to the hack', 'manual step-by-step replication', 'silent comedic punchline']. n=1 only — do not treat as a comedy-sketch niche rule. Duration not recorded in video-durations-30.tsv, so source length is not claimed here.",
+    whenToUseIt: "Use only as a single-video reference for comedy-sketch / Khaby Lame-style editing; copy craft, not topic. n=1.",
+    keywords: ["distilled", "gemini-measured", "n=1", "comedy-sketch", "hard cut"],
+    patternRules: ["Average shot 29.0s, 1.03 cuts/min, pacing slow (n=1)", "Transitions measured: hard cut; music sync off-beat (n=1)", "Caption style as measured: 'bold white all-caps on red background banner'; caption animation: 'none'", "Hook style as measured: static text banner at top center in the first frame", "Duration not recorded in video-durations-30.tsv, so source length is not claimed here.", "Source: https://www.youtube.com/watch?v=gl5IyDR9s5U, 1 video analysed 8 Dec 2026, model gemini-3-flash-preview; licence unknown"],
+    searchKeywords: "comedy-sketch",
+  },
+  {
+    id: "kb-distilled-horror-true-crime-n1",
+    name: "Distilled: Bailey Sarian — Horror & True Crime (n=1)",
+    aliases: ["bailey sarian — horror & true crime", "horror-true-crime"],
+    entryType: "editing_method",
+    category: "Distilled Editing Patterns (Gemini-measured)",
+    sourceHandle: "Bailey Sarian",
+    sourcePostId: "gjySnrspD7E",
+    sourceLabel: "Bailey Sarian — Horror & True Crime — https://www.youtube.com/watch?v=gjySnrspD7E (video gjySnrspD7E, 1:02:29 (3749s, long-form >=5min), model gemini-3.1-flash-lite, 45.45s avg shot, 1.32 cuts/min, slow, off-beat)",
+    sourceUrl: "https://www.youtube.com/watch?v=gjySnrspD7E",
+    licence: "licence unknown",
+    whereItComesFrom: "Gemini video analysis of one user-picked YouTube video on 8 Dec 2026 (model gemini-3.1-flash-lite); profile knowledge-base/youtube/horror-true-crime/gjySnrspD7E.profile.json. 1:02:29 (3749s, long-form >=5min).",
+    whatItDoes: "Single measured video (n=1, not a niche rule): 45.45s average shot, 1.32 cuts/min, pacing slow, music sync off-beat, transitions ['hard cut'], caption style 'bold black and white, sans serif font, lower left corner, fixed position', caption animation 'none', colour look 'high contrast, saturated', hook style 'host directly speaking to camera in a friendly, conversational manner', structure ['host introduction', 'sponsorship segment', 'true crime story details', 'outro']. n=1 only — do not treat as a horror-true-crime niche rule. Long-form source (>=5min): this pacing reflects long-form editing, not reel pacing.",
+    whenToUseIt: "Use only as a single-video reference for horror-true-crime / Bailey Sarian-style editing; copy craft, not topic. n=1.",
+    keywords: ["distilled", "gemini-measured", "n=1", "horror-true-crime", "hard cut"],
+    patternRules: ["Average shot 45.45s, 1.32 cuts/min, pacing slow (n=1)", "Transitions measured: hard cut; music sync off-beat (n=1)", "Caption style as measured: 'bold black and white, sans serif font, lower left corner, fixed position'; caption animation: 'none'", "Hook style as measured: host directly speaking to camera in a friendly, conversational manner", "Long-form source (>=5min): this pacing reflects long-form editing, not reel pacing.", "Source: https://www.youtube.com/watch?v=gjySnrspD7E, 1 video analysed 8 Dec 2026, model gemini-3.1-flash-lite; licence unknown"],
+    searchKeywords: "horror-true-crime",
+  },
+];

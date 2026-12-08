@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "youtube",
+  "category": "psychology-human-behaviour",
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-08T04:54:57.181018Z",
+  "videos": [
+    {
+      "id": "learned-psychology-human-behaviour-kkWICmJQtbs",
+      "sourceLabel": "Dr. Nicole LePera \u2014 Psychology & Human Behaviour",
+      "sourceUrl": "https://www.youtube.com/watch?v=kkWICmJQtbs",
+      "category": "psychology-human-behaviour",
+      "source": "youtube",
+      "profilePath": "youtube/psychology-human-behaviour/kkWICmJQtbs.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T04:54:57.180400Z"
+    }
+  ],
+  "failures": []
+}

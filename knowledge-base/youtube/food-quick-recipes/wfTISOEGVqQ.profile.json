@@ -1,0 +1,44 @@
+{
+  "id": "learned-food-quick-recipes-wfTISOEGVqQ",
+  "sourceLabel": "Nick DiGiovanni \u2014 Food & Quick Recipes",
+  "sourceUrl": "https://www.youtube.com/watch?v=wfTISOEGVqQ",
+  "analyzedAt": "2026-12-08T04:39:01.449073Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.2,
+    "cutsPerMinute": 50,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "zoom punch-in"
+    ],
+    "captionStyle": "bold white text with black outline, progress-bar icons at the top",
+    "captionAnimation": "words pop in with sound effects",
+    "effects": [
+      "zoom punch-ins",
+      "overlay graphics",
+      "motion-tracked progress icons",
+      "sound effects sync"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, warm, high saturation, clean studio lighting",
+    "hookStyle": "direct address to camera with an immediate challenge visual",
+    "structure": [
+      "1-second test",
+      "1-minute test",
+      "10-minute test with sauce promotion",
+      "1-hour test payoff"
+    ],
+    "strengths": [
+      "hyper-fast pacing keeps attention high",
+      "audio-visual synergy with crunch sounds and cuts",
+      "clear visual goal tracking via progress icons"
+    ],
+    "replicate": [
+      "keep shot length under 1.5 seconds",
+      "use a top-of-screen progress bar or icons",
+      "punch-in for reactions or detail shots",
+      "match heavy sound effects to every action"
+    ]
+  }
+}

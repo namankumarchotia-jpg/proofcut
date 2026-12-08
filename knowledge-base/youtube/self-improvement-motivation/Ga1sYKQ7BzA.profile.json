@@ -1,0 +1,42 @@
+{
+  "id": "learned-self-improvement-motivation-Ga1sYKQ7BzA",
+  "sourceLabel": "Jay Shetty \u2014 Self-Improvement & Motivation",
+  "sourceUrl": "https://www.youtube.com/watch?v=Ga1sYKQ7BzA",
+  "analyzedAt": "2026-12-08T05:01:40.179342Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 11.3,
+    "cutsPerMinute": 5.2,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in",
+      "zoom punch-out",
+      "ken burns slow zoom"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, high contrast, professional studio grade",
+    "hookStyle": "vocal delivery of a bold claim with a digital zoom",
+    "structure": [
+      "hook",
+      "myth-busting sequence",
+      "actionable advice",
+      "personal anecdote",
+      "philosophical summary",
+      "cta"
+    ],
+    "strengths": [
+      "uses framing changes to punctuate the end of sentences",
+      "maintains clean visual consistency across a long monologue"
+    ],
+    "replicate": [
+      "alternating between medium and close shots approximately every 11 seconds",
+      "apply subtle digital zooms to create forward motion during monologues"
+    ]
+  }
+}

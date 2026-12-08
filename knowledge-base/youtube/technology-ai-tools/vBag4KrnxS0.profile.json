@@ -1,0 +1,48 @@
+{
+  "id": "learned-technology-ai-tools-vBag4KrnxS0",
+  "sourceLabel": "Parker Prompts \u2014 Technology & AI Tools",
+  "sourceUrl": "https://www.youtube.com/watch?v=vBag4KrnxS0",
+  "analyzedAt": "2026-12-08T04:53:14.260404Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.5,
+    "cutsPerMinute": 13.3,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "digital slide",
+      "smooth zoom"
+    ],
+    "captionStyle": "Bold white sans-serif with yellow highlights for keywords and purple backgrounds",
+    "captionAnimation": "pop-in, subtle floating movement, and word-by-word highlighting",
+    "effects": [
+      "circular host face-cam overlay",
+      "zoom punch-in",
+      "UI spotlight highlights",
+      "motion graphics comparison charts"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "Warm studio lighting, high contrast, vibrant saturated colors",
+    "hookStyle": "Direct question addressing a specific pain point followed by social proof",
+    "structure": [
+      "hook",
+      "social proof",
+      "tool demo 1",
+      "tool demo 2",
+      "tool demo 3",
+      "tool demo 4",
+      "tool demo 5",
+      "conclusion and CTA"
+    ],
+    "strengths": [
+      "highly legible text overlays for technical terms",
+      "effective use of screen real estate using host bubble over UI",
+      "logical flow from problem identification to solution demonstration"
+    ],
+    "replicate": [
+      "place the host in a circular bubble at the corner of screen recordings",
+      "highlight specific lines of code or text visually while narrating them",
+      "use a 'social proof' segment immediately following the hook to build authority"
+    ]
+  }
+}

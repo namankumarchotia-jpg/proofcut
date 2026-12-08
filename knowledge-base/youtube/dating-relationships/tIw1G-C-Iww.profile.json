@@ -1,0 +1,44 @@
+{
+  "id": "learned-dating-relationships-tIw1G-C-Iww",
+  "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+  "sourceUrl": "https://www.youtube.com/watch?v=tIw1G-C-Iww",
+  "analyzedAt": "2026-12-08T05:00:27.052634Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.9,
+    "cutsPerMinute": 31,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "zoom cut",
+      "crossfade"
+    ],
+    "captionStyle": "serif font for title cards, bold serif for floating text, speech bubbles",
+    "captionAnimation": "fade in, slide in, scale pop",
+    "effects": [
+      "digital zoom punch-in",
+      "stock footage overlays",
+      "2D character animation overlays",
+      "screen-recorded UI simulation",
+      "dynamic split-screen"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm studio tones, bright and clear, high contrast",
+    "hookStyle": "bold direct statement to camera",
+    "structure": [
+      "hook",
+      "thematic introduction",
+      "step-by-step educational points"
+    ],
+    "strengths": [
+      "seamless blending of live action and stock footage",
+      "rhythmic pace matches speech",
+      "high-quality motion graphics"
+    ],
+    "replicate": [
+      "cut every 2 seconds",
+      "use digital zoom to punctuate key words",
+      "use visual metaphors (graphics/B-roll) for abstract concepts"
+    ]
+  }
+}

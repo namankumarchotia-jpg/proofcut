@@ -1,0 +1,46 @@
+{
+  "id": "learned-travel-destinations-lwReWlXl2Eo",
+  "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+  "sourceUrl": "https://www.youtube.com/watch?v=lwReWlXl2Eo",
+  "analyzedAt": "2026-12-08T04:40:40.521751Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.3,
+    "cutsPerMinute": 45,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "match cut",
+      "jump cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "drone aerials",
+      "slow motion",
+      "speed ramping",
+      "underwater cinematography"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "vibrant, high saturation, warm golden hour tones",
+    "hookStyle": "atmospheric wide aerial through clouds",
+    "structure": [
+      "atmospheric intro",
+      "cultural immersion",
+      "leisure and lifestyle",
+      "ocean adventures",
+      "signature follow-me-to sequence",
+      "grand landscape finale"
+    ],
+    "strengths": [
+      "exceptional synchronization with the percussion",
+      "dynamic range of camera angles from extreme wide to close-up",
+      "fluid movement between shots using match-cutting"
+    ],
+    "replicate": [
+      "maintain average shot lengths under 1.5 seconds for high energy",
+      "sync every visual transition to musical snare or bass hits",
+      "incorporate POV leading shots to create a sense of being part of the journey"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "learned-gaming-uz4kL66Iwa0",
+  "sourceLabel": "IShowSpeed \u2014 Gaming",
+  "sourceUrl": "https://www.youtube.com/watch?v=uz4kL66Iwa0",
+  "analyzedAt": "2026-12-08T04:39:58.899020Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 6.4,
+    "cutsPerMinute": 7.5,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "handheld camera shake",
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "vibrant, natural lighting, high contrast",
+    "hookStyle": "immediate high-energy shouting and running towards subjects",
+    "structure": [
+      "hook (chaotic encounter)",
+      "high-energy interaction",
+      "physical stunt (backflip)",
+      "group photo moment",
+      "outro reaction"
+    ],
+    "strengths": [
+      "maintains raw high energy throughout",
+      "immersive handheld filming style",
+      "effective timing of cuts between action beats"
+    ],
+    "replicate": [
+      "use an average shot length of 6-7 seconds for raw vlog feel",
+      "employ zoom punch-ins on facial reactions",
+      "start with high-volume audio and movement to hook viewers"
+    ]
+  }
+}

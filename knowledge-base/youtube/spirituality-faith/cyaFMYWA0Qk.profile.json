@@ -1,0 +1,44 @@
+{
+  "id": "learned-spirituality-faith-cyaFMYWA0Qk",
+  "sourceLabel": "Gaur Gopal Das \u2014 Spirituality & Faith",
+  "sourceUrl": "https://www.youtube.com/watch?v=cyaFMYWA0Qk",
+  "analyzedAt": "2026-12-08T04:41:11.760970Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.4,
+    "cutsPerMinute": 13.1,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "fade to black"
+    ],
+    "captionStyle": "bold yellow and white text on a dark translucent lower-third banner",
+    "captionAnimation": "static",
+    "effects": [
+      "animated flowchart graphic",
+      "zoom punch-in",
+      "b-roll overlays"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "natural with warm tones in main footage, varied grades in b-roll",
+    "hookStyle": "bold claim text overlay in the first second",
+    "structure": [
+      "hook question",
+      "humorous audience interaction",
+      "thematic b-roll montage",
+      "philosophical pivot",
+      "animated flowchart logic",
+      "emotional contrast",
+      "final payoff call-to-action"
+    ],
+    "strengths": [
+      "effective use of relatable stock footage to punctuate speaker's points",
+      "clean transition from live talk to graphical illustration"
+    ],
+    "replicate": [
+      "use a semi-transparent banner for the hook text",
+      "animate a simple flowchart step-by-step to explain a logical point",
+      "mix live speech with rapid b-roll montages to keep visual interest"
+    ]
+  }
+}

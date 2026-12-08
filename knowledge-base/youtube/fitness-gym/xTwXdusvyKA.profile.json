@@ -1,0 +1,41 @@
+{
+  "id": "learned-fitness-gym-xTwXdusvyKA",
+  "sourceLabel": "Chris Bumstead \u2014 Fitness & Gym",
+  "sourceUrl": "https://www.youtube.com/watch?v=xTwXdusvyKA",
+  "analyzedAt": "2026-12-08T04:55:54.119844Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.4,
+    "cutsPerMinute": 11.1,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "Clean white sans-serif, centered for dates, small bottom-right labels for exercise data",
+    "captionAnimation": "Fade in",
+    "effects": [
+      "slow motion",
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "Natural, cinematic, high contrast, balanced warm and cool tones",
+    "hookStyle": "Black screen with date text followed by a wide-angle gym view",
+    "structure": [
+      "hook",
+      "contextual dialogue",
+      "warm-up montage",
+      "intensity peak",
+      "recap dialogue"
+    ],
+    "strengths": [
+      "High-quality audio recording",
+      "Clear data visualization via captions",
+      "Logical progression from warm-up to top set"
+    ],
+    "replicate": [
+      "Use a minimalist title card to establish timeline",
+      "Keep full lift sets intact to show effort",
+      "Sync rhythmic exercise movements with background music beats"
+    ]
+  }
+}

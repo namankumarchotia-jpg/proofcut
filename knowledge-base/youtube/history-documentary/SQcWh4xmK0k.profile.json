@@ -1,0 +1,47 @@
+{
+  "id": "learned-history-documentary-SQcWh4xmK0k",
+  "sourceLabel": "Dan Snow \u2014 History & Documentary",
+  "sourceUrl": "https://www.youtube.com/watch?v=SQcWh4xmK0k",
+  "analyzedAt": "2026-12-08T05:20:49.783057Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.5,
+    "cutsPerMinute": 13,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "crossfade",
+      "whip pan",
+      "zoom cut"
+    ],
+    "captionStyle": "bold white all-caps, 3 words per screen, bottom-third",
+    "captionAnimation": "none",
+    "effects": [
+      "ken burns slow zoom",
+      "pan and scan",
+      "map animation overlays",
+      "slow-motion"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "natural, balanced saturation, documentary style",
+    "hookStyle": "fast zoom-in on presenter with dramatic opening statement",
+    "structure": [
+      "hook",
+      "historical context map",
+      "episodic storytelling",
+      "location site visits",
+      "concluding resolution",
+      "call to action"
+    ],
+    "strengths": [
+      "effective use of a large touchscreen for interactive storytelling",
+      "smooth integration of archival sketches and live footage",
+      "clear geographical progression through animated overlays"
+    ],
+    "replicate": [
+      "use slow ken burns pan on static historical images",
+      "align chapter title cards with music transitions",
+      "replicate the hand-drawn map animation to show travel"
+    ]
+  }
+}
