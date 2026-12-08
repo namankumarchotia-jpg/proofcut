@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { encoderArgs, parseFfmpegEncoders, selectEncoder } from './encoder';
+import { DesktopPathAllowlist, validateSegment } from './allowlist';
+import { formatFileSize, getDesktopBridge, isDesktopBridge } from '../src/lib/desktopBridge';
+
+const ENCODERS_OUTPUT = `
+Encoders:
+ V..... = Video
+ ------
+ V....D libx264              libx264 H.264 / AVC
+ V....D h264_nvenc           NVIDIA NVENC H.264 encoder
+ V..... h264_qsv             H.264 (Intel Quick Sync)
+ A..... aac                  AAC (Advanced Audio Coding)
+`;
+
+describe('desktop encoder selection', () => {
+  it('parses ffmpeg -encoders output', () => {
+    const names = parseFfmpegEncoders(ENCODERS_OUTPUT);
+    assert.ok(names.has('libx264'));
+    assert.ok(names.has('h264_nvenc'));
+    assert.ok(names.has('aac'));
+  });
+
+  it('prefers NVENC on Windows/Linux, VideoToolbox on macOS', () => {
+    const all = new Set(['libx264', 'h264_nvenc', 'h264_qsv', 'h264_videotoolbox']);
+    assert.equal(selectEncoder('win32', all).selected, 'h264_nvenc');
+    assert.equal(selectEncoder('linux', all).selected, 'h264_nvenc');
+    assert.equal(selectEncoder('darwin', all).selected, 'h264_videotoolbox');
+    assert.equal(selectEncoder('win32', all).hardware, true);
+  });
+
+  it('falls back to libx264 when no hardware encoder is listed', () => {
+    const s = selectEncoder('win32', new Set(['libx264']));
+    assert.equal(s.selected, 'libx264');
+    assert.equal(s.hardware, false);
+    assert.equal(selectEncoder('linux', new Set()).selected, 'libx264');
+  });
+
+  it('gives each encoder valid ffmpeg args', () => {
+    for (const e of ['h264_nvenc', 'h264_qsv', 'h264_videotoolbox', 'libx264'] as const) {
+      const args = encoderArgs(e);
+      assert.equal(args[0], '-c:v');
+      assert.equal(args[1], e);
+      assert.ok(args.includes('yuv420p'));
+    }
+  });
+});
+
+describe('desktop path allowlist', () => {
+  it('only allows dialog-chosen paths', () => {
+    const list = new DesktopPathAllowlist();
+    assert.equal(list.has('/home/user/video.mp4'), false);
+    list.add('/home/user/video.mp4');
+    assert.equal(list.has('/home/user/video.mp4'), true);
+    assert.equal(list.has('/home/user/../user/video.mp4'), true); // normalised
+    assert.equal(list.has('/etc/passwd'), false);
+    assert.throws(() => list.assertAllowed('/etc/passwd'), /file picker/);
+  });
+
+  it('expires entries', () => {
+    const list = new DesktopPathAllowlist(1000);
+    list.add('/tmp/a.mp4', 0);
+    assert.equal(list.has('/tmp/a.mp4', 500), true);
+    assert.equal(list.has('/tmp/a.mp4', 2000), false);
+  });
+
+  it('validates segments against duration', () => {
+    assert.equal(validateSegment({ startSec: 5, endSec: 20 }, 60).ok, true);
+    assert.equal(validateSegment({ startSec: 20, endSec: 5 }, 60).ok, false);
+    assert.equal(validateSegment({ startSec: 0, endSec: 90 }, 60).ok, false);
+    assert.equal(validateSegment({ startSec: 0, endSec: 30 }, null).ok, true);
+  });
+});
+
+describe('desktop bridge shape', () => {
+  const bridge = {
+    openVideoFile: async () => null,
+    probeLocalFile: async () => ({}),
+    extractSegment: async () => ({}),
+    revealInFolder: async () => undefined,
+    encoderStatus: async () => ({}),
+    appInfo: async () => ({}),
+  };
+
+  it('accepts a complete bridge, rejects partial/web', () => {
+    assert.equal(isDesktopBridge(bridge), true);
+    assert.equal(isDesktopBridge({ openVideoFile: bridge.openVideoFile }), false);
+    assert.equal(isDesktopBridge(undefined), false);
+    assert.equal(getDesktopBridge(undefined), null);
+    assert.equal(getDesktopBridge({}), null);
+    assert.equal(getDesktopBridge({ proofcutDesktop: bridge }), bridge);
+  });
+
+  it('formats multi-GB sizes plainly', () => {
+    assert.equal(formatFileSize(3 * 1024 ** 3), '3.00 GB');
+    assert.equal(formatFileSize(12 * 1024 ** 2), '12.0 MB');
+  });
+});

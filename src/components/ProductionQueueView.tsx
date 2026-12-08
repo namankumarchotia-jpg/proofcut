@@ -28,6 +28,7 @@ import { formatInr, formatUsd } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { UploadToReelView } from './UploadToReelView';
+import { DesktopLocalVideo } from './DesktopLocalVideo';
 import { MediaSourcesView } from './MediaSourcesView';
 import { AgencyClientsView } from './AgencyClientsView';
 import {
@@ -854,7 +855,10 @@ export function ProductionQueueView({
 
       {/* ── SUB-TAB: UPLOAD TO REEL ─────────────────────────────────────────── */}
       {subTab === 'upload' && (
-        <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+        <div className="space-y-6">
+          <DesktopLocalVideo />
+          <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+        </div>
       )}
 
       {/* ── SUB-TAB: MEDIA SOURCES ─────────────────────────────────────────── */}
