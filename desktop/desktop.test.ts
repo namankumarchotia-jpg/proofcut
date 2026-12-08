@@ -81,6 +81,10 @@ describe('desktop bridge shape', () => {
     revealInFolder: async () => undefined,
     encoderStatus: async () => ({}),
     appInfo: async () => ({}),
+    updateStatus: async () => ({}),
+    checkForUpdates: async () => ({}),
+    installUpdate: async () => false,
+    onUpdateState: () => () => undefined,
   };
 
   it('accepts a complete bridge, rejects partial/web', () => {

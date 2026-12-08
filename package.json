@@ -14,13 +14,17 @@
     "desktop:bundle-server": "esbuild server.ts --bundle --platform=node --format=cjs --alias:vite=./desktop/vite-stub.ts --outfile=desktop/dist/server.cjs",
     "desktop:dev": "npm run desktop:build-main && electron .",
     "desktop:pack": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --dir",
-    "desktop:dist": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder"
+    "desktop:dist": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder",
+    "desktop:dist:win-arm64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --publish never",
+    "desktop:dist:win-x64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --x64 --publish never",
+    "desktop:release:win": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --x64 --publish always"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
+    "electron-updater": "^6.3.9",
     "express": "^4.21.2",
     "firebase": "^13.4.0",
     "lucide-react": "^0.546.0",
@@ -67,12 +71,24 @@
     },
     "win": {
       "target": [
-        "nsis"
-      ]
+        {
+          "target": "nsis",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ProofCut-${version}-win-${arch}.${ext}",
+      "forceCodeSigning": false,
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ProofCut-${version}-win-${arch}-setup.${ext}",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     },
     "mac": {
       "target": [
@@ -89,6 +105,14 @@
     "asarUnpack": [
       "desktop/dist/**",
       "dist/**"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "namankumarchotia-jpg",
+        "repo": "proofcut",
+        "releaseType": "release"
+      }
     ]
   }
 }

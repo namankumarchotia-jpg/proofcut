@@ -18,6 +18,16 @@ import http from 'node:http';
 import path from 'node:path';
 import { DesktopPathAllowlist, validateSegment } from './allowlist';
 import { encoderArgs, parseFfmpegEncoders, selectEncoder, type EncoderStatus } from './encoder';
+import { autoUpdater } from 'electron-updater';
+import {
+  UPDATE_CHECK_INTERVAL_MS,
+  initialUpdateState,
+  reduceUpdate,
+  shouldCheckForUpdate,
+  updateDisabledReason,
+  type UpdateEvent,
+  type UpdateState,
+} from './updater';
 
 const PORT = Number(process.env.PROOFCUT_DESKTOP_PORT) || 47831;
 const allowlist = new DesktopPathAllowlist();
@@ -31,9 +41,22 @@ function appRoot(): string {
 
 function ffmpegBin(name: 'ffmpeg' | 'ffprobe'): string {
   // Packaged builds bundle FFmpeg under resources/ffmpeg (see docs).
-  const bundled = path.join(process.resourcesPath ?? '', 'ffmpeg', name);
-  if (app.isPackaged && fs.existsSync(bundled)) return bundled;
-  return name; // PATH lookup in dev
+  // Windows binaries carry .exe; per-arch subfolders win32-arm64 /
+  // win32-x64 are checked before the flat layout so an ARM64 build
+  // never picks up an x64 ffmpeg (and vice versa).
+  const exe = process.platform === 'win32' ? `${name}.exe` : name;
+  const base = path.join(process.resourcesPath ?? '', 'ffmpeg');
+  const candidates = [
+    path.join(base, `${process.platform}-${process.arch}`, exe),
+    path.join(base, exe),
+  ];
+  if (app.isPackaged) {
+    for (const bundled of candidates) if (fs.existsSync(bundled)) return bundled;
+    // No bundled FFmpeg (free test build): fall back to a system
+    // ffmpeg on PATH; encoderStatus/probe errors surface plainly.
+    console.warn('[desktop] no bundled ffmpeg found, using system PATH ffmpeg');
+  }
+  return exe; // PATH lookup in dev / unbundled test build
 }
 
 /** Paths inside app.asar cannot be spawned/exec'd; builder unpacks them. */
@@ -140,6 +163,72 @@ async function probeFile(filePath: string) {
   };
 }
 
+let updateState: UpdateState = initialUpdateState('0.0.0');
+let mainWindow: BrowserWindow | null = null;
+
+function setUpdateState(event: UpdateEvent): UpdateState {
+  updateState = reduceUpdate(updateState, event);
+  mainWindow?.webContents.send('proofcut:updateState', updateState);
+  return updateState;
+}
+
+async function checkForUpdates(): Promise<UpdateState> {
+  const disabled = updateDisabledReason({ isPackaged: app.isPackaged, platform: process.platform });
+  if (disabled) return setUpdateState({ type: 'disabled', reason: disabled });
+  if (!shouldCheckForUpdate(updateState, Date.now())) return updateState;
+  setUpdateState({ type: 'checking', at: Date.now() });
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (err) {
+    setUpdateState({
+      type: 'error',
+      message: err instanceof Error ? err.message.split('\n')[0] : 'no update feed reachable',
+    });
+  }
+  return updateState;
+}
+
+/**
+ * Mainstream auto-update: check on launch, re-check every 4 hours,
+ * download in the background, install on quit or via the renderer's
+ * "Restart to update" button. Feed is GitHub Releases of the public
+ * repo (package.json build.publish). Unsigned test builds update the
+ * same way; integrity is the sha512 in latest.yml.
+ */
+function initAutoUpdate(): void {
+  updateState = initialUpdateState(app.getVersion());
+  const disabled = updateDisabledReason({ isPackaged: app.isPackaged, platform: process.platform });
+  if (disabled) {
+    setUpdateState({ type: 'disabled', reason: disabled });
+    return;
+  }
+  // Explicit feed as well as package.json publish config: some targets
+  // (zip) don't embed app-update.yml, and the updater must still work.
+  autoUpdater.setFeedURL({ provider: 'github', owner: 'namankumarchotia-jpg', repo: 'proofcut' });
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (info) =>
+    setUpdateState({ type: 'available', version: info.version }),
+  );
+  autoUpdater.on('update-not-available', () =>
+    setUpdateState({ type: 'not-available', at: Date.now() }),
+  );
+  autoUpdater.on('download-progress', (progress) =>
+    setUpdateState({ type: 'progress', percent: progress.percent }),
+  );
+  autoUpdater.on('update-downloaded', (info) =>
+    setUpdateState({ type: 'downloaded', version: info.version }),
+  );
+  autoUpdater.on('error', (err) =>
+    setUpdateState({
+      type: 'error',
+      message: err instanceof Error ? err.message.split('\n')[0] : 'update feed unreachable',
+    }),
+  );
+  void checkForUpdates();
+  setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);
+}
+
 function registerIpc(): void {
   ipcMain.handle('proofcut:openVideoFile', async () => {
     const result = await dialog.showOpenDialog({
@@ -203,6 +292,14 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('proofcut:encoderStatus', async () => getEncoderStatus());
+  ipcMain.handle('proofcut:updateStatus', async () => updateState);
+  ipcMain.handle('proofcut:checkForUpdates', async () => checkForUpdates());
+  ipcMain.handle('proofcut:installUpdate', async () => {
+    if (!updateState.canRestartToUpdate) return false;
+    serverChild?.kill();
+    autoUpdater.quitAndInstall(false, true);
+    return true;
+  });
   ipcMain.handle('proofcut:appInfo', async () => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -230,11 +327,17 @@ async function createWindow(): Promise<void> {
     if (!url.startsWith(`http://127.0.0.1:${PORT}`)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
   await win.loadURL(`http://127.0.0.1:${PORT}/`);
+  win.webContents.send('proofcut:updateState', updateState);
 }
 
 app.whenReady().then(async () => {
   registerIpc();
+  initAutoUpdate();
   await createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow();

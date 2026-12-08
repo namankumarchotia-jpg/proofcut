@@ -15,6 +15,7 @@ import { VoiceMaterialInboxView } from './components/VoiceMaterialInboxView';
 import { RunsResultsView } from './components/RunsResultsView';
 import { SetupHealthView } from './components/SetupHealthView';
 import { BriefMistakesView } from './components/BriefMistakesView';
+import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 
 import {
   NAV_TABS,
@@ -177,6 +178,7 @@ export default function App() {
               <p className="text-sm text-[#4B5563]">
                 {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
+              <DesktopUpdateBanner />
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
