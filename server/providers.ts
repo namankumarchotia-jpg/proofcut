@@ -13,7 +13,7 @@ import type {
   ProviderProbeResult,
 } from '../src/types/studio';
 import { probeGeminiConnection } from './geminiPipeline';
-import { resolveMetaModelApiKey, resolveYouTubeApiKey } from './multiLlm';
+import { resolveCloudflareConfig, resolveMetaModelApiKey, resolveYouTubeApiKey } from './multiLlm';
 import { checkElevenLabsBalanceBeforeRun, isEdgeTtsInstalled } from './voiceChain';
 
 const MAX_AUDIO_DOWNLOAD_BYTES = 8 * 1024 * 1024; // 8 MB safety limit
@@ -315,6 +315,9 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const openaiVal = getEnvValue('OPENAI_API_KEY');
   const grokVal = getEnvValue('XAI_API_KEY') ?? getEnvValue('GROK_API_KEY');
   const openrouterVal = getEnvValue('OPENROUTER_API_KEY');
+  const groqVal = getEnvValue('GROQ_API_KEY');
+  const cloudflareCfg = resolveCloudflareConfig();
+  const sambanovaVal = getEnvValue('SAMBANOVA_API_KEY');
   const anthropicVal = getEnvValue('ANTHROPIC_API_KEY');
   const freesoundVal = getEnvValue('FREESOUND_API_KEY');
   const edgeInstalled = isEdgeTtsInstalled();
@@ -701,8 +704,44 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       checkedAt: providerProbeCache.get('grok')?.checkedAt ?? now,
     },
     {
+      id: 'groq',
+      name: 'Groq (Free fallback #1 · openai/gpt-oss-120b)',
+      category: 'llm',
+      status: groqVal ? (providerProbeCache.get('groq')?.status ?? 'Not connected yet') : 'Not connected yet',
+      envVar: 'GROQ_API_KEY',
+      configured: Boolean(groqVal),
+      maskedKey: maskEnvKey(groqVal ?? undefined),
+      commercialNote: 'Free tier (30 RPM / 1,000 req/day per model). Skipped cleanly when no key is set.',
+      detail:
+        providerProbeCache.get('groq')?.detail ??
+        (groqVal
+          ? 'Groq key present in server env. Click Test to verify live access.'
+          : 'Not connected yet. Free: create a key at console.groq.com/keys and add GROQ_API_KEY in AI Studio Secrets or local .env.'),
+      httpStatus: providerProbeCache.get('groq')?.httpStatus,
+      latencyMs: providerProbeCache.get('groq')?.latencyMs,
+      checkedAt: providerProbeCache.get('groq')?.checkedAt ?? now,
+    },
+    {
+      id: 'cloudflare',
+      name: 'Cloudflare Workers AI (Free fallback #2 · @cf/openai/gpt-oss-20b)',
+      category: 'llm',
+      status: cloudflareCfg ? (providerProbeCache.get('cloudflare')?.status ?? 'Not connected yet') : 'Not connected yet',
+      envVar: 'CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID',
+      configured: Boolean(cloudflareCfg),
+      maskedKey: maskEnvKey(cloudflareCfg?.apiToken),
+      commercialNote: 'Free tier: 10,000 Neurons/day, resets 00:00 UTC, no surprise billing. Needs BOTH token and account id; skipped unless both are set.',
+      detail:
+        providerProbeCache.get('cloudflare')?.detail ??
+        (cloudflareCfg
+          ? 'Cloudflare token + account id present in server env. Click Test to verify live access.'
+          : 'Not connected yet. Free: create a Workers AI API token at dash.cloudflare.com and add BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in AI Studio Secrets or local .env.'),
+      httpStatus: providerProbeCache.get('cloudflare')?.httpStatus,
+      latencyMs: providerProbeCache.get('cloudflare')?.latencyMs,
+      checkedAt: providerProbeCache.get('cloudflare')?.checkedAt ?? now,
+    },
+    {
       id: 'openrouter',
-      name: 'OpenRouter Free Models (Multi-LLM Fallback #5 · Llama/Gemma Free)',
+      name: 'OpenRouter Free Models (Free fallback #3 · openrouter/free router)',
       category: 'llm',
       status: openrouterVal ? (providerProbeCache.get('openrouter')?.status ?? 'Not connected yet') : 'Not connected yet',
       envVar: 'OPENROUTER_API_KEY',
@@ -717,6 +756,24 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       httpStatus: providerProbeCache.get('openrouter')?.httpStatus,
       latencyMs: providerProbeCache.get('openrouter')?.latencyMs,
       checkedAt: providerProbeCache.get('openrouter')?.checkedAt ?? now,
+    },
+    {
+      id: 'sambanova',
+      name: 'SambaNova (Free fallback #4 · gpt-oss-120b · Preview, spillover)',
+      category: 'llm',
+      status: sambanovaVal ? (providerProbeCache.get('sambanova')?.status ?? 'Not connected yet') : 'Not connected yet',
+      envVar: 'SAMBANOVA_API_KEY',
+      configured: Boolean(sambanovaVal),
+      maskedKey: maskEnvKey(sambanovaVal ?? undefined),
+      commercialNote: 'Free tier while no payment method is linked; Preview models, 20 req/day each — last-resort spillover only. Skipped cleanly when no key is set.',
+      detail:
+        providerProbeCache.get('sambanova')?.detail ??
+        (sambanovaVal
+          ? 'SambaNova key present in server env. Click Test to verify live access.'
+          : 'Not connected yet. Free: create a key at cloud.sambanova.ai and add SAMBANOVA_API_KEY in AI Studio Secrets or local .env.'),
+      httpStatus: providerProbeCache.get('sambanova')?.httpStatus,
+      latencyMs: providerProbeCache.get('sambanova')?.latencyMs,
+      checkedAt: providerProbeCache.get('sambanova')?.checkedAt ?? now,
     },
     {
       id: 'anthropic',
@@ -1154,7 +1211,7 @@ export async function probeSingleProvider(
     return result;
   }
 
-  if (providerId === 'meta' || providerId === 'openai' || providerId === 'grok' || providerId === 'openrouter') {
+  if (['meta', 'openai', 'grok', 'groq', 'cloudflare', 'openrouter', 'sambanova'].includes(providerId)) {
     const cfg =
       providerId === 'meta'
         ? { key: resolveMetaModelApiKey(), url: 'https://api.meta.ai/v1/models', name: 'Meta Model API' }
@@ -1166,6 +1223,24 @@ export async function probeSingleProvider(
             url: 'https://api.x.ai/v1/models',
             name: 'Grok (xAI)',
           }
+        : providerId === 'groq'
+        ? { key: getEnvValue('GROQ_API_KEY'), url: 'https://api.groq.com/openai/v1/models', name: 'Groq' }
+        : providerId === 'cloudflare'
+        ? (() => {
+            const cfg = resolveCloudflareConfig();
+            return {
+              key: cfg?.apiToken ?? null,
+              // OpenAI-compatible models list under the Workers AI base URL;
+              // not separately verified in FREE_PROVIDERS.md — a non-200 here
+              // shows as Failed, it never blocks generation.
+              url: cfg
+                ? `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfg.accountId)}/ai/v1/models`
+                : '',
+              name: 'Cloudflare Workers AI',
+            };
+          })()
+        : providerId === 'sambanova'
+        ? { key: getEnvValue('SAMBANOVA_API_KEY'), url: 'https://api.sambanova.ai/v1/models', name: 'SambaNova' }
         : {
             key: getEnvValue('OPENROUTER_API_KEY'),
             url: 'https://openrouter.ai/api/v1/models',

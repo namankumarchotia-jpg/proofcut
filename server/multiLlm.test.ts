@@ -11,6 +11,7 @@ import {
 const ENV_KEYS = [
   'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'USER_GEMINI_API_KEY', 'GOOGLE_API_KEY_2', 'GEMINI_API_KEY_2',
   'MODEL_API_KEY', 'META_MODEL_API_KEY', 'OPENAI_API_KEY', 'XAI_API_KEY', 'GROK_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY',
+  'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'SAMBANOVA_API_KEY',
 ] as const;
 
 const savedEnv = new Map<string, string | undefined>();
@@ -204,5 +205,129 @@ describe('free fallback chain repair', () => {
     const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openrouter');
     assert.equal(bodies[0].model, 'openrouter/free');
+  });
+});
+
+describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', () => {
+  it('all free seats absent: skipped with zero fetch to them, chain uses OpenAI', async () => {
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      return okJson('openai answer');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
+    for (const seat of ['groq/', 'cloudflare/', 'sambanova/']) {
+      assert.ok(
+        res.attemptedChain.some((a) => a.startsWith(seat) && a.includes('skipped')),
+        `${seat} skip recorded`
+      );
+    }
+    const presence = getProviderKeyPresenceList();
+    assert.equal(presence.find((x) => x.id === 'cloudflare')?.present, false);
+    assert.equal(presence.find((x) => x.id === 'sambanova')?.present, false);
+  });
+
+  it('Cloudflare needs BOTH secrets: token alone skips with zero Cloudflare fetch', async () => {
+    process.env.CLOUDFLARE_API_TOKEN = 'test-cf-token';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      return okJson('openai answer');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    assert.ok(!urls.some((u) => u.includes('cloudflare.com')));
+    assert.ok(res.attemptedChain.some((a) => a.includes('cloudflare/') && a.includes('BOTH')));
+  });
+
+  it('Cloudflare present: correct account URL, auth header, model, no response_format', async () => {
+    process.env.CLOUDFLARE_API_TOKEN = 'test-cf-token';
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct123';
+    let seenUrl = '';
+    let seenInit: RequestInit | undefined;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      seenUrl = String(url);
+      seenInit = init;
+      return okJson('{"ok":true}');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    assert.equal(res.provider, 'cloudflare');
+    assert.equal(res.model, '@cf/openai/gpt-oss-20b');
+    assert.equal(
+      seenUrl,
+      'https://api.cloudflare.com/client/v4/accounts/acct123/ai/v1/chat/completions'
+    );
+    const headers = seenInit?.headers as Record<string, string>;
+    assert.equal(headers.Authorization, 'Bearer test-cf-token');
+    const body = JSON.parse(String(seenInit?.body)) as Record<string, unknown>;
+    assert.equal(body.model, '@cf/openai/gpt-oss-20b');
+    assert.equal('response_format' in body, false);
+    assert.equal(getProviderKeyPresenceList().find((x) => x.id === 'cloudflare')?.present, true);
+  });
+
+  it('SambaNova present: correct URL/model; 429 falls through to OpenAI', async () => {
+    process.env.SAMBANOVA_API_KEY = 'test-sn-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const seen: Array<{ url: string; model: unknown }> = [];
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      seen.push({ url: String(url), model: body.model });
+      if (String(url).includes('sambanova.ai')) return new Response('rate limited', { status: 429 });
+      return okJson('openai after sambanova 429');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    // Per-model quota: both SambaNova models are tried before paid OpenAI.
+    assert.deepEqual(
+      seen.filter((x) => x.url.includes('sambanova.ai')).map((x) => x.model),
+      ['gpt-oss-120b', 'gemma-4-31B-it']
+    );
+    assert.ok(seen.every((x) => !x.url.includes('sambanova') || x.url === 'https://api.sambanova.ai/v1/chat/completions'));
+  });
+
+  it('Groq uses gpt-oss-120b first, gpt-oss-20b fallback on 429 (per-model quota)', async () => {
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const models: unknown[] = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      models.push(body.model);
+      return models.length === 1
+        ? new Response('rate limited', { status: 429 })
+        : okJson('groq 20b answer');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'groq');
+    assert.equal(res.model, 'openai/gpt-oss-20b');
+    assert.deepEqual(models, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+  });
+
+  it('free seats run before paid OpenAI/Grok in ranked order', async () => {
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    process.env.CLOUDFLARE_API_TOKEN = 'test-cf-token';
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acct123';
+    process.env.OPENROUTER_API_KEY = 'test-or-key';
+    process.env.SAMBANOVA_API_KEY = 'test-sn-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const hosts: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      hosts.push(new URL(String(url)).host);
+      return new Response('rate limited', { status: 429 });
+    }) as typeof fetch;
+    await assert.rejects(() => callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 }));
+    const firstAt = (h: string) => hosts.indexOf(h);
+    assert.ok(firstAt('api.groq.com') < firstAt('api.cloudflare.com'));
+    assert.ok(firstAt('api.cloudflare.com') < firstAt('openrouter.ai'));
+    assert.ok(firstAt('openrouter.ai') < firstAt('api.sambanova.ai'));
+    assert.ok(firstAt('api.sambanova.ai') < firstAt('api.openai.com'));
+  });
+
+  it('Gemini text stages prefer Flash-Lite, vision keeps primary first', async () => {
+    const { geminiModelOrder, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL } = await import('./multiLlm');
+    assert.deepEqual(geminiModelOrder(false), [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL]);
+    assert.deepEqual(geminiModelOrder(true), [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]);
   });
 });
