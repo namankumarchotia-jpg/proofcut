@@ -175,3 +175,32 @@ describe('decideUploadReel', () => {
     assert.equal(decideUploadReel({ status: 'approved', lintPassed: true }, 'approve').ok, false);
   });
 });
+
+describe('quality fixes 8 Dec 2026', () => {
+  it('reject after approve is blocked', () => {
+    const res = decideUploadReel({ status: 'approved', lintPassed: true }, 'reject');
+    assert.equal(res.ok, false);
+  });
+
+  it('excerpt post caption override does not claim own footage', () => {
+    const draft = buildUploadReelDraft({
+      filename: 'clip.mp4',
+      isImage: false,
+      durationSec: 15,
+      title: 'Studio — meme',
+      topic: 'funny moment commentary',
+      hookTopic: 'Test Studio',
+      postCaptionText: 'funny moment — excerpt via Test Studio, credited.',
+      detectedCutsSec: [5, 10],
+      framingRetainedPct: 42,
+      outputWidth: 1080,
+      outputHeight: 1920,
+      captionsBurned: true,
+    });
+    assert.doesNotMatch(draft.postCaption.text, /my own footage/);
+    assert.match(draft.hook, /Test Studio/);
+    assert.equal(draft.checks.find((c) => c.id === 'framing')?.status, 'warn');
+    assert.equal(draft.checks.find((c) => c.id === 'export_resolution')?.status, 'pass');
+    assert.equal(draft.checks.find((c) => c.id === 'captions_burned')?.status, 'pass');
+  });
+});

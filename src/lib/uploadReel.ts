@@ -29,6 +29,7 @@ import type {
   UploadReelStatus,
 } from '../types/studio';
 import { normalizeAndLintCaption } from './captionRules';
+import { buildShotSegments, snapSegmentBoundaries } from './qualityPipeline';
 import {
   VISION_SKIPPED_LABEL,
   checkCaptionVoiceMismatch,
@@ -92,6 +93,8 @@ export interface UploadScenePlan {
   source: 'learned_style' | 'default';
   durationMeasured: boolean;
   segments: UploadSceneSegment[];
+  detectedCutCount: number;
+  snappedBoundaryCount: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -108,6 +111,7 @@ export function planUploadScenes(input: {
   isImage: boolean;
   durationSec?: number | null;
   avgShotLengthSec?: number | null;
+  detectedCutsSec?: number[] | null;
 }): UploadScenePlan {
   const pacing = planLearnedPacing(input.avgShotLengthSec);
   const perSceneSec = pacing?.perSceneSec ?? UPLOAD_REEL_DEFAULT_PER_SCENE_SEC;
@@ -135,13 +139,23 @@ export function planUploadScenes(input: {
     });
     cursor = end;
   }
+  const shotPlan = input.isImage
+    ? null
+    : buildShotSegments(totalSec, perSceneSec, input.detectedCutsSec ?? []);
+  const snap = shotPlan
+    ? { segments: shotPlan.segments, snappedCount: shotPlan.cutsUsed }
+    : input.isImage
+      ? { segments, snappedCount: 0 }
+      : snapSegmentBoundaries(segments, input.detectedCutsSec ?? []);
   return {
     perSceneSec,
     totalSec,
-    sceneCount,
+    sceneCount: snap.segments.length,
     source: pacing ? 'learned_style' : 'default',
     durationMeasured: measured,
-    segments,
+    segments: snap.segments,
+    detectedCutCount: input.detectedCutsSec?.length ?? 0,
+    snappedBoundaryCount: snap.snappedCount,
   };
 }
 
@@ -162,7 +176,7 @@ function topicFromFilename(filename: string): string {
 export function buildUploadHook(topic: string): string {
   const t = cleanText(topic, 60);
   if (!t) return 'Your clip, cut for the feed';
-  const words = t.split(' ').slice(0, 5).join(' ');
+  const words = t.replace(/[.,!?;:]+$/g, '').split(' ').slice(0, 5).join(' ').replace(/[.,!?;:]+$/g, '');
   return `${titleCaseWords(words)}, without the noise`;
 }
 
@@ -212,25 +226,41 @@ export function buildUploadReelDraft(input: {
   topic?: string;
   styleLabel?: string;
   avgShotLengthSec?: number | null;
+  detectedCutsSec?: number[] | null;
+  /** Override post caption (e.g. excerpt lane must not claim own footage). */
+  postCaptionText?: string;
+  /** Topic used only for the hook, when topic drives other copy. */
+  hookTopic?: string;
+  framingRetainedPct?: number | null;
+  outputWidth?: number;
+  outputHeight?: number;
+  captionsBurned?: boolean;
+  copyOverride?: { hook?: string; captions?: string[]; voiceLines?: string[] };
 }): UploadReelDraft {
   const topic = cleanText(input.topic || '', 80) || topicFromFilename(input.filename);
   const title = cleanText(input.title || '', 90) || titleCaseWords(topic) || 'Uploaded reel';
-  const hook = buildUploadHook(topic);
+  const hook =
+    cleanText(input.copyOverride?.hook || '', 70) ||
+    buildUploadHook(input.hookTopic ? cleanText(input.hookTopic, 60) : topic);
   const plan = planUploadScenes(input);
 
   const scenes: UploadReelScene[] = plan.segments.map((seg, i) => {
     const isFirst = i === 0;
     const isLast = i === plan.segments.length - 1 && plan.segments.length > 1;
-    const onScreenCaption = isFirst
-      ? hook
-      : isLast
-        ? 'that is the whole story'
-        : MIDDLE_CAPTIONS[(i - 1) % MIDDLE_CAPTIONS.length];
-    const voiceRaw = isFirst
-      ? `Here is ${topic ? topic.toLowerCase() : 'the clip'}`
-      : isLast
-        ? 'That is it, that is the clip'
-        : MIDDLE_VOICE[(i - 1) % MIDDLE_VOICE.length];
+    const onScreenCaption =
+      cleanText(input.copyOverride?.captions?.[i] || '', 80) ||
+      (isFirst
+        ? hook
+        : isLast
+          ? 'that is the whole story'
+          : MIDDLE_CAPTIONS[(i - 1) % MIDDLE_CAPTIONS.length]);
+    const voiceRaw =
+      cleanText(input.copyOverride?.voiceLines?.[i] || '', 90) ||
+      (isFirst
+        ? `Here is ${topic ? topic.toLowerCase() : 'the clip'}`
+        : isLast
+          ? 'That is it, that is the clip'
+          : MIDDLE_VOICE[(i - 1) % MIDDLE_VOICE.length]);
     // Voiceover hard rule: no digits, ever — spell them out.
     const voiceoverLine = spellOutDigitsInVoiceover(cleanText(voiceRaw, 90)).text;
     return {
@@ -250,9 +280,10 @@ export function buildUploadReelDraft(input: {
     'upload-reel-caption',
     'quiet_11pm',
     'Post caption',
-    topic
-      ? `${topic.toLowerCase()} — cut from my own footage, nothing added that was not there.`
-      : 'cut from my own footage, nothing added that was not there.'
+    input.postCaptionText ||
+      (topic
+        ? `${topic.toLowerCase()} — cut from my own footage, nothing added that was not there.`
+        : 'cut from my own footage, nothing added that was not there.')
   );
 
   const blockingIssues: string[] = [];
@@ -313,6 +344,45 @@ export function buildUploadReelDraft(input: {
       status: 'warn',
       detail: 'User-supplied media; rights asserted by the uploader, not verified by ProofCut.',
     },
+    {
+      id: 'scene_cuts',
+      label: 'Scene cuts',
+      status: plan.snappedBoundaryCount > 0 ? 'pass' : 'warn',
+      detail:
+        plan.snappedBoundaryCount > 0
+          ? `${plan.snappedBoundaryCount} of ${Math.max(0, plan.sceneCount - 1)} boundaries snapped to FFmpeg-detected shot cuts (${plan.detectedCutCount} cuts detected).`
+          : plan.detectedCutCount > 0
+            ? `${plan.detectedCutCount} shot cuts detected, none within snap tolerance of the pacing grid — pacing segments kept.`
+            : 'No shot cuts detected; pacing-grid segments kept and labelled as such.',
+    },
+    {
+      id: 'framing',
+      label: 'Subject framing',
+      status:
+        input.framingRetainedPct == null
+          ? 'warn'
+          : input.framingRetainedPct >= 70
+            ? 'pass'
+            : 'warn',
+      detail:
+        input.framingRetainedPct == null
+          ? 'Framing energy not measured for this media.'
+          : `About ${Math.round(input.framingRetainedPct)}% of motion/detail energy is inside the 9:16 crop (heuristic estimate, not face tracking).${input.framingRetainedPct < 70 ? ' Subject may be clipped — adjust the focal point and rebuild.' : ''}`,
+    },
+    {
+      id: 'export_resolution',
+      label: 'Export resolution',
+      status: input.outputWidth === 1080 && input.outputHeight === 1920 ? 'pass' : 'warn',
+      detail: `Export is ${input.outputWidth ?? '?'}x${input.outputHeight ?? '?'} (target 1080x1920).`,
+    },
+    {
+      id: 'captions_burned',
+      label: 'Captions in exported file',
+      status: input.captionsBurned ? 'pass' : 'warn',
+      detail: input.captionsBurned
+        ? 'Captions and credit are burned into the exported file (ASS render).'
+        : 'Captions are preview overlay only for this draft; the downloaded file may not contain them.',
+    },
   ];
 
   const pacingLabel =
@@ -337,11 +407,15 @@ export function buildUploadReelDraft(input: {
       'No music added by ProofCut, so no music licence is claimed. Any audio already in your upload stays as-is; its licence status is unknown to ProofCut.',
     honestyNotes: [
       'Your media was reframed and segmented by pacing plan only — it was not AI-analysed, and ProofCut does not claim to know what the footage shows.',
-      'Hook, captions and voiceover lines are deterministic templates from your title/topic, not AI-written copy. Edit the topic and rebuild to change them.',
+      input.copyOverride
+        ? 'Hook/captions/voiceover were written by the configured provider chain from your title/topic/context (media itself was not vision-analysed unless a vision check says so).'
+        : 'Hook, captions and voiceover lines are deterministic templates from your title/topic, not AI-written copy. Edit the topic and rebuild to change them.',
       input.isImage
         ? 'A still image is held for the pacing-plan target total; scenes advance the captions over the same frame.'
         : plan.durationMeasured
-          ? 'Scene cuts divide the measured clip duration evenly at the pacing rate; they are not detected shot boundaries.'
+          ? plan.snappedBoundaryCount > 0
+            ? 'Scene boundaries were snapped to FFmpeg-detected shot cuts where they fell near the pacing grid; remaining boundaries are pacing segments.'
+            : 'Scene cuts divide the measured clip duration evenly at the pacing rate; no detected shot boundary fell near the grid.'
           : 'Clip duration was not measured, so scene timing uses the pacing-plan target total.',
       'Deterministic checks only — this is not an AI critique score.',
     ],
@@ -385,6 +459,12 @@ export function decideUploadReel(
       return { ok: false, error: 'Rework was already requested for this reel.' };
     }
     return { ok: true, status: 'rework_requested' };
+  }
+  if (current.status === 'approved') {
+    return {
+      ok: false,
+      error: 'This reel is already approved. Request rework instead of rejecting it.',
+    };
   }
   return { ok: true, status: 'rejected' };
 }

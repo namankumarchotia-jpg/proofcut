@@ -760,9 +760,18 @@ export interface ReframedClipRecord {
   outputHeight: number;
   subjectXNorm: number; // 0..1
   subjectYNorm: number; // 0..1
-  trackingMode: 'manual_focal_point_ffmpeg' | 'manual_focal_point_canvas';
+  trackingMode: 'manual_focal_point_ffmpeg' | 'manual_focal_point_canvas' | 'auto_focal_estimate_ffmpeg';
   trackingHonestNote: string;
   durationSec?: number;
+  /** Quality pipeline (8 Dec 2026): detected shot cuts in output timeline. */
+  detectedCutsSec?: number[];
+  sceneDetectMode?: 'ffmpeg_scene_detect' | 'pacing_grid_fallback' | 'still_image';
+  focalConfidence?: number;
+  /** % of motion/edge energy retained inside the 9:16 crop (heuristic QA). */
+  framingRetainedPct?: number;
+  loudnessNote?: string;
+  captionsBurned?: boolean;
+  captionBurnNote?: string;
   createdAt: string;
 }
 
@@ -826,6 +835,9 @@ export interface UploadReelRecord {
   musicNote: string;
   honestyNotes: string[];
   credit?: CreditLine;
+  copySource?: 'template' | 'provider';
+  copyProviderNote?: string;
+  aiCritique?: { score?: number; summary: string; provider: string } | null;
   status: UploadReelStatus;
   autoPublishEnabled: false;
   decisionNote?: string;

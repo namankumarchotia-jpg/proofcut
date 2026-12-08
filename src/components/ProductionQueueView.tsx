@@ -372,7 +372,7 @@ export function ProductionQueueView({
     setReframeNotice(null);
     try {
       const data = await apiFetchJson<{
-        clip: { sourceFilename: string; trackingHonestNote: string };
+        clip: { sourceFilename: string; trackingHonestNote: string; outputWidth: number; outputHeight: number };
         workspace: CreatorWorkspace;
       }>(`/api/creators/${workspace.id}/reframe-video`, {
         method: 'POST',
@@ -387,7 +387,7 @@ export function ProductionQueueView({
         },
       });
       onWorkspaceUpdated(data.workspace);
-      setReframeNotice(`Reframed "${data.clip.sourceFilename}" to 540x960 via local FFmpeg.`);
+      setReframeNotice(`Reframed "${data.clip.sourceFilename}" to ${data.clip.outputWidth}x${data.clip.outputHeight} via local FFmpeg.`);
     } catch (err) {
       setReframeError(formatApiErrorForUi(err));
     } finally {
@@ -852,10 +852,10 @@ export function ProductionQueueView({
           <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
             <div className="border-b border-[#26262e] pb-2 space-y-2">
               <h3 className="text-sm font-semibold text-[#f3f2ee]">
-                9:16 Vertical Reframe (FFmpeg 4.4.2 + Manual Subject Focal Point)
+                9:16 Vertical Reframe (FFmpeg, 1080×1920, auto subject estimate)
               </h3>
               <p className="text-xs font-mono text-[#b5b3aa] bg-[#0e0e12] border border-[#26262e] p-2">
-                <strong className="text-[#d9a441]">Honest Tracking Label:</strong> Automated ML face detection is not installed in this AI Studio preview container. Subject position is controlled manually via the X/Y focal-point sliders below, and local FFmpeg 4.4.2 executes an exact 9:16 crop & scale (540×960) centered on your focal point.
+                <strong className="text-[#d9a441]">Honest Tracking Label:</strong> No ML face detection — subject centre is auto-estimated from motion/detail (adjust with the X/Y sliders in Upload to Reel if wrong), and local FFmpeg executes an exact 9:16 crop & scale (1080×1920).
               </p>
             </div>
 

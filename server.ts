@@ -41,7 +41,8 @@ import {
   searchOpenverseTracks,
   setCachedProviderProbe,
 } from './server/providers';
-import { reframeUploadedMediaTo916 } from './server/videoReframe';
+import { burnCaptionsIntoClip, reframeUploadedMediaTo916 } from './server/videoReframe';
+import { generateProviderCopy } from './server/qualityCopy';
 import { getLiveEngineRegistry } from './server/engineRegistry';
 import { runRealEyesAndEarsOnRun } from './server/eyesAndEars';
 import { hasRealEyesAndEarsEvidence } from './src/lib/eyesAndEars';
@@ -375,7 +376,23 @@ function parseNullableNumber(val: unknown): number | null {
 
 async function startServer() {
   initCreatorStorage();
-  const app = express();
+  
+/** Burn captions+credit into the export and refresh the draft check. */
+function finalizeDraftBurn(
+  creatorId: string,
+  clip: import('./src/types/studio').ReframedClipRecord,
+  draft: { scenes: Array<{ startSec: number; endSec: number; onScreenCaption: string }>; checks: Array<{ id: string; status: string; detail: string }> },
+  creditOverlayText?: string | null
+): void {
+  burnCaptionsIntoClip(creatorId, clip, draft.scenes, creditOverlayText);
+  const check = draft.checks.find((c) => c.id === 'captions_burned');
+  if (check) {
+    check.status = clip.captionsBurned ? 'pass' : 'warn';
+    check.detail = clip.captionBurnNote ?? check.detail;
+  }
+}
+
+const app = express();
   app.use(express.json({ limit: '16mb' }));
 
   // ── Setup & Real Connection Testing Routes (Section 2 & 27) ────────────────
@@ -2931,7 +2948,7 @@ async function startServer() {
 
       appendAuditEvent(ws, {
         stage: '9:16 Video Reframe',
-        action: `Reframed "${clip.sourceFilename}" (${clip.sourceWidth}x${clip.sourceHeight} -> 540x960) via FFmpeg`,
+        action: `Reframed "${clip.sourceFilename}" (${clip.sourceWidth}x${clip.sourceHeight} -> ${clip.outputWidth}x${clip.outputHeight}) via FFmpeg`,
         why: 'Crop horizontal/square creator footage cleanly to vertical 9:16 around the chosen subject position.',
         evidence: clip.trackingHonestNote,
         costUsd: 0,
@@ -2947,7 +2964,7 @@ async function startServer() {
   // Upload-to-Reel: user media -> FFmpeg 9:16 reframe (existing path) ->
   // deterministic pacing/caption draft -> human approval gate. The media
   // is not AI-analysed; the draft labels that honestly. Auto-publish off.
-  app.post('/api/creators/:id/upload-reel', (req, res) => {
+  app.post('/api/creators/:id/upload-reel', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -2987,17 +3004,63 @@ async function startServer() {
         base64Data,
         subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
         subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
+        focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',
+        animateStill: true,
       });
       const isImage = validation.kind === 'image';
-      const draft = buildUploadReelDraft({
+      const draftInput = {
         filename: clip.sourceFilename,
         isImage,
         durationSec: clip.durationSec,
+        detectedCutsSec: clip.detectedCutsSec,
+        framingRetainedPct: clip.framingRetainedPct,
+        outputWidth: clip.outputWidth,
+        outputHeight: clip.outputHeight,
         title: String(req.body?.title ?? ''),
         topic: String(req.body?.topic ?? ''),
         styleLabel,
         avgShotLengthSec,
+      };
+      let draft = buildUploadReelDraft(draftInput);
+      // Provider copy + critique when a text provider is configured;
+      // template draft stands (labelled) otherwise or on any failure.
+      let copySource: 'template' | 'provider' = 'template';
+      let copyProviderNote =
+        'Template copy: no text provider configured or provider copy unavailable. Add a free GROQ_API_KEY in AI Studio Secrets for AI-written hook/captions.';
+      let aiCritique: UploadReelRecord['aiCritique'] = null;
+      if (req.body?.aiCopy !== false) {
+        const providerCopy = await generateProviderCopy({
+          title: draft.title,
+          topic: draft.topic,
+          sceneCount: draft.scenes.length,
+          totalDurationSec: draft.totalDurationSec,
+        });
+        if (providerCopy) {
+          const enhanced = buildUploadReelDraft({
+            ...draftInput,
+            copyOverride: {
+              hook: providerCopy.hook,
+              captions: providerCopy.captions,
+              voiceLines: providerCopy.voiceLines,
+            },
+          });
+          if (enhanced.blockingIssues.length === 0) {
+            draft = enhanced;
+            copySource = 'provider';
+            copyProviderNote = providerCopy.providerNote;
+            aiCritique = providerCopy.critique;
+          } else {
+            copyProviderNote =
+              'Provider copy failed the caption/voice guard, so template copy was kept.';
+          }
+        }
+      }
+      const uploadCredit = buildCreditLine({
+        creditName: String(req.body?.creditName ?? '').trim(),
+        sourceUrl: String(req.body?.sourceUrl ?? '').trim(),
+        context: 'uploaded media',
       });
+      finalizeDraftBurn(ws.id, clip, draft, uploadCredit?.overlayText);
       const record: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -3016,6 +3079,10 @@ async function startServer() {
         licenceNote: draft.licenceNote,
         musicNote: draft.musicNote,
         honestyNotes: draft.honestyNotes,
+        credit: uploadCredit ?? undefined,
+        copySource,
+        copyProviderNote,
+        aiCritique,
         status: 'pending_approval',
         autoPublishEnabled: false,
         createdAt: new Date().toISOString(),
@@ -3038,6 +3105,55 @@ async function startServer() {
             ? `Could not build a reel from that upload: ${err.message}`
             : 'Could not build a reel from that upload.',
       });
+    }
+  });
+
+
+  // Editable hook/captions: template/provider copy is a starting point.
+  // Saving re-burns captions from the clean master and returns the
+  // draft to pending approval (edits invalidate prior approval).
+  app.post('/api/creators/:id/upload-reels/:reelId/copy', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+      const record = (ws.uploadReels ?? []).find((r) => r.id === req.params.reelId);
+      if (!record) { res.status(404).json({ error: 'Upload reel not found.' }); return; }
+      if (record.status === 'rejected') {
+        res.status(409).json({ error: 'Rejected reels cannot be edited. Build a new one.' });
+        return;
+      }
+      const hook = String(req.body?.hook ?? record.hook).trim().slice(0, 70);
+      const captions = Array.isArray(req.body?.captions) ? req.body.captions : [];
+      if (hook.split(/\s+/).filter(Boolean).length > 9) {
+        res.status(400).json({ error: 'Hook must be 9 words or fewer.' });
+        return;
+      }
+      record.hook = hook;
+      record.scenes = record.scenes.map((scene, i) => ({
+        ...scene,
+        onScreenCaption:
+          i === 0
+            ? hook
+            : String(captions[i] ?? scene.onScreenCaption).trim().slice(0, 80) ||
+              scene.onScreenCaption,
+      }));
+      record.copySource = 'template';
+      record.copyProviderNote = 'Hook/captions edited by the creator.';
+      finalizeDraftBurn(ws.id, record.clip, record, record.credit?.overlayText);
+      record.status = 'pending_approval';
+      record.decidedAt = undefined;
+      appendAuditEvent(ws, {
+        stage: 'Upload to Reel',
+        action: `Edited hook/captions on "${record.title}" and re-burned export; back to pending approval`,
+        why: 'Creator-edited copy replaces template/provider text; approval must be re-earned.',
+        evidence: record.clip.captionBurnNote ?? '',
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ uploadReel: record, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Copy edit failed' });
     }
   });
 
@@ -3216,14 +3332,32 @@ async function startServer() {
           base64Data: buf.toString('base64'),
           subjectXNorm: 0.5,
           subjectYNorm: 0.5,
+          focalMode: 'auto',
+          animateStill: true,
         });
         const draft = buildUploadReelDraft({
           filename: clip.sourceFilename,
           isImage: mediaType === 'image',
           durationSec: clip.durationSec,
+          detectedCutsSec: clip.detectedCutsSec,
+          framingRetainedPct: clip.framingRetainedPct,
+          outputWidth: clip.outputWidth,
+          outputHeight: clip.outputHeight,
           title: candidate.title,
           topic: String(req.body?.topic ?? '').trim() || candidate.title,
         });
+        finalizeDraftBurn(
+          ws.id,
+          clip,
+          draft,
+          candidate.creatorCredit ? `Credit: ${candidate.creatorCredit}` : null
+        );
+        finalizeDraftBurn(
+          ws.id,
+          clip,
+          draft,
+          candidate.creatorCredit ? `Credit: ${candidate.creatorCredit}` : null
+        );
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
@@ -3443,10 +3577,16 @@ async function startServer() {
           base64Data,
           subjectXNorm: 0.5,
           subjectYNorm: 0.5,
+          focalMode: 'auto',
+          animateStill: true,
         });
         const draft = buildUploadReelDraft({
           filename: clip.sourceFilename,
           isImage: true,
+          durationSec: clip.durationSec,
+          framingRetainedPct: clip.framingRetainedPct,
+          outputWidth: clip.outputWidth,
+          outputHeight: clip.outputHeight,
           title: template.name,
           topic: captions.bottomCaption,
         });
@@ -3460,6 +3600,7 @@ async function startServer() {
                 : scene.onScreenCaption,
           voiceoverLine: i === 0 ? captions.voiceoverLine : scene.voiceoverLine,
         }));
+        finalizeDraftBurn(ws.id, clip, { scenes, checks: draft.checks }, null);
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
@@ -3486,7 +3627,7 @@ async function startServer() {
           musicNote: draft.musicNote,
           honestyNotes: [
             ...draft.honestyNotes,
-            'Meme captions are overlay text in preview; they are not burned into the downloaded file yet.',
+            'Meme captions are burned into the exported file when the ASS renderer succeeds; check the captions_burned check.',
           ],
           status: 'pending_approval',
           autoPublishEnabled: false,
@@ -3569,6 +3710,8 @@ async function startServer() {
         base64Data,
         subjectXNorm: 0.5,
         subjectYNorm: 0.5,
+        focalMode: 'auto',
+        animateStill: true,
       });
       const checked = validateExcerpt({
         sourceName,
@@ -3583,8 +3726,14 @@ async function startServer() {
         filename: clip.sourceFilename,
         isImage,
         durationSec: clip.durationSec,
+        detectedCutsSec: clip.detectedCutsSec,
+        framingRetainedPct: clip.framingRetainedPct,
+        outputWidth: clip.outputWidth,
+        outputHeight: clip.outputHeight,
         title: String(req.body?.title ?? '').trim() || `${sourceName} — ${purpose}`,
         topic: commentary,
+        hookTopic: sourceName,
+        postCaptionText: `${commentary} — excerpt via ${sourceName}, credited in video and description.`,
       });
       const credit = buildCreditLine({
         creditName: String(req.body?.creditName ?? '').trim() || sourceName,
@@ -3592,6 +3741,7 @@ async function startServer() {
         context: `meme/commentary excerpt (${purpose})`,
       });
       const descriptionText = appendCreditToDescription(commentary, credit);
+      finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
       const uploadReel: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -3957,6 +4107,8 @@ async function startServer() {
           base64Data,
           subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
           subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
+          focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',
+          animateStill: true,
           trimStartSec: segment.startSec,
           trimEndSec: segment.endSec,
         });
@@ -3964,12 +4116,17 @@ async function startServer() {
           filename: clip.sourceFilename,
           isImage: validation.kind === 'image',
           durationSec: clip.durationSec,
+          detectedCutsSec: clip.detectedCutsSec,
+          framingRetainedPct: clip.framingRetainedPct,
+          outputWidth: clip.outputWidth,
+          outputHeight: clip.outputHeight,
           title: String(req.body?.title ?? '').trim() || `${client.name}: ${topic}`,
           topic,
           styleLabel,
           avgShotLengthSec,
         });
         pacingLabel = draft.pacingLabel;
+        finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
