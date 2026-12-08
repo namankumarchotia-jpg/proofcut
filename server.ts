@@ -109,7 +109,14 @@ import type {
   SetupServiceCheck,
   ThumbnailOption,
   ThumbnailOptionKind,
+  UploadReelRecord,
 } from './src/types/studio';
+import {
+  buildUploadReelDraft,
+  decideUploadReel,
+  validateUploadMedia,
+  type UploadReelDecision,
+} from './src/lib/uploadReel';
 
 function safeExecFirstLine(cmd: string): string | null {
   try {
@@ -2885,6 +2892,143 @@ async function startServer() {
       res.status(201).json({ clip, workspace: ws });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'FFmpeg 9:16 reframe failed' });
+    }
+  });
+
+  // Upload-to-Reel: user media -> FFmpeg 9:16 reframe (existing path) ->
+  // deterministic pacing/caption draft -> human approval gate. The media
+  // is not AI-analysed; the draft labels that honestly. Auto-publish off.
+  app.post('/api/creators/:id/upload-reel', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const filename = String(req.body?.filename ?? 'clip.mp4').trim();
+      const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
+      const base64Data = String(req.body?.base64Data ?? '');
+      if (!base64Data) {
+        res.status(400).json({ error: 'Upload a video or image file to build a reel from.' });
+        return;
+      }
+      const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+      const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
+      const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
+      if (!validation.ok || !validation.kind) {
+        res.status(400).json({ error: validation.errors.join(' ') });
+        return;
+      }
+      const avgShotRaw = req.body?.avgShotLengthSec;
+      const avgShotLengthSec =
+        avgShotRaw == null || avgShotRaw === '' ? null : Number(avgShotRaw);
+      if (
+        avgShotLengthSec != null &&
+        (!Number.isFinite(avgShotLengthSec) || avgShotLengthSec < 0.3 || avgShotLengthSec > 30)
+      ) {
+        res.status(400).json({ error: 'Learned style pacing must be between 0.3s and 30s per shot.' });
+        return;
+      }
+      const styleLabel = String(req.body?.styleLabel ?? '').trim().slice(0, 120) || undefined;
+
+      const clip = reframeUploadedMediaTo916({
+        creatorId: ws.id,
+        filename,
+        mimeType,
+        base64Data,
+        subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
+        subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
+      });
+      const isImage = validation.kind === 'image';
+      const draft = buildUploadReelDraft({
+        filename: clip.sourceFilename,
+        isImage,
+        durationSec: clip.durationSec,
+        title: String(req.body?.title ?? ''),
+        topic: String(req.body?.topic ?? ''),
+        styleLabel,
+        avgShotLengthSec,
+      });
+      const record: UploadReelRecord = {
+        id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: draft.title,
+        topic: draft.topic,
+        hook: draft.hook,
+        clip,
+        isImage,
+        scenes: draft.scenes,
+        totalDurationSec: draft.totalDurationSec,
+        pacingLabel: draft.pacingLabel,
+        styleLabel,
+        postCaption: draft.postCaption,
+        checks: draft.checks,
+        lintPassed: draft.lintPassed,
+        blockingIssues: draft.blockingIssues,
+        licenceNote: draft.licenceNote,
+        musicNote: draft.musicNote,
+        honestyNotes: draft.honestyNotes,
+        status: 'pending_approval',
+        autoPublishEnabled: false,
+        createdAt: new Date().toISOString(),
+      };
+      ws.uploadReels = [record, ...(ws.uploadReels ?? [])].slice(0, 20);
+      appendAuditEvent(ws, {
+        stage: 'Upload to Reel',
+        action: `Built upload reel "${record.title}" (${record.scenes.length} scenes, ${record.totalDurationSec}s) from "${clip.sourceFilename}"`,
+        why: 'User media reframed to 9:16 and segmented by pacing plan; deterministic captions, no AI analysis of the footage, waiting for human approval.',
+        evidence: record.pacingLabel,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ uploadReel: record, workspace: ws });
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? `Could not build a reel from that upload: ${err.message}`
+            : 'Could not build a reel from that upload.',
+      });
+    }
+  });
+
+  app.post('/api/creators/:id/upload-reels/:reelId/decision', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const record = (ws.uploadReels ?? []).find((r) => r.id === req.params.reelId);
+      if (!record) {
+        res.status(404).json({ error: 'Upload reel not found.' });
+        return;
+      }
+      const action = String(req.body?.action ?? '') as UploadReelDecision;
+      if (!['approve', 'rework', 'reject'].includes(action)) {
+        res.status(400).json({ error: 'Action must be "approve", "rework" or "reject".' });
+        return;
+      }
+      const result = decideUploadReel(record, action);
+      if (!result.ok || !result.status) {
+        res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
+        return;
+      }
+      record.status = result.status;
+      record.decisionNote = String(req.body?.note ?? '').trim().slice(0, 300) || undefined;
+      record.decidedAt = new Date().toISOString();
+      appendAuditEvent(ws, {
+        stage: 'Upload to Reel',
+        action: `Upload reel "${record.title}" -> ${record.status} (auto-publish remains OFF)`,
+        why: 'Human approval gate for user-uploaded media; approval unlocks download/manual handover only, never auto-posting.',
+        evidence: record.decisionNote || record.pacingLabel,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ uploadReel: record, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision failed' });
     }
   });
 
