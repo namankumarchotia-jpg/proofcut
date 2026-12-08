@@ -1,4 +1,5 @@
 import { DISTILLED_KNOWLEDGE_BOOK_ENTRIES } from './distilledKnowledgeBook';
+import { DATASET_KNOWLEDGE_BOOK_ENTRIES } from './datasetKnowledgeBook';
 
 export type KnowledgeEntryType =
   | 'meme_template'
@@ -801,6 +802,10 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
   // reader (lookup, search, resolveKnowledgeBookContextForRun, the panel)
   // sees them as part of the book ProofCut actually reads.
   ...DISTILLED_KNOWLEDGE_BOOK_ENTRIES,
+  // AVE + SHOT annotation-derived general editing patterns (8 Dec 2026).
+  // Defined in ./datasetKnowledgeBook; movie-derived / general short-form,
+  // licence unknown, never niche rules. See docs/ave-shot-knowledge.md.
+  ...DATASET_KNOWLEDGE_BOOK_ENTRIES,
 ];
 
 function normalizeMatchText(raw: string): string {
@@ -993,6 +998,13 @@ export function resolveKnowledgeBookContextForRun(params: {
   )) {
     lines.push(
       `- Distilled Editing Pattern Requested: "${entry.name}" — ${(entry.patternRules ?? []).slice(0, 2).join('; ')} (${entry.sourceLabel.split(' — ')[0]}; licence: ${entry.licence}).`
+    );
+  }
+  for (const entry of matchedEntries.filter((e) =>
+    e.category.startsWith('Dataset Editing Patterns')
+  )) {
+    lines.push(
+      `- Dataset Editing Pattern Requested: "${entry.name}" — ${(entry.patternRules ?? []).slice(0, 3).join('; ')} (${entry.sourceLabel}; licence: ${entry.licence}). General grammar only: learned creator style pacing overrides film/general baselines.`
     );
   }
   if (matchedRepurpose) {
