@@ -142,6 +142,30 @@ import {
   validateUploadMedia,
   type UploadReelDecision,
 } from './src/lib/uploadReel';
+import {
+  AGENCY_LICENCE_NOTE,
+  authorizationSnapshot,
+  canBuildFootageDraft,
+  checkAuthorization,
+  decideAgencyClip,
+  nextImportStatus,
+  oauthConfigStatus,
+  validateAgencyClientInput,
+  validateClipSegment,
+  type AgencyDecisionAction,
+  type AgencyDecisionActor,
+} from './src/lib/agencyClients';
+import {
+  CREDIT_ATTRIBUTION_NOTE,
+  appendCreditToDescription,
+  buildCreditLine,
+} from './src/lib/credits';
+import type {
+  AgencyClientRecord,
+  AgencyClipDraftRecord,
+  AgencyLibraryItemRecord,
+  AgencyPlatform,
+} from './src/types/studio';
 
 function safeExecFirstLine(cmd: string): string | null {
   try {
@@ -3562,6 +3586,12 @@ async function startServer() {
         title: String(req.body?.title ?? '').trim() || `${sourceName} — ${purpose}`,
         topic: commentary,
       });
+      const credit = buildCreditLine({
+        creditName: String(req.body?.creditName ?? '').trim() || sourceName,
+        sourceUrl,
+        context: `meme/commentary excerpt (${purpose})`,
+      });
+      const descriptionText = appendCreditToDescription(commentary, credit);
       const uploadReel: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -3572,9 +3602,21 @@ async function startServer() {
         scenes: draft.scenes,
         totalDurationSec: draft.totalDurationSec,
         pacingLabel: draft.pacingLabel,
-        postCaption: draft.postCaption,
+        postCaption: {
+          ...draft.postCaption,
+          text: appendCreditToDescription(draft.postCaption.text, credit),
+        },
+        credit: credit ?? undefined,
         checks: [
           ...draft.checks,
+          {
+            id: 'creator_credit',
+            label: 'Creator / organisation credit',
+            status: 'pass' as const,
+            detail: credit
+              ? `Small-font bottom overlay: "${credit.overlayText}". Description includes credit + source link. ${CREDIT_ATTRIBUTION_NOTE}`
+              : 'No credit name recorded.',
+          },
           {
             id: 'excerpt_attribution',
             label: 'Excerpt attribution',
@@ -3634,6 +3676,8 @@ async function startServer() {
         allowedUse: 'footage',
         status: 'ready',
         excerptPurpose: purpose as MediaSourceRecord['excerptPurpose'],
+        creditName: credit?.creditName,
+        descriptionText,
         commentary,
         attestedAt: new Date().toISOString(),
         uploadReelId: uploadReel.id,
@@ -3659,6 +3703,430 @@ async function startServer() {
       res.status(400).json({
         error: err instanceof Error ? `Excerpt draft failed: ${err.message}` : 'Excerpt draft failed.',
       });
+    }
+  });
+
+
+  // ── PR Agency Client Library ───────────────────────────────────────────
+  // Agencies clip their clients' own videos under recorded
+  // authorization. Library records are server-side metadata; nothing
+  // is scraped or downloaded from YouTube/Instagram. A footage draft
+  // exists only when the file is supplied (or, later, when official
+  // creator-granted OAuth connection is configured and used).
+  // No valid authorization = no clip actions (409). Two-stage
+  // approval: agency internal, then creator client. Auto-publish OFF.
+
+  app.get('/api/creators/:id/agency/oauth-status', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      res.json({ oauth: oauthConfigStatus(process.env) });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'OAuth status failed' });
+    }
+  });
+
+  app.post('/api/creators/:id/agency/clients', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const validation = validateAgencyClientInput(req.body ?? {}, now);
+      if (!validation.ok || !validation.client) {
+        res.status(400).json({ error: validation.errors.join(' ') });
+        return;
+      }
+      const client: AgencyClientRecord = {
+        id: `agency-client-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ...validation.client,
+        createdAt: now,
+        updatedAt: now,
+      };
+      ws.agencyClients = [client, ...(ws.agencyClients ?? [])].slice(0, 50);
+      appendAuditEvent(ws, {
+        stage: 'Agency Clients',
+        action: `Added agency client "${client.name}"${client.authorization ? ` (authorized by ${client.authorization.authorisedBy} for ${client.authorization.platforms.join(' + ')} until ${client.authorization.expiresAt})` : ' (no authorization recorded yet)'}`,
+        why: 'PR agency client workspace: clipping client content requires recorded, unexpired authorization.',
+        evidence: [client.youtubeChannel, client.instagramHandle].filter(Boolean).join(' · '),
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ client, workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not add client.' });
+    }
+  });
+
+  app.put('/api/creators/:id/agency/clients/:clientId', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const existing = (ws.agencyClients ?? []).find((c) => c.id === req.params.clientId);
+      if (!existing) {
+        res.status(404).json({ error: 'Agency client not found.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const validation = validateAgencyClientInput(req.body ?? {}, now);
+      if (!validation.ok || !validation.client) {
+        res.status(400).json({ error: validation.errors.join(' ') });
+        return;
+      }
+      Object.assign(existing, validation.client, { updatedAt: now });
+      appendAuditEvent(ws, {
+        stage: 'Agency Clients',
+        action: `Updated agency client "${existing.name}"${existing.authorization ? ` (authorization until ${existing.authorization.expiresAt})` : ' (authorization removed)'}`,
+        why: 'Client details/authorization maintained by the agency; expiry blocks new clips server-side.',
+        evidence: existing.campaignName || existing.name,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ client: existing, workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not update client.' });
+    }
+  });
+
+  app.post('/api/creators/:id/agency/clients/:clientId/library', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const client = (ws.agencyClients ?? []).find((c) => c.id === req.params.clientId);
+      if (!client) {
+        res.status(404).json({ error: 'Agency client not found.' });
+        return;
+      }
+      const platform = String(req.body?.platform ?? '') as AgencyPlatform | 'upload';
+      if (!['youtube', 'instagram', 'upload'].includes(platform)) {
+        res.status(400).json({ error: 'Platform must be youtube, instagram, or upload.' });
+        return;
+      }
+      let sourceUrl = String(req.body?.sourceUrl ?? '').trim().slice(0, 500);
+      let title = String(req.body?.title ?? '').trim().slice(0, 140);
+      if (platform === 'youtube' || platform === 'instagram') {
+        const classified = classifyMediaUrl(sourceUrl);
+        if (classified.platform !== platform || !classified.mediaId || !classified.canonicalUrl) {
+          res.status(400).json({
+            error: `Paste a single ${platform === 'youtube' ? 'YouTube watch/Shorts' : 'Instagram reel/post'} URL from ${client.name}\u2019s account.`,
+          });
+          return;
+        }
+        sourceUrl = classified.canonicalUrl;
+        title =
+          title ||
+          `${platform === 'youtube' ? 'YouTube' : 'Instagram'} ${classified.kind} ${classified.mediaId}`;
+      } else if (!title) {
+        res.status(400).json({ error: 'Give the uploaded library item a title.' });
+        return;
+      }
+      const durationRaw = req.body?.durationSec;
+      const durationSec =
+        durationRaw == null || durationRaw === '' ? undefined : Number(durationRaw);
+      if (durationSec != null && (!Number.isFinite(durationSec) || durationSec <= 0)) {
+        res.status(400).json({ error: 'Duration must be a positive number of seconds.' });
+        return;
+      }
+      const oauth = oauthConfigStatus(process.env).find((p) => p.platform === platform);
+      const item: AgencyLibraryItemRecord = {
+        id: `agency-lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        clientId: client.id,
+        platform,
+        sourceUrl,
+        title,
+        durationSec,
+        importStatus:
+          platform !== 'upload' && oauth?.configured ? 'import_pending' : 'metadata_only',
+        notes: [
+          platform === 'upload'
+            ? 'Library record for a client file the agency holds; supply the file when building a clip.'
+            : 'Metadata only — nothing was scraped or downloaded. The footage lives on the client\u2019s account until the file is supplied or official OAuth connection is configured.',
+        ],
+        createdAt: new Date().toISOString(),
+      };
+      ws.agencyLibrary = [item, ...(ws.agencyLibrary ?? [])].slice(0, 200);
+      appendAuditEvent(ws, {
+        stage: 'Agency Clients',
+        action: `Registered ${platform} library item "${item.title}" for ${client.name} (${item.importStatus})`,
+        why: 'Server-side library record; client footage stays on the client account, no scraping/downloading.',
+        evidence: sourceUrl || item.title,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({ item, workspace: ws });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not register library item.' });
+    }
+  });
+
+  app.post('/api/creators/:id/agency/clients/:clientId/clips', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const client = (ws.agencyClients ?? []).find((c) => c.id === req.params.clientId);
+      if (!client) {
+        res.status(404).json({ error: 'Agency client not found.' });
+        return;
+      }
+      const item = (ws.agencyLibrary ?? []).find(
+        (i) => i.id === String(req.body?.libraryItemId ?? '') && i.clientId === client.id
+      );
+      if (!item) {
+        res.status(404).json({ error: 'Library item not found for this client.' });
+        return;
+      }
+      // Authorization gate first: no valid authorization, no clip action.
+      const verdict = checkAuthorization(client, item.platform);
+      if (!verdict.ok) {
+        res.status(409).json({ error: verdict.error, authorizationState: verdict.state });
+        return;
+      }
+      const segment = validateClipSegment(
+        req.body?.segmentStartSec,
+        req.body?.segmentEndSec,
+        item.durationSec
+      );
+      if (!segment.ok || segment.startSec == null || segment.endSec == null) {
+        res.status(400).json({ error: segment.error });
+        return;
+      }
+      const topic =
+        String(req.body?.topic ?? '').trim().slice(0, 80) || item.title.slice(0, 80);
+      const caption = String(req.body?.caption ?? '').trim().slice(0, 200);
+      const credit = buildCreditLine({
+        creditName: String(req.body?.creditName ?? '').trim() || client.name,
+        sourceUrl: String(req.body?.creditSourceUrl ?? '').trim() || item.sourceUrl,
+        context: `agency client clip for ${client.name}${client.campaignName ? ` (${client.campaignName})` : ''}`,
+      });
+      const descriptionText = appendCreditToDescription(caption || topic, credit);
+      const styleLabel = String(req.body?.styleLabel ?? '').trim().slice(0, 120) || undefined;
+      const avgShotRaw = req.body?.avgShotLengthSec;
+      const avgShotLengthSec =
+        avgShotRaw == null || avgShotRaw === '' ? null : Number(avgShotRaw);
+      if (
+        avgShotLengthSec != null &&
+        (!Number.isFinite(avgShotLengthSec) || avgShotLengthSec < 0.3 || avgShotLengthSec > 30)
+      ) {
+        res.status(400).json({ error: 'Learned style pacing must be between 0.3s and 30s per shot.' });
+        return;
+      }
+
+      const base64Data = String(req.body?.base64Data ?? '');
+      const fileSupplied = Boolean(base64Data);
+      const footage = canBuildFootageDraft(item, fileSupplied);
+      const now = new Date().toISOString();
+      let uploadReel: UploadReelRecord | undefined;
+      let pacingLabel: string | undefined;
+      const honestyNotes: string[] = [
+        'Client-authorized clipping under the authorization snapshotted on this draft; ProofCut did not independently verify the agreement.',
+        'Auto-publish is OFF. Approval (agency internal, then creator client) unlocks download/manual posting only.',
+        CREDIT_ATTRIBUTION_NOTE,
+      ];
+
+      if (footage.ok && fileSupplied) {
+        const filename = String(req.body?.filename ?? 'client-clip.mp4').trim();
+        const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
+        const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+        const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
+        const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
+        if (!validation.ok || !validation.kind) {
+          res.status(400).json({ error: validation.errors.join(' ') });
+          return;
+        }
+        const clip = reframeUploadedMediaTo916({
+          creatorId: ws.id,
+          filename,
+          mimeType,
+          base64Data,
+          subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
+          subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
+          trimStartSec: segment.startSec,
+          trimEndSec: segment.endSec,
+        });
+        const draft = buildUploadReelDraft({
+          filename: clip.sourceFilename,
+          isImage: validation.kind === 'image',
+          durationSec: clip.durationSec,
+          title: String(req.body?.title ?? '').trim() || `${client.name}: ${topic}`,
+          topic,
+          styleLabel,
+          avgShotLengthSec,
+        });
+        pacingLabel = draft.pacingLabel;
+        uploadReel = {
+          id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: draft.title,
+          topic: draft.topic,
+          hook: draft.hook,
+          clip,
+          isImage: validation.kind === 'image',
+          scenes: draft.scenes,
+          totalDurationSec: draft.totalDurationSec,
+          pacingLabel: draft.pacingLabel,
+          styleLabel,
+          postCaption: {
+            ...draft.postCaption,
+            text: appendCreditToDescription(caption || draft.postCaption.text, credit),
+          },
+          credit: credit ?? undefined,
+          checks: [
+            ...draft.checks,
+            {
+              id: 'creator_credit',
+              label: 'Creator / organisation credit',
+              status: 'pass',
+              detail: credit
+                ? `Small-font bottom overlay: "${credit.overlayText}". Description includes credit + source link. ${CREDIT_ATTRIBUTION_NOTE}`
+                : 'No credit name recorded.',
+            },
+            {
+              id: 'agency_authorization',
+              label: 'Client authorization',
+              status: 'pass',
+              detail: `Authorized by ${client.authorization?.authorisedBy} for ${client.authorization?.platforms.join(' + ')} until ${client.authorization?.expiresAt}. Source: ${item.sourceUrl || item.title}.`,
+            },
+          ],
+          lintPassed: draft.lintPassed,
+          blockingIssues: draft.blockingIssues,
+          licenceNote: AGENCY_LICENCE_NOTE,
+          musicNote: draft.musicNote,
+          honestyNotes: [...honestyNotes, ...draft.honestyNotes],
+          status: 'pending_approval',
+          autoPublishEnabled: false,
+          createdAt: now,
+        };
+        ws.uploadReels = [uploadReel, ...(ws.uploadReels ?? [])].slice(0, 20);
+        item.importStatus = nextImportStatus(item.importStatus, 'draft_built');
+        honestyNotes.push(
+          `Segment ${segment.startSec}s–${segment.endSec}s was trimmed from the supplied file and reframed to 9:16; captions are deterministic templates, media was not AI-analysed.`
+        );
+      } else {
+        honestyNotes.push(
+          footage.error ??
+            'Clip plan only — no footage file yet, so nothing here can be approved or posted.'
+        );
+      }
+
+      const record: AgencyClipDraftRecord = {
+        id: `agency-clip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        clientId: client.id,
+        clientName: client.name,
+        libraryItemId: item.id,
+        platform: item.platform,
+        sourceUrl: item.sourceUrl,
+        sourceTitle: item.title,
+        segmentStartSec: segment.startSec,
+        segmentEndSec: segment.endSec,
+        topic,
+        caption,
+        pacingLabel,
+        styleLabel,
+        uploadReelId: uploadReel?.id,
+        status: uploadReel ? 'pending_internal_approval' : 'clip_plan',
+        authorizationSnapshot: authorizationSnapshot(client),
+        licenceNote: AGENCY_LICENCE_NOTE,
+        credit: credit ?? undefined,
+        descriptionText,
+        honestyNotes,
+        autoPublishEnabled: false,
+        createdAt: now,
+      };
+      ws.agencyClipDrafts = [record, ...(ws.agencyClipDrafts ?? [])].slice(0, 100);
+      appendAuditEvent(ws, {
+        stage: 'Agency Clients',
+        action: uploadReel
+          ? `Built agency clip draft for ${client.name} from "${item.title}" (${segment.startSec}s–${segment.endSec}s), pending internal then client approval`
+          : `Recorded agency clip plan for ${client.name} from "${item.title}" (${segment.startSec}s–${segment.endSec}s), pending media file`,
+        why: 'Client-authorized clipping with authorization + source recorded; no scraping/downloading; auto-publish OFF.',
+        evidence: `${item.sourceUrl || item.title} · authorized until ${client.authorization?.expiresAt}`,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.status(201).json({
+        clip: record,
+        uploadReel: uploadReel ?? null,
+        warnings: segment.warnings,
+        workspace: ws,
+      });
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? `Could not create that agency clip: ${err.message}`
+            : 'Could not create that agency clip.',
+      });
+    }
+  });
+
+  app.post('/api/creators/:id/agency/clips/:clipId/decision', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const record = (ws.agencyClipDrafts ?? []).find((c) => c.id === req.params.clipId);
+      if (!record) {
+        res.status(404).json({ error: 'Agency clip not found.' });
+        return;
+      }
+      const actor = String(req.body?.actor ?? '') as AgencyDecisionActor;
+      const action = String(req.body?.action ?? '') as AgencyDecisionAction;
+      if (!['internal', 'client'].includes(actor) || !['approve', 'rework', 'reject'].includes(action)) {
+        res.status(400).json({
+          error: 'Decision needs actor "internal" or "client" and action "approve", "rework" or "reject".',
+        });
+        return;
+      }
+      const result = decideAgencyClip(record, actor, action);
+      if (!result.ok || !result.status) {
+        res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
+        return;
+      }
+      record.status = result.status;
+      const note = String(req.body?.note ?? '').trim().slice(0, 300) || undefined;
+      if (actor === 'internal') record.internalDecisionNote = note;
+      else record.clientDecisionNote = note;
+      record.decidedAt = new Date().toISOString();
+      // Keep the linked upload reel's human gate in step at final approval.
+      if (record.status === 'approved' && record.uploadReelId) {
+        const reel = (ws.uploadReels ?? []).find((r) => r.id === record.uploadReelId);
+        if (reel && reel.status === 'pending_approval' && reel.lintPassed) {
+          reel.status = 'approved';
+          reel.decidedAt = record.decidedAt;
+          reel.decisionNote = 'Approved by agency internal review and creator client.';
+        }
+      }
+      appendAuditEvent(ws, {
+        stage: 'Agency Clients',
+        action: `Agency clip for ${record.clientName}: ${actor} ${action} -> ${record.status} (auto-publish remains OFF)`,
+        why: 'Two-stage approval: agency internal, then creator client. Approval unlocks download/manual posting only.',
+        evidence: note || record.sourceUrl || record.sourceTitle,
+        costUsd: 0,
+        costInr: 0,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ clip: record, workspace: ws });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision failed' });
     }
   });
 

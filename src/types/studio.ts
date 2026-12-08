@@ -573,6 +573,9 @@ export interface CreatorWorkspace {
   reframedClips?: ReframedClipRecord[];
   uploadReels?: UploadReelRecord[];
   mediaSources?: MediaSourceRecord[];
+  agencyClients?: AgencyClientRecord[];
+  agencyLibrary?: AgencyLibraryItemRecord[];
+  agencyClipDrafts?: AgencyClipDraftRecord[];
   scheduledPosts?: ScheduledPostItem[];
 }
 
@@ -782,6 +785,16 @@ export interface UploadReelCheck {
   detail: string;
 }
 
+/** Creator/organisation credit: small-font bottom overlay in preview,
+ * recorded for export, and included in the description with the source
+ * link. Credit is attribution, not permission. */
+export interface CreditLine {
+  creditName: string;
+  sourceUrl?: string;
+  overlayText: string;
+  descriptionText: string;
+}
+
 export type UploadReelStatus =
   | 'pending_approval'
   | 'approved'
@@ -812,6 +825,7 @@ export interface UploadReelRecord {
   licenceNote: string;
   musicNote: string;
   honestyNotes: string[];
+  credit?: CreditLine;
   status: UploadReelStatus;
   autoPublishEnabled: false;
   decisionNote?: string;
@@ -862,6 +876,8 @@ export interface MediaSourceRecord {
   segmentEndSec?: number;
   templateId?: string;
   excerptPurpose?: 'meme' | 'commentary' | 'criticism';
+  creditName?: string;
+  descriptionText?: string;
   commentary?: string;
   attestedAt?: string;
   topCaption?: string;
@@ -870,6 +886,104 @@ export interface MediaSourceRecord {
   uploadReelId?: string;
   notes: string[];
   createdAt: string;
+}
+
+// ── PR Agency Client Library ─────────────────────────────────────────────
+// Agencies are paid BY creators to clip the creator's own videos. The
+// library lives on the client's YouTube/Instagram; ProofCut holds
+// server-side records only. No scraping/downloading: a registered URL
+// is metadata until the file is supplied or official OAuth account
+// connection (creator-granted) is configured. No valid, unexpired
+// authorization on file = no clip actions (server-enforced).
+
+export type AgencyPlatform = 'youtube' | 'instagram';
+
+export interface AgencyAuthorization {
+  /** Who authorised the agency (creator name / their representative). */
+  authorisedBy: string;
+  platforms: AgencyPlatform[];
+  campaignName?: string;
+  /** ISO date (YYYY-MM-DD); authorization is expired after this day. */
+  expiresAt: string;
+  attestedAt: string;
+  note?: string;
+}
+
+export interface AgencyClientRecord {
+  id: string;
+  name: string;
+  youtubeChannel?: string;
+  instagramHandle?: string;
+  campaignName: string;
+  authorization: AgencyAuthorization | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AgencyImportStatus =
+  | 'metadata_only'
+  | 'import_pending'
+  | 'file_supplied'
+  | 'draft_built';
+
+export interface AgencyLibraryItemRecord {
+  id: string;
+  clientId: string;
+  platform: AgencyPlatform | 'upload';
+  sourceUrl: string;
+  title: string;
+  durationSec?: number;
+  importStatus: AgencyImportStatus;
+  notes: string[];
+  createdAt: string;
+}
+
+export type AgencyClipStatus =
+  | 'clip_plan'
+  | 'pending_internal_approval'
+  | 'pending_client_approval'
+  | 'approved'
+  | 'rework_requested'
+  | 'rejected';
+
+/**
+ * One agency clip: a segment plan against a client library item, and —
+ * only when the file was actually supplied — a built Upload to Reel
+ * draft. Approval is two-stage (agency internal, then the creator
+ * client); approval unlocks download/manual posting only, never
+ * auto-publishing. Authorization + source are snapshotted on the draft.
+ */
+export interface AgencyClipDraftRecord {
+  id: string;
+  clientId: string;
+  clientName: string;
+  libraryItemId: string;
+  platform: AgencyPlatform | 'upload';
+  sourceUrl: string;
+  sourceTitle: string;
+  segmentStartSec: number;
+  segmentEndSec: number;
+  topic: string;
+  caption: string;
+  pacingLabel?: string;
+  styleLabel?: string;
+  uploadReelId?: string;
+  status: AgencyClipStatus;
+  authorizationSnapshot: {
+    authorisedBy: string;
+    platforms: AgencyPlatform[];
+    expiresAt: string;
+    campaignName?: string;
+  };
+  licenceNote: string;
+  honestyNotes: string[];
+  credit?: CreditLine;
+  descriptionText: string;
+  autoPublishEnabled: false;
+  internalDecisionNote?: string;
+  clientDecisionNote?: string;
+  createdAt: string;
+  decidedAt?: string;
 }
 
 export type ScheduleItemStatus = 'manual_handover_scheduled' | 'posted' | 'cancelled';

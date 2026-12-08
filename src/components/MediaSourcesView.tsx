@@ -94,6 +94,7 @@ export function MediaSourcesView({
   // Excerpt lane
   const [excerptFile, setExcerptFile] = useState<{ name: string; mimeType: string; dataUrl: string } | null>(null);
   const [sourceName, setSourceName] = useState('');
+  const [creditName, setCreditName] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [purpose, setPurpose] = useState<'meme' | 'commentary' | 'criticism'>('meme');
   const [commentary, setCommentary] = useState('');
@@ -212,6 +213,7 @@ export function MediaSourcesView({
           mimeType: excerptFile.mimeType,
           base64Data: excerptFile.dataUrl,
           sourceName,
+          creditName: creditName || sourceName,
           sourceUrl,
           purpose,
           commentary,
@@ -479,6 +481,15 @@ export function MediaSourcesView({
                   <option value="criticism">Criticism / review</option>
                 </select>
               </div>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="excerpt-credit">Credit (creator / organisation, small font at bottom)</label>
+              <input id="excerpt-credit" className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={sourceName || 'Creator / organisation name'} />
+              <p className="text-[11px] text-[#8f8d85] mt-1">
+                Shown as a small-font bottom overlay and in the description with the source link.
+                Credit is attribution, not permission — permission comes from your own footage, a
+                Creative Commons licence, client authorization, or your attested fair-use check below.
+              </p>
             </div>
             <div>
               <label className={labelCls} htmlFor="excerpt-commentary">Your transformative commentary / caption *</label>
