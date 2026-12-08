@@ -14,6 +14,18 @@ import { FAILURE_MODE_26 } from '../src/lib/failureModes';
 export const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 /**
+ * Text stages try Flash-Lite first: FREE_PROVIDERS.md (8 Dec 2026) found
+ * full-Flash free quota is the binding constraint (~20/day observed) while
+ * Flash-Lite is free-of-charge on official pricing with a reportedly much
+ * higher free allowance (exact per-model limits unpublished — unverified).
+ * Vision stages keep the primary model first for image quality.
+ */
+export function geminiModelOrder(hasImages: boolean): string[] {
+  return hasImages
+    ? [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]
+    : [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL];
+}
+/**
  * Meta Model API (dev.meta.ai) — PAID provider, opt-in only.
  * The user must create their own key in the Model API dashboard and add it
  * in AI Studio Settings > Secrets as MODEL_API_KEY (alias META_MODEL_API_KEY).
@@ -25,9 +37,30 @@ export const OPENAI_FALLBACK_MODEL = 'gpt-4o-mini';
 // grok-3-mini was delisted by xAI (live HTTP 400, 8 Dec 2026); grok-4.3 is
 // the documented current fast model / redirect target for retired Grok ids.
 export const GROK_FALLBACK_MODEL = 'grok-4.3';
-// Groq (not Grok): free tier, no card, OpenAI-compatible. Opt-in via GROQ_API_KEY.
-export const GROQ_FREE_MODEL = 'llama-3.3-70b-versatile';
+// Groq (not Grok): free tier, OpenAI-compatible. Opt-in via GROQ_API_KEY.
+// FREE_PROVIDERS.md: Llama chat models are Enterprise-only on Groq now;
+// openai/gpt-oss-120b and openai/gpt-oss-20b are the Production free models
+// (30 RPM / 1,000 RPD each, strict JSON schema). 120b first for quality,
+// 20b as in-provider fallback (separate per-model quota).
+export const GROQ_FREE_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'] as const;
+export const GROQ_FREE_MODEL = GROQ_FREE_MODELS[0];
 export const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+// Cloudflare Workers AI: free 10,000 Neurons/day. Needs BOTH an API token
+// and the account id (embedded in the URL); skipped unless both are present.
+// Model id verified in FREE_PROVIDERS.md / Cloudflare pricing page.
+export const CLOUDFLARE_FREE_MODEL = '@cf/openai/gpt-oss-20b';
+export function cloudflareChatUrl(accountId: string): string {
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
+}
+export function resolveCloudflareConfig(): { apiToken: string; accountId: string } | null {
+  const apiToken = readNonEmptyEnv('CLOUDFLARE_API_TOKEN');
+  const accountId = readNonEmptyEnv('CLOUDFLARE_ACCOUNT_ID');
+  return apiToken && accountId ? { apiToken, accountId } : null;
+}
+// SambaNova (SambaCloud): free tier, no card while no payment method linked.
+// Preview models, 20 RPD each — last-resort spillover only (FREE_PROVIDERS.md).
+export const SAMBANOVA_FREE_MODELS = ['gpt-oss-120b', 'gemma-4-31B-it'] as const;
+export const SAMBANOVA_CHAT_URL = 'https://api.sambanova.ai/v1/chat/completions';
 // Old ids (llama-3.3-70b-instruct:free, gemma-3-27b-it:free) returned
 // HTTP 404 live on 8 Dec 2026 — removed from OpenRouter's free catalogue.
 // openrouter/free is the documented free router (auto-selects a free model),
@@ -97,7 +130,9 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
   const openai = Boolean(readNonEmptyEnv('OPENAI_API_KEY'));
   const grok = Boolean(readNonEmptyEnv('XAI_API_KEY') || readNonEmptyEnv('GROK_API_KEY'));
   const groq = Boolean(readNonEmptyEnv('GROQ_API_KEY'));
+  const cloudflare = Boolean(resolveCloudflareConfig());
   const openrouter = Boolean(readNonEmptyEnv('OPENROUTER_API_KEY'));
+  const sambanova = Boolean(readNonEmptyEnv('SAMBANOVA_API_KEY'));
   const elevenlabs = Boolean(readNonEmptyEnv('ELEVENLABS_API_KEY'));
 
   return [
@@ -159,7 +194,7 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
     {
       id: 'groq',
       providerName: 'Groq (Free Tier)',
-      role: 'Multi-LLM Council free fallback (llama-3.3-70b-versatile)',
+      role: 'Multi-LLM free fallback #1 (openai/gpt-oss-120b, then gpt-oss-20b)',
       envVarsChecked: ['GROQ_API_KEY'],
       present: groq,
       covers: ['Free-tier fallback when Gemini is rate-limited'],
@@ -168,15 +203,37 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
         : 'Free: create a key at console.groq.com/keys (no card) and add GROQ_API_KEY in AI Studio Settings > Secrets. Skipped cleanly when absent.',
     },
     {
+      id: 'cloudflare',
+      providerName: 'Cloudflare Workers AI (Free Tier)',
+      role: 'Multi-LLM free fallback #2 (@cf/openai/gpt-oss-20b, 10,000 Neurons/day free)',
+      envVarsChecked: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'],
+      present: cloudflare,
+      covers: ['Free-tier fallback when Gemini/Groq are rate-limited'],
+      howToConfigure: cloudflare
+        ? 'Present in server runtime environment.'
+        : 'Free: create an API token at dash.cloudflare.com (Workers AI) and add BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in AI Studio Settings > Secrets. Skipped cleanly unless both are present.',
+    },
+    {
       id: 'openrouter',
       providerName: 'OpenRouter (Free Models)',
-      role: 'Multi-LLM Council fallback #5 (free-tier Llama / Gemma models)',
+      role: 'Multi-LLM free fallback #3 (openrouter/free router)',
       envVarsChecked: ['OPENROUTER_API_KEY'],
       present: openrouter,
       covers: ['Free-tier fallback when Gemini/OpenAI/Grok are rate-limited or out of balance'],
       howToConfigure: openrouter
         ? 'Present in server runtime environment.'
         : 'Add OPENROUTER_API_KEY in AI Studio Settings > Secrets (or local .env on desktop) and restart.',
+    },
+    {
+      id: 'sambanova',
+      providerName: 'SambaNova (Free Tier, Preview)',
+      role: 'Multi-LLM free fallback #4, last-resort spillover (gpt-oss-120b, 20 req/day free)',
+      envVarsChecked: ['SAMBANOVA_API_KEY'],
+      present: sambanova,
+      covers: ['Free-tier spillover when other free seats are exhausted'],
+      howToConfigure: sambanova
+        ? 'Present in server runtime environment.'
+        : 'Free: create a key at cloud.sambanova.ai and add SAMBANOVA_API_KEY in AI Studio Settings > Secrets. Skipped cleanly when absent.',
     },
     {
       id: 'elevenlabs',
@@ -214,7 +271,7 @@ function summarizeExternalError(providerLabel: string, status: number, bodyText:
 }
 
 async function callOpenAiCompatibleChat(params: {
-  provider: 'meta' | 'openai' | 'grok' | 'groq' | 'openrouter';
+  provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova';
   url: string;
   apiKey: string;
   model: string;
@@ -252,7 +309,7 @@ async function callOpenAiCompatibleChat(params: {
     ],
   };
 
-  if (params.expectJson && params.provider !== 'openrouter' && params.provider !== 'meta') {
+  if (params.expectJson && !['openrouter', 'meta', 'cloudflare', 'sambanova'].includes(params.provider)) {
     payload.response_format = { type: 'json_object' };
   }
   if (params.provider === 'meta') {
@@ -333,10 +390,13 @@ interface StepOutput {
  * Multi-LLM Fallback Chain:
  *   1. Meta Model API (muse-spark-1.3) — PAID, FIRST only when MODEL_API_KEY is set
  *      (user opted in by adding the key; avoids dead Gemini retries eating the deadline)
- *   2. Gemini (Google Key #1: gemini-4-hydrogen -> gemini-3.1-flash-lite; Google Key #2 if present)
- *   3. OpenAI (gpt-4o-mini)
- *   4. Grok / xAI (grok-4.3, paid) and Groq free tier (llama-3.3-70b-versatile, GROQ_API_KEY)
- *   5. OpenRouter free router + free models (openrouter/free, gemma-4-31b-it:free, nemotron-3.5-lightning:free)
+ *   2. Gemini (text: gemini-3.1-flash-lite -> gemini-4-hydrogen; vision: reverse;
+ *      Google Key #2 if present)
+ *   3. Free seats, ranked (FREE_PROVIDERS.md): Groq (openai/gpt-oss-120b -> gpt-oss-20b)
+ *      -> Cloudflare Workers AI (@cf/openai/gpt-oss-20b, needs token + account id)
+ *      -> OpenRouter free router + free models -> SambaNova (gpt-oss-120b, spillover)
+ *   4. Paid seats last: OpenAI (gpt-4o-mini), Grok / xAI (grok-4.3)
+ * Each seat clean-skips when its env var(s) are absent.
  *
  * Retries, backoff, the circuit breaker and the per-stage record live in
  * src/lib/llmResilience.ts. No API key characters are ever logged.
@@ -373,12 +433,15 @@ export async function callMultiLlmChain(params: {
   if (k2 && k2 !== k1) googleKeys.push({ label: 'Google Key #2', key: k2 });
   if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
 
-  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
+  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>, keyGroup?: string) => {
     steps.push({
       id: `${provider}/${model}`,
       provider,
       model,
-      keyGroup: provider,
+      // Default: one group per provider (429/401 blocks the seat). Multi-model
+      // free seats pass a per-model group: their free quotas are per model, so
+      // a 429 on one model must not block the next model on the same key.
+      keyGroup: keyGroup ?? provider,
       invoke: async ({ timeoutMs: budget }) => ({
         ...(await callOpenAiCompatibleChat({
           provider,
@@ -403,7 +466,7 @@ export async function callMultiLlmChain(params: {
 
   for (const gk of googleKeys) {
     const ai = makeGeminiClient(gk.key);
-    for (const model of [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]) {
+    for (const model of geminiModelOrder(hasImages)) {
       const id = `gemini/${model} (${gk.label})`;
       steps.push({
         id,
@@ -450,17 +513,20 @@ export async function callMultiLlmChain(params: {
     if (metaKey && !hasImages && !metaFirst) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
     else if (!metaKey) notConfigured.push(`meta/${META_MODEL_API_MODEL}: skipped (no MODEL_API_KEY — optional paid provider)`);
 
-    const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
-    if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
-    else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
-
-    const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
-    if (grokKey && !hasImages) addCompatible('grok', 'https://api.x.ai/v1/chat/completions', grokKey, GROK_FALLBACK_MODEL);
-    else if (!grokKey) notConfigured.push(`grok/${GROK_FALLBACK_MODEL}: skipped (no XAI_API_KEY/GROK_API_KEY)`);
-
+    // Free seats in ranked order (FREE_PROVIDERS.md), paid seats last.
     const groqKey = readNonEmptyEnv('GROQ_API_KEY');
-    if (groqKey && !hasImages) addCompatible('groq', GROQ_CHAT_URL, groqKey, GROQ_FREE_MODEL);
-    else if (!groqKey) notConfigured.push(`groq/${GROQ_FREE_MODEL}: skipped (no GROQ_API_KEY — free tier, console.groq.com/keys)`);
+    if (groqKey && !hasImages) {
+      for (const model of GROQ_FREE_MODELS) {
+        addCompatible('groq', GROQ_CHAT_URL, groqKey, model, undefined, `groq/${model}`);
+      }
+    } else if (!groqKey) notConfigured.push(`groq/${GROQ_FREE_MODEL}: skipped (no GROQ_API_KEY — free tier, console.groq.com/keys)`);
+
+    const cloudflareCfg = resolveCloudflareConfig();
+    if (cloudflareCfg && !hasImages) {
+      addCompatible('cloudflare', cloudflareChatUrl(cloudflareCfg.accountId), cloudflareCfg.apiToken, CLOUDFLARE_FREE_MODEL);
+    } else if (!cloudflareCfg) {
+      notConfigured.push(`cloudflare/${CLOUDFLARE_FREE_MODEL}: skipped (needs BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID — free tier, dash.cloudflare.com)`);
+    }
 
     const openRouterKey = readNonEmptyEnv('OPENROUTER_API_KEY');
     if (openRouterKey && !hasImages) {
@@ -468,9 +534,24 @@ export async function callMultiLlmChain(params: {
         addCompatible('openrouter', 'https://openrouter.ai/api/v1/chat/completions', openRouterKey, freeModel, {
           'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
           'X-Title': 'ProofCut Creator Studio',
-        });
+        }, `openrouter/${freeModel}`);
       }
     } else if (!openRouterKey) notConfigured.push('openrouter/free: skipped (no OPENROUTER_API_KEY)');
+
+    const sambanovaKey = readNonEmptyEnv('SAMBANOVA_API_KEY');
+    if (sambanovaKey && !hasImages) {
+      for (const model of SAMBANOVA_FREE_MODELS) {
+        addCompatible('sambanova', SAMBANOVA_CHAT_URL, sambanovaKey, model, undefined, `sambanova/${model}`);
+      }
+    } else if (!sambanovaKey) notConfigured.push(`sambanova/${SAMBANOVA_FREE_MODELS[0]}: skipped (no SAMBANOVA_API_KEY — free tier, cloud.sambanova.ai)`);
+
+    const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
+    if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
+    else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
+
+    const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
+    if (grokKey && !hasImages) addCompatible('grok', 'https://api.x.ai/v1/chat/completions', grokKey, GROK_FALLBACK_MODEL);
+    else if (!grokKey) notConfigured.push(`grok/${GROK_FALLBACK_MODEL}: skipped (no XAI_API_KEY/GROK_API_KEY)`);
   }
 
   try {
