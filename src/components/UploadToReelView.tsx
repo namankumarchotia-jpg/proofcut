@@ -426,6 +426,11 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   <p className="absolute bottom-3 left-3 font-mono text-[10px] text-[#d9a441] bg-black/55 px-1.5 py-0.5">
                     Scene {activeScene.sceneNumber}/{selected.scenes.length} · {elapsed.toFixed(1)}s
                   </p>
+                  {selected.credit && (
+                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#f3f2ee]/90 bg-black/45 px-1.5 py-0.5">
+                      {selected.credit.overlayText}
+                    </p>
+                  )}
                 </div>
                 {selected.isImage && (
                   <button
@@ -520,9 +525,19 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
 
                 <div className="space-y-1 text-[#a8a69e]">
                   <p>
-                    <span className="text-[#f3f2ee]">Post caption:</span>{' '}
-                    {selected.postCaption.text}
+                    <span className="text-[#f3f2ee]">Post caption / description:</span>
                   </p>
+                  <pre className="whitespace-pre-wrap font-sans border border-[#26262e] bg-[#0e0e12] p-2">
+                    {selected.postCaption.text}
+                  </pre>
+                  {selected.credit && (
+                    <p className="text-[11px]">
+                      Bottom overlay (small font, recorded for export): “{selected.credit.overlayText}”.
+                      Credit is attribution, not permission — permission comes from client
+                      authorization, your own footage, a Creative Commons licence, or your own
+                      attested fair-use check.
+                    </p>
+                  )}
                   <p>{selected.licenceNote}</p>
                   <p>{selected.musicNote}</p>
                   {selected.honestyNotes.map((note) => (

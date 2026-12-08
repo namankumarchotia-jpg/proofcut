@@ -81,6 +81,10 @@ export function reframeUploadedMediaTo916(params: {
   base64Data: string;
   subjectXNorm: number;
   subjectYNorm: number;
+  /** Optional segment trim (agency clip picker): cut this moment out
+   * of the supplied file before reframing. Video only. */
+  trimStartSec?: number;
+  trimEndSec?: number;
 }): ReframedClipRecord {
   const { creatorId, filename, mimeType, base64Data, subjectXNorm, subjectYNorm } = params;
   const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
@@ -124,14 +128,30 @@ export function reframeUploadedMediaTo916(params: {
         { timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] }
       );
     } else {
+      const trimStart =
+        params.trimStartSec != null && Number.isFinite(params.trimStartSec) && params.trimStartSec > 0
+          ? params.trimStartSec
+          : 0;
+      const trimLen =
+        params.trimEndSec != null &&
+        Number.isFinite(params.trimEndSec) &&
+        params.trimEndSec > trimStart
+          ? Math.min(params.trimEndSec - trimStart, 30)
+          : 30;
+      if (probed.durationSec != null && trimStart >= probed.durationSec) {
+        throw new Error(
+          `Segment starts at ${trimStart}s but the supplied file is only ${probed.durationSec}s long.`
+        );
+      }
       execFileSync(
         'ffmpeg',
         [
           '-y',
+          ...(trimStart > 0 ? ['-ss', String(trimStart)] : []),
           '-i',
           safeInputPath,
           '-t',
-          '30',
+          String(trimLen),
           '-vf',
           vfExpr,
           '-c:v',
@@ -173,7 +193,19 @@ export function reframeUploadedMediaTo916(params: {
       subjectYNorm: Number(cy.toFixed(3)),
       trackingMode: 'manual_focal_point_ffmpeg',
       trackingHonestNote: `FFmpeg 9:16 crop (${crop.width}x${crop.height} at x=${crop.x}, y=${crop.y} -> 540x960) centered on your manual focal point (${Math.round(cx * 100)}% X, ${Math.round(cy * 100)}% Y). Automated ML face detection is not installed in this preview — subject position is creator-controlled.`,
-      durationSec: probed.durationSec,
+      durationSec:
+        !isImage &&
+        params.trimEndSec != null &&
+        Number.isFinite(params.trimEndSec) &&
+        params.trimEndSec > (params.trimStartSec ?? 0)
+          ? Math.round(
+              Math.min(
+                params.trimEndSec - (params.trimStartSec ?? 0),
+                probed.durationSec ?? params.trimEndSec - (params.trimStartSec ?? 0),
+                30
+              ) * 10
+            ) / 10
+          : probed.durationSec,
       createdAt: new Date().toISOString(),
     };
   } catch (err) {
