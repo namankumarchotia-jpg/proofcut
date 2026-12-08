@@ -213,7 +213,7 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
   return (
     <div className="space-y-2 text-[11px] font-mono">
       {/* 1. Time & Beat Grid Ruler */}
-      <div className="border border-[#2a2a33] bg-[#0c0c0f]">
+      <div className="border border-[#E5E7EB] bg-[#F7F7F8]">
         <div className="relative h-6 border-b border-[#25252e] px-1 overflow-hidden">
           {beatGridLines.map((gl, idx) => (
             <div
@@ -223,17 +223,17 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
             >
               <span
                 className={`block w-px ${
-                  gl.isDownbeat ? 'h-2.5 bg-[#d9a441]' : 'h-1.5 bg-[#3e3e48]'
+                  gl.isDownbeat ? 'h-2.5 bg-[#4F46E5]' : 'h-1.5 bg-[#D1D5DB]'
                 }`}
               />
               {gl.label && (
-                <span className="text-[9px] text-[#8f8d85] -translate-x-1/2 pl-2 whitespace-nowrap tabular-nums">
+                <span className="text-[9px] text-[#6B7280] -translate-x-1/2 pl-2 whitespace-nowrap tabular-nums">
                   {gl.label}
                 </span>
               )}
             </div>
           ))}
-          <span className="absolute right-1.5 top-0.5 text-[9px] text-[#8f8d85] tabular-nums">
+          <span className="absolute right-1.5 top-0.5 text-[9px] text-[#6B7280] tabular-nums">
             {Number(totalDur.toFixed(2))}s
           </span>
         </div>
@@ -245,7 +245,7 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
               key={`cut-grid-${idx}`}
               style={{ left: `${gl.pct}%` }}
               className={`absolute top-0 bottom-0 w-px pointer-events-none ${
-                gl.isDownbeat ? 'bg-[#d9a441]/25' : 'bg-[#23232b]'
+                gl.isDownbeat ? 'bg-[#4F46E5]/25' : 'bg-[#E5E7EB]'
               }`}
             />
           ))}
@@ -254,12 +254,12 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
               <div
                 key={c.sceneNumber}
                 style={{ width: `${c.widthPct}%` }}
-                className="border-r last:border-r-0 border-[#383844] px-2 py-2 bg-[#141418]/90 min-w-0"
+                className="border-r last:border-r-0 border-[#E5E7EB] px-2 py-2 bg-[#F7F7F8]/90 min-w-0"
               >
-                <div className="font-semibold text-[#f3f2ee] truncate tabular-nums">
+                <div className="font-semibold text-[#111827] truncate tabular-nums">
                   S{c.sceneNumber} · {c.start}s
                 </div>
-                <div className="text-[#a8a69e] truncate tabular-nums">
+                <div className="text-[#4B5563] truncate tabular-nums">
                   {c.beatSynced && c.beatCount ? `${c.beatCount} beats` : `${c.durationSec}s`}
                 </div>
               </div>
@@ -268,18 +268,18 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
         </div>
 
         {/* 3. Real Audio Waveform Lane + Beat Grid Overlay */}
-        <div className="relative h-16 bg-[#09090b] px-1.5 py-2 flex flex-col justify-between">
+        <div className="relative h-16 bg-[#F7F7F8] px-1.5 py-2 flex flex-col justify-between">
           {beatGridLines.map((gl, idx) => (
             <div
               key={`wave-grid-${idx}`}
               style={{ left: `${gl.pct}%` }}
               className={`absolute top-0 bottom-0 w-px pointer-events-none ${
-                gl.isDownbeat ? 'bg-[#d9a441]/30' : 'bg-[#1f1f27]'
+                gl.isDownbeat ? 'bg-[#4F46E5]/30' : 'bg-[#E5E7EB]'
               }`}
             />
           ))}
 
-          <div className="relative z-10 flex items-center justify-between text-[9px] text-[#8f8d85]">
+          <div className="relative z-10 flex items-center justify-between text-[9px] text-[#6B7280]">
             <span>
               {hasVoice && hasMusic
                 ? 'WAVEFORM: VOICEOVER (GOLD) + LICENSED MUSIC (MUTED)'
@@ -291,7 +291,7 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
                 ? 'BEAT GRID ACTIVE (MUSIC WAVEFORM DECODE UNAVAILABLE)'
                 : 'AUDIO TRACK: NONE (TEXT-LED TIMED CUTS)'}
             </span>
-            <span className="tabular-nums text-[#d9a441]">
+            <span className="tabular-nums text-[#4F46E5]">
               {bpm ? `${bpm} BPM · 1 beat = ${(60 / bpm).toFixed(3)}s` : '1s time grid'}
             </span>
           </div>
@@ -307,7 +307,7 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
                   <div
                     key={i}
                     className={`flex-1 min-w-[1px] transition-none ${
-                      hasV ? 'bg-[#d9a441]' : 'bg-[#686660]'
+                      hasV ? 'bg-[#4F46E5]' : 'bg-[#9CA3AF]'
                     }`}
                     style={{ height: `${hPct}%` }}
                   />
@@ -316,18 +316,18 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
             </div>
           ) : (
             <div className="relative z-10 flex items-center h-8 w-full">
-              <div className="w-full h-px bg-[#2b2b34]" />
+              <div className="w-full h-px bg-[#E5E7EB]" />
             </div>
           )}
         </div>
       </div>
 
-      <p className="text-[#8f8d85] tabular-nums">
+      <p className="text-[#6B7280] tabular-nums">
         Cut timestamps: {cuts.map((c) => `${c.start}s`).join(' → ')} → {Number(totalDur.toFixed(2))}s total
         {bpm ? ` · 1 beat = ${(60 / bpm).toFixed(3)}s` : ''}
       </p>
       {run.musicTrack && (
-        <p className="text-[10px] text-[#686660] tabular-nums">
+        <p className="text-[10px] text-[#6B7280] tabular-nums">
           Beat detection: {run.musicTrack.beatDetectorMethod ?? BEAT_DETECTOR_METHOD_LABEL}
           {observedBeats && observedBeats.length > 0 ? ` (${observedBeats.length} observed onsets)` : ''}
         </p>

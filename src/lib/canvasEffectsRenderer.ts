@@ -114,7 +114,7 @@ export function drawAnimatedCaption(params: {
     currentWordIdx = timeSec >= sceneStartSec + sceneDurationSec ? timedWords.length - 1 : 0;
   }
 
-  const accent = brandKit.accentHex || '#d9a441';
+  const accent = brandKit.accentHex || '#4F46E5';
   const textColor = brandKit.textHex || '#FFFFFF';
 
   // Special full-arc layout: text_on_a_path

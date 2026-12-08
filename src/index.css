@@ -1,23 +1,32 @@
 @import "tailwindcss";
 
+/*
+ * ProofCut design tokens (8 Dec 2026 research-led redesign).
+ * Light theme, one indigo accent, status colours only for meaning.
+ * Dark exists only inside the 9:16 video preview canvas.
+ */
 @layer base {
   :root {
-    color-scheme: dark;
-    --bg-canvas: #0a0a0b;
-    --bg-surface: #111114;
-    --bg-elevated: #17171c;
-    --border-subtle: #26262e;
-    --border-strong: #3a3a45;
-    --ink-primary: #f3f2ee;
-    --ink-secondary: #a8a69e;
-    --ink-muted: #7b7972;
-    --proof-gold: #d9a441;
+    color-scheme: light;
+    --bg-canvas: #f7f7f8;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f1f1f4;
+    --border-subtle: #e5e7eb;
+    --border-strong: #d1d5db;
+    --ink-primary: #111827;
+    --ink-secondary: #4b5563;
+    --ink-muted: #6b7280;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef2ff;
+    --radius-card: 12px;
+    --radius-control: 10px;
   }
 
   html,
   body {
-    background-color: #0a0a0b;
-    color: #f3f2ee;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
@@ -28,7 +37,7 @@
   h3,
   h4,
   .font-display {
-    font-family: "Sora", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     letter-spacing: -0.015em;
   }
 
@@ -45,11 +54,52 @@
   input[type="checkbox"],
   input[type="radio"],
   input[type="range"] {
-    accent-color: #d9a441;
+    accent-color: var(--accent);
+  }
+
+  /* Calm geometry: soft radius, 1px borders, minimal shadow */
+  section {
+    border-radius: var(--radius-card);
+  }
+
+  button,
+  summary,
+  select,
+  input,
+  textarea {
+    border-radius: var(--radius-control);
+  }
+
+  img,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  button,
+  summary,
+  select,
+  input[type="file"] {
+    touch-action: manipulation;
+  }
+
+  summary {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
   }
 
   :focus-visible {
-    outline: 1px solid #d9a441;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px; /* stops iOS zooming in on focus */
+    }
   }
 }

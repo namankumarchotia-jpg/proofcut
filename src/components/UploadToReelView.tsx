@@ -15,6 +15,8 @@ import type { CreatorWorkspace, UploadReelRecord } from '../types/studio';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { validateUploadMedia } from '../lib/uploadReel';
+import { APPROVAL_WORDING, UPLOAD_STEPS, plainError, uploadStep } from '../lib/uxNav';
+import { EmptyState, StepIndicator } from './UxHelpers';
 
 interface UploadToReelViewProps {
   workspace: CreatorWorkspace;
@@ -24,11 +26,11 @@ interface UploadToReelViewProps {
 type Phase = 'idle' | 'validating' | 'building' | 'ready' | 'error';
 
 const STAGES = [
-  'Validate file type and size',
-  'Upload and reframe to 9:16 (FFmpeg)',
-  'Segment scenes by pacing plan',
-  'Draft hook, captions and checks',
-  'Wait for your approval (auto-publish OFF)',
+  'Check the file',
+  'Make it vertical (1080×1920)',
+  'Cut scenes at the real shot changes',
+  'Write the hook and captions',
+  'Wait for your approval — nothing posts automatically',
 ] as const;
 
 export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReelViewProps) {
@@ -232,36 +234,40 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
 
   return (
     <div className="space-y-6">
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="border-b border-[#26262e] pb-2 space-y-2">
-          <h3 className="text-sm font-semibold text-[#f3f2ee] flex items-center gap-2">
-            <Clapperboard className="w-4 h-4 text-[#d9a441]" /> Upload to Reel
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="border-b border-[#E5E7EB] pb-2 space-y-2">
+          <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-2">
+            <Clapperboard className="w-4 h-4 text-[#4F46E5]" /> Turn my video into a reel
           </h3>
-          <p className="text-xs text-[#a8a69e]">
-            Upload your own video or image and ProofCut reframes it to 1080×1920, detects
-            shot cuts and snaps pacing scenes to them, burns captions + credit into the
-            export, and loudness-normalises audio. Honest label: your media is{' '}
-            <strong className="text-[#f3f2ee]">not vision-analysed</strong> — hook/captions
-            come from a configured AI provider when available, otherwise labelled templates
-            from your title/topic.
+          <p className="text-sm text-[#4B5563]">
+            Add your own video or photo. ProofCut makes it vertical, cuts at the real shot
+            changes, and adds captions and your credit. Honest label: your media is{' '}
+            <strong className="text-[#111827]">not AI-analysed (not vision-analysed)</strong> — the
+            hook and captions come from your title/topic, written by AI when a provider is
+            connected, otherwise clearly labelled templates.
           </p>
+          <StepIndicator
+            steps={UPLOAD_STEPS}
+            current={uploadStep({ hasFile: Boolean(file), hasDraft: records.length > 0 })}
+            label="Turn my video into a reel — progress"
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-xs">
           <div className="lg:col-span-7 space-y-3">
             <div>
-              <label htmlFor="upload-reel-file" className="block font-medium text-[#f3f2ee] mb-1">
-                Upload video or image (MP4, WebM, MOV, PNG, JPG, WebP — max 12 MB)
+              <label htmlFor="upload-reel-file" className="block font-medium text-[#111827] mb-1">
+                1. Choose your video or photo (MP4, WebM, MOV, PNG, JPG, WebP — max 12 MB)
               </label>
               <input
                 id="upload-reel-file"
                 type="file"
                 accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
                 onChange={handleFileChange}
-                className="w-full text-xs border border-[#2e2e38] p-1.5 bg-[#0e0e12] text-[#f3f2ee]"
+                className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]"
               />
               {file && (
-                <p className="font-mono text-[11px] text-[#a8a69e] mt-1">
+                <p className="font-mono text-[11px] text-[#4B5563] mt-1">
                   {file.name} · {(file.sizeBytes / (1024 * 1024)).toFixed(1)} MB ·{' '}
                   {file.isImage ? 'image (slow-zoom animated)' : 'video'}
                 </p>
@@ -269,7 +275,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="upload-reel-title" className="block font-medium text-[#f3f2ee] mb-1">
+                <label htmlFor="upload-reel-title" className="block font-medium text-[#111827] mb-1">
                   Title (optional)
                 </label>
                 <input
@@ -277,33 +283,33 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Morning run, day one"
-                  className="w-full border border-[#2e2e38] p-2 bg-[#0e0e12] text-[#f3f2ee]"
+                  className="w-full border border-[#D1D5DB] p-2 bg-[#F7F7F8] text-[#111827]"
                 />
               </div>
               <div>
-                <label htmlFor="upload-reel-topic" className="block font-medium text-[#f3f2ee] mb-1">
-                  Topic (drives hook and captions)
+                <label htmlFor="upload-reel-topic" className="block font-medium text-[#111827] mb-1">
+                  What is it about? (used for the hook and captions)
                 </label>
                 <input
                   id="upload-reel-topic"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
                   placeholder="index funds"
-                  className="w-full border border-[#2e2e38] p-2 bg-[#0e0e12] text-[#f3f2ee]"
+                  className="w-full border border-[#D1D5DB] p-2 bg-[#F7F7F8] text-[#111827]"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="upload-reel-style" className="block font-medium text-[#f3f2ee] mb-1">
-                Learned pacing style (optional)
+              <label htmlFor="upload-reel-style" className="block font-medium text-[#111827] mb-1">
+                Cut speed style (optional)
               </label>
               <select
                 id="upload-reel-style"
                 value={styleId}
                 onChange={(e) => setStyleId(e.target.value)}
-                className="w-full border border-[#2e2e38] p-2 bg-[#0e0e12] text-[#f3f2ee]"
+                className="w-full border border-[#D1D5DB] p-2 bg-[#F7F7F8] text-[#111827]"
               >
-                <option value="">No style — default 3s cuts</option>
+                <option value="">Default — a cut about every 3 seconds</option>
                 {styles.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.sourceLabel} — {s.patterns.avgShotLengthSec}s/shot,{' '}
@@ -311,23 +317,22 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-[#8f8d85] mt-1">
+              <p className="text-[11px] text-[#6B7280] mt-1">
                 Each style is measured from one reference video (n=1), so pacing is a guide,
                 not a niche rule.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-[#e2e0d8]">
+            <label className="flex items-center gap-2 text-[#1F2937]">
               <input
                 type="checkbox"
                 checked={autoFocal}
                 onChange={(e) => setAutoFocal(e.target.checked)}
-                className="accent-[#d9a441]"
+                className="accent-[#4F46E5]"
               />
-              Auto-estimate subject centre (motion/detail heuristic, not face tracking) —
-              uncheck to use the sliders
+              Find the subject automatically (a motion/detail estimate, not face tracking)
             </label>
             <div>
-              <label htmlFor="upload-reel-credit" className="block font-medium text-[#f3f2ee] mb-1">
+              <label htmlFor="upload-reel-credit" className="block font-medium text-[#111827] mb-1">
                 Creator / organisation credit (optional, small font in video + description)
               </label>
               <input
@@ -335,14 +340,21 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                 value={creditName}
                 onChange={(e) => setCreditName(e.target.value)}
                 placeholder="e.g. Your Channel Name"
-                className="w-full border border-[#2e2e38] p-2 bg-[#0e0e12] text-[#f3f2ee]"
+                className="w-full border border-[#D1D5DB] p-2 bg-[#F7F7F8] text-[#111827]"
               />
             </div>
+            <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+              <summary className="min-h-11 cursor-pointer font-medium text-[#111827]">
+                Adjust framing (only if the subject looks off-centre)
+              </summary>
+              <p className="mb-2 text-[11px] text-[#6B7280]">
+                Uncheck “Find the subject automatically” above, then move these sliders.
+              </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="upload-reel-x" className="flex justify-between font-mono mb-1">
                   <span>Subject X</span>
-                  <strong className="text-[#d9a441]">{subjectX}%</strong>
+                  <strong className="text-[#4F46E5]">{subjectX}%</strong>
                 </label>
                 <input
                   id="upload-reel-x"
@@ -351,13 +363,13 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   max={100}
                   value={subjectX}
                   onChange={(e) => setSubjectX(Number(e.target.value))}
-                  className="w-full accent-[#d9a441]"
+                  className="w-full accent-[#4F46E5]"
                 />
               </div>
               <div>
                 <label htmlFor="upload-reel-y" className="flex justify-between font-mono mb-1">
                   <span>Subject Y</span>
-                  <strong className="text-[#d9a441]">{subjectY}%</strong>
+                  <strong className="text-[#4F46E5]">{subjectY}%</strong>
                 </label>
                 <input
                   id="upload-reel-y"
@@ -366,45 +378,46 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   max={100}
                   value={subjectY}
                   onChange={(e) => setSubjectY(Number(e.target.value))}
-                  className="w-full accent-[#d9a441]"
+                  className="w-full accent-[#4F46E5]"
                 />
               </div>
             </div>
+            </details>
             <button
               type="button"
               onClick={handleBuild}
               disabled={!file || phase === 'building' || phase === 'validating'}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
+              className="w-full inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer"
             >
               {phase === 'building' || phase === 'validating' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Upload className="w-3.5 h-3.5" />
               )}
-              {phase === 'building' ? 'Building your reel…' : 'Build reel from upload'}
+              {phase === 'building' ? 'Building your reel…' : file ? 'Make my reel draft' : 'Choose a file first'}
             </button>
             {notice && (
-              <p className="font-mono border border-[#343440] bg-[#0e0e12] p-2 text-[#f3f2ee]">{notice}</p>
+              <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">{notice}</p>
             )}
             {error && (
-              <p role="alert" className="font-mono border border-[#d9a441] bg-[#16161b] p-2 text-[#f3f2ee]">
-                <span className="text-[#d9a441]">[ERROR]</span> {error}
+              <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-[#111827]">
+                {plainError(error)}
               </p>
             )}
           </div>
 
           <div className="lg:col-span-5 space-y-2">
-            <p className="font-medium text-[#f3f2ee]">Progress</p>
+            <p className="font-medium text-[#111827]">Progress</p>
             <ol className="space-y-1.5">
               {STAGES.map((stage, i) => (
                 <li
                   key={stage}
                   className={`flex items-center gap-2 border px-2 py-1.5 font-mono text-[11px] ${
                     stageDone(i)
-                      ? 'border-[#343440] text-[#f3f2ee]'
+                      ? 'border-[#D1D5DB] text-[#111827]'
                       : stageActive(i)
-                        ? 'border-[#d9a441] text-[#d9a441]'
-                        : 'border-[#26262e] text-[#8f8d85]'
+                        ? 'border-[#4F46E5] text-[#4F46E5]'
+                        : 'border-[#E5E7EB] text-[#6B7280]'
                   }`}
                 >
                   {stageDone(i) ? (
@@ -418,25 +431,31 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                 </li>
               ))}
             </ol>
-            <p className="text-[11px] text-[#8f8d85]">
-              FFmpeg scene detection, 1080×1920 export, burned captions, loudnorm — free and
-              local. AI copy only via your configured providers; nothing is posted for you.
+            <p className="text-[11px] text-[#6B7280]">
+              Shot detection, vertical export, burned-in captions and loudness fixing all run free and locally. Nothing is posted for you.
             </p>
           </div>
         </div>
       </section>
 
+      {records.length === 0 && (
+        <EmptyState
+          title="No drafts yet"
+          detail="Add a video or photo above and press “Make my reel draft”. You will see the vertical preview, captions and checks here, and nothing can be downloaded or posted until you approve it."
+          example="Example: a 25-second landscape clip becomes about 9 scenes with captions and your credit at the bottom."
+        />
+      )}
       {records.length > 0 && (
-        <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262e] pb-2">
-            <h3 className="text-sm font-semibold text-[#f3f2ee]">
-              Upload reels ({records.length})
+        <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+            <h3 className="text-sm font-semibold text-[#111827]">
+              Your drafts ({records.length})
             </h3>
             <select
               aria-label="Choose upload reel"
               value={selected?.id ?? ''}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="border border-[#2e2e38] p-1.5 bg-[#0e0e12] text-[#f3f2ee] text-xs max-w-full"
+              className="border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827] text-xs max-w-full"
             >
               {records.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -449,7 +468,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
           {selected && activeScene && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-xs">
               <div className="lg:col-span-4 space-y-2">
-                <div className="relative mx-auto w-full max-w-[270px] aspect-[9/16] border border-[#2e2e38] bg-[#0a0a0b] overflow-hidden">
+                <div className="relative mx-auto w-full max-w-[270px] aspect-[9/16] border border-[#D1D5DB] bg-[#F7F7F8] overflow-hidden">
                   {selected.isImage && selected.clip.mimeType.startsWith('image/') ? (
                     <img
                       src={selected.clip.mediaUrl}
@@ -467,18 +486,18 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     />
                   )}
                   {activeScene.sceneNumber === 1 && (
-                    <p className="absolute top-3 left-3 right-3 text-center font-semibold text-[#f3f2ee] bg-black/55 px-2 py-1">
+                    <p className="absolute top-3 left-3 right-3 text-center font-semibold text-[#111827] bg-black/55 px-2 py-1">
                       {selected.hook}
                     </p>
                   )}
-                  <p className="absolute bottom-14 left-3 right-3 text-center font-medium text-[#f3f2ee] bg-black/55 px-2 py-1">
+                  <p className="absolute bottom-14 left-3 right-3 text-center font-medium text-[#111827] bg-black/55 px-2 py-1">
                     {activeScene.onScreenCaption}
                   </p>
-                  <p className="absolute bottom-3 left-3 font-mono text-[10px] text-[#d9a441] bg-black/55 px-1.5 py-0.5">
+                  <p className="absolute bottom-3 left-3 font-mono text-[10px] text-[#4F46E5] bg-black/55 px-1.5 py-0.5">
                     Scene {activeScene.sceneNumber}/{selected.scenes.length} · {elapsed.toFixed(1)}s
                   </p>
                   {selected.credit && (
-                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#f3f2ee]/90 bg-black/45 px-1.5 py-0.5">
+                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#111827]/90 bg-black/45 px-1.5 py-0.5">
                       {selected.credit.overlayText}
                     </p>
                   )}
@@ -487,13 +506,13 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   <button
                     type="button"
                     onClick={() => setImagePlaying((p) => !p)}
-                    className="mx-auto flex items-center gap-1.5 px-3 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] cursor-pointer"
+                    className="mx-auto flex items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] cursor-pointer"
                   >
                     {imagePlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     {imagePlaying ? 'Pause caption preview' : 'Play caption preview'}
                   </button>
                 )}
-                <p className="text-center font-mono text-[11px] text-[#a8a69e]">
+                <p className="text-center font-mono text-[11px] text-[#4B5563]">
                   {selected.clip.outputWidth}×{selected.clip.outputHeight} ·{' '}
                   {selected.totalDurationSec}s · auto-publish OFF
                 </p>
@@ -501,56 +520,56 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
 
               <div className="lg:col-span-8 space-y-4">
                 <div>
-                  <p className="text-sm font-semibold text-[#f3f2ee]">{selected.title}</p>
-                  <p className="text-[#a8a69e]">Hook: “{selected.hook}”</p>
-                  <p className="font-mono text-[11px] text-[#d9a441]">{selected.pacingLabel}</p>
+                  <p className="text-sm font-semibold text-[#111827]">{selected.title}</p>
+                  <p className="text-[#4B5563]">Hook: “{selected.hook}”</p>
+                  <p className="font-mono text-[11px] text-[#4F46E5]">{selected.pacingLabel}</p>
                   {selected.copyProviderNote && (
-                    <p className="text-[11px] text-[#a8a69e]">{selected.copyProviderNote}</p>
+                    <p className="text-[11px] text-[#4B5563]">{selected.copyProviderNote}</p>
                   )}
                   {selected.aiCritique && (
-                    <p className="text-[11px] text-[#a8a69e]">
+                    <p className="text-[11px] text-[#4B5563]">
                       AI critique ({selected.aiCritique.provider}
                       {selected.aiCritique.score != null ? `, ${selected.aiCritique.score}/10` : ''}):{' '}
                       {selected.aiCritique.summary}
                     </p>
                   )}
-                  <p className="font-mono text-[11px] text-[#8f8d85]">
+                  <p className="font-mono text-[11px] text-[#6B7280]">
                     {selected.clip.trackingHonestNote} {selected.clip.loudnessNote ?? ''}{' '}
                     {selected.clip.captionBurnNote ?? ''}
                   </p>
-                  <p className="font-mono text-[11px] text-[#a8a69e]">
+                  <p className="font-mono text-[11px] text-[#4B5563]">
                     Status: {selected.status.replace(/_/g, ' ')}
                     {selected.lintPassed ? ' · checks passing' : ' · blocked by checks'}
                   </p>
                 </div>
 
                 {selected.blockingIssues.length > 0 && (
-                  <div className="border border-[#d9a441] bg-[#16161b] p-3 space-y-1">
-                    <p className="font-semibold text-[#d9a441] flex items-center gap-1.5">
+                  <div className="border border-[#4F46E5] bg-[#F1F1F4] p-3 space-y-1">
+                    <p className="font-semibold text-[#4F46E5] flex items-center gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5" /> Why this is blocked from approval
                     </p>
                     {selected.blockingIssues.map((issue) => (
-                      <p key={issue} className="text-[#f3f2ee]">{issue}</p>
+                      <p key={issue} className="text-[#111827]">{issue}</p>
                     ))}
-                    <p className="text-[#a8a69e]">
+                    <p className="text-[#4B5563]">
                       What next: request rework, fix the topic/title, and build again.
                     </p>
                   </div>
                 )}
 
                 <div>
-                  <p className="font-medium text-[#f3f2ee] mb-1">Scenes (captions editable)</p>
+                  <p className="font-medium text-[#111827] mb-1">Scenes (captions editable)</p>
                   <ol className="space-y-1">
                     {selected.scenes.map((scene) => (
                       <li
                         key={scene.sceneNumber}
                         className={`border px-2 py-1.5 ${
                           scene.sceneNumber === activeScene.sceneNumber
-                            ? 'border-[#d9a441]'
-                            : 'border-[#26262e]'
+                            ? 'border-[#4F46E5]'
+                            : 'border-[#E5E7EB]'
                         }`}
                       >
-                        <span className="font-mono text-[#d9a441]">
+                        <span className="font-mono text-[#4F46E5]">
                           {scene.startSec}s–{scene.endSec}s
                         </span>{' '}
                         <input
@@ -562,9 +581,9 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                             setEditCaptions(next);
                             if (scene.sceneNumber === 1) setEditHook(e.target.value);
                           }}
-                          className="w-full mt-1 border border-[#2e2e38] p-1.5 bg-[#0e0e12] text-[#f3f2ee]"
+                          className="w-full mt-1 border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]"
                         />
-                        <span className="block text-[#a8a69e]">
+                        <span className="block text-[#4B5563]">
                           Voiceover (not on screen): “{scene.voiceoverLine}”
                         </span>
                       </li>
@@ -576,13 +595,13 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   type="button"
                   onClick={handleSaveCopy}
                   disabled={copyBusy}
-                  className="px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] disabled:opacity-40 cursor-pointer"
+                  className="px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] disabled:opacity-40 cursor-pointer"
                 >
                   {copyBusy ? 'Saving + re-burning…' : 'Save hook/captions + re-burn export'}
                 </button>
 
                 <div>
-                  <p className="font-medium text-[#f3f2ee] mb-1">
+                  <p className="font-medium text-[#111827] mb-1">
                     Deterministic checks (not an AI critique score)
                   </p>
                   <ul className="space-y-1">
@@ -591,27 +610,27 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                         <span
                           className={`font-mono uppercase shrink-0 ${
                             check.status === 'pass'
-                              ? 'text-[#d9a441]'
+                              ? 'text-[#4F46E5]'
                               : check.status === 'fail'
                                 ? 'text-red-300'
-                                : 'text-[#a8a69e]'
+                                : 'text-[#4B5563]'
                           }`}
                         >
                           {check.status}
                         </span>
-                        <span className="text-[#a8a69e]">
-                          <span className="text-[#f3f2ee]">{check.label}:</span> {check.detail}
+                        <span className="text-[#4B5563]">
+                          <span className="text-[#111827]">{check.label}:</span> {check.detail}
                         </span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="space-y-1 text-[#a8a69e]">
+                <div className="space-y-1 text-[#4B5563]">
                   <p>
-                    <span className="text-[#f3f2ee]">Post caption / description:</span>
+                    <span className="text-[#111827]">Post caption / description:</span>
                   </p>
-                  <pre className="whitespace-pre-wrap font-sans border border-[#26262e] bg-[#0e0e12] p-2">
+                  <pre className="whitespace-pre-wrap font-sans border border-[#E5E7EB] bg-[#F7F7F8] p-2">
                     {selected.postCaption.text}
                   </pre>
                   {selected.credit && (
@@ -634,7 +653,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     type="button"
                     disabled={decisionBusy || selected.status !== 'pending_approval' || !selected.lintPassed}
                     onClick={() => handleDecision('approve')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] disabled:opacity-40 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" /> Approve
                   </button>
@@ -642,15 +661,15 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     type="button"
                     disabled={decisionBusy || selected.status === 'rejected' || selected.status === 'rework_requested'}
                     onClick={() => handleDecision('rework')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] disabled:opacity-40 cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Request rework
+                    <RotateCcw className="w-3.5 h-3.5" /> Ask for changes
                   </button>
                   <button
                     type="button"
                     disabled={decisionBusy || selected.status === 'rejected'}
                     onClick={() => handleDecision('reject')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#2e2e38] bg-[#16161b] text-[#f3f2ee] hover:border-red-300 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-red-300 disabled:opacity-40 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" /> Reject
                   </button>
@@ -658,19 +677,18 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     <a
                       href={selected.clip.mediaUrl}
                       download={selected.clip.outputFilename}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#d9a441] text-[#d9a441] hover:bg-[#d9a441] hover:text-[#0a0a0b]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#4F46E5] text-[#4F46E5] hover:bg-[#4F46E5] hover:text-[#FFFFFF]"
                     >
-                      <Download className="w-3.5 h-3.5" /> Download 9:16 file
+                      <Download className="w-3.5 h-3.5" /> Download the vertical file
                     </a>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#26262e] text-[#8f8d85]">
-                      <Download className="w-3.5 h-3.5" /> Download unlocks after approval
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E5E7EB] text-[#6B7280]">
+                      <Download className="w-3.5 h-3.5" /> Download unlocks after you approve
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-[#8f8d85]">
-                  Approval never posts anything. It only unlocks download for manual handover;
-                  captions and voiceover lines above are the draft to apply in your editor.
+                <p className="text-xs text-[#4B5563]">
+                  {selected.status === 'approved' ? APPROVAL_WORDING.downloadReady : APPROVAL_WORDING.downloadLocked}
                 </p>
               </div>
             </div>

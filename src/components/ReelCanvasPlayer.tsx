@@ -446,10 +446,10 @@ export function ReelCanvasPlayer({
         !currentItem.mediaUrl || brokenUrlsRef.current.has(currentItem.mediaUrl);
       ctx.fillStyle = isBrokenOrMissing ? '#241414' : '#141419';
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      ctx.strokeStyle = isBrokenOrMissing ? '#ef4444' : '#d9a441';
+      ctx.strokeStyle = isBrokenOrMissing ? '#ef4444' : '#4F46E5';
       ctx.lineWidth = 4;
       ctx.strokeRect(10, 10, CANVAS_W - 20, CANVAS_H - 20);
-      ctx.fillStyle = isBrokenOrMissing ? '#fca5a5' : '#d9a441';
+      ctx.fillStyle = isBrokenOrMissing ? '#fca5a5' : '#4F46E5';
       ctx.font = '700 13px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(
@@ -568,7 +568,7 @@ export function ReelCanvasPlayer({
       ctx.setLineDash([]);
 
       ctx.font = '600 10px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#d9a441';
+      ctx.fillStyle = '#4F46E5';
       ctx.textAlign = 'left';
       ctx.fillText('IG HEADER / STATUS SAFE MARGIN', 22, 98);
       ctx.fillText('IG', CANVAS_W - 60, 430);
@@ -585,7 +585,7 @@ export function ReelCanvasPlayer({
       const boxY = CANVAS_H - boxH - 54;
       ctx.fillStyle = 'rgba(10, 10, 11, 0.88)';
       ctx.fillRect(32, boxY, CANVAS_W - 64, boxH);
-      ctx.strokeStyle = '#d9a441';
+      ctx.strokeStyle = '#4F46E5';
       ctx.lineWidth = 2;
       ctx.strokeRect(32, boxY, CANVAS_W - 64, boxH);
       ctx.fillStyle = '#f3f2ee';
@@ -1044,14 +1044,14 @@ export function ReelCanvasPlayer({
   return (
     <div className="space-y-4">
       {/* 9:16 Night-Safe Video Preview Frame */}
-      <div className="border border-[#32323c] bg-[#060607] mx-auto max-w-[310px]">
+      <div className="border border-[#D1D5DB] bg-[#060607] mx-auto max-w-[310px]">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
           className="w-full h-auto block aspect-[9/16]"
         />
-        <div className="border-t border-[#26262e] bg-[#0e0e12] px-2.5 py-2 space-y-1">
+        <div className="border-t border-[#E5E7EB] bg-[#F7F7F8] px-2.5 py-2 space-y-1">
           <input
             aria-label="Scrub reel timeline"
             type="range"
@@ -1072,9 +1072,9 @@ export function ReelCanvasPlayer({
             }}
             className="w-full h-1.5 cursor-pointer"
           />
-          <div className="flex items-center justify-between text-[10px] font-mono text-[#a8a69e] tabular-nums">
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#4B5563] tabular-nums">
             <span>{currentTimeSec.toFixed(1)}s</span>
-            <span className="text-[#d9a441]">{showSafeZone ? 'IG SAFE ZONES ON' : '9:16 MONITOR'}</span>
+            <span className="text-[#4F46E5]">{showSafeZone ? 'IG SAFE ZONES ON' : '9:16 MONITOR'}</span>
             <span>{totalDuration.toFixed(1)}s</span>
           </div>
         </div>
@@ -1091,7 +1091,7 @@ export function ReelCanvasPlayer({
           <button
             type="button"
             onClick={togglePlay}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA]"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {isPlaying ? 'Pause' : 'Play'}
@@ -1100,7 +1100,7 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={handleReset}
             aria-label="Restart"
-            className="p-1.5 border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441]"
+            className="p-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -1111,10 +1111,10 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={() => setSoundOn((s) => !s)}
             disabled={!audioUrl && !licensedMusicAsset?.mediaUrl}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs border border-[#32323c] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40"
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] disabled:opacity-40"
           >
             {soundOn && (audioUrl || licensedMusicAsset?.mediaUrl) ? (
-              <Volume2 className="w-3.5 h-3.5 text-[#d9a441]" />
+              <Volume2 className="w-3.5 h-3.5 text-[#4F46E5]" />
             ) : (
               <VolumeX className="w-3.5 h-3.5" />
             )}
@@ -1137,8 +1137,8 @@ export function ReelCanvasPlayer({
             onClick={() => setShowSafeZone((v) => !v)}
             className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs border transition-colors ${
               showSafeZone
-                ? 'bg-[#d9a441]/15 text-[#d9a441] border-[#d9a441]'
-                : 'border-[#32323c] bg-[#16161b] text-[#a8a69e] hover:border-[#d9a441]'
+                ? 'bg-[#4F46E5]/15 text-[#4F46E5] border-[#4F46E5]'
+                : 'border-[#D1D5DB] bg-[#F1F1F4] text-[#4B5563] hover:border-[#4F46E5]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -1148,10 +1148,10 @@ export function ReelCanvasPlayer({
       </div>
 
       {/* Editing Craft: 18 Text Animations, Transitions & Karaoke Styles */}
-      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-2">
+      <div className="max-w-[310px] mx-auto border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-2">
         <div className="flex items-center justify-between text-[11px] font-mono">
-          <strong className="text-[#f3f2ee]">Captions &amp; Motion</strong>
-          <span className="text-[#d9a441]">{activeStyleSpec.label}</span>
+          <strong className="text-[#111827]">Captions &amp; Motion</strong>
+          <span className="text-[#4F46E5]">{activeStyleSpec.label}</span>
         </div>
         <div className="grid grid-cols-2 gap-1">
           {KARAOKE_STYLE_LIST.map((st) => {
@@ -1163,8 +1163,8 @@ export function ReelCanvasPlayer({
                 onClick={() => onKaraokeStyleChange?.(st.id)}
                 className={`px-2 py-1 text-[11px] font-mono border text-left transition-colors ${
                   active
-                    ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
-                    : 'bg-[#16161b] text-[#d5d3cb] border-[#2c2c35] hover:border-[#d9a441]'
+                    ? 'bg-[#4F46E5] text-[#FFFFFF] border-[#4F46E5] font-semibold'
+                    : 'bg-[#F1F1F4] text-[#374151] border-[#2c2c35] hover:border-[#4F46E5]'
                 }`}
               >
                 {st.label}
@@ -1172,9 +1172,9 @@ export function ReelCanvasPlayer({
             );
           })}
         </div>
-        <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-[#26262e]">
+        <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-[#E5E7EB]">
           <div>
-            <label htmlFor="player-caption-anim" className="block text-[10px] font-mono text-[#a8a69e] mb-0.5">
+            <label htmlFor="player-caption-anim" className="block text-[10px] font-mono text-[#4B5563] mb-0.5">
               Caption Animation (18 Knowledge Book Styles)
             </label>
             <select
@@ -1185,7 +1185,7 @@ export function ReelCanvasPlayer({
                 setLocalCaptionAnim(nextVal);
                 onCaptionAnimationChange?.(nextVal);
               }}
-              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#16161b] text-[#f3f2ee]"
+              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#F1F1F4] text-[#111827]"
             >
               <option value="auto">Auto from Theme Pack / Scene</option>
               {CAPTION_ANIMATION_SPECS.map((sp) => (
@@ -1196,7 +1196,7 @@ export function ReelCanvasPlayer({
             </select>
           </div>
           <div>
-            <label htmlFor="player-scene-transition" className="block text-[10px] font-mono text-[#a8a69e] mb-0.5">
+            <label htmlFor="player-scene-transition" className="block text-[10px] font-mono text-[#4B5563] mb-0.5">
               Scene Transition + Ken Burns + Punch-In
             </label>
             <select
@@ -1207,7 +1207,7 @@ export function ReelCanvasPlayer({
                 setLocalTransition(nextTr);
                 onTransitionOverrideChange?.(nextTr);
               }}
-              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#16161b] text-[#f3f2ee]"
+              className="w-full px-2 py-1 text-[11px] font-mono border border-[#2c2c35] bg-[#F1F1F4] text-[#111827]"
             >
               <option value="auto">Auto Scene Mix (Crossfade / Whip Pan / Zoom Cut)</option>
               {SCENE_TRANSITIONS.map((tr) => (
@@ -1218,13 +1218,13 @@ export function ReelCanvasPlayer({
             </select>
           </div>
         </div>
-        <p className="text-[10px] font-mono text-[#8f8d85]">
+        <p className="text-[10px] font-mono text-[#6B7280]">
           Brand Kit: {activeBrandKit.fontFamily} · {activeBrandKit.backgroundHex}/{activeBrandKit.accentHex} · Ken Burns + Zoom Punch-In ON
         </p>
       </div>
 
       {/* Honest Audio, Ducking Mix & Scene Visual Provenance Summary near Player */}
-      <div className="max-w-[310px] mx-auto border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-2 text-[11px] font-mono text-[#d5d3cb] leading-relaxed">
+      <div className="max-w-[310px] mx-auto border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-2 text-[11px] font-mono text-[#374151] leading-relaxed">
         {visualVerification && !visualVerification.allOk && (
           <div className="border border-red-500/60 bg-red-950/30 p-2 text-red-200 text-[10px]">
             Visual check (server, {new Date(visualVerification.checkedAt).toLocaleTimeString()}):
@@ -1236,7 +1236,7 @@ export function ReelCanvasPlayer({
           </div>
         )}
         {mediaLoadStats.failedUrls.length > 0 && (
-          <div className="border border-[#d9a441]/60 bg-[#1a1408] p-2 text-[#f3e2b8] text-[10px]">
+          <div className="border border-[#4F46E5]/60 bg-[#FFFBEB] p-2 text-[#92400E] text-[10px]">
             Couldn&apos;t play {mediaLoadStats.failedUrls.length} visual(s) in this browser
             (playback only — the files are verified on the server).{' '}
             <button type="button" className="underline" onClick={retryFailedPlayback}>
@@ -1245,7 +1245,7 @@ export function ReelCanvasPlayer({
           </div>
         )}
         <p>
-          <strong className="text-[#f3f2ee]">Voiceover:</strong>{' '}
+          <strong className="text-[#111827]">Voiceover:</strong>{' '}
           {humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)
             ? `Human take (recorded, ${Math.round(humanVoiceTake.durationSeconds)}s · 100%)`
             : run.audioWavBase64
@@ -1257,11 +1257,11 @@ export function ReelCanvasPlayer({
             : 'Off (text-led)'}
         </p>
         <p>
-          <strong className="text-[#f3f2ee]">Music:</strong>{' '}
+          <strong className="text-[#111827]">Music:</strong>{' '}
           {run.musicTrack ? (
             <>
               {run.musicTrack.title} by {run.musicTrack.creatorCredit} ·{' '}
-              <strong className="text-[#d9a441]">
+              <strong className="text-[#4F46E5]">
                 {run.musicTrack.bpm
                   ? `${run.musicTrack.bpm} BPM (${run.musicTrack.beatSynced ? 'beat-synced' : 'timed'})`
                   : 'timed cuts'}
@@ -1275,7 +1275,7 @@ export function ReelCanvasPlayer({
                     href={run.musicTrack.sourcePageUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline text-[#d9a441]"
+                    className="underline text-[#4F46E5]"
                   >
                     Source
                   </a>
@@ -1287,13 +1287,13 @@ export function ReelCanvasPlayer({
           )}
         </p>
         {sceneTimeline.length > 0 && (
-          <div className="border-t border-[#26262e] pt-1.5 space-y-1">
-            <p className="font-semibold text-[#f3f2ee]">Scene Visuals, Source &amp; Licence:</p>
+          <div className="border-t border-[#E5E7EB] pt-1.5 space-y-1">
+            <p className="font-semibold text-[#111827]">Scene Visuals, Source &amp; Licence:</p>
             {sceneTimeline.map((item) => {
               const a = item.asset;
               return (
-                <div key={item.scene.sceneNumber} className="text-[10px] text-[#a8a69e]">
-                  <span className="text-[#d9a441]">S{item.scene.sceneNumber}:</span>{' '}
+                <div key={item.scene.sceneNumber} className="text-[10px] text-[#4B5563]">
+                  <span className="text-[#4F46E5]">S{item.scene.sceneNumber}:</span>{' '}
                   {a ? (
                     <>
                       {a.source.split(' (')[0]} · {a.licence || 'licence unknown'}
@@ -1304,7 +1304,7 @@ export function ReelCanvasPlayer({
                             href={a.sourcePageUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="underline text-[#d9a441]"
+                            className="underline text-[#4F46E5]"
                           >
                             Source
                           </a>
@@ -1327,7 +1327,7 @@ export function ReelCanvasPlayer({
           type="button"
           onClick={() => handleServerFfmpegExport(Boolean(licensedMusicAsset))}
           disabled={serverRendering || exporting || run.scenes.length === 0}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer"
         >
           {serverRendering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
           {serverRendering ? 'Rendering Server FFmpeg .webm...' : 'Export Server .webm (FFmpeg xfade + zoompan)'}
@@ -1337,9 +1337,9 @@ export function ReelCanvasPlayer({
           type="button"
           onClick={() => handleExportWebm(Boolean(licensedMusicAsset))}
           disabled={exporting || serverRendering || run.scenes.length === 0}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40 cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] disabled:opacity-40 cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5 text-[#d9a441]" />
+          <Download className="w-3.5 h-3.5 text-[#4F46E5]" />
           {exporting ? 'Rendering Canvas WebM...' : 'Download Browser Canvas (.webm)'}
         </button>
 
@@ -1348,7 +1348,7 @@ export function ReelCanvasPlayer({
             type="button"
             onClick={() => handleExportWebm(false)}
             disabled={exporting || serverRendering || run.scenes.length === 0}
-            className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#111114] text-[#d5d3cb] hover:border-[#d9a441] disabled:opacity-40"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#FFFFFF] text-[#374151] hover:border-[#4F46E5] disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
             Download No-Music Version (.webm)
@@ -1358,7 +1358,7 @@ export function ReelCanvasPlayer({
         <button
           type="button"
           onClick={handleDownloadDisclosureManifest}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#111114] text-[#d5d3cb] hover:border-[#d9a441]"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-[#2c2c35] bg-[#FFFFFF] text-[#374151] hover:border-[#4F46E5]"
         >
           <FileJson className="w-3.5 h-3.5" />
           Download AI Disclosure & Provenance (.json)
@@ -1368,14 +1368,14 @@ export function ReelCanvasPlayer({
           <a
             href={audioUrl}
             download={`${creatorHandle.replace('@', '')}-${run.id}-voiceover.wav`}
-            className="block w-full text-center text-xs underline text-[#a8a69e] hover:text-[#d9a441]"
+            className="block w-full text-center text-xs underline text-[#4B5563] hover:text-[#4F46E5]"
           >
             Download voiceover track (.wav · prebuilt AI voice)
           </a>
         )}
 
         {exportMessage && (
-          <p className="text-xs font-mono text-[#f3f2ee] bg-[#0c0c0f] border border-[#2c2c35] p-2">
+          <p className="text-xs font-mono text-[#111827] bg-[#F7F7F8] border border-[#2c2c35] p-2">
             {exportMessage}
           </p>
         )}
@@ -1383,25 +1383,25 @@ export function ReelCanvasPlayer({
 
       {/* 3 Real-Frame Thumbnail Options (First / Best-Contrast / Hook Moment) */}
       {run.scenes.length > 0 && (
-        <div className="max-w-[310px] mx-auto border border-[#26262e] p-3 space-y-2.5 bg-[#0e0e12]">
+        <div className="max-w-[310px] mx-auto border border-[#E5E7EB] p-3 space-y-2.5 bg-[#F7F7F8]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#f3f2ee] inline-flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-[#d9a441]" />
+            <span className="text-xs font-semibold text-[#111827] inline-flex items-center gap-1.5">
+              <ImageIcon className="w-3.5 h-3.5 text-[#4F46E5]" />
               3 Thumbnail Options
             </span>
-            <span className="text-[10px] font-mono text-[#d9a441]">
+            <span className="text-[10px] font-mono text-[#4F46E5]">
               {(selectedThumbnailId ?? run.selectedThumbnailId)
                 ? '1 PICKED'
                 : 'PICK 1 TO APPROVE'}
             </span>
           </div>
 
-          <label className="flex items-center gap-2 text-[11px] font-mono text-[#b5b3aa] cursor-pointer">
+          <label className="flex items-center gap-2 text-[11px] font-mono text-[#4B5563] cursor-pointer">
             <input
               type="checkbox"
               checked={includeHookOverlay}
               onChange={(e) => setIncludeHookOverlay(e.target.checked)}
-              className="accent-[#d9a441]"
+              className="accent-[#4F46E5]"
             />
             <span>Show hook caption overlay (max 6 words)</span>
           </label>
@@ -1427,27 +1427,27 @@ export function ReelCanvasPlayer({
                   }}
                   className={`text-left border p-1.5 space-y-1 cursor-pointer transition-colors ${
                     isSelected
-                      ? 'border-[#d9a441] bg-[#16161b]'
-                      : 'border-[#26262e] bg-[#0a0a0b] hover:border-[#444450]'
+                      ? 'border-[#4F46E5] bg-[#F1F1F4]'
+                      : 'border-[#E5E7EB] bg-[#F7F7F8] hover:border-[#9CA3AF]'
                   }`}
                 >
                   {opt.imageDataUrl ? (
                     <img
                       src={opt.imageDataUrl}
                       alt={`${opt.label} at ${opt.frameTimeSec}s`}
-                      className="w-full aspect-[9/16] object-cover border border-[#26262e] bg-black"
+                      className="w-full aspect-[9/16] object-cover border border-[#E5E7EB] bg-black"
                     />
                   ) : (
-                    <div className="w-full aspect-[9/16] border border-[#26262e] bg-[#16161b] flex items-center justify-center text-[10px] font-mono text-[#8f8d85]">
+                    <div className="w-full aspect-[9/16] border border-[#E5E7EB] bg-[#F1F1F4] flex items-center justify-center text-[10px] font-mono text-[#6B7280]">
                       {opt.frameTimeSec}s
                     </div>
                   )}
                   <div className="space-y-0.5">
-                    <p className={`text-[10px] font-mono font-semibold leading-tight ${isSelected ? 'text-[#d9a441]' : 'text-[#f3f2ee]'}`}>
+                    <p className={`text-[10px] font-mono font-semibold leading-tight ${isSelected ? 'text-[#4F46E5]' : 'text-[#111827]'}`}>
                       {isSelected && <Check className="w-2.5 h-2.5 inline mr-0.5" />}
                       {opt.label}
                     </p>
-                    <p className="text-[9px] font-mono text-[#8f8d85]">
+                    <p className="text-[9px] font-mono text-[#6B7280]">
                       {opt.frameTimeSec}s · S{opt.sceneNumber}
                     </p>
                   </div>
@@ -1456,9 +1456,9 @@ export function ReelCanvasPlayer({
             })}
           </div>
 
-          <div className="text-[10px] font-mono text-[#a8a69e] space-y-1 border-t border-[#26262e] pt-2">
+          <div className="text-[10px] font-mono text-[#4B5563] space-y-1 border-t border-[#E5E7EB] pt-2">
             <p>
-              <strong className="text-[#f3f2ee]">Hook overlay:</strong>{' '}
+              <strong className="text-[#111827]">Hook overlay:</strong>{' '}
               {truncateHookCaptionOverlay(run.hook || run.scenes[0]?.onScreenCaption || '', 6) || '—'}
             </p>
             <div className="flex items-center justify-between gap-2">
@@ -1467,7 +1467,7 @@ export function ReelCanvasPlayer({
                 type="button"
                 onClick={handleDownloadCover}
                 disabled={capturedThumbnails.length === 0}
-                className="px-2 py-1 text-[10px] font-medium border border-[#3a3a45] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] disabled:opacity-40 shrink-0 cursor-pointer"
+                className="px-2 py-1 text-[10px] font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] disabled:opacity-40 shrink-0 cursor-pointer"
               >
                 Download (.png)
               </button>

@@ -20,6 +20,8 @@ import type {
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import { checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
 import { listDistilledStyles } from '../lib/distilledStyles';
+import { AGENCY_STEPS, agencyStep, plainError } from '../lib/uxNav';
+import { EmptyState, StepIndicator } from './UxHelpers';
 
 interface AgencyClientsViewProps {
   workspace: CreatorWorkspace;
@@ -27,14 +29,14 @@ interface AgencyClientsViewProps {
 }
 
 const inputCls =
-  'w-full px-3 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] text-xs focus:outline-none focus:border-[#d9a441]';
-const labelCls = 'block font-medium text-[#b5b3aa] mb-1 text-xs';
+  'w-full px-3 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] text-xs focus:outline-none focus:border-[#4F46E5]';
+const labelCls = 'block font-medium text-[#4B5563] mb-1 text-xs';
 const goldBtn =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer text-xs';
+  'inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer text-xs';
 const ghostBtn =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer text-xs';
-const sectionCls = 'border border-[#26262e] p-5 bg-[#111114] space-y-4';
-const headingCls = 'text-sm font-semibold text-[#f3f2ee]';
+  'inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer text-xs';
+const sectionCls = 'border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4';
+const headingCls = 'text-sm font-semibold text-[#111827]';
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -46,11 +48,11 @@ function readFile(file: File): Promise<string> {
 }
 
 const STATUS_LABEL: Record<AgencyClipDraftRecord['status'], string> = {
-  clip_plan: 'Clip plan — waiting for media file',
-  pending_internal_approval: 'Pending agency internal approval',
-  pending_client_approval: 'Pending creator client approval',
-  approved: 'Approved (agency + client) — manual posting only',
-  rework_requested: 'Rework requested',
+  clip_plan: 'Plan saved — add the video file to build it',
+  pending_internal_approval: 'Waiting for your team to approve',
+  pending_client_approval: 'Waiting for the client to approve',
+  approved: 'Approved by agency + client — post it yourself',
+  rework_requested: 'Changes asked for',
   rejected: 'Rejected',
 };
 
@@ -255,44 +257,57 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
     <div className="space-y-6">
       <section className={sectionCls}>
         <div className="flex items-center gap-2">
-          <Briefcase className="w-4 h-4 text-[#d9a441]" />
-          <h3 className={headingCls}>PR Agency Client Library</h3>
+          <Briefcase className="w-4 h-4 text-[#4F46E5]" />
+          <h3 className={headingCls}>Clip a client’s video (agency)</h3>
         </div>
-        <p className="text-xs text-[#b5b3aa]">
-          Agencies clip their clients&rsquo; own videos under recorded authorization. The library
-          lives on the client&rsquo;s YouTube/Instagram — ProofCut keeps server-side records, never
-          scrapes or downloads, and blocks clipping when authorization is missing, expired, or
-          doesn&rsquo;t cover the platform. Approval is two-stage: agency internal, then the
-          creator client. Auto-publish is always OFF.
+        <p className="text-sm text-[#4B5563]">
+          For PR agencies clipping a client&rsquo;s own videos with their permission. Add the
+          client and their permission first — without it, clipping is blocked. Your team approves
+          first, then the client. Nothing posts automatically, and ProofCut never scrapes or
+          downloads from YouTube/Instagram.
         </p>
+        <StepIndicator
+          steps={AGENCY_STEPS}
+          current={agencyStep({ clientCount: clients.length, libraryCount: library.length, clipCount: clips.length })}
+          label="Clip a client's video — progress"
+        />
         {error && (
-          <p role="alert" className="font-mono border border-[#d9a441] bg-[#16161b] p-2 text-xs text-[#f3f2ee]">
-            <ShieldAlert className="inline w-3.5 h-3.5 text-[#d9a441]" /> {error}
+          <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs text-[#111827]">
+            <ShieldAlert className="inline w-3.5 h-3.5 text-[#4F46E5]" /> {plainError(error)}
           </p>
         )}
         {notice && (
-          <p className="font-mono border border-[#343440] bg-[#0e0e12] p-2 text-xs text-[#f3f2ee]">{notice}</p>
+          <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-xs text-[#111827]">{notice}</p>
         )}
+        <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+          <summary className="min-h-11 cursor-pointer text-xs font-semibold text-[#111827]">
+            Connect client accounts (optional — exact setup steps)
+          </summary>
+          <p className="mb-3 mt-1 text-xs text-[#6B7280]">
+            Until accounts are connected, you supply the client&rsquo;s file when building a clip.
+            No account is ever connected for you, and no key values are shown here.
+          </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {oauth.map((p) => (
-            <div key={p.platform} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-1">
-              <p className="font-semibold text-[#f3f2ee] flex items-center gap-1.5">
+            <div key={p.platform} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs space-y-1">
+              <p className="font-semibold text-[#111827] flex items-center gap-1.5">
                 {p.platform === 'youtube' ? (
-                  <Youtube className="w-3.5 h-3.5 text-[#d9a441]" />
+                  <Youtube className="w-3.5 h-3.5 text-[#4F46E5]" />
                 ) : (
-                  <Instagram className="w-3.5 h-3.5 text-[#d9a441]" />
+                  <Instagram className="w-3.5 h-3.5 text-[#4F46E5]" />
                 )}
                 {p.label}
               </p>
-              <p className="text-[#b5b3aa]">{p.statusLine}</p>
-              <p className="text-[#8f8d85]">{p.setupStep}</p>
+              <p className="text-[#4B5563]">{p.statusLine}</p>
+              <p className="text-[#6B7280]">{p.setupStep}</p>
             </div>
           ))}
         </div>
+        </details>
       </section>
 
       <section className={sectionCls}>
-        <h3 className={headingCls}>{editing ? 'Edit client + authorization' : 'Add client + authorization'}</h3>
+        <h3 className={headingCls}>{editing ? 'Edit client + permission' : '1. Add the client + their permission'}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>Creator / client name</label>
@@ -311,26 +326,26 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
             <input className={inputCls} value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} placeholder="creator.handle" />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs text-[#f3f2ee]">
-          <input type="checkbox" checked={withAuth} onChange={(e) => setWithAuth(e.target.checked)} className="accent-[#d9a441]" />
-          Authorization on file (required before any clipping)
+        <label className="flex items-center gap-2 text-xs text-[#111827]">
+          <input type="checkbox" checked={withAuth} onChange={(e) => setWithAuth(e.target.checked)} className="accent-[#4F46E5]" />
+          Client gave permission to clip their videos (required before any clipping)
         </label>
         {withAuth && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className={labelCls}>Authorised by</label>
+              <label className={labelCls}>Permission given by</label>
               <input className={inputCls} value={authorisedBy} onChange={(e) => setAuthorisedBy(e.target.value)} placeholder="Creator / representative" />
             </div>
             <div>
-              <label className={labelCls}>Platforms in scope</label>
-              <div className="flex gap-3 pt-2 text-xs text-[#f3f2ee]">
+              <label className={labelCls}>Permission covers</label>
+              <div className="flex gap-3 pt-2 text-xs text-[#111827]">
                 {(['youtube', 'instagram'] as AgencyPlatform[]).map((p) => (
                   <label key={p} className="flex items-center gap-1.5">
                     <input
                       type="checkbox"
                       checked={authPlatforms.includes(p)}
                       onChange={() => togglePlatform(p)}
-                      className="accent-[#d9a441]"
+                      className="accent-[#4F46E5]"
                     />
                     {p === 'youtube' ? 'YouTube' : 'Instagram'}
                   </label>
@@ -338,7 +353,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </div>
             </div>
             <div>
-              <label className={labelCls}>Authorization expires</label>
+              <label className={labelCls}>Permission ends on</label>
               <input type="date" className={inputCls} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
             </div>
           </div>
@@ -362,17 +377,17 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               return (
                 <div
                   key={client.id}
-                  className={`border p-3 text-xs flex flex-wrap items-center gap-3 ${active ? 'border-[#d9a441] bg-[#16161b]' : 'border-[#26262e] bg-[#0e0e12]'}`}
+                  className={`border p-3 text-xs flex flex-wrap items-center gap-3 ${active ? 'border-[#4F46E5] bg-[#F1F1F4]' : 'border-[#E5E7EB] bg-[#F7F7F8]'}`}
                 >
-                  <button type="button" className="font-semibold text-[#f3f2ee] cursor-pointer" onClick={() => setSelectedClientId(client.id)}>
+                  <button type="button" className="font-semibold text-[#111827] cursor-pointer" onClick={() => setSelectedClientId(client.id)}>
                     {client.name}
                   </button>
-                  <span className="text-[#8f8d85]">
+                  <span className="text-[#6B7280]">
                     {[client.youtubeChannel, client.instagramHandle && `@${client.instagramHandle}`, client.campaignName]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
-                  <span className={verdict.ok ? 'text-[#9ed09e]' : 'text-[#d9a441]'}>
+                  <span className={verdict.ok ? 'text-[#9ed09e]' : 'text-[#4F46E5]'}>
                     {verdict.ok
                       ? `Authorized by ${client.authorization?.authorisedBy} (${client.authorization?.platforms.join(' + ')}) until ${client.authorization?.expiresAt}`
                       : verdict.error}
@@ -389,11 +404,11 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
 
       {selectedClient && (
         <section className={sectionCls}>
-          <h3 className={headingCls}>Library — {selectedClient.name}</h3>
-          <p className="text-xs text-[#8f8d85]">
-            Register the client&rsquo;s videos here. Records are metadata only; footage arrives when
-            you supply the file below or official OAuth connection is configured and the creator
-            grants access.
+          <h3 className={headingCls}>2. {selectedClient.name}&rsquo;s videos</h3>
+          <p className="text-xs text-[#6B7280]">
+            Add links to the client&rsquo;s videos here so the library lives in ProofCut, not on
+            your device. The video itself arrives when you supply the file below, or later through
+            an official account connection the creator grants.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
@@ -418,23 +433,27 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
             </div>
             <div className="flex items-end">
               <button type="button" className={goldBtn} disabled={busy} onClick={registerItem}>
-                <Plus className="w-3.5 h-3.5" /> Register
+                <Plus className="w-3.5 h-3.5" /> Add video
               </button>
             </div>
           </div>
           {clientItems.length === 0 ? (
-            <p className="text-xs font-mono text-[#8f8d85]">No library items yet for this client.</p>
+            <EmptyState
+              title="No videos added for this client yet"
+              detail="Paste a link to one of the client's YouTube or Instagram videos above. Then choose the moment you want to clip."
+              example="Example: their 10-minute video, clipped from 1:05 to 1:30 for a reel."
+            />
           ) : (
             <div className="space-y-2">
               {clientItems.map((item) => (
-                <div key={item.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs flex flex-wrap items-center gap-3">
-                  <span className="font-semibold text-[#f3f2ee]">{item.title}</span>
-                  <span className="text-[#8f8d85]">
+                <div key={item.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs flex flex-wrap items-center gap-3">
+                  <span className="font-semibold text-[#111827]">{item.title}</span>
+                  <span className="text-[#6B7280]">
                     {item.platform}
                     {item.durationSec ? ` · ${item.durationSec}s` : ''} · {item.importStatus.replace('_', ' ')}
                   </span>
                   {item.sourceUrl && (
-                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#d9a441]">
+                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#4F46E5]">
                       Source <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
@@ -450,37 +469,37 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
 
       {selectedClient && clipItem && (
         <section className={sectionCls}>
-          <h3 className={headingCls}>Clip picker — {clipItem.title}</h3>
+          <h3 className={headingCls}>Pick the moment — {clipItem.title}</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className={labelCls}>Segment start (sec)</label>
+              <label className={labelCls}>Clip starts at (seconds)</label>
               <input className={inputCls} value={segStart} onChange={(e) => setSegStart(e.target.value)} placeholder="65" />
             </div>
             <div>
-              <label className={labelCls}>Segment end (sec)</label>
+              <label className={labelCls}>Clip ends at (seconds)</label>
               <input className={inputCls} value={segEnd} onChange={(e) => setSegEnd(e.target.value)} placeholder="90" />
             </div>
             <div>
-              <label className={labelCls}>Topic (drives hook/captions)</label>
+              <label className={labelCls}>What is this moment about?</label>
               <input className={inputCls} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="the big reveal" />
             </div>
             <div>
-              <label className={labelCls}>Caption note</label>
+              <label className={labelCls}>Post caption draft</label>
               <input className={inputCls} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Post caption draft" />
             </div>
             <div>
               <label className={labelCls}>Credit (creator / organisation, small font at bottom)</label>
               <input className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={selectedClient.name} />
-              <p className="text-[11px] text-[#8f8d85] mt-1">
+              <p className="text-[11px] text-[#6B7280] mt-1">
                 Shown as a small-font bottom overlay and in the description with the source link.
                 Credit is attribution, not permission — permission comes from the client
                 authorization recorded above.
               </p>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Learned pacing style (optional, n=1 each)</label>
+              <label className={labelCls}>Cut speed style (optional, measured from 1 video each — n=1)</label>
               <select className={inputCls} value={styleId} onChange={(e) => setStyleId(e.target.value)}>
-                <option value="">No style — default cuts</option>
+                <option value="">Default cuts</option>
                 {styles.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.sourceLabel} — {s.patterns.avgShotLengthSec}s/shot (n=1)
@@ -489,60 +508,63 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Client file for this segment (optional; without it this is a clip plan)</label>
-              <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp" onChange={onClipFile} className="w-full text-xs border border-[#2e2e38] p-1.5 bg-[#0e0e12] text-[#f3f2ee]" />
-              {clipFile && <p className="text-[11px] text-[#8f8d85] mt-1">{clipFile.name} ready — segment will be trimmed and reframed to 9:16.</p>}
+              <label className={labelCls}>Client's video file (optional — without it, this saves a plan only)</label>
+              <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp" onChange={onClipFile} className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]" />
+              {clipFile && <p className="text-[11px] text-[#6B7280] mt-1">{clipFile.name} ready — this moment will be trimmed and made vertical.</p>}
             </div>
           </div>
           <button type="button" className={goldBtn} disabled={busy} onClick={buildClip}>
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : clipFile ? <Upload className="w-3.5 h-3.5" /> : <Scissors className="w-3.5 h-3.5" />}
-            {clipFile ? 'Build clip draft from file' : 'Record clip plan (no file yet)'}
+            {clipFile ? 'Build the clip draft' : 'Save clip plan (add the file later)'}
           </button>
         </section>
       )}
 
       <section className={sectionCls}>
-        <h3 className={headingCls}>Agency clips ({clips.length})</h3>
+        <h3 className={headingCls}>3. Clips to approve ({clips.length})</h3>
         {clips.length === 0 ? (
-          <p className="text-xs font-mono text-[#8f8d85]">No agency clips yet.</p>
+          <EmptyState
+            title="No clips yet"
+            detail="Add a client, add one of their videos, then pick a moment. Drafts appear here for your team to approve first, then the client. Download unlocks after both approvals; nothing posts automatically."
+          />
         ) : (
           <div className="space-y-2">
             {clips.map((clip) => (
-              <div key={clip.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-2">
+              <div key={clip.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-semibold text-[#f3f2ee]">
+                  <span className="font-semibold text-[#111827]">
                     {clip.clientName} — {clip.topic}
                   </span>
-                  <span className="text-[#d9a441]">
+                  <span className="text-[#4F46E5]">
                     {clip.segmentStartSec}s–{clip.segmentEndSec}s · {STATUS_LABEL[clip.status]}
                   </span>
-                  <span className="text-[#8f8d85]">
-                    Authorized by {clip.authorizationSnapshot.authorisedBy} until{' '}
-                    {clip.authorizationSnapshot.expiresAt} · auto-publish OFF
+                  <span className="text-[#6B7280]">
+                    Permission from {clip.authorizationSnapshot.authorisedBy} until{' '}
+                    {clip.authorizationSnapshot.expiresAt} · nothing posts automatically
                   </span>
                 </div>
-                <p className="text-[#8f8d85]">
+                <p className="text-[#6B7280]">
                   Source: {clip.sourceTitle}
                   {clip.sourceUrl ? ` (${clip.sourceUrl})` : ''}. {clip.licenceNote}
                 </p>
                 {clip.credit && (
-                  <p className="text-[11px] text-[#b5b3aa]">
+                  <p className="text-[11px] text-[#4B5563]">
                     Bottom overlay (small font): “{clip.credit.overlayText}”
                   </p>
                 )}
                 <div>
-                  <p className="text-[#f3f2ee] mb-1">Description (auto-generated, includes credit)</p>
-                  <pre className="whitespace-pre-wrap font-sans border border-[#26262e] bg-[#0a0a0b] p-2 text-[#b5b3aa]">
+                  <p className="text-[#111827] mb-1">Description (auto-generated, includes credit)</p>
+                  <pre className="whitespace-pre-wrap font-sans border border-[#E5E7EB] bg-[#F7F7F8] p-2 text-[#4B5563]">
                     {clip.descriptionText}
                   </pre>
                 </div>
                 {clip.status === 'pending_internal_approval' && (
                   <div className="flex gap-2">
                     <button type="button" className={goldBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'approve')}>
-                      <Check className="w-3.5 h-3.5" /> Internal approve → send to client
+                      <Check className="w-3.5 h-3.5" /> Approve → send to client
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'rework')}>
-                      Request rework
+                      Ask for changes
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'reject')}>
                       Reject
@@ -555,7 +577,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                       <Check className="w-3.5 h-3.5" /> Record client approval
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'client', 'rework')}>
-                      Client requested rework
+                      Client asked for changes
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'client', 'reject')}>
                       Client rejected

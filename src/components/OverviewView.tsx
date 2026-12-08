@@ -12,15 +12,13 @@ import {
 import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { ScriptSourcesPanel } from './ScriptSourcesPanel';
+import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 
 interface OverviewViewProps {
   workspace: CreatorWorkspace;
   setupChecks: SetupServiceCheck[];
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
-  onNavigate: (
-    tab: 'overview' | 'studio' | 'voice' | 'runs' | 'setup' | 'brief',
-    runId?: string
-  ) => void;
+  onNavigate: (tab: TabId, runId?: string, subTab?: ProductionSubTabId) => void;
 }
 
 function isOlderThan24h(iso?: string): boolean {
@@ -51,6 +49,7 @@ export function OverviewView({
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
+  const draftsWaiting = countDraftsWaiting(workspace);
   const licensedTracks = workspace.materials.filter(
     (m) => m.kind === 'licensed_music_track' && m.mediaUrl
   );
@@ -85,7 +84,7 @@ export function OverviewView({
       return {
         label: 'System is paused — resume when ready',
         detail: 'All agent generation and inbox drafting are frozen until you click Resume in the top bar.',
-        cta: 'Open Setup & Health',
+        cta: 'Open Settings & connections',
         targetTab: 'setup' as const,
       };
     }
@@ -93,24 +92,24 @@ export function OverviewView({
       return {
         label: `Review ${safetyAlertsCount} safety-flagged message(s) personally`,
         detail: 'Threats, abuse, self-harm, or prompt injections are never answered by AI. Handle them in Inbox first.',
-        cta: 'Open Inbox Triage',
+        cta: 'Open Voice & messages',
         targetTab: 'voice' as const,
       };
     }
     if (blockedRun) {
       return {
         label: `Blocked reel needs a decision: "${blockedRun.title}"`,
-        detail: `It did not pass the quality check (Stranger Critique ${blockedRun.critique?.overallScore ?? '—'}/10${blockedRun.coherenceLint && !blockedRun.coherenceLint.allPassed ? ', coherence check failed' : ''}), so it cannot be approved. Open it in Studio to see why and rework it. Auto-publish is off.`,
-        cta: 'See why in Studio',
+        detail: `It did not pass the quality check (${blockedRun.critique?.overallScore ?? '—'}/10${blockedRun.coherenceLint && !blockedRun.coherenceLint.allPassed ? ', caption/timing check failed' : ''}), so it cannot be approved yet. Open it to see why and ask for changes. Nothing posts automatically.`,
+        cta: 'See why and fix it',
         targetTab: 'studio' as const,
         runId: blockedRun.id,
       };
     }
     if (pendingApprovalRun) {
       return {
-        label: `Approve, edit in one sentence, or reject "${pendingApprovalRun.title}"`,
+        label: `A draft is waiting for you: "${pendingApprovalRun.title}"`,
         detail: `Waiting for approval · Critique ${pendingApprovalRun.critique?.verdict ?? 'N/A'} (${pendingApprovalRun.critique?.overallScore ?? 0}/10) · Cost ${formatUsd(pendingApprovalRun.totalCostUsd)} (${formatInr(pendingApprovalRun.totalCostInr)}).`,
-        cta: 'Review in Studio',
+        cta: 'Review and decide',
         targetTab: 'studio' as const,
         runId: pendingApprovalRun.id,
       };
@@ -124,9 +123,9 @@ export function OverviewView({
       };
     }
     return {
-      label: 'Press One Button below to run the daily Agent Team cycle',
-      detail: 'Checks fresh trends (or honestly falls back to creator material), runs the 3-viewpoint council, builds 3 captions + playable reel + cover + Stranger Critique.',
-      cta: 'Inspect Setup First',
+      label: 'Make your first reel below — or pick a job above',
+      detail: 'Type a topic (or leave it blank) and ProofCut drafts a reel with captions and a cover. You approve it before anything is posted.',
+      cta: 'Check connections first',
       targetTab: 'setup' as const,
     };
   })();
@@ -212,7 +211,7 @@ export function OverviewView({
           ? `Stranger Critique: ${latestRun.critique.verdict} (${latestRun.critique.overallScore}/10) · ${latestRun.audioTrackNote}`
           : latestRun.nothingWorthMakingReason ?? 'No video generated on latest run.'
         : calibrationFixtureCount > 0
-        ? 'No live reel run yet — press Run Agent Team Now above. (1 calibration FAIL example is kept in Studio to verify the gate blocks weak hooks.)'
+        ? 'No live reel run yet — press Make my reel above. (1 calibration FAIL example is kept in Studio to verify the gate blocks weak hooks.)'
         : 'Ready to render 9:16 night-readable video + real PNG cover locally.',
       lastWhen: latestRun?.createdAt,
       targetTab: 'studio' as const,
@@ -256,75 +255,128 @@ export function OverviewView({
 
   return (
     <div className="space-y-8">
-      {/* One Clear Next Step */}
-      <section className="border border-[#d9a441]/60 p-5 bg-[#111114]">
+      {/* Home: the four jobs, one click each */}
+      <section aria-label="What do you want to make?" className="space-y-3">
+        <div>
+          <h2 className="text-xl font-semibold text-[#111827]">What do you want to make?</h2>
+          <p className="text-sm text-[#4B5563]">Pick one. Every draft waits for your approval — nothing posts automatically.</p>
+        </div>
+        {draftsWaiting.total > 0 && (
+          <button
+            type="button"
+            onClick={() => onNavigate(draftsWaiting.target.tab, undefined, draftsWaiting.target.subTab)}
+            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border border-[#4F46E5] bg-[#EEF2FF] px-4 py-3 text-left hover:bg-[#E0E7FF]"
+          >
+            <span className="text-sm font-semibold text-[#111827]">
+              {draftsWaiting.total} draft{draftsWaiting.total === 1 ? '' : 's'} waiting for your approval
+              <span className="block text-xs font-normal text-[#4B5563]">
+                {[
+                  draftsWaiting.topicReels ? `${draftsWaiting.topicReels} from a topic` : '',
+                  draftsWaiting.uploads ? `${draftsWaiting.uploads} from your uploads` : '',
+                  draftsWaiting.agencyClips ? `${draftsWaiting.agencyClips} client clip${draftsWaiting.agencyClips === 1 ? '' : 's'}` : '',
+                ].filter(Boolean).join(' · ')}
+                {' '}— download unlocks after you approve.
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#4F46E5]">Review now <ArrowRight className="h-4 w-4" /></span>
+          </button>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {HOME_ACTIONS.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              onClick={() => onNavigate(action.tab, undefined, action.subTab)}
+              className="min-h-11 space-y-1.5 border border-[#D1D5DB] bg-[#FFFFFF] p-4 text-left hover:border-[#4F46E5]"
+            >
+              <span className="flex items-center justify-between gap-2 text-base font-semibold text-[#111827]">
+                {action.title}
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#4F46E5]" />
+              </span>
+              <span className="block text-sm leading-relaxed text-[#4B5563]">{action.detail}</span>
+              <span className="block text-xs text-[#6B7280]">{action.example}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {(workspace.systemPaused || safetyAlertsCount > 0 || blockedRun || pendingVoiceProps > 0) && (
+      <section className="border border-[#4F46E5]/60 p-5 bg-[#FFFFFF]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-mono tracking-wider text-[#d9a441]">
+            <p className="text-xs font-mono tracking-wider text-[#4F46E5]">
               Next Step
             </p>
-            <h2 className="text-lg font-semibold text-[#f3f2ee]">{nextStep.label}</h2>
-            <p className="text-sm text-[#a8a69e]">{nextStep.detail}</p>
+            <h2 className="text-lg font-semibold text-[#111827]">{nextStep.label}</h2>
+            <p className="text-sm text-[#4B5563]">{nextStep.detail}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate(nextStep.targetTab, nextStep.runId)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-[#d9a441] bg-[#16161b] text-[#d9a441] hover:bg-[#1d1d24] transition-colors shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-[#4F46E5] bg-[#F1F1F4] text-[#4F46E5] hover:bg-[#E0E7FF] transition-colors shrink-0 whitespace-nowrap"
           >
             {nextStep.cta}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </section>
+      )}
 
-      {/* One-Button Agent Team Run */}
-      <section className="border border-[#2a2a33] p-5 bg-[#131317] space-y-4">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">
-              One-Button Daily Run — {workspace.handle}
-            </h2>
-            <p className="text-sm text-[#a8a69e] mt-0.5">
-              No uploads or questions midway. Checks US trends (or states honestly if unavailable), debates 3 viewpoints, produces a storyboard, playable 9:16 reel, cover, 3 captions, measurable technical checks, and independent Stranger Critique. Stops honestly with &ldquo;Nothing worth making today&rdquo; when warranted.
-            </p>
-          </div>
+      {/* Start bar: one obvious way in */}
+      <section className="space-y-3 border border-[#E5E7EB] bg-[#FFFFFF] p-5">
+        <div>
+          <h2 className="text-base font-semibold text-[#111827]">Start with a topic</h2>
+          <p className="mt-0.5 text-sm text-[#4B5563]">
+            Type an idea, or leave it blank to use your own material. You approve the draft before anything is posted.
+          </p>
+        </div>
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!running && !workspace.systemPaused) void handleOneButtonRun();
+          }}
+        >
+          <label htmlFor="overview-focus" className="sr-only">Topic for your reel</label>
+          <input
+            id="overview-focus"
+            type="text"
+            value={focusPrompt}
+            onChange={(e) => setFocusPrompt(e.target.value)}
+            placeholder="What should the reel be about? e.g. index funds for beginners"
+            className="min-h-12 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#4F46E5] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={running || workspace.systemPaused}
+            className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#4F46E5] bg-[#4F46E5] px-5 py-3 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:opacity-40"
+          >
+            {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+            {running ? 'Making your reel…' : 'Make my reel'}
+          </button>
           <button
             type="button"
-            onClick={handleOneButtonRun}
-            disabled={running || workspace.systemPaused}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 transition-colors shrink-0 whitespace-nowrap"
+            onClick={() => onNavigate('production', undefined, 'upload')}
+            className="inline-flex min-h-12 items-center justify-center border border-[#D1D5DB] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]"
           >
-            {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            {running ? 'Running Agent Team...' : 'Run Agent Team Now'}
+            Use my video instead
           </button>
-        </div>
-
+        </form>
+        <details className="border border-[#E5E7EB] bg-[#F7F7F8] px-3">
+          <summary className="text-sm font-medium text-[#111827]">More options (music, voice, quality)</summary>
+          <div className="pb-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
           <div className="md:col-span-5">
-            <label htmlFor="overview-focus" className="block text-xs font-medium text-[#a8a69e] mb-1">
-              Optional direction (leave blank for full auto from creator material)
-            </label>
-            <input
-              id="overview-focus"
-              type="text"
-              value={focusPrompt}
-              onChange={(e) => setFocusPrompt(e.target.value)}
-              placeholder="e.g., Late-night hostel silence or build-in-public update..."
-              className="w-full px-3 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] placeholder:text-[#63615b] focus:outline-none focus:border-[#d9a441]"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <label htmlFor="overview-music" className="block text-xs font-medium text-[#a8a69e] mb-1">
-              Licensed human music (beat-synced)
+            <label htmlFor="overview-music" className="block text-xs font-medium text-[#4B5563] mb-1">
+              Music you have a licence for (optional)
             </label>
             <select
               id="overview-music"
               value={licensedMusicAssetId}
               onChange={(e) => setLicensedMusicAssetId(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-1.5 text-sm border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
             >
-              <option value="">None (voice-only / add in IG)</option>
+              <option value="">No music — add it in Instagram later</option>
               {licensedTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title} ({t.bpm ? `${t.bpm} BPM` : 'timed'} · {t.licence.split(' ')[0]})
@@ -335,7 +387,7 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('voice')}
-                className="text-[11px] font-mono underline text-[#d9a441] hover:text-[#f3f2ee] mt-1"
+                className="text-[11px] font-mono underline text-[#4F46E5] hover:text-[#111827] mt-1"
               >
                 Import free Openverse CC0 track →
               </button>
@@ -343,15 +395,15 @@ export function OverviewView({
           </div>
 
           <div className="md:col-span-2">
-            <label htmlFor="overview-voice" className="block text-xs font-medium text-[#a8a69e] mb-1">
-              Gemini TTS Voice
+            <label htmlFor="overview-voice" className="block text-xs font-medium text-[#4B5563] mb-1">
+              Voiceover voice
             </label>
             <select
               id="overview-voice"
               value={ttsVoiceName}
               disabled={!includeVoiceover}
               onChange={(e) => setTtsVoiceName(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-[#32323c] bg-[#0a0a0b] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441] disabled:opacity-40"
+              className="w-full px-2.5 py-1.5 text-sm border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] disabled:opacity-40"
             >
               {GEMINI_TTS_VOICES.map((v) => (
                 <option key={v.name} value={v.name}>
@@ -361,7 +413,7 @@ export function OverviewView({
             </select>
           </div>
 
-          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-[#f3f2ee]">
+          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-[#111827]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -376,13 +428,15 @@ export function OverviewView({
                 checked={strictPassCheck}
                 onChange={(e) => setStrictPassCheck(e.target.checked)}
               />
-              <span>Strict veto</span>
+              <span>Strict quality check</span>
             </label>
           </div>
         </div>
+          </div>
+        </details>
 
-        <p className="text-xs font-mono text-[#8f8d85] tabular-nums">
-          Cost caps (token estimates, not a payment): max {formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · max{' '}
+        <p className="text-xs text-[#6B7280] tabular-nums">
+          Spending limits (estimates, not a payment): max {formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · max{' '}
           {formatUsd(workspace.costLimits.maxDailyUsd)}/day · max {formatUsd(workspace.costLimits.maxMonthlyUsd)}/month · MTD:{' '}
           {formatUsd(spendTotals.monthSpentUsd)} · Key: {getKeySourceDisplayLabel(workspace.geminiKeySource)} · Auto-publish: OFF
         </p>
@@ -396,8 +450,8 @@ export function OverviewView({
         />
 
         {!preflightCap.allowed && (
-          <div role="alert" className="border border-[#d9a441] bg-[#0c0c0f] p-3 text-xs font-mono text-[#f3f2ee] space-y-2">
-            <p className="font-semibold text-[#d9a441]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F7F7F8] p-3 text-xs font-mono text-[#111827] space-y-2">
+            <p className="font-semibold text-[#4F46E5]">
               [PRE-RUN CAP WARNING — GENERATION WILL STOP BEFORE SPENDING]
             </p>
             <p>{preflightCap.reason}</p>
@@ -405,33 +459,38 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('setup')}
-                className="px-2.5 py-1 border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] font-semibold"
+                className="px-2.5 py-1 border border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF] font-semibold"
               >
-                Adjust Caps in Setup & Health
+                Adjust limits in Settings
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('runs')}
-                className="px-2.5 py-1 border border-[#32323c] bg-[#16161b] text-[#f3f2ee]"
+                className="px-2.5 py-1 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827]"
               >
-                Open Runs & Results
+                Open Results
               </button>
             </div>
           </div>
         )}
 
         {runError && (
-          <div role="alert" className="border border-[#d9a441]/70 bg-[#0c0c0f] p-3 text-sm text-[#f3f2ee] font-mono">
-            [ERROR] {runError}
+          <div role="alert" className="border border-[#4F46E5]/70 bg-[#F7F7F8] p-3 text-sm text-[#111827] font-mono">
+            {plainError(runError)}
           </div>
         )}
       </section>
 
-      {/* Six Operational Areas */}
+      {/* Detail, tucked away until wanted */}
+      <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-4">
+        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#111827]">
+          Behind the scenes — status, baseline and account detail
+        </summary>
+        <div className="mt-4 space-y-8">
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between border-b border-[#26262e] pb-2">
-          <h2 className="text-base font-semibold text-[#f3f2ee]">Six Agent Areas — Live Status</h2>
-          <span className="text-xs font-mono text-[#8f8d85]">
+        <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
+          <h2 className="text-base font-semibold text-[#111827]">How each part is doing</h2>
+          <span className="text-xs font-mono text-[#6B7280]">
             Real state from local disk · Old data (&gt;24h) is labelled [Old data]
           </span>
         </div>
@@ -443,31 +502,31 @@ export function OverviewView({
             return (
               <div
                 key={area.name}
-                className="border border-[#26262e] p-4 bg-[#111114] flex flex-col justify-between gap-3"
+                className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#f3f2ee]">{area.name}</h3>
+                    <h3 className="text-sm font-semibold text-[#111827]">{area.name}</h3>
                     <span
                       className={`text-xs font-mono font-semibold whitespace-nowrap ${
-                        isWorking ? 'text-[#d9a441]' : 'text-[#a8a69e]'
+                        isWorking ? 'text-[#4F46E5]' : 'text-[#4B5563]'
                       }`}
                     >
                       [{area.status}]
                     </span>
                   </div>
-                  <p className="text-xs text-[#8f8d85]">{area.role}</p>
-                  <p className="text-xs text-[#e5e3dc] leading-relaxed">{area.lastAction}</p>
+                  <p className="text-xs text-[#6B7280]">{area.role}</p>
+                  <p className="text-xs text-[#1F2937] leading-relaxed">{area.lastAction}</p>
                 </div>
 
-                <div className="pt-2 border-t border-[#222229] flex items-center justify-between text-xs font-mono text-[#8f8d85]">
+                <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-xs font-mono text-[#6B7280]">
                   <span>
                     {formatShortTime(area.lastWhen)} {old ? '[Old data]' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={() => onNavigate(area.targetTab)}
-                    className="underline text-[#d9a441] hover:text-[#f3f2ee]"
+                    className="underline text-[#4F46E5] hover:text-[#111827]"
                   >
                     Open
                   </button>
@@ -480,42 +539,42 @@ export function OverviewView({
 
       {/* Baseline & First-30-Days Reality Check */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <div className="border border-[#26262e] bg-[#111114] p-4 space-y-3">
-          <div className="flex items-baseline justify-between border-b border-[#222229] pb-2">
-            <h2 className="text-sm font-semibold text-[#f3f2ee]">
+        <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-3">
+          <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
+            <h2 className="text-sm font-semibold text-[#111827]">
               Recorded Baseline — {workspace.handle}
             </h2>
-            <span className="text-xs font-mono text-[#8f8d85]">
+            <span className="text-xs font-mono text-[#6B7280]">
               Typed {workspace.baseline.measuredDate} (Not live API)
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm tabular-nums">
             <div>
-              <p className="text-xs text-[#8f8d85]">Followers</p>
-              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.followers}</p>
+              <p className="text-xs text-[#6B7280]">Followers</p>
+              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.followers}</p>
             </div>
             <div>
-              <p className="text-xs text-[#8f8d85]">Carousels</p>
-              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.carouselPosts}</p>
+              <p className="text-xs text-[#6B7280]">Carousels</p>
+              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.carouselPosts}</p>
             </div>
             <div>
-              <p className="text-xs text-[#8f8d85]">Reels</p>
-              <p className="text-xl font-semibold text-[#f3f2ee]">{workspace.baseline.reelsPublished}</p>
+              <p className="text-xs text-[#6B7280]">Reels</p>
+              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.reelsPublished}</p>
             </div>
             <div>
-              <p className="text-xs text-[#8f8d85]">Views (28d)</p>
-              <p className="text-xl font-semibold text-[#d9a441]">{workspace.baseline.views28d}</p>
+              <p className="text-xs text-[#6B7280]">Views (28d)</p>
+              <p className="text-xl font-semibold text-[#4F46E5]">{workspace.baseline.views28d}</p>
             </div>
           </div>
-          <p className="text-xs text-[#a8a69e]">{workspace.baseline.sourceNote}</p>
+          <p className="text-xs text-[#4B5563]">{workspace.baseline.sourceNote}</p>
         </div>
 
-        <div className="border border-[#26262e] bg-[#111114] p-4 space-y-2.5">
-          <div className="flex items-baseline justify-between border-b border-[#222229] pb-2">
-            <h2 className="text-sm font-semibold text-[#f3f2ee]">First 30 Days & Account Status</h2>
-            <span className="text-xs font-mono text-[#d9a441]">Milestone: 200 followers</span>
+        <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
+            <h2 className="text-sm font-semibold text-[#111827]">First 30 Days & Account Status</h2>
+            <span className="text-xs font-mono text-[#4F46E5]">Milestone: 200 followers</span>
           </div>
-          <ul className="text-xs text-[#e5e3dc] space-y-1.5 list-disc pl-4">
+          <ul className="text-xs text-[#1F2937] space-y-1.5 list-disc pl-4">
             <li>
               <strong>Cadence test:</strong> Start modest ({workspace.voiceProfile.weeklyTargetReels} posts/week) and test{' '}
               <strong>10:30 PM IST</strong> vs <strong>12:30 AM IST</strong>.
@@ -535,6 +594,8 @@ export function OverviewView({
           </ul>
         </div>
       </section>
+        </div>
+      </details>
     </div>
   );
 }
