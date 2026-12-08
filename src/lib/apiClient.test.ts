@@ -64,3 +64,34 @@ describe('makeReelAndWait polling', () => {
     }
   });
 });
+
+describe('structured progress + provider errors (PR-B)', () => {
+  it('onProgress receives stage/progress/elapsed; error keeps provider+code', async () => {
+    const realFetch = globalThis.fetch;
+    let polls = 0;
+    const seen: Array<{ stage?: string; progress?: number }> = [];
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).endsWith('/studio/make-reel')) {
+        return new Response(JSON.stringify({ jobId: 'job-3', status: 'running', stage: 'Queued', progress: 0 }), { status: 202 });
+      }
+      polls += 1;
+      return polls < 2
+        ? new Response(JSON.stringify({ jobId: 'job-3', status: 'running', stage: 'Script', progress: 25, elapsedMs: 4000, providerAttempts: [{ stage: 'Script', provider: 'meta', model: 'm', status: 402, ms: 90 }] }), { status: 200 })
+        : new Response(JSON.stringify({ jobId: 'job-3', status: 'error', error: 'chain failed', stage: 'Script', code: 'PROVIDER_CHAIN_FAILED_402', provider: 'meta', model: 'm', statusCode: 402, providerAttempts: [] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        makeReelAndWait('creator-a', {}, { pollMs: 1, sleep: async () => {}, onProgress: (j) => seen.push(j) }),
+        (err: unknown) =>
+          err instanceof ApiRequestError && err.provider === 'meta' && err.code === 'PROVIDER_CHAIN_FAILED_402' && err.stage === 'Script'
+      );
+      assert.equal(seen[0].stage, 'Script');
+      assert.equal(seen[0].progress, 25);
+      const text = formatApiErrorForUi(new ApiRequestError({ message: 'chain failed', status: 402, stage: 'Script', code: 'PROVIDER_CHAIN_FAILED_402', provider: 'meta', model: 'm' }));
+      assert.match(text, /Provider: meta/);
+      assert.match(text, /Code: PROVIDER_CHAIN_FAILED_402/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

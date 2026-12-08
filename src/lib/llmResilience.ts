@@ -339,6 +339,10 @@ export async function runStageWithFallbackChain<T>(
   };
 
   const blockedGroups = new Map<string, string>();
+  // Account-level failures (402 no balance, 401/403 key rejected) bench the
+  // whole provider for this stage, even across per-model key groups — live
+  // 8 Dec 2026: Meta 402 / Grok 400 were re-tried on every stage and model.
+  const blockedProviders = new Map<string, string>();
   let deadlineHit = false;
 
   const finish = (outcome: 'ok' | 'failed', used?: ChainStep<T>): StageResilienceRecord => {
@@ -362,6 +366,10 @@ export async function runStageWithFallbackChain<T>(
     const step = opts.steps[si];
     const isLast = si === opts.steps.length - 1;
 
+    if (blockedProviders.has(step.provider)) {
+      record.skipped.push({ step: step.id, reason: blockedProviders.get(step.provider) as string });
+      continue;
+    }
     if (step.keyGroup && blockedGroups.has(step.keyGroup)) {
       record.skipped.push({ step: step.id, reason: blockedGroups.get(step.keyGroup) as string });
       continue;
@@ -436,9 +444,17 @@ export async function runStageWithFallbackChain<T>(
           continue;
         }
         opts.onAttempt?.(a);
+        if ([401, 402, 403].includes(info.status)) {
+          blockedProviders.set(
+            step.provider,
+            info.status === 402
+              ? 'no balance / quota exhausted (HTTP 402) on an earlier step of the same provider'
+              : `key rejected (HTTP ${info.status}) on an earlier step of the same provider`
+          );
+        }
         if (step.keyGroup) {
-          if (info.status === 401 || info.status === 403) {
-            blockedGroups.set(step.keyGroup, `key rejected (HTTP ${info.status}) on an earlier step of the same key`);
+          if ([400, 401, 402, 403].includes(info.status)) {
+            blockedGroups.set(step.keyGroup, `HTTP ${info.status} on an earlier step of the same key`);
           } else if (cls === 'quota' && opts.stopGroupOn429) {
             blockedGroups.set(step.keyGroup, 'quota 429 on an earlier step of the same key');
           }

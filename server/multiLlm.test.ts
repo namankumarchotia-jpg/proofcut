@@ -6,6 +6,7 @@ import {
   resolveMetaModelApiKey,
   META_MODEL_API_CHAT_URL,
   META_MODEL_API_MODEL,
+  providerHealth,
 } from './multiLlm';
 
 const ENV_KEYS = [
@@ -25,6 +26,7 @@ function okJson(text: string): Response {
 }
 
 beforeEach(() => {
+  providerHealth.reset();
   for (const k of ENV_KEYS) {
     savedEnv.set(k, process.env[k]);
     delete process.env[k];
@@ -111,7 +113,8 @@ describe('Meta Model API provider (paid, opt-in)', () => {
 });
 
 describe('generation failure fix (8 Dec 2026)', () => {
-  it('Meta key present: Meta first with reasoning_effort low, Gemini not called', async () => {
+  it('Meta proven funded: Meta first with reasoning_effort low, Gemini not called', async () => {
+    providerHealth.recordSuccess('meta', 200); // measured success = funded (idea #21)
     process.env.MODEL_API_KEY = 'test-meta-key';
     process.env.GEMINI_API_KEY = 'test-gemini-key';
     const urls: string[] = [];
@@ -329,5 +332,71 @@ describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', ()
     const { geminiModelOrder, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL } = await import('./multiLlm');
     assert.deepEqual(geminiModelOrder(false), [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL]);
     assert.deepEqual(geminiModelOrder(true), [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]);
+  });
+});
+
+describe('dead-seat circuit memory (PR-B, live 402/400 evidence)', () => {
+  it('Meta 402 once: next stage/run skips Meta entirely, free Groq leads', async () => {
+    providerHealth.recordSuccess('meta', 200); // was leading, then balance ran out
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const hosts: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      hosts.push(new URL(String(url)).host);
+      if (String(url).includes('api.meta.ai')) return new Response('insufficient balance', { status: 402 });
+      return okJson('groq free answer');
+    }) as typeof fetch;
+    const first = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(first.provider, 'groq');
+    assert.deepEqual(hosts, ['api.meta.ai', 'api.groq.com']);
+    hosts.length = 0;
+    const second = await callMultiLlmChain({ prompt: 'hi again', timeoutMs: 2_000 });
+    assert.equal(second.provider, 'groq');
+    assert.deepEqual(hosts, ['api.groq.com'], 'benched Meta must not be re-tried');
+    assert.ok(second.attemptedChain.some((a) => a.includes('meta/') && a.includes('circuit open after HTTP 402')));
+    assert.ok(second.providerAttempts.some((a) => a.provider === 'groq' && a.status === 'ok'));
+  });
+
+  it('Grok 400 is remembered; reset (operator fix) re-admits the seat', async () => {
+    process.env.XAI_API_KEY = 'test-grok-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const hosts: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      hosts.push(new URL(String(url)).host);
+      return okJson('answer');
+    }) as typeof fetch;
+    providerHealth.remember('grok', 400);
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    assert.ok(!hosts.includes('api.x.ai'));
+    providerHealth.reset('grok');
+    assert.equal(providerHealth.isDead('grok'), false);
+  });
+
+  it('budgetMs caps the chain deadline (no unbounded stage)', async () => {
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    globalThis.fetch = (async () => new Response('rate limited', { status: 429 })) as typeof fetch;
+    await assert.rejects(
+      () => callMultiLlmChain({ prompt: 'hi', timeoutMs: 30_000, budgetMs: 2_000 }),
+      (err: unknown) => {
+        const rec = (err as { record?: { deadlineMs: number } }).record;
+        return rec?.deadlineMs === 2_000;
+      }
+    );
+  });
+});
+
+describe('free-chain ordering by measured reliability (idea #21)', () => {
+  it('unproven paid Meta does not lead: free Groq answers, Meta not called', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const hosts: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      hosts.push(new URL(String(url)).host);
+      return okJson('groq free first');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'groq');
+    assert.deepEqual(hosts, ['api.groq.com']);
   });
 });

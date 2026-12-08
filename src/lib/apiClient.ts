@@ -1,7 +1,35 @@
+export interface ProviderAttemptSummary {
+  stage: string;
+  provider: string;
+  model: string;
+  status: number | 'ok';
+  ms: number;
+  detail?: string;
+}
+
+export interface MakeReelJobStatus {
+  jobId: string;
+  status: 'running' | 'done' | 'error';
+  stage?: string;
+  progress?: number;
+  progressMessage?: string;
+  elapsedMs?: number;
+  providerAttempts?: ProviderAttemptSummary[];
+  lastProvider?: string;
+  costUsd?: number;
+  costCapUsd?: number;
+  costGuardrail?: 'within_cap' | 'over_cap';
+}
+
 export interface ApiErrorPayload {
   error?: string;
   stage?: string;
   model?: string;
+  provider?: string;
+  providerAttempts?: ProviderAttemptSummary[];
+  plainMessage?: string;
+  nextStep?: string;
+  chainDetail?: string[];
   statusCode?: number;
   code?: string;
   retryAfterSec?: number;
@@ -12,6 +40,11 @@ export class ApiRequestError extends Error {
   status: number;
   stage?: string;
   model?: string;
+  provider?: string;
+  providerAttempts?: ProviderAttemptSummary[];
+  plainMessage?: string;
+  nextStep?: string;
+  chainDetail?: string[];
   code?: string;
   retryAfterSec?: number;
   detail?: string;
@@ -21,6 +54,11 @@ export class ApiRequestError extends Error {
     status: number;
     stage?: string;
     model?: string;
+    provider?: string;
+    providerAttempts?: ProviderAttemptSummary[];
+    plainMessage?: string;
+    nextStep?: string;
+    chainDetail?: string[];
     code?: string;
     retryAfterSec?: number;
     detail?: string;
@@ -30,6 +68,11 @@ export class ApiRequestError extends Error {
     this.status = params.status;
     this.stage = params.stage;
     this.model = params.model;
+    this.provider = params.provider;
+    this.providerAttempts = params.providerAttempts;
+    this.plainMessage = params.plainMessage;
+    this.nextStep = params.nextStep;
+    this.chainDetail = params.chainDetail;
     this.code = params.code;
     this.retryAfterSec = params.retryAfterSec;
     this.detail = params.detail;
@@ -72,7 +115,9 @@ export function formatApiErrorForUi(err: unknown): string {
   if (err instanceof ApiRequestError) {
     const parts: string[] = [];
     if (err.stage) parts.push(`Stage: ${err.stage}`);
+    if (err.code) parts.push(`Code: ${err.code}`);
     if (err.status > 0) parts.push(`HTTP ${err.status}`);
+    if (err.provider) parts.push(`Provider: ${err.provider}`);
     if (err.model) parts.push(`Model: ${err.model}`);
     const prefix = parts.length > 0 ? `[${parts.join(' · ')}] ` : '';
     const detailSuffix =
@@ -85,7 +130,9 @@ export function formatApiErrorForUi(err: unknown): string {
             )}m)`
           : ` (Retry after ~${err.retryAfterSec}s)`
         : '';
-    return `${prefix}${err.message}${detailSuffix}${retrySuffix}`;
+    const headline = err.plainMessage ?? err.message;
+    const next = err.nextStep ? ` Next: ${err.nextStep}` : '';
+    return `${prefix}${headline}${detailSuffix}${retrySuffix}${next}`;
   }
   if (err instanceof Error) return err.message;
   return 'Request failed unexpectedly.';
@@ -121,6 +168,11 @@ export async function apiFetchJson<T>(
         status: payload.statusCode ?? resp.status,
         stage: payload.stage,
         model: payload.model,
+        provider: payload.provider,
+        providerAttempts: payload.providerAttempts,
+        plainMessage: payload.plainMessage,
+        nextStep: payload.nextStep,
+        chainDetail: payload.chainDetail,
         code: payload.code,
         retryAfterSec: payload.retryAfterSec,
         detail: payload.detail,
@@ -168,7 +220,7 @@ export async function apiFetchJson<T>(
 export async function makeReelAndWait<T>(
   creatorId: string,
   body: unknown,
-  opts: { pollMs?: number; maxWaitMs?: number; sleep?: (ms: number) => Promise<void> } = {}
+  opts: { pollMs?: number; maxWaitMs?: number; sleep?: (ms: number) => Promise<void>; onProgress?: (job: MakeReelJobStatus) => void } = {}
 ): Promise<T> {
   const started = await apiFetchJson<T & { jobId?: string; status?: string }>(
     `/api/creators/${creatorId}/studio/make-reel`,
@@ -189,16 +241,23 @@ export async function makeReelAndWait<T>(
       });
     }
     await sleep(pollMs);
-    const job = await apiFetchJson<T & { status: string; error?: string; stage?: string; code?: string; statusCode?: number; detail?: string }>(
+    const job = await apiFetchJson<T & MakeReelJobStatus & { error?: string; code?: string; statusCode?: number; detail?: string; model?: string; provider?: string }>(
       `/api/creators/${creatorId}/studio/make-reel/${started.jobId}`,
       { timeoutMs: 30_000 }
     );
+    opts.onProgress?.(job);
     if (job.status === 'done') return job;
     if (job.status === 'error') {
       throw new ApiRequestError({
         message: job.error || 'Reel generation failed.',
         status: job.statusCode ?? 500,
         stage: job.stage,
+        model: job.model,
+        provider: job.provider,
+        providerAttempts: job.providerAttempts,
+        plainMessage: (job as { plainMessage?: string }).plainMessage,
+        nextStep: (job as { nextStep?: string }).nextStep,
+        chainDetail: (job as { chainDetail?: string[] }).chainDetail,
         code: job.code,
         detail: job.detail,
       });

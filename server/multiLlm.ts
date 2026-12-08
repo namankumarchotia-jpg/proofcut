@@ -10,6 +10,9 @@ import {
   type StageResilienceRecord,
 } from '../src/lib/llmResilience';
 import { FAILURE_MODE_26 } from '../src/lib/failureModes';
+import { describeDeadSkip, providerHealth } from './providerHealth';
+
+export { providerHealth } from './providerHealth';
 
 export const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
@@ -374,6 +377,15 @@ export interface MultiLlmResult {
   thoughtTokens: number;
   elapsedMs: number;
   resilience: StageResilienceRecord;
+  /** Structured per-attempt summary for job progress / UI (no key material). */
+  providerAttempts: Array<{
+    stage: string;
+    provider: string;
+    model: string;
+    status: number | 'ok';
+    ms: number;
+    detail?: string;
+  }>;
 }
 
 /** Process-wide, so a model that keeps returning 503 is skipped by later runs too. */
@@ -409,6 +421,10 @@ export async function callMultiLlmChain(params: {
   timeoutMs?: number;
   imageParts?: Array<{ mimeType: string; dataBase64: string }>;
   stage?: string;
+  /** Remaining pipeline wall-clock budget; caps the chain deadline. */
+  budgetMs?: number;
+  /** Live structured attempt feed (job progress surfacing). */
+  onAttempt?: (a: { stage: string; provider: string; model: string; status: number | 'ok'; ms: number; detail?: string }) => void;
   /** Keeps the prompt with Google only (used for third-party inbox messages). */
   geminiOnly?: boolean;
 }): Promise<MultiLlmResult> {
@@ -424,7 +440,15 @@ export async function callMultiLlmChain(params: {
   // deadline, so generation died even though Meta tested HTTP 200.
   // Without a Meta key the order is unchanged (Gemini first, free tier).
   const metaKeyEarly = params.geminiOnly ? null : resolveMetaModelApiKey();
-  const metaFirst = Boolean(metaKeyEarly && !hasImages);
+  // Free-effective first once Meta has failed 402/400: a benched paid seat
+  // must not tax every stage (live 8 Dec 2026). It is skipped entirely
+  // during the providerHealth TTL, so Gemini Flash-Lite / Groq lead.
+  // Idea #21: a paid seat leads only once measured success proves it is
+  // funded; until then free seats lead and Meta sits with the paid seats.
+  const metaFirst = Boolean(
+    metaKeyEarly && !hasImages && !providerHealth.isDead('meta') &&
+      providerHealth.recentlySuccessful('meta', 30 * 60_000)
+  );
 
   const googleKeys: Array<{ label: string; key: string }> = [];
   const k1 = resolveGoogleKeyPrimary(keySource);
@@ -434,6 +458,11 @@ export async function callMultiLlmChain(params: {
   if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
 
   const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>, keyGroup?: string) => {
+    const dead = providerHealth.deadEntry(provider) ?? providerHealth.deadEntry(`${provider}/${model}`);
+    if (dead) {
+      notConfigured.push(`${provider}/${model}: ${describeDeadSkip(dead)}`);
+      return;
+    }
     steps.push({
       id: `${provider}/${model}`,
       provider,
@@ -466,6 +495,11 @@ export async function callMultiLlmChain(params: {
 
   for (const gk of googleKeys) {
     const ai = makeGeminiClient(gk.key);
+    const geminiDead = providerHealth.deadEntry(`gemini:${gk.label}`);
+    if (geminiDead) {
+      notConfigured.push(`gemini (${gk.label}): ${describeDeadSkip(geminiDead)}`);
+      continue;
+    }
     for (const model of geminiModelOrder(hasImages)) {
       const id = `gemini/${model} (${gk.label})`;
       steps.push({
@@ -510,8 +544,7 @@ export async function callMultiLlmChain(params: {
 
   if (!params.geminiOnly) {
     const metaKey = resolveMetaModelApiKey();
-    if (metaKey && !hasImages && !metaFirst) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
-    else if (!metaKey) notConfigured.push(`meta/${META_MODEL_API_MODEL}: skipped (no MODEL_API_KEY — optional paid provider)`);
+    if (!metaKey) notConfigured.push(`meta/${META_MODEL_API_MODEL}: skipped (no MODEL_API_KEY — optional paid provider)`);
 
     // Free seats in ranked order (FREE_PROVIDERS.md), paid seats last.
     const groqKey = readNonEmptyEnv('GROQ_API_KEY');
@@ -545,6 +578,10 @@ export async function callMultiLlmChain(params: {
       }
     } else if (!sambanovaKey) notConfigured.push(`sambanova/${SAMBANOVA_FREE_MODELS[0]}: skipped (no SAMBANOVA_API_KEY — free tier, cloud.sambanova.ai)`);
 
+    // Paid seats last (free-first): Meta (unless proven-funded and leading),
+    // then OpenAI, then Grok.
+    if (metaKey && !hasImages && !metaFirst) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
+
     const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
     if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
     else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
@@ -558,13 +595,30 @@ export async function callMultiLlmChain(params: {
     const { result, record } = await runStageWithFallbackChain<StepOutput>({
       stage: params.stage ?? 'LLM call',
       steps,
-      // PLACEHOLDER until a baseline exists: three attempt windows per stage.
-      deadlineMs: timeoutMs * 2,
+      // Bounded: at most two attempt windows, and never past the caller's
+      // remaining pipeline budget. One retry max — no unbounded retries.
+      deadlineMs: Math.max(1_500, Math.min(timeoutMs * 2, params.budgetMs ?? timeoutMs * 2)),
       attemptTimeoutMs: timeoutMs,
       maxRetries: 1,
       stopGroupOn429: true,
       breaker,
       overloadMessage: FAILURE_MODE_26.userMessage,
+      onAttempt: (a) => {
+        const healthKey =
+          a.provider === 'gemini'
+            ? `gemini:${a.step.match(/\((Google Key #\d)\)/)?.[1] ?? 'Google Key #1'}`
+            : a.provider;
+        if (a.status === 'ok') providerHealth.recordSuccess(healthKey, a.ms, a.model);
+        else providerHealth.remember(healthKey, a.status, a.model);
+        params.onAttempt?.({
+          stage: params.stage ?? 'LLM call',
+          provider: a.provider,
+          model: a.model,
+          status: a.status,
+          ms: a.ms,
+          detail: a.detail,
+        });
+      },
     });
     return {
       ...result,
@@ -577,6 +631,14 @@ export async function callMultiLlmChain(params: {
         : undefined,
       elapsedMs: record.elapsedMs,
       resilience: record,
+      providerAttempts: record.attempts.map((a) => ({
+        stage: record.stage,
+        provider: a.provider,
+        model: a.model,
+        status: a.status,
+        ms: a.ms,
+        detail: a.detail,
+      })),
     };
   } catch (err) {
     if (!(err instanceof StageChainError)) throw err;
