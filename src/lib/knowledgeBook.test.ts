@@ -192,3 +192,32 @@ test('knowledgeBook includes the 6 distilled Gemini-measured entries in the book
   assert.match(ctx.promptSummary, /Distilled Editing Pattern Requested/);
   assert.match(ctx.promptSummary, /1\.5s/);
 });
+
+test('knowledgeBook includes 7 AVE/SHOT dataset entries with honest labelling', () => {
+  const dataset = KNOWLEDGE_BOOK_ENTRIES.filter((e) => e.id.startsWith('kb-dataset-'));
+  assert.equal(dataset.length, 7);
+  for (const entry of dataset) {
+    assert.equal(entry.entryType, 'editing_method');
+    assert.match(entry.licence, /licence unknown/i, `${entry.id} licence`);
+    assert.ok((entry.patternRules ?? []).length >= 3, `${entry.id} patternRules`);
+    assert.match(entry.name, /movie-derived|general short-form/i, `${entry.id} population label`);
+    assert.match(entry.sourceLabel, /n=|5,591|648/, `${entry.id} source counts`);
+  }
+  const ave = dataset.filter((e) => e.id.startsWith('kb-dataset-ave-'));
+  const shot = dataset.filter((e) => e.id.startsWith('kb-dataset-shot-'));
+  assert.equal(ave.length, 5);
+  assert.equal(shot.length, 2);
+  for (const e of ave) assert.match(e.whatItDoes + e.whenToUseIt, /movie|film/i);
+  for (const e of shot) assert.match(e.whatItDoes + e.whereItComesFrom, /general|frames/i);
+  // Lookup + Stage 2 prompt flow reach dataset entries.
+  const scale = lookupEditingMethodByName('shot scale variety');
+  assert.equal(scale?.id, 'kb-dataset-ave-shot-scale');
+  const ctx = resolveKnowledgeBookContextForRun({
+    focusPrompt: 'use shot scale variety and short-form cut density',
+  });
+  assert.ok(ctx.matchedEntries.some((e) => e.id === 'kb-dataset-ave-shot-scale'));
+  assert.ok(ctx.matchedEntries.some((e) => e.id === 'kb-dataset-shot-cut-density'));
+  assert.match(ctx.promptSummary, /Dataset Editing Pattern Requested/);
+  assert.match(ctx.promptSummary, /74\.71%/);
+  assert.match(ctx.promptSummary, /licence unknown/i);
+});
