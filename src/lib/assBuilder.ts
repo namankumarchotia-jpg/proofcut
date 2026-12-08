@@ -81,7 +81,7 @@ export function buildAssSubtitleForRun(params: {
 
   const marginX = brandKit.safeZonePreset === 'extra_margin_night' ? 48 : 38;
   const primaryCol = hexToAssColor(brandKit.textHex || '#FFFFFF', '00');
-  const accentCol = hexToAssColor(brandKit.accentHex || '#D9A441', '00');
+  const accentCol = hexToAssColor(brandKit.accentHex || '#4F46E5', '00');
   const darkBgCol = hexToAssColor(brandKit.backgroundHex || '#0D0D0D', '44');
   const outlineCol = '&H00000000&';
   const backShadowCol = '&H90000000&';

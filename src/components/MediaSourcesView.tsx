@@ -18,6 +18,8 @@ import type {
   UploadReelRecord,
 } from '../types/studio';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { plainError } from '../lib/uxNav';
+import { EmptyState } from './UxHelpers';
 import { KNOWLEDGE_BOOK_ENTRIES } from '../data/knowledgeBook';
 import {
   buildMemeTemplateOptions,
@@ -35,20 +37,20 @@ interface MediaSourcesViewProps {
 type Lane = 'stock' | 'youtube' | 'instagram' | 'meme' | 'excerpt';
 
 const LANES: Array<{ id: Lane; label: string; icon: typeof Film }> = [
-  { id: 'stock', label: 'Stock Video', icon: Film },
-  { id: 'youtube', label: 'YouTube URL', icon: Youtube },
+  { id: 'stock', label: 'Stock clips', icon: Film },
+  { id: 'youtube', label: 'YouTube link', icon: Youtube },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
-  { id: 'meme', label: 'Meme Templates', icon: Laugh },
-  { id: 'excerpt', label: 'Meme / Commentary Excerpt', icon: Scissors },
+  { id: 'meme', label: 'Meme templates', icon: Laugh },
+  { id: 'excerpt', label: 'My meme / commentary clip', icon: Scissors },
 ];
 
 const inputCls =
-  'w-full px-3 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] placeholder:text-[#6f6d66] text-xs focus:outline-none focus:border-[#d9a441]';
-const labelCls = 'block font-medium text-[#b5b3aa] mb-1 text-xs';
+  'w-full px-3 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] text-xs focus:outline-none focus:border-[#4F46E5]';
+const labelCls = 'block font-medium text-[#4B5563] mb-1 text-xs';
 const goldBtn =
-  'inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 cursor-pointer text-xs';
+  'inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer text-xs';
 const ghostBtn =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer text-xs';
+  'inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer text-xs';
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -243,16 +245,17 @@ export function MediaSourcesView({
 
   return (
     <div className="space-y-6">
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="border-b border-[#26262e] pb-2 space-y-2">
-          <h3 className="text-sm font-semibold text-[#f3f2ee] flex items-center gap-2">
-            <Film className="w-4 h-4 text-[#d9a441]" /> Media Sources
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="border-b border-[#E5E7EB] pb-2 space-y-2">
+          <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-2">
+            <Film className="w-4 h-4 text-[#4F46E5]" /> Find media
           </h3>
-          <p className="text-xs text-[#a8a69e]">
-            Real footage, not just images: licensed stock video, your own or Creative Commons
-            YouTube, your Instagram originals, meme templates, and meme/commentary excerpts you
-            already have. Every source shows its licence and what you may do with it.
-            Reference-only footage can never become reel footage, and auto-publish stays OFF.
+          <p className="text-xs text-[#4B5563]">
+            Find clips you are allowed to use: stock video, your own or Creative Commons
+            YouTube, your Instagram originals, meme templates, and clips you already have for
+            meme/commentary. Every result shows its licence (or “licence unknown”) and what you
+            may do with it. Reference-only links can never become reel footage, and nothing
+            posts automatically.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -264,10 +267,10 @@ export function MediaSourcesView({
                 key={item.id}
                 type="button"
                 onClick={() => setLane(item.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border cursor-pointer text-xs ${
+                className={`inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 font-medium border cursor-pointer text-xs ${
                   active
-                    ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] font-semibold'
-                    : 'bg-[#16161b] text-[#f3f2ee] border-[#2e2e38] hover:border-[#d9a441] hover:text-[#d9a441]'
+                    ? 'bg-[#4F46E5] text-[#FFFFFF] border-[#4F46E5] font-semibold'
+                    : 'bg-[#F1F1F4] text-[#111827] border-[#D1D5DB] hover:border-[#4F46E5] hover:text-[#4F46E5]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" /> {item.label}
@@ -277,11 +280,11 @@ export function MediaSourcesView({
         </div>
 
         {notice && (
-          <p className="font-mono border border-[#343440] bg-[#0e0e12] p-2 text-xs text-[#f3f2ee]">{notice}</p>
+          <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-xs text-[#111827]">{notice}</p>
         )}
         {error && (
-          <p role="alert" className="font-mono border border-[#d9a441] bg-[#16161b] p-2 text-xs text-[#f3f2ee]">
-            <span className="text-[#d9a441]">[ERROR]</span> {error}
+          <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs text-[#111827]">
+            {plainError(error)}
           </p>
         )}
 
@@ -292,11 +295,11 @@ export function MediaSourcesView({
                 className={inputCls}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search licensed footage, e.g. city night traffic"
+                placeholder="Search stock clips, e.g. city night traffic"
                 aria-label="Stock search phrase"
               />
               <select
-                className="px-3 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] text-xs"
+                className="px-3 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs"
                 value={stockKind}
                 onChange={(e) => setStockKind(e.target.value as 'video' | 'image')}
                 aria-label="Stock media kind"
@@ -306,27 +309,27 @@ export function MediaSourcesView({
               </select>
               <button type="button" className={goldBtn} disabled={busy || !query.trim()} onClick={searchStock}>
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                Search stock
+                Search
               </button>
             </div>
             {stockNotes.map((n) => (
-              <p key={n} className="text-[11px] font-mono text-[#8f8d85]">{n}</p>
+              <p key={n} className="text-[11px] font-mono text-[#6B7280]">{n}</p>
             ))}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {results.map((r) => (
-                <div key={r.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-2">
+                <div key={r.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs space-y-2">
                   {r.mediaType === 'video' ? (
-                    <video src={r.mediaUrl} controls preload="metadata" className="w-full h-40 object-cover bg-[#0a0a0b]" />
+                    <video src={r.mediaUrl} controls preload="metadata" className="w-full h-40 object-cover bg-[#F7F7F8]" />
                   ) : (
-                    <img src={r.mediaUrl} alt={r.title} className="w-full h-40 object-cover bg-[#0a0a0b]" />
+                    <img src={r.mediaUrl} alt={r.title} className="w-full h-40 object-cover bg-[#F7F7F8]" />
                   )}
-                  <p className="font-semibold text-[#f3f2ee]">{r.title}</p>
-                  <p className="font-mono text-[11px] text-[#d9a441]">
+                  <p className="font-semibold text-[#111827]">{r.title}</p>
+                  <p className="font-mono text-[11px] text-[#4F46E5]">
                     {r.provider} · {r.licence}
                     {r.licenceVerified ? '' : ' (not verified)'}
                   </p>
-                  <p className="text-[11px] text-[#a8a69e]">{r.attribution}</p>
-                  <p className="text-[11px] text-[#8f8d85]">Allowed: use as footage</p>
+                  <p className="text-[11px] text-[#4B5563]">{r.attribution}</p>
+                  <p className="text-[11px] text-[#6B7280]">Allowed: use as footage</p>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => importStock(r, 'material')}>
                       Save to materials
@@ -346,7 +349,7 @@ export function MediaSourcesView({
 
         {(lane === 'youtube' || lane === 'instagram') && (
           <div className="space-y-3 text-xs">
-            <p className="text-[#a8a69e]">
+            <p className="text-[#4B5563]">
               {lane === 'youtube'
                 ? 'Paste a YouTube watch/Shorts URL and declare the rights. Your own or Creative Commons videos are recorded as import-pending: ProofCut cannot download from YouTube here, so you supply the file in Upload to Reel. Someone else\u2019s video is style reference only.'
                 : 'Paste an Instagram reel URL and declare the rights. ProofCut never scrapes Instagram: your own reels arrive by uploading the original file; other creators\u2019 reels are reference links only.'}
@@ -356,7 +359,7 @@ export function MediaSourcesView({
               <input id="media-url" className={inputCls} value={url} onChange={(e) => setUrl(e.target.value)}
                 placeholder={lane === 'youtube' ? 'https://www.youtube.com/watch?v=…' : 'https://www.instagram.com/reel/…'} />
               {url.trim() && classified.platform !== urlPlatform && (
-                <p className="text-[11px] font-mono text-[#d9a441] mt-1">
+                <p className="text-[11px] font-mono text-[#4F46E5] mt-1">
                   That does not look like a {lane === 'youtube' ? 'YouTube' : 'Instagram'} video URL.
                 </p>
               )}
@@ -395,7 +398,7 @@ export function MediaSourcesView({
               )}
             </div>
             {lanePreview && (
-              <p className="font-mono border border-[#343440] bg-[#0e0e12] p-2 text-[#f3f2ee]">
+              <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">
                 Allowed use: {lanePreview.allowedUse} · {lanePreview.nextStep}
               </p>
             )}
@@ -416,10 +419,10 @@ export function MediaSourcesView({
               </select>
             </div>
             {selectedTemplate && (
-              <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1">
-                <p className="text-[#e2e0d8]">{selectedTemplate.whatItDoes}</p>
-                <p className="text-[#a8a69e]">{selectedTemplate.whenToUseIt}</p>
-                <p className="font-mono text-[11px] text-[#d9a441]">
+              <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 space-y-1">
+                <p className="text-[#1F2937]">{selectedTemplate.whatItDoes}</p>
+                <p className="text-[#4B5563]">{selectedTemplate.whenToUseIt}</p>
+                <p className="font-mono text-[11px] text-[#4F46E5]">
                   Licence: {selectedTemplate.licence} (not verified)
                 </p>
               </div>
@@ -438,7 +441,7 @@ export function MediaSourcesView({
               <label className={labelCls} htmlFor="meme-image">Your template image (optional, PNG/JPG/WebP, max 12 MB)</label>
               <input id="meme-image" type="file" accept="image/png,image/jpeg,image/webp" className={inputCls}
                 onChange={(e) => onPickFile(e, setMemeImage)} />
-              {memeImage && <p className="text-[11px] font-mono text-[#8f8d85] mt-1">{memeImage.name}</p>}
+              {memeImage && <p className="text-[11px] font-mono text-[#6B7280] mt-1">{memeImage.name}</p>}
             </div>
             <button type="button" className={goldBtn} disabled={busy || !templateId} onClick={buildMeme}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -449,7 +452,7 @@ export function MediaSourcesView({
 
         {lane === 'excerpt' && (
           <div className="space-y-3 text-xs">
-            <p className="text-[#a8a69e]">
+            <p className="text-[#4B5563]">
               Anime/movie scene or a creator meme moment you already have? Upload the excerpt
               yourself — ProofCut has no downloader and no library of third-party clips. Name the
               source, add your own transformative commentary, and attest that you checked rights
@@ -461,7 +464,7 @@ export function MediaSourcesView({
               <label className={labelCls} htmlFor="excerpt-file">Excerpt clip you already have (video/image, max 12 MB)</label>
               <input id="excerpt-file" type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
                 className={inputCls} onChange={(e) => onPickFile(e, setExcerptFile)} />
-              {excerptFile && <p className="text-[11px] font-mono text-[#8f8d85] mt-1">{excerptFile.name}</p>}
+              {excerptFile && <p className="text-[11px] font-mono text-[#6B7280] mt-1">{excerptFile.name}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -485,7 +488,7 @@ export function MediaSourcesView({
             <div>
               <label className={labelCls} htmlFor="excerpt-credit">Credit (creator / organisation, small font at bottom)</label>
               <input id="excerpt-credit" className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={sourceName || 'Creator / organisation name'} />
-              <p className="text-[11px] text-[#8f8d85] mt-1">
+              <p className="text-[11px] text-[#6B7280] mt-1">
                 Shown as a small-font bottom overlay and in the description with the source link.
                 Credit is attribution, not permission — permission comes from your own footage, a
                 Creative Commons licence, client authorization, or your attested fair-use check below.
@@ -497,11 +500,11 @@ export function MediaSourcesView({
                 onChange={(e) => setCommentary(e.target.value)}
                 placeholder="Your own take that transforms the excerpt — not a bare re-upload." />
             </div>
-            <label className="flex items-start gap-2 border border-[#343440] bg-[#0e0e12] p-3 cursor-pointer">
+            <label className="flex items-start gap-2 border border-[#D1D5DB] bg-[#F7F7F8] p-3 cursor-pointer">
               <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)}
-                className="mt-0.5 accent-[#d9a441]" />
-              <span className="text-[#e2e0d8]">
-                <ShieldAlert className="w-3.5 h-3.5 inline text-[#d9a441] mr-1" />
+                className="mt-0.5 accent-[#4F46E5]" />
+              <span className="text-[#1F2937]">
+                <ShieldAlert className="w-3.5 h-3.5 inline text-[#4F46E5] mr-1" />
                 I attest that I have checked the rights and harmfulness of using this excerpt
                 myself and take responsibility for it. ProofCut has not verified rights and does
                 not clear this excerpt.
@@ -514,36 +517,37 @@ export function MediaSourcesView({
         )}
       </section>
 
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3">
-        <h3 className="text-sm font-semibold text-[#f3f2ee] border-b border-[#26262e] pb-2">
-          Recorded sources ({records.length})
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-3">
+        <h3 className="text-sm font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
+          Media you have saved ({records.length})
         </h3>
         {records.length === 0 ? (
-          <p className="text-xs font-mono text-[#8f8d85]">
-            Nothing recorded yet. Search stock, paste a URL with a rights declaration, pick a meme
-            format, or upload an excerpt.
-          </p>
+          <EmptyState
+            title="Nothing saved yet"
+            detail="Search stock clips above, paste a YouTube or Instagram link and say whose it is, pick a meme template, or add a clip you already have. Saved media keeps its licence and credit with it."
+            example="Example: search “morning run”, pick a clip, and turn it into a reel draft."
+          />
         ) : (
           <div className="space-y-2">
             {records.map((r) => (
-              <div key={r.id} className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs space-y-1">
-                <p className="font-semibold text-[#f3f2ee]">
+              <div key={r.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs space-y-1">
+                <p className="font-semibold text-[#111827]">
                   {r.title}{' '}
-                  <span className="font-mono text-[11px] text-[#d9a441]">
+                  <span className="font-mono text-[11px] text-[#4F46E5]">
                     {r.platform} · {r.allowedUse} · {r.status}
                   </span>
                 </p>
-                <p className="text-[11px] text-[#a8a69e]">{r.attribution}</p>
+                <p className="text-[11px] text-[#4B5563]">{r.attribution}</p>
                 {r.segmentStartSec != null && (
-                  <p className="font-mono text-[11px] text-[#8f8d85]">
+                  <p className="font-mono text-[11px] text-[#6B7280]">
                     Segment {r.segmentStartSec}s–{r.segmentEndSec}s
                   </p>
                 )}
                 {r.topCaption && (
-                  <p className="text-[11px] text-[#a8a69e]">“{r.topCaption}” / “{r.bottomCaption}”</p>
+                  <p className="text-[11px] text-[#4B5563]">“{r.topCaption}” / “{r.bottomCaption}”</p>
                 )}
                 {r.notes.map((n) => (
-                  <p key={n} className="text-[11px] text-[#8f8d85]">{n}</p>
+                  <p key={n} className="text-[11px] text-[#6B7280]">{n}</p>
                 ))}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {r.sourceUrl && (
@@ -553,7 +557,7 @@ export function MediaSourcesView({
                   )}
                   {r.uploadReelId && (
                     <button type="button" className={ghostBtn} onClick={onOpenUploadToReel}>
-                      <Clapperboard className="w-3.5 h-3.5" /> Open in Upload to Reel
+                      <Clapperboard className="w-3.5 h-3.5" /> Open the draft
                     </button>
                   )}
                 </div>

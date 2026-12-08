@@ -101,27 +101,27 @@ export function generateButtonState(input: {
   if (input.systemPaused) {
     return {
       disabled: true,
-      label: 'Generate reel',
+      label: 'Make my reel draft',
       hint: 'Generation is paused. Resume the system (top bar) to make a reel.',
     };
   }
   if (!input.pipelineUnlocked) {
     return {
       disabled: true,
-      label: 'Generate reel',
+      label: 'Make my reel draft',
       hint: 'Pick a theme above and click "Confirm Theme & Enable Pipeline" first — ProofCut has no silent default theme.',
     };
   }
   if (!input.hasTopic) {
     return {
       disabled: true,
-      label: 'Generate reel',
+      label: 'Make my reel draft',
       hint: 'Add a reel topic above first — the hook is written fresh for that topic.',
     };
   }
   return {
     disabled: false,
-    label: 'Generate reel',
+    label: 'Make my reel draft',
     hint: 'Uses the theme, pacing and style shown here. The result lands in the approval queue — auto-publish is off, so nothing posts without you.',
   };
 }

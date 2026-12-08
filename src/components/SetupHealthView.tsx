@@ -11,6 +11,7 @@ import type {
   SetupServiceCheck,
 } from '../types/studio';
 import { GoogleChatPanel } from './GoogleChatPanel';
+import { plainSetupSummary } from '../lib/uxNav';
 import {
   PROVIDER_GROUP_LABELS,
   groupProviders,
@@ -381,28 +382,50 @@ export function SetupHealthView({
 
   return (
     <div className="space-y-8">
+      {/* Plain-language summary first; detail below */}
+      <section aria-label="Connections at a glance" className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold text-[#111827]">Settings &amp; connections</h2>
+          <p className="text-sm text-[#4B5563]">
+            What is ready, and what still needs a free key. Key names only — values are never shown.
+            You create keys on your own accounts and add them in AI Studio Secrets, never in chat.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {plainSetupSummary(setupChecks).map((group) => (
+            <div key={group.id} className="border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+              <p className="text-sm font-semibold text-[#111827]">{group.title}</p>
+              <p className={`mt-0.5 text-sm font-semibold ${group.summary === 'Ready' ? 'text-[#4F46E5]' : 'text-[#111827]'}`}>
+                {group.summary}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">{group.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* SECTION 1: Workspace Cost Caps & Spend Monitor */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">
-              Workspace Cost Caps & Spend Monitor — {workspace.handle}
+            <h2 className="text-base font-semibold text-[#111827]">
+              Spending limits — {workspace.handle}
             </h2>
-            <p className="text-xs text-[#a8a69e] mt-0.5">
-              These caps are <strong className="text-[#f3f2ee]">estimates calculated from Gemini API token counts — not a payment or billing charge</strong>. Every run checks per-reel, daily, and monthly caps before calling Gemini so a reel never fails silently at $0.01.
+            <p className="text-xs text-[#4B5563] mt-0.5">
+              These caps are <strong className="text-[#111827]">estimates calculated from Gemini API token counts — not a payment or billing charge</strong>. Every run checks per-reel, daily, and monthly caps before calling Gemini so a reel never fails silently at $0.01.
             </p>
           </div>
-          <span className="text-xs font-mono text-[#d9a441] shrink-0">
+          <span className="text-xs font-mono text-[#4F46E5] shrink-0">
             Defaults: $0.25/reel · $2.00/day · $5.00/month
           </span>
         </div>
 
         {/* Restrained Dark Spend Progress Bars */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="border border-[#26262e] p-3 space-y-2 bg-[#0e0e12]">
+          <div className="border border-[#E5E7EB] p-3 space-y-2 bg-[#F7F7F8]">
             <div className="flex items-baseline justify-between gap-2 font-mono">
-              <span className="font-semibold text-[#f3f2ee]">Month-to-Date Spend ({spend.monthKey})</span>
-              <span className="tabular-nums text-[#f3f2ee]">
+              <span className="font-semibold text-[#111827]">Month-to-Date Spend ({spend.monthKey})</span>
+              <span className="tabular-nums text-[#111827]">
                 {formatUsd(spend.monthSpentUsd)} ({formatInr(spend.monthSpentInr)}) /{' '}
                 {formatUsd(workspace.costLimits.maxMonthlyUsd)} ({monthPct}%)
               </span>
@@ -413,16 +436,16 @@ export function SetupHealthView({
               aria-valuenow={monthPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="w-full h-3 border border-[#343440] bg-[#16161b]"
+              className="w-full h-3 border border-[#D1D5DB] bg-[#F1F1F4]"
             >
-              <div className="h-full bg-[#d9a441]" style={{ width: `${monthPct}%` }} />
+              <div className="h-full bg-[#4F46E5]" style={{ width: `${monthPct}%` }} />
             </div>
           </div>
 
-          <div className="border border-[#26262e] p-3 space-y-2 bg-[#0e0e12]">
+          <div className="border border-[#E5E7EB] p-3 space-y-2 bg-[#F7F7F8]">
             <div className="flex items-baseline justify-between gap-2 font-mono">
-              <span className="font-semibold text-[#f3f2ee]">Today Spend ({spend.todayKey})</span>
-              <span className="tabular-nums text-[#f3f2ee]">
+              <span className="font-semibold text-[#111827]">Today Spend ({spend.todayKey})</span>
+              <span className="tabular-nums text-[#111827]">
                 {formatUsd(spend.todaySpentUsd)} ({formatInr(spend.todaySpentInr)}) /{' '}
                 {formatUsd(workspace.costLimits.maxDailyUsd)} ({dayPct}%)
               </span>
@@ -433,20 +456,20 @@ export function SetupHealthView({
               aria-valuenow={dayPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="w-full h-3 border border-[#343440] bg-[#16161b]"
+              className="w-full h-3 border border-[#D1D5DB] bg-[#F1F1F4]"
             >
-              <div className="h-full bg-[#d9a441]" style={{ width: `${dayPct}%` }} />
+              <div className="h-full bg-[#4F46E5]" style={{ width: `${dayPct}%` }} />
             </div>
           </div>
         </div>
 
         {/* Pre-flight cap warning if current settings would block a reel */}
         {!preflightCheck.allowed && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-3 text-xs font-mono text-[#f3f2ee] flex items-start gap-2">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#d9a441]" />
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827] flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#4F46E5]" />
             <div>
-              <p className="font-semibold text-[#d9a441]">[NEXT REEL CURRENTLY BLOCKED BY CAP]</p>
-              <p className="text-[#e2e0d8]">{preflightCheck.reason}</p>
+              <p className="font-semibold text-[#4F46E5]">[NEXT REEL CURRENTLY BLOCKED BY CAP]</p>
+              <p className="text-[#1F2937]">{preflightCheck.reason}</p>
             </div>
           </div>
         )}
@@ -454,7 +477,7 @@ export function SetupHealthView({
         {/* Editable Per-Workspace Caps Form */}
         <form onSubmit={handleSaveBudgets} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs">
           <div className="sm:col-span-3">
-            <label htmlFor="setup-cap-reel" className="block font-semibold text-[#f3f2ee] mb-1">
+            <label htmlFor="setup-cap-reel" className="block font-semibold text-[#111827] mb-1">
               Max Cost / Reel (USD)
             </label>
             <input
@@ -465,11 +488,11 @@ export function SetupHealthView({
               max="100"
               value={maxPerReelUsd}
               onChange={(e) => setMaxPerReelUsd(Number(e.target.value))}
-              className="w-full px-2.5 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono tabular-nums focus:outline-none focus:border-[#4F46E5]"
             />
           </div>
           <div className="sm:col-span-3">
-            <label htmlFor="setup-cap-day" className="block font-semibold text-[#f3f2ee] mb-1">
+            <label htmlFor="setup-cap-day" className="block font-semibold text-[#111827] mb-1">
               Max Daily Cost (USD)
             </label>
             <input
@@ -480,11 +503,11 @@ export function SetupHealthView({
               max="500"
               value={maxDailyUsd}
               onChange={(e) => setMaxDailyUsd(Number(e.target.value))}
-              className="w-full px-2.5 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono tabular-nums focus:outline-none focus:border-[#4F46E5]"
             />
           </div>
           <div className="sm:col-span-3">
-            <label htmlFor="setup-cap-month" className="block font-semibold text-[#f3f2ee] mb-1">
+            <label htmlFor="setup-cap-month" className="block font-semibold text-[#111827] mb-1">
               Max Monthly Cost (USD)
             </label>
             <input
@@ -495,14 +518,14 @@ export function SetupHealthView({
               max="5000"
               value={maxMonthlyUsd}
               onChange={(e) => setMaxMonthlyUsd(Number(e.target.value))}
-              className="w-full px-2.5 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] font-mono tabular-nums focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono tabular-nums focus:outline-none focus:border-[#4F46E5]"
             />
           </div>
           <div className="sm:col-span-3 flex flex-wrap gap-2">
             <button
               type="submit"
               disabled={capSaving}
-              className="flex-1 px-3 py-2 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 whitespace-nowrap"
+              className="flex-1 px-3 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 whitespace-nowrap"
             >
               {capSaving ? 'Saving...' : 'Save Budgets'}
             </button>
@@ -510,38 +533,38 @@ export function SetupHealthView({
               type="button"
               onClick={handleResetDefaults}
               disabled={capSaving}
-              className="px-3 py-2 font-medium border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] whitespace-nowrap"
+              className="px-3 py-2 font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] whitespace-nowrap"
             >
               Reset Defaults
             </button>
           </div>
         </form>
 
-        {capMsg && <p className="text-xs font-mono text-[#d9a441]">[SAVED] {capMsg}</p>}
+        {capMsg && <p className="text-xs font-mono text-[#4F46E5]">[SAVED] {capMsg}</p>}
         {capErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
             [ERROR] {capErr}
           </div>
         )}
       </section>
 
       {/* SECTION 2: Gemini API Key Source (Server-Side Local Storage Only — Never in Browser) */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee] inline-flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#d9a441]" />
+            <h2 className="text-base font-semibold text-[#111827] inline-flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-[#4F46E5]" />
               Gemini API Key Source — {workspace.handle}
             </h2>
-            <p className="text-xs text-[#a8a69e] mt-0.5">
-              Keys live strictly on your local server environment (never entered into the browser and never shown in full). Every run records which key source and which model (primary <code className="font-mono text-[#f3f2ee]">gemini-4-hydrogen</code>, fallback <code className="font-mono text-[#f3f2ee]">gemini-3.1-flash-lite</code>, TTS <code className="font-mono text-[#f3f2ee]">gemini-3.8-flash-lite-tts</code>) were used.
+            <p className="text-xs text-[#4B5563] mt-0.5">
+              Keys live strictly on your local server environment (never entered into the browser and never shown in full). Every run records which key source and which model (primary <code className="font-mono text-[#111827]">gemini-4-hydrogen</code>, fallback <code className="font-mono text-[#111827]">gemini-3.1-flash-lite</code>, TTS <code className="font-mono text-[#111827]">gemini-3.8-flash-lite-tts</code>) were used.
             </p>
           </div>
           <button
             type="button"
             onClick={() => handleRunLiveTests(activeKeySource)}
             disabled={testing}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 shrink-0"
           >
             {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {testing ? 'Testing Connection...' : 'Test Connection'}
@@ -553,34 +576,34 @@ export function SetupHealthView({
           <div
             className={`p-4 space-y-2 ${
               activeKeySource === 'platform'
-                ? 'border border-[#d9a441] bg-[#16161b]'
-                : 'border border-[#26262e] bg-[#0e0e12]'
+                ? 'border border-[#4F46E5] bg-[#F1F1F4]'
+                : 'border border-[#E5E7EB] bg-[#F7F7F8]'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <label className="inline-flex items-center gap-2 font-semibold text-[#f3f2ee] cursor-pointer">
+              <label className="inline-flex items-center gap-2 font-semibold text-[#111827] cursor-pointer">
                 <input
                   type="radio"
                   name="gemini-key-source"
                   checked={activeKeySource === 'platform'}
                   disabled={keyBusy}
                   onChange={() => handleSelectKeySource('platform')}
-                  className="accent-[#d9a441]"
+                  className="accent-[#4F46E5]"
                 />
                 <span>Use Platform Gemini Key (Default)</span>
               </label>
               <span
                 className={`font-mono font-semibold whitespace-nowrap ${
-                  platformStatus?.configured ? 'text-[#d9a441]' : 'text-[#8f8d85]'
+                  platformStatus?.configured ? 'text-[#4F46E5]' : 'text-[#6B7280]'
                 }`}
               >
                 [{platformStatus?.configured ? 'DETECTED' : 'MISSING'}]
               </span>
             </div>
-            <p className="font-mono text-[11px] text-[#a8a69e]">
+            <p className="font-mono text-[11px] text-[#4B5563]">
               Server env: GEMINI_API_KEY · {platformStatus?.masked ?? 'Checking server status...'}
             </p>
-            <p className="text-[#b5b3aa] leading-relaxed">
+            <p className="text-[#4B5563] leading-relaxed">
               Uses the platform-injected Gemini key configured in AI Studio Secrets. Recommended default so you can run immediately without editing local files.
             </p>
           </div>
@@ -589,66 +612,66 @@ export function SetupHealthView({
           <div
             className={`p-4 space-y-2 ${
               activeKeySource === 'user_env'
-                ? 'border border-[#d9a441] bg-[#16161b]'
-                : 'border border-[#26262e] bg-[#0e0e12]'
+                ? 'border border-[#4F46E5] bg-[#F1F1F4]'
+                : 'border border-[#E5E7EB] bg-[#F7F7F8]'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <label className="inline-flex items-center gap-2 font-semibold text-[#f3f2ee] cursor-pointer">
+              <label className="inline-flex items-center gap-2 font-semibold text-[#111827] cursor-pointer">
                 <input
                   type="radio"
                   name="gemini-key-source"
                   checked={activeKeySource === 'user_env'}
                   disabled={keyBusy}
                   onChange={() => handleSelectKeySource('user_env')}
-                  className="accent-[#d9a441]"
+                  className="accent-[#4F46E5]"
                 />
                 <span>Use My Own GEMINI_API_KEY (Local Only)</span>
               </label>
               <span
                 className={`font-mono font-semibold whitespace-nowrap ${
-                  userEnvStatus?.configured ? 'text-[#d9a441]' : 'text-[#8f8d85]'
+                  userEnvStatus?.configured ? 'text-[#4F46E5]' : 'text-[#6B7280]'
                 }`}
               >
                 [{userEnvStatus?.configured ? 'DETECTED' : 'NOT SET'}]
               </span>
             </div>
-            <p className="font-mono text-[11px] text-[#a8a69e]">
+            <p className="font-mono text-[11px] text-[#4B5563]">
               Server env: USER_GEMINI_API_KEY ·{' '}
               {userEnvStatus?.masked ?? 'Not set in local .env or Secrets (never entered in browser)'}
             </p>
-            <p className="text-[#b5b3aa] leading-relaxed">
+            <p className="text-[#4B5563] leading-relaxed">
               To use your own paid-tier or higher-quota Gemini key locally, set{' '}
-              <code className="font-mono text-[#f3f2ee]">USER_GEMINI_API_KEY</code> in your local <code className="font-mono text-[#f3f2ee]">.env</code> file (or AI Studio Secrets) and restart the server, then click <strong className="text-[#f3f2ee]">Test Connection</strong> above to prove it works.
+              <code className="font-mono text-[#111827]">USER_GEMINI_API_KEY</code> in your local <code className="font-mono text-[#111827]">.env</code> file (or AI Studio Secrets) and restart the server, then click <strong className="text-[#111827]">Test Connection</strong> above to prove it works.
             </p>
           </div>
         </div>
 
-        {keyMsg && <p className="text-xs font-mono text-[#d9a441]">[ACTIVE KEY] {keyMsg}</p>}
+        {keyMsg && <p className="text-xs font-mono text-[#4F46E5]">[ACTIVE KEY] {keyMsg}</p>}
         {keyErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
             [ERROR] {keyErr}
           </div>
         )}
       </section>
 
       {/* SECTION 2B: Voiceover Play Test (Normalized Gemini TTS — 0 Clipped Proof) */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee] inline-flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-[#d9a441]" />
+            <h2 className="text-base font-semibold text-[#111827] inline-flex items-center gap-2">
+              <Volume2 className="w-4 h-4 text-[#4F46E5]" />
               Voiceover Play Test — Gemini TTS (Normalized · 0 Clipped)
             </h2>
-            <p className="text-xs text-[#a8a69e] mt-0.5">
-              Proves real <code className="font-mono text-[#f3f2ee]">gemini-3.8-flash-lite-tts</code> audio plays in your browser and verifies server-side loudness normalization (~-16 LUFS / -19 dBFS RMS, -1.5 dBFS peak limiter, 0 clipped samples). Never clones human voices.
+            <p className="text-xs text-[#4B5563] mt-0.5">
+              Proves real <code className="font-mono text-[#111827]">gemini-3.8-flash-lite-tts</code> audio plays in your browser and verifies server-side loudness normalization (~-16 LUFS / -19 dBFS RMS, -1.5 dBFS peak limiter, 0 clipped samples). Never clones human voices.
             </p>
           </div>
           <button
             type="button"
             onClick={handleTtsPlayTest}
             disabled={ttsBusy}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 shrink-0"
           >
             {ttsBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
             {ttsBusy ? 'Generating & Normalizing...' : 'Generate & Play TTS Test'}
@@ -656,16 +679,16 @@ export function SetupHealthView({
         </div>
 
         {/* Voice Authenticity Track (Human Voice Take) Status */}
-        <div className="border border-[#26262e] bg-[#0e0e12] p-3 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Mic className={`w-3.5 h-3.5 ${humanVoiceTake ? 'text-[#d9a441]' : 'text-[#8f8d85]'}`} />
-            <span className="text-[#e2e0d8] font-medium">Voice Authenticity Track (Human Voice Take):</span>
+            <Mic className={`w-3.5 h-3.5 ${humanVoiceTake ? 'text-[#4F46E5]' : 'text-[#6B7280]'}`} />
+            <span className="text-[#1F2937] font-medium">Voice Authenticity Track (Human Voice Take):</span>
           </div>
           <span
             className={`px-2 py-0.5 border ${
               humanVoiceTake
-                ? 'border-[#d9a441] text-[#d9a441] bg-[#1c180e] font-semibold'
-                : 'border-[#2e2e38] text-[#8f8d85] bg-[#16161b]'
+                ? 'border-[#4F46E5] text-[#4F46E5] bg-[#FFFBEB] font-semibold'
+                : 'border-[#D1D5DB] text-[#6B7280] bg-[#F1F1F4]'
             }`}
           >
             {formatHumanVoiceStatus(humanVoiceTake)}
@@ -674,14 +697,14 @@ export function SetupHealthView({
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
           <div className="md:col-span-4">
-            <label htmlFor="setup-tts-voice" className="block font-semibold text-[#f3f2ee] mb-1">
+            <label htmlFor="setup-tts-voice" className="block font-semibold text-[#111827] mb-1">
               Prebuilt Gemini TTS Voice
             </label>
             <select
               id="setup-tts-voice"
               value={ttsVoice}
               onChange={(e) => setTtsVoice(e.target.value)}
-              className="w-full px-2.5 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
             >
               {GEMINI_TTS_VOICES.map((v) => (
                 <option key={v.name} value={v.name}>
@@ -691,7 +714,7 @@ export function SetupHealthView({
             </select>
           </div>
           <div className="md:col-span-8">
-            <label htmlFor="setup-tts-sample" className="block font-semibold text-[#f3f2ee] mb-1">
+            <label htmlFor="setup-tts-sample" className="block font-semibold text-[#111827] mb-1">
               Test Voiceover Line
             </label>
             <input
@@ -699,37 +722,37 @@ export function SetupHealthView({
               type="text"
               value={ttsText}
               onChange={(e) => setTtsText(e.target.value)}
-              className="w-full px-2.5 py-2 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
+              className="w-full px-2.5 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
             />
           </div>
         </div>
 
         {ttsErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
             [ERROR] {ttsErr}
           </div>
         )}
 
         {ttsResult && (
-          <div className="border border-[#d9a441] bg-[#0e0e12] p-3.5 space-y-2.5 text-xs">
+          <div className="border border-[#4F46E5] bg-[#F7F7F8] p-3.5 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-              <span className="font-semibold text-[#d9a441]">
+              <span className="font-semibold text-[#4F46E5]">
                 [PASS] Real TTS WAV Generated ({ttsResult.voiceName} · {ttsResult.model} · {ttsResult.latencyMs}ms)
               </span>
-              <span className="text-[#a8a69e] tabular-nums">
+              <span className="text-[#4B5563] tabular-nums">
                 Est. cost: {formatUsd(ttsResult.costUsd)} ({formatInr(ttsResult.costInr)})
               </span>
             </div>
             <audio controls src={ttsResult.audioUrl} className="w-full h-9" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px] text-[#e2e0d8]">
-              <div className="border border-[#26262e] bg-[#16161b] p-2">
-                <strong className="text-[#f3f2ee]">Raw Pre-Normalization:</strong> RMS {ttsResult.loudness.preRmsDb} dBFS · Peak{' '}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px] text-[#1F2937]">
+              <div className="border border-[#E5E7EB] bg-[#F1F1F4] p-2">
+                <strong className="text-[#111827]">Raw Pre-Normalization:</strong> RMS {ttsResult.loudness.preRmsDb} dBFS · Peak{' '}
                 {ttsResult.loudness.prePeakDb} dBFS · {ttsResult.loudness.preClipped} clipped
               </div>
-              <div className="border border-[#d9a441] bg-[#16161b] p-2">
-                <strong className="text-[#f3f2ee]">Normalized Output:</strong> {ttsResult.loudness.durationSec}s · RMS{' '}
+              <div className="border border-[#4F46E5] bg-[#F1F1F4] p-2">
+                <strong className="text-[#111827]">Normalized Output:</strong> {ttsResult.loudness.durationSec}s · RMS{' '}
                 {ttsResult.loudness.rmsDb} dBFS (~{ttsResult.loudness.estimatedLufs} LUFS) · Peak{' '}
-                {ttsResult.loudness.peakDb} dBFS · <strong className="text-[#d9a441]">{ttsResult.loudness.clippedSamples} clipped</strong>
+                {ttsResult.loudness.peakDb} dBFS · <strong className="text-[#4F46E5]">{ttsResult.loudness.clippedSamples} clipped</strong>
               </div>
             </div>
           </div>
@@ -737,11 +760,11 @@ export function SetupHealthView({
       </section>
 
       {/* SECTION 2C: Provider Settings & Honest Per-Provider Live Probes */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">Providers — what is working</h2>
-            <p className="text-xs text-[#a8a69e] mt-0.5">
+            <h2 className="text-base font-semibold text-[#111827]">Providers — what is working</h2>
+            <p className="text-xs text-[#4B5563] mt-0.5">
               The services ProofCut can call for text, voice, stock and storage. A provider only counts as
               Working after a live test succeeds. Keys live in server Secrets (masked here, never typed into
               the browser). Most of this list is optional fallback — you do not need all of it connected.
@@ -751,7 +774,7 @@ export function SetupHealthView({
             type="button"
             onClick={handleProbeAllProviders}
             disabled={probingAll || providers.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 shrink-0"
           >
             {probingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {probingAll ? 'Testing All Providers...' : 'Test All Providers'}
@@ -759,7 +782,7 @@ export function SetupHealthView({
         </div>
 
         {providerErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
             [ERROR] {providerErr}
           </div>
         )}
@@ -769,71 +792,71 @@ export function SetupHealthView({
           const groups = groupProviders(providers);
           const renderTable = (rows: ProviderProbeResult[], deEmphasised: boolean) => (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse border border-[#26262e]">
+              <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
                 <thead>
-                  <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
-                    <th className="border border-[#26262e] px-3 py-2">Provider</th>
-                    <th className="border border-[#26262e] px-3 py-2">Status</th>
-                    <th className="border border-[#26262e] px-3 py-2">Cost</th>
-                    <th className="border border-[#26262e] px-3 py-2">Key (server Secrets)</th>
-                    <th className="border border-[#26262e] px-3 py-2">Detail</th>
-                    <th className="border border-[#26262e] px-3 py-2">Test</th>
+                  <tr className="bg-[#F1F1F4] text-left font-mono text-[#4B5563]">
+                    <th className="border border-[#E5E7EB] px-3 py-2">Provider</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Status</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Cost</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Key (server Secrets)</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Detail</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Test</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((prov) => (
-                    <tr key={prov.id} className={`bg-[#0e0e12] ${deEmphasised ? 'opacity-60' : ''}`}>
-                      <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">
+                    <tr key={prov.id} className={`bg-[#F7F7F8] ${deEmphasised ? 'opacity-60' : ''}`}>
+                      <td className="border border-[#E5E7EB] px-3 py-2 align-top font-medium text-[#111827]">
                         <div>{prov.name}</div>
-                        <div className="text-[11px] font-mono text-[#8f8d85] uppercase">
+                        <div className="text-[11px] font-mono text-[#6B7280] uppercase">
                           {prov.category.replace(/_/g, ' ')}
                         </div>
                       </td>
                       <td
-                        className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold ${
-                          prov.status === 'Working' ? 'text-[#d9a441]' : 'text-[#f3f2ee]'
+                        className={`border border-[#E5E7EB] px-3 py-2 align-top font-mono font-semibold ${
+                          prov.status === 'Working' ? 'text-[#4F46E5]' : 'text-[#111827]'
                         }`}
                       >
                         {providerPlainStatus(prov)}
                         {typeof prov.latencyMs === 'number' && (
-                          <div className="text-[11px] font-normal text-[#8f8d85]">{prov.latencyMs}ms</div>
+                          <div className="text-[11px] font-normal text-[#6B7280]">{prov.latencyMs}ms</div>
                         )}
                       </td>
-                      <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
+                      <td className="border border-[#E5E7EB] px-3 py-2 align-top font-mono text-[11px] text-[#1F2937]">
                         {providerCostLabel(providerCost(prov))}
                       </td>
-                      <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
+                      <td className="border border-[#E5E7EB] px-3 py-2 align-top font-mono text-[11px] text-[#1F2937]">
                         <div>{prov.envVar}</div>
-                        <div className="text-[#8f8d85]">{prov.maskedKey ?? 'Not set'}</div>
+                        <div className="text-[#6B7280]">{prov.maskedKey ?? 'Not set'}</div>
                       </td>
-                      <td className="border border-[#26262e] px-3 py-2 align-top space-y-1">
-                        <p className="text-[#f3f2ee]">{prov.detail}</p>
-                        <p className="text-[11px] text-[#a8a69e]">{prov.commercialNote}</p>
+                      <td className="border border-[#E5E7EB] px-3 py-2 align-top space-y-1">
+                        <p className="text-[#111827]">{prov.detail}</p>
+                        <p className="text-[11px] text-[#4B5563]">{prov.commercialNote}</p>
                         {(() => {
                           const hint = providerSetupHint(prov);
                           return hint ? (
-                            <p className="text-[11px] text-[#b5b3aa]">
+                            <p className="text-[11px] text-[#4B5563]">
                               <a
                                 href={hint.signupUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline text-[#d9a441] hover:text-[#e5b354]"
+                                className="underline text-[#4F46E5] hover:text-[#4338CA]"
                               >
                                 {hint.signupLabel}
                               </a>{' '}
                               · add secret{hint.secretNames.length > 1 ? 's' : ''}{' '}
-                              <code className="font-mono text-[#f3f2ee]">{hint.secretNames.join(' + ')}</code>{' '}
+                              <code className="font-mono text-[#111827]">{hint.secretNames.join(' + ')}</code>{' '}
                               in AI Studio Secrets. {hint.note}
                             </p>
                           ) : null;
                         })()}
                       </td>
-                      <td className="border border-[#26262e] px-3 py-2 align-top whitespace-nowrap">
+                      <td className="border border-[#E5E7EB] px-3 py-2 align-top whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleProbeProvider(prov.id)}
                           disabled={probingId === prov.id || probingAll}
-                          className="px-2.5 py-1 text-xs font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer"
                         >
                           {probingId === prov.id ? 'Testing…' : 'Test'}
                         </button>
@@ -846,18 +869,18 @@ export function SetupHealthView({
           );
           return (
             <div className="space-y-4">
-              <div role="status" className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1">
-                <p className="text-sm font-semibold text-[#f3f2ee]">{summary.headline}</p>
-                <p className="text-xs text-[#b5b3aa]">{summary.detail}</p>
+              <div role="status" className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 space-y-1">
+                <p className="text-sm font-semibold text-[#111827]">{summary.headline}</p>
+                <p className="text-xs text-[#4B5563]">{summary.detail}</p>
                 {providers.length > 0 && (
-                  <p className="text-[11px] font-mono text-[#8f8d85]">
+                  <p className="text-[11px] font-mono text-[#6B7280]">
                     Working {summary.working} · Needs attention {summary.needsAttention} · Needs a key or a
                     test {summary.needsKey} · Optional {summary.optional}
                   </p>
                 )}
               </div>
               {providers.length === 0 ? (
-                <p className="text-xs text-[#a8a69e]">
+                <p className="text-xs text-[#4B5563]">
                   No provider status yet. This list loads from the ProofCut server — if it stays empty,
                   reload the page or check the server is running.
                 </p>
@@ -867,7 +890,7 @@ export function SetupHealthView({
                     (groupId) =>
                       groups[groupId].length > 0 && (
                         <div key={groupId} className="space-y-2">
-                          <h3 className="text-xs font-semibold text-[#f3f2ee]">
+                          <h3 className="text-xs font-semibold text-[#111827]">
                             {PROVIDER_GROUP_LABELS[groupId]} ({groups[groupId].length})
                           </h3>
                           {renderTable(groups[groupId], false)}
@@ -875,8 +898,8 @@ export function SetupHealthView({
                       )
                   )}
                   {groups.optional.length > 0 && (
-                    <details className="border border-[#26262e] bg-[#0e0e12] p-3">
-                      <summary className="text-xs font-semibold text-[#a8a69e] cursor-pointer">
+                    <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+                      <summary className="text-xs font-semibold text-[#4B5563] cursor-pointer">
                         {PROVIDER_GROUP_LABELS.optional} ({groups.optional.length}) — fallbacks, manual
                         imports and skipped seats. Open only if you want to connect one.
                       </summary>
@@ -891,13 +914,13 @@ export function SetupHealthView({
       </section>
 
       {/* SECTION 2D: Engines & Script Sources Registry (Live GET /api/engines) */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">
+            <h2 className="text-base font-semibold text-[#111827]">
               Engines &amp; Script Sources Registry (Live Probe)
             </h2>
-            <p className="text-xs text-[#a8a69e] mt-0.5">
+            <p className="text-xs text-[#4B5563] mt-0.5">
               {engineRegistry?.environmentLabel ??
                 'Inspects FFmpeg, MCP editors, Script Sources & Editing Engines (Descript, Google Docs, Notion, WriterDuet, Celtx, Final Draft), programmatic video engines, NLE handover tools, and the local desktop Python Eyes & Ears stack.'}
             </p>
@@ -906,7 +929,7 @@ export function SetupHealthView({
             type="button"
             onClick={handleRefreshEngines}
             disabled={enginesLoading}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 shrink-0"
           >
             {enginesLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {enginesLoading ? 'Checking Engines...' : 'Refresh Engines'}
@@ -914,13 +937,13 @@ export function SetupHealthView({
         </div>
 
         {engineRegistry && (
-          <p className="text-xs font-mono text-[#8f8d85]">
+          <p className="text-xs font-mono text-[#6B7280]">
             Checked: {new Date(engineRegistry.checkedAt).toLocaleString()} · {engineRegistry.chatCutSingleWriterLockNote}
           </p>
         )}
 
         {enginesErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2.5 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
             [ERROR] {enginesErr}
           </div>
         )}
@@ -928,13 +951,13 @@ export function SetupHealthView({
         {engineRegistry && (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse border border-[#26262e]">
+              <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
                 <thead>
-                  <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
-                    <th className="border border-[#26262e] px-3 py-2">Engine</th>
-                    <th className="border border-[#26262e] px-3 py-2">Status</th>
-                    <th className="border border-[#26262e] px-3 py-2">Integration Mode</th>
-                    <th className="border border-[#26262e] px-3 py-2">Detail & Fallback</th>
+                  <tr className="bg-[#F1F1F4] text-left font-mono text-[#4B5563]">
+                    <th className="border border-[#E5E7EB] px-3 py-2">Engine</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Status</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Integration Mode</th>
+                    <th className="border border-[#E5E7EB] px-3 py-2">Detail & Fallback</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -944,26 +967,26 @@ export function SetupHealthView({
                       eng.status === 'Installed' ||
                       eng.status === 'Detected';
                     return (
-                      <tr key={eng.id} className="bg-[#0e0e12]">
-                        <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">
+                      <tr key={eng.id} className="bg-[#F7F7F8]">
+                        <td className="border border-[#E5E7EB] px-3 py-2 align-top font-medium text-[#111827]">
                           <div>{eng.name}</div>
-                          <div className="text-[11px] font-mono text-[#8f8d85] uppercase">
+                          <div className="text-[11px] font-mono text-[#6B7280] uppercase">
                             {eng.category.replace(/_/g, ' ')}
                           </div>
                         </td>
                         <td
-                          className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold whitespace-nowrap ${
-                            isPositive ? 'text-[#d9a441]' : 'text-[#8f8d85]'
+                          className={`border border-[#E5E7EB] px-3 py-2 align-top font-mono font-semibold whitespace-nowrap ${
+                            isPositive ? 'text-[#4F46E5]' : 'text-[#6B7280]'
                           }`}
                         >
                           [{eng.status}]
                         </td>
-                        <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
+                        <td className="border border-[#E5E7EB] px-3 py-2 align-top font-mono text-[11px] text-[#1F2937]">
                           {eng.integrationMode}
                         </td>
-                        <td className="border border-[#26262e] px-3 py-2 align-top space-y-1">
-                          <p className="text-[#f3f2ee]">{eng.versionOrDetail}</p>
-                          <p className="text-[11px] font-mono text-[#a8a69e]">
+                        <td className="border border-[#E5E7EB] px-3 py-2 align-top space-y-1">
+                          <p className="text-[#111827]">{eng.versionOrDetail}</p>
+                          <p className="text-[11px] font-mono text-[#4B5563]">
                             Fallback: {eng.fallbackUsedWhenMissing}
                           </p>
                         </td>
@@ -975,53 +998,53 @@ export function SetupHealthView({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#f3f2ee]">
+              <p className="text-xs font-semibold text-[#111827]">
                 Active Edit Operation Routing ({engineRegistry.routing.length} operations):
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                 {engineRegistry.routing.map((r) => (
-                  <div key={r.operation} className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1">
-                    <div className="flex items-center justify-between font-mono font-semibold text-[#f3f2ee]">
+                  <div key={r.operation} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
+                    <div className="flex items-center justify-between font-mono font-semibold text-[#111827]">
                       <span>{r.operation.toUpperCase()}</span>
-                      <span className={r.usedFallback ? 'text-[#a8a69e]' : 'text-[#d9a441]'}>
+                      <span className={r.usedFallback ? 'text-[#4B5563]' : 'text-[#4F46E5]'}>
                         [{r.usedFallback ? 'FALLBACK' : 'DIRECT'}]
                       </span>
                     </div>
-                    <p className="font-mono text-[11px] text-[#f3f2ee]">{r.selectedEngineLabel}</p>
-                    <p className="text-[11px] text-[#a8a69e]">{r.reason}</p>
+                    <p className="font-mono text-[11px] text-[#111827]">{r.selectedEngineLabel}</p>
+                    <p className="text-[11px] text-[#4B5563]">{r.reason}</p>
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#f3f2ee]">
+              <p className="text-xs font-semibold text-[#111827]">
                 MCP Servers &amp; Remote Transports ({engineRegistry.mcpServers.length}):
               </p>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse border border-[#26262e]">
+                <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
                   <thead>
-                    <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
-                      <th className="border border-[#26262e] px-3 py-2">MCP Server</th>
-                      <th className="border border-[#26262e] px-3 py-2">Transport &amp; Auth</th>
-                      <th className="border border-[#26262e] px-3 py-2">Endpoint / Command</th>
-                      <th className="border border-[#26262e] px-3 py-2">Connection &amp; Fallback Rule</th>
+                    <tr className="bg-[#F1F1F4] text-left font-mono text-[#4B5563]">
+                      <th className="border border-[#E5E7EB] px-3 py-2">MCP Server</th>
+                      <th className="border border-[#E5E7EB] px-3 py-2">Transport &amp; Auth</th>
+                      <th className="border border-[#E5E7EB] px-3 py-2">Endpoint / Command</th>
+                      <th className="border border-[#E5E7EB] px-3 py-2">Connection &amp; Fallback Rule</th>
                     </tr>
                   </thead>
                   <tbody>
                     {engineRegistry.mcpServers.map((m) => (
-                      <tr key={m.id} className="bg-[#0e0e12]">
-                        <td className="border border-[#26262e] px-3 py-2 font-medium text-[#f3f2ee] align-top">
+                      <tr key={m.id} className="bg-[#F7F7F8]">
+                        <td className="border border-[#E5E7EB] px-3 py-2 font-medium text-[#111827] align-top">
                           {m.name}
                         </td>
-                        <td className="border border-[#26262e] px-3 py-2 font-mono text-[11px] text-[#e2e0d8] align-top whitespace-nowrap">
+                        <td className="border border-[#E5E7EB] px-3 py-2 font-mono text-[11px] text-[#1F2937] align-top whitespace-nowrap">
                           {m.transport}
                           {m.auth ? ` · ${m.auth}` : ''}
                         </td>
-                        <td className="border border-[#26262e] px-3 py-2 font-mono text-[11px] text-[#d9a441] align-top">
+                        <td className="border border-[#E5E7EB] px-3 py-2 font-mono text-[11px] text-[#4F46E5] align-top">
                           {m.endpointOrCommand}
                         </td>
-                        <td className="border border-[#26262e] px-3 py-2 text-[11px] text-[#a8a69e] align-top">
+                        <td className="border border-[#E5E7EB] px-3 py-2 text-[11px] text-[#4B5563] align-top">
                           {m.concurrencyRule}
                         </td>
                       </tr>
@@ -1035,13 +1058,13 @@ export function SetupHealthView({
       </section>
 
       {/* SECTION 3: Real Connection & Machine Tool Audit Table */}
-      <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
+      <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">
+            <h2 className="text-base font-semibold text-[#111827]">
               Live Connections & Local Machine Audit
             </h2>
-            <p className="text-xs text-[#a8a69e]">
+            <p className="text-xs text-[#4B5563]">
               Every service is tested honestly on the server. Missing credentials always say [Not connected yet] with exact missing requirements. Keys are never shown in full.
             </p>
           </div>
@@ -1049,7 +1072,7 @@ export function SetupHealthView({
             type="button"
             onClick={() => handleRunLiveTests(activeKeySource)}
             disabled={testing}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 shrink-0"
           >
             {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {testing ? 'Running Live Tests...' : 'Run Live Connection Tests'}
@@ -1057,25 +1080,25 @@ export function SetupHealthView({
         </div>
 
         {lastCheckedAt && (
-          <p className="text-xs font-mono text-[#8f8d85]">
+          <p className="text-xs font-mono text-[#6B7280]">
             Last verified on server: {new Date(lastCheckedAt).toLocaleString()}
             {lastTestedSourceLabel ? ` · Tested key source: ${lastTestedSourceLabel}` : ''}
           </p>
         )}
 
         {testErr && (
-          <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-3 text-xs font-mono text-[#f3f2ee]">
+          <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827]">
             [ERROR] {testErr}
           </div>
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse border border-[#26262e]">
+          <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
             <thead>
-              <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
-                <th className="border border-[#26262e] px-3 py-2">Service / Tool</th>
-                <th className="border border-[#26262e] px-3 py-2">Status</th>
-                <th className="border border-[#26262e] px-3 py-2">Real Output & Missing Requirements</th>
+              <tr className="bg-[#F1F1F4] text-left font-mono text-[#4B5563]">
+                <th className="border border-[#E5E7EB] px-3 py-2">Service / Tool</th>
+                <th className="border border-[#E5E7EB] px-3 py-2">Status</th>
+                <th className="border border-[#E5E7EB] px-3 py-2">Real Output & Missing Requirements</th>
               </tr>
             </thead>
             <tbody>
@@ -1083,29 +1106,29 @@ export function SetupHealthView({
                 const isOptional = Boolean(c.optional || c.status === 'Optional / Not connected');
                 const isWorking = c.status === 'Working';
                 return (
-                  <tr key={c.id} className="bg-[#0e0e12]">
-                    <td className="border border-[#26262e] px-3 py-2 font-medium text-[#f3f2ee] align-top">
+                  <tr key={c.id} className="bg-[#F7F7F8]">
+                    <td className="border border-[#E5E7EB] px-3 py-2 font-medium text-[#111827] align-top">
                       {c.name}
-                      <div className="text-[11px] font-mono text-[#8f8d85] uppercase">
+                      <div className="text-[11px] font-mono text-[#6B7280] uppercase">
                         {c.category}
                         {isOptional ? ' · optional' : ''}
                       </div>
                     </td>
                     <td
-                      className={`border border-[#26262e] px-3 py-2 font-mono align-top whitespace-nowrap ${
+                      className={`border border-[#E5E7EB] px-3 py-2 font-mono align-top whitespace-nowrap ${
                         isOptional
-                          ? 'font-normal text-[#8f8d85]'
+                          ? 'font-normal text-[#6B7280]'
                           : isWorking
-                          ? 'font-semibold text-[#d9a441]'
-                          : 'font-semibold text-[#f3f2ee]'
+                          ? 'font-semibold text-[#4F46E5]'
+                          : 'font-semibold text-[#111827]'
                       }`}
                     >
                       [{c.status}]
                     </td>
-                    <td className="border border-[#26262e] px-3 py-2 align-top space-y-1">
-                      <p className={isOptional ? 'text-[#a8a69e]' : 'text-[#f3f2ee]'}>{c.detail}</p>
+                    <td className="border border-[#E5E7EB] px-3 py-2 align-top space-y-1">
+                      <p className={isOptional ? 'text-[#4B5563]' : 'text-[#111827]'}>{c.detail}</p>
                       {!isOptional && c.missingRequirement && (
-                        <p className="font-mono text-[11px] text-[#a8a69e]">
+                        <p className="font-mono text-[11px] text-[#4B5563]">
                           Missing / Action: {c.missingRequirement}
                         </p>
                       )}
@@ -1128,16 +1151,16 @@ export function SetupHealthView({
 
       {/* Account Health, Policy Watch & Data Ownership (Section 18, 20, 21) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="border border-[#26262e] p-5 bg-[#111114] space-y-3 text-xs">
-          <div className="flex items-baseline justify-between border-b border-[#26262e] pb-2">
-            <h2 className="text-sm font-semibold text-[#f3f2ee]">Account Health & Policy Watch</h2>
-            <span className="font-mono text-[#8f8d85]">
+        <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-3 text-xs">
+          <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
+            <h2 className="text-sm font-semibold text-[#111827]">Account Health & Policy Watch</h2>
+            <span className="font-mono text-[#6B7280]">
               Checked: {workspace.accountHealth.policyWatchLastChecked}
             </span>
           </div>
           <form onSubmit={handleSaveAccountHealth} className="space-y-2.5">
             <div>
-              <label htmlFor="setup-account-type" className="block font-semibold text-[#f3f2ee] mb-1">
+              <label htmlFor="setup-account-type" className="block font-semibold text-[#111827] mb-1">
                 Account Type (update after switching in Instagram app)
               </label>
               <select
@@ -1148,7 +1171,7 @@ export function SetupHealthView({
                     e.target.value as CreatorWorkspace['accountHealth']['accountType']
                   )
                 }
-                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
+                className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
               >
                 <option value="Personal (switch to Public Creator recommended)">
                   Personal (switch to Public Creator recommended)
@@ -1158,7 +1181,7 @@ export function SetupHealthView({
               </select>
             </div>
             <div>
-              <label htmlFor="setup-rec-eligible" className="block font-semibold text-[#f3f2ee] mb-1">
+              <label htmlFor="setup-rec-eligible" className="block font-semibold text-[#111827] mb-1">
                 Recommendation Eligibility (Instagram Account Status)
               </label>
               <select
@@ -1169,7 +1192,7 @@ export function SetupHealthView({
                     e.target.value as CreatorWorkspace['accountHealth']['recommendationEligible']
                   )
                 }
-                className="w-full px-2.5 py-1.5 border border-[#2e2e38] bg-[#0e0e12] text-[#f3f2ee] focus:outline-none focus:border-[#d9a441]"
+                className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
               >
                 <option value="Unknown — Instagram API not connected yet">
                   Unknown — Instagram API not connected yet
@@ -1179,8 +1202,8 @@ export function SetupHealthView({
               </select>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <p className="text-[#b5b3aa]">
-                <strong className="text-[#f3f2ee]">Trial Reels:</strong>{' '}
+              <p className="text-[#4B5563]">
+                <strong className="text-[#111827]">Trial Reels:</strong>{' '}
                 {workspace.accountHealth.trialReelsUnlocked
                   ? 'Unlocked (>= 200 followers)'
                   : `Locked until 200 followers (currently ${currentFollowers} followers, baseline ${workspace.baseline.measuredDate})`}
@@ -1188,53 +1211,53 @@ export function SetupHealthView({
               <button
                 type="submit"
                 disabled={healthSaving}
-                className="px-3 py-1.5 font-semibold border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] hover:bg-[#e5b354] disabled:opacity-40"
+                className="px-3 py-1.5 font-semibold border border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF] hover:bg-[#4338CA] disabled:opacity-40"
               >
                 {healthSaving ? 'Saving...' : 'Save Account Health'}
               </button>
             </div>
-            {healthMsg && <p className="font-mono text-[#d9a441]">[SAVED] {healthMsg}</p>}
+            {healthMsg && <p className="font-mono text-[#4F46E5]">[SAVED] {healthMsg}</p>}
             {healthErr && (
-              <p role="alert" className="font-mono text-[#f3f2ee] bg-[#16161b] border border-[#d9a441] p-2">
+              <p role="alert" className="font-mono text-[#111827] bg-[#F1F1F4] border border-[#4F46E5] p-2">
                 [ERROR] {healthErr}
               </p>
             )}
           </form>
           {workspace.accountHealth.warnings.length > 0 && (
-            <div className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1">
-              <p className="font-semibold text-[#f3f2ee]">Active Warnings:</p>
-              <ul className="list-disc pl-4 space-y-1 text-[#b5b3aa]">
+            <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 space-y-1">
+              <p className="font-semibold text-[#111827]">Active Warnings:</p>
+              <ul className="list-disc pl-4 space-y-1 text-[#4B5563]">
                 {workspace.accountHealth.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
               </ul>
             </div>
           )}
-          <div className="pt-2 border-t border-[#26262e] space-y-1 text-[#a8a69e]">
-            <p className="font-semibold text-[#f3f2ee]">Policy Watch (5 Dec 2026):</p>
+          <div className="pt-2 border-t border-[#E5E7EB] space-y-1 text-[#4B5563]">
+            <p className="font-semibold text-[#111827]">Policy Watch (5 Dec 2026):</p>
             <p>• ElevenLabs legacy Default voices expire 31 Dec 2026 (switch to Infinity voices if you ever adopt ElevenLabs Paid).</p>
             <p>• Instagram Graph API v26.0 Insights lag up to 48 hours; empty data != zero.</p>
             <p>• India IT Amendment Rules (SGI) & ASCI SGC guidelines mandate clear AI & #Ad disclosures.</p>
           </div>
         </section>
 
-        <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4 text-xs">
-          <div className="border-b border-[#26262e] pb-2">
-            <h2 className="text-sm font-semibold text-[#f3f2ee]">
+        <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4 text-xs">
+          <div className="border-b border-[#E5E7EB] pb-2">
+            <h2 className="text-sm font-semibold text-[#111827]">
               Creator Data Ownership & Isolation — {workspace.handle}
             </h2>
           </div>
-          <p className="font-mono text-[#a8a69e]">
+          <p className="font-mono text-[#4B5563]">
             Local storage path: data/creators/{workspace.id}/workspace.json
           </p>
-          <p className="text-[#b5b3aa] leading-relaxed">
+          <p className="text-[#4B5563] leading-relaxed">
             Each creator&apos;s voice profile, materials, runs, inbox, and measured results live in an isolated local folder. You own everything and can export or permanently delete it at any time.
           </p>
 
           <div className="flex flex-wrap gap-2 pt-1">
             <a
               href={`/api/creators/${workspace.id}/export`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]"
             >
               <Download className="w-3.5 h-3.5" />
               Export Full JSON Backup
@@ -1244,7 +1267,7 @@ export function SetupHealthView({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Isolated Workspace
@@ -1252,19 +1275,19 @@ export function SetupHealthView({
             )}
 
             {confirmDelete && workspace.id !== 'creator_workspace' && workspace.id !== 'dead_deeds' && (
-              <div className="flex items-center gap-2 border border-[#d9a441] p-2 bg-[#16161b]">
-                <span className="font-semibold text-[#f3f2ee]">Confirm permanent wipe?</span>
+              <div className="flex items-center gap-2 border border-[#4F46E5] p-2 bg-[#F1F1F4]">
+                <span className="font-semibold text-[#111827]">Confirm permanent wipe?</span>
                 <button
                   type="button"
                   onClick={() => onDeleteWorkspace(workspace.id)}
-                  className="px-2.5 py-1 bg-[#d9a441] text-[#0a0a0b] font-semibold"
+                  className="px-2.5 py-1 bg-[#4F46E5] text-[#FFFFFF] font-semibold"
                 >
                   Yes, Delete
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="px-2.5 py-1 border border-[#343440] bg-[#0e0e12] text-[#f3f2ee]"
+                  className="px-2.5 py-1 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
                 >
                   Cancel
                 </button>
@@ -1272,8 +1295,8 @@ export function SetupHealthView({
             )}
           </div>
 
-          <div className="pt-3 border-t border-[#26262e] font-mono text-[11px] text-[#a8a69e] space-y-1">
-            <p className="font-semibold text-[#f3f2ee]">Never-List (Enforced in Code):</p>
+          <div className="pt-3 border-t border-[#E5E7EB] font-mono text-[11px] text-[#4B5563] space-y-1">
+            <p className="font-semibold text-[#111827]">Never-List (Enforced in Code):</p>
             <p>• Never posts, publishes, comments, or sends DMs automatically.</p>
             <p>• Never clones any human voice or passes off synthetic loops as music.</p>
             <p>• Never shows placeholder numbers as real or hides AI origin.</p>

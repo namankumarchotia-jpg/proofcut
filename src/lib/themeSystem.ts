@@ -305,7 +305,7 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
     id: 'dead_deeds',
     name: 'Dead Deeds (Founder Voice)',
     tagline: 'Quiet honesty, 11 PM reflections, and building in public',
-    primaryColor: '#d9a441',
+    primaryColor: '#4F46E5',
     accentColor: '#b8862e',
     bgHex: '#0e0e12',
     fontFamily: 'Inter',

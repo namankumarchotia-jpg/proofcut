@@ -255,23 +255,23 @@ export function ScriptSourcesPanel({
   }
 
   return (
-    <div className="border border-[#26262e] bg-[#0e0e12] p-4 space-y-3 text-xs">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222229] pb-2">
+    <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-4 space-y-3 text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#f3f2ee] inline-flex items-center gap-1.5">
-            <FileCode2 className="w-4 h-4 text-[#d9a441]" />
+          <h3 className="text-sm font-semibold text-[#111827] inline-flex items-center gap-1.5">
+            <FileCode2 className="w-4 h-4 text-[#4F46E5]" />
             Script Sources &amp; Screenplay Import / Export (6 Tools)
           </h3>
-          <p className="text-[11px] text-[#a8a69e]">
+          <p className="text-[11px] text-[#4B5563]">
             Connect Descript, Google Docs, or Notion with your own account, or import/export WriterDuet &amp; Celtx (.fountain) and Final Draft (.fdx) files. Built-in script step runs automatically as fallback.
           </p>
         </div>
         <button
           type="button"
           onClick={handleExportFountain}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] shrink-0 cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5 text-[#d9a441]" />
+          <Download className="w-3.5 h-3.5 text-[#4F46E5]" />
           Export .fountain
         </button>
       </div>
@@ -293,16 +293,16 @@ export function ScriptSourcesPanel({
               }}
               className={`text-left p-2.5 border transition-colors cursor-pointer ${
                 active
-                  ? 'border-[#d9a441] bg-[#16161b]'
-                  : 'border-[#26262e] bg-[#111114] hover:border-[#444450]'
+                  ? 'border-[#4F46E5] bg-[#F1F1F4]'
+                  : 'border-[#E5E7EB] bg-[#FFFFFF] hover:border-[#9CA3AF]'
               }`}
             >
-              <div className={`font-semibold ${active ? 'text-[#d9a441]' : 'text-[#f3f2ee]'}`}>
+              <div className={`font-semibold ${active ? 'text-[#4F46E5]' : 'text-[#111827]'}`}>
                 {item.label}
               </div>
               <div
                 className={`font-mono text-[10px] mt-0.5 leading-tight ${
-                  isConnected ? 'text-[#d9a441]' : 'text-[#8f8d85]'
+                  isConnected ? 'text-[#4F46E5]' : 'text-[#6B7280]'
                 }`}
               >
                 {item.kind === 'file_only'
@@ -317,21 +317,21 @@ export function ScriptSourcesPanel({
       </div>
 
       {/* Selected Source Detail & Honest Controls */}
-      <div className="border border-[#26262e] bg-[#111114] p-3 space-y-2.5">
+      <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold text-[#f3f2ee]">{activeMeta.label}</span>
+          <span className="font-semibold text-[#111827]">{activeMeta.label}</span>
           <span
             className={`font-mono text-[11px] font-semibold ${
-              liveStatus === 'Connected' ? 'text-[#d9a441]' : 'text-[#a8a69e]'
+              liveStatus === 'Connected' ? 'text-[#4F46E5]' : 'text-[#4B5563]'
             }`}
           >
             [{liveStatus}]
           </span>
         </div>
 
-        <p className="text-[11px] text-[#b5b3aa]">{activeMeta.endpointNote}</p>
-        <p className="text-[11px] font-mono text-[#8f8d85]">
-          Fallback: <span className="text-[#e2e0d8]">{fallbackLabel}</span>
+        <p className="text-[11px] text-[#4B5563]">{activeMeta.endpointNote}</p>
+        <p className="text-[11px] font-mono text-[#6B7280]">
+          Fallback: <span className="text-[#1F2937]">{fallbackLabel}</span>
         </p>
 
         {activeMeta.kind !== 'file_only' ? (
@@ -347,13 +347,13 @@ export function ScriptSourcesPanel({
                   ? 'Notion Page or Database ID (requires Notion integration)'
                   : 'Descript project ID or prompt (requires Descript key/sign-in)'
               }
-              className="flex-1 px-2.5 py-1.5 border border-[#2e2e38] bg-[#0a0a0b] text-[#f3f2ee] placeholder:text-[#63615b] font-mono focus:outline-none focus:border-[#d9a441]"
+              className="flex-1 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#9CA3AF] font-mono focus:outline-none focus:border-[#4F46E5]"
             />
             <button
               type="button"
               onClick={handleAttemptRemotePull}
               disabled={busy}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer whitespace-nowrap"
             >
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderOpen className="w-3.5 h-3.5" />}
               {selectedSource === 'descript' ? 'Check / Send to Descript' : 'Pull Script'}
@@ -361,7 +361,7 @@ export function ScriptSourcesPanel({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] hover:bg-[#e5b354] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF] hover:bg-[#4338CA] cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               <span>
                 {selectedSource === 'final_draft'
@@ -380,9 +380,9 @@ export function ScriptSourcesPanel({
               type="button"
               onClick={handleLoadSampleFountain}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
             >
-              <FileText className="w-3.5 h-3.5 text-[#d9a441]" />
+              <FileText className="w-3.5 h-3.5 text-[#4F46E5]" />
               Load sample Fountain
             </button>
           </div>
@@ -391,13 +391,13 @@ export function ScriptSourcesPanel({
 
       {/* Quick Fountain / FDX Import Row available regardless of selected source */}
       {activeMeta.kind !== 'file_only' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#222229] pt-2 text-[11px]">
-          <span className="font-mono text-[#8f8d85]">
-            Fallback ready now: import a WriterDuet/Celtx <code className="text-[#f3f2ee]">.fountain</code> or Final Draft <code className="text-[#f3f2ee]">.fdx</code> file locally.
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-2 text-[11px]">
+          <span className="font-mono text-[#6B7280]">
+            Fallback ready now: import a WriterDuet/Celtx <code className="text-[#111827]">.fountain</code> or Final Draft <code className="text-[#111827]">.fdx</code> file locally.
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] cursor-pointer">
-              <Upload className="w-3 h-3 text-[#d9a441]" />
+            <label className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] cursor-pointer">
+              <Upload className="w-3 h-3 text-[#4F46E5]" />
               <span>Import .fountain / .fdx</span>
               <input
                 type="file"
@@ -410,9 +410,9 @@ export function ScriptSourcesPanel({
               type="button"
               onClick={handleLoadSampleFountain}
               disabled={busy}
-              className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] cursor-pointer"
             >
-              <FileText className="w-3 h-3 text-[#d9a441]" />
+              <FileText className="w-3 h-3 text-[#4F46E5]" />
               Load sample Fountain
             </button>
           </div>
@@ -420,45 +420,45 @@ export function ScriptSourcesPanel({
       )}
 
       {errorMsg && (
-        <div role="alert" className="border border-[#d9a441] bg-[#16161b] p-2.5 font-mono text-[11px] text-[#f3f2ee]">
-          <span className="text-[#d9a441]">[NOT CONNECTED]</span> {errorMsg}
+        <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 font-mono text-[11px] text-[#111827]">
+          <span className="text-[#4F46E5]">[NOT CONNECTED]</span> {errorMsg}
         </div>
       )}
 
       {notice && (
-        <div className="border border-[#343440] bg-[#16161b] p-2.5 font-mono text-[11px] text-[#e2e0d8]">
+        <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 font-mono text-[11px] text-[#1F2937]">
           {notice}
         </div>
       )}
 
       {/* Parsed Screenplay Preview */}
       {parsedScript && (
-        <div className="border border-[#d9a441]/70 bg-[#111114] p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222229] pb-2">
+        <div className="border border-[#4F46E5]/70 bg-[#FFFFFF] p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
             <div>
-              <span className="font-semibold text-[#f3f2ee]">{parsedScript.title}</span>
+              <span className="font-semibold text-[#111827]">{parsedScript.title}</span>
               {loadedFilename && (
-                <span className="ml-2 font-mono text-[11px] text-[#8f8d85]">({loadedFilename})</span>
+                <span className="ml-2 font-mono text-[11px] text-[#6B7280]">({loadedFilename})</span>
               )}
             </div>
-            <span className="font-mono text-[11px] text-[#d9a441]">
+            <span className="font-mono text-[11px] text-[#4F46E5]">
               {parsedScript.sceneCount} scenes · {parsedScript.dialogueCount} dialogue · {parsedScript.actionCount} action
             </span>
           </div>
 
           <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
             {parsedScript.scenes.map((sc) => (
-              <div key={sc.sceneNumber} className="border border-[#26262e] bg-[#0e0e12] p-2 space-y-1 text-[11px]">
-                <div className="font-mono font-semibold text-[#d9a441]">
+              <div key={sc.sceneNumber} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 space-y-1 text-[11px]">
+                <div className="font-mono font-semibold text-[#4F46E5]">
                   Scene {sc.sceneNumber}: {sc.heading}
                 </div>
                 {sc.action.map((act, idx) => (
-                  <p key={idx} className="text-[#b5b3aa]">{act}</p>
+                  <p key={idx} className="text-[#4B5563]">{act}</p>
                 ))}
                 {sc.dialogue.map((dlg, idx) => (
-                  <p key={idx} className="text-[#f3f2ee]">
-                    <span className="font-mono font-semibold text-[#e2e0d8]">{dlg.character}</span>
-                    {dlg.parenthetical ? <span className="text-[#8f8d85]"> {dlg.parenthetical}</span> : null}
+                  <p key={idx} className="text-[#111827]">
+                    <span className="font-mono font-semibold text-[#1F2937]">{dlg.character}</span>
+                    {dlg.parenthetical ? <span className="text-[#6B7280]"> {dlg.parenthetical}</span> : null}
                     : {dlg.line}
                   </p>
                 ))}
@@ -473,7 +473,7 @@ export function ScriptSourcesPanel({
                 onApplyScriptPrompt(parsedScript.plainTextSummary.slice(0, 1200));
                 setNotice(`Applied "${parsedScript.title}" to the Daily Run script direction above.`);
               }}
-              className="px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] cursor-pointer"
+              className="px-3 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] cursor-pointer"
             >
               Use in Built-in Script Step
             </button>
@@ -481,7 +481,7 @@ export function ScriptSourcesPanel({
               type="button"
               onClick={handleSaveParsedToMaterials}
               disabled={savingMaterial}
-              className="px-3 py-1.5 font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer"
+              className="px-3 py-1.5 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer"
             >
               {savingMaterial ? 'Saving...' : 'Save to Material Library'}
             </button>
