@@ -30,6 +30,7 @@ import {
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
 import { hasRealEyesAndEarsEvidence } from '../lib/eyesAndEars';
+import { planLearnedPacing, visionStatusLabel } from '../lib/generationQuality';
 import { computeHookScore, computeRetentionRead } from '../lib/hookScore';
 import { exportScriptToFountain } from '../lib/screenplayParser';
 import { ReelCanvasPlayer } from './ReelCanvasPlayer';
@@ -1084,6 +1085,20 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                       s/shot, transitions{' '}
                       {selectedLearnedStyle.patterns.transitions.join(', ') || 'none noted'},
                       captions {selectedLearnedStyle.patterns.captionStyle}.
+                      {(() => {
+                        const plan = planLearnedPacing(
+                          selectedLearnedStyle.patterns.avgShotLengthSec
+                        );
+                        return plan ? (
+                          <>
+                            {' '}
+                            Pacing plan: {plan.targetSceneCount} scenes × {plan.perSceneSec}s ≈{' '}
+                            {plan.targetTotalSec}s total, max {plan.maxVoiceWordsPerScene} spoken
+                            words per scene (acceptance: average scene within ±25% of{' '}
+                            {plan.perSceneSec}s).
+                          </>
+                        ) : null;
+                      })()}
                     </p>
                   )}
                 </div>
@@ -1725,6 +1740,18 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                         : 'none — text-led run'}
                   </p>
                 )}
+                {selectedRun.generationRepairs && selectedRun.generationRepairs.length > 0 && (
+                  <div className="border border-[#26262e] bg-[#0e0e12] p-2.5 space-y-1">
+                    <p className="text-xs font-mono font-semibold text-[#f3f2ee]">
+                      Generation repairs (deterministic, applied once — no extra LLM call)
+                    </p>
+                    <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#b5b3aa]">
+                      {selectedRun.generationRepairs.map((note, idx) => (
+                        <li key={idx}>{note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {selectedRun.coherenceLint ? (
                   <div className="space-y-2">
                     {selectedRun.coherenceLint.scenes.map((sceneLint) => (
@@ -1870,7 +1897,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                           : 'Real Eyes & Ears analysis unavailable (no numbers invented)'}
                       </span>
                       <span className="text-[11px] text-[#8f8d85]">
-                        Vision: {ee.visionModelUsed} · STT: {ee.sttEngineUsed}
+                        {visionStatusLabel(ee)} · STT: {ee.sttEngineUsed}
                       </span>
                     </div>
 

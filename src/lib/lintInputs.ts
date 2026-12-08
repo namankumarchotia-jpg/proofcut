@@ -51,6 +51,8 @@ export function buildLintInputs(src: LintInputSource): LintSceneInput[] {
       musicBpm: src.musicBpm ?? null,
       assetVerified: isTextCard || src.isAssetVerified(sc.sceneNumber),
       isTextCard,
+      onScreenCaption: sc.onScreenCaption,
+      voiceoverLine: sc.voiceoverLine,
       recipe: src.recipe,
     };
   });

@@ -19,6 +19,7 @@ import {
   type NonSpeechAudioAnalysis,
 } from '../src/lib/eyesAndEars';
 import { sanitizeUntrustedText } from '../src/lib/inboxTriage';
+import { VISION_SKIPPED_LABEL } from '../src/lib/generationQuality';
 import { callMultiLlmChain, resolveGoogleKeyPrimary, resolveGoogleKeySecondary } from './multiLlm';
 import { getLiveEngineRegistry } from './engineRegistry';
 
@@ -376,7 +377,8 @@ export async function runRealEyesAndEarsOnRun(params: {
     visionUnavailableReason = !ffmpegAvailable
       ? 'FFmpeg binary not available and no inline image frames found in workspace materials.'
       : 'No local image/video frames available in workspace materials to inspect.';
-    visionProviderChain = [`Skipped (${visionUnavailableReason})`];
+    visionProviderChain = [VISION_SKIPPED_LABEL];
+    visionModelUsed = 'unavailable';
   } else {
     const visionPrompt = `You are the EYES vision inspector for a 9:16 vertical short video ("${sanitizeUntrustedText(run.title)}").
 I have attached ${uniqueImagesForVision.length} REAL sampled frame(s) from this clip (at timestamps ${uniqueImagesForVision.map((u) => `${sampledFrames[u.frameIndex].timestampSec}s`).join(', ')}).
@@ -458,16 +460,19 @@ Return ONLY valid JSON:
       });
     } catch (visErr) {
       const errMsg = visErr instanceof Error ? visErr.message : String(visErr);
-      visionUnavailableReason = errMsg.slice(0, 220);
-      visionProviderChain = [`Vision error: ${errMsg.slice(0, 180)}`];
+      // PR-A / sell-ready #11: every vision provider failing degrades
+      // gracefully — one honest label, reason kept short, no FAILED
+      // provider-chain noise, and no visual score invented below.
+      visionUnavailableReason = `${VISION_SKIPPED_LABEL}: ${errMsg.slice(0, 160)}`;
+      visionProviderChain = [VISION_SKIPPED_LABEL];
       visionModelUsed = 'unavailable';
       costs.push(
         calculateStageCost({
           stage: 'Eyes: Vision Frame Inspection',
           provider: 'gemini',
           model: 'gemini-3.1-flash-lite',
-          status: 'failed',
-          errorMessage: errMsg.slice(0, 260),
+          status: 'fallback',
+          errorMessage: `${VISION_SKIPPED_LABEL}: ${errMsg.slice(0, 200)}`,
         })
       );
       visionFrames = sampledFrames.map((sf, idx) => ({
@@ -475,8 +480,8 @@ Return ONLY valid JSON:
         timestampSec: sf.timestampSec,
         sceneNumber: sf.sceneNumber,
         thumbnailDataUrl: `data:image/jpeg;base64,${sf.jpegBase64}`,
-        action: `Sampled frame (${sf.sourceLabel}) — vision inspection unavailable (${errMsg.slice(0, 80)})`,
-        facesAndEmotion: 'Unavailable (vision API failed or key missing)',
+        action: `Sampled frame (${sf.sourceLabel}) — ${VISION_SKIPPED_LABEL}`,
+        facesAndEmotion: VISION_SKIPPED_LABEL,
         onScreenText: 'Unavailable',
         sceneChangeDetected: idx > 0,
         thumbnailScore: 0,
