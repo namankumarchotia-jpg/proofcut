@@ -13,6 +13,14 @@ import { FAILURE_MODE_26 } from '../src/lib/failureModes';
 
 export const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+/**
+ * Meta Model API (dev.meta.ai) — PAID provider, opt-in only.
+ * The user must create their own key in the Model API dashboard and add it
+ * in AI Studio Settings > Secrets as MODEL_API_KEY (alias META_MODEL_API_KEY).
+ * No key is bundled or invented; without one this provider is skipped cleanly.
+ */
+export const META_MODEL_API_MODEL = 'muse-spark-1.3';
+export const META_MODEL_API_CHAT_URL = 'https://api.meta.ai/v1/chat/completions';
 export const OPENAI_FALLBACK_MODEL = 'gpt-4o-mini';
 export const GROK_FALLBACK_MODEL = 'grok-3-mini';
 export const OPENROUTER_FREE_MODELS = [
@@ -48,6 +56,10 @@ export function resolveGoogleKeySecondary(keySource: GeminiKeySource = 'platform
   );
 }
 
+export function resolveMetaModelApiKey(): string | null {
+  return readNonEmptyEnv('MODEL_API_KEY') ?? readNonEmptyEnv('META_MODEL_API_KEY');
+}
+
 export function resolveYouTubeApiKey(): string | null {
   // Google keys also cover YouTube Data API where the app needs it
   return (
@@ -70,6 +82,7 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
       readNonEmptyEnv('GOOGLE_API_KEY_2') ||
       readNonEmptyEnv('GEMINI_API_KEY_2')
   );
+  const meta = Boolean(resolveMetaModelApiKey());
   const openai = Boolean(readNonEmptyEnv('OPENAI_API_KEY'));
   const grok = Boolean(readNonEmptyEnv('XAI_API_KEY') || readNonEmptyEnv('GROK_API_KEY'));
   const openrouter = Boolean(readNonEmptyEnv('OPENROUTER_API_KEY'));
@@ -99,9 +112,20 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
         : 'Add USER_GEMINI_API_KEY (or GOOGLE_API_KEY_2) in AI Studio Settings > Secrets (or local .env on desktop) and restart.',
     },
     {
+      id: 'meta',
+      providerName: 'Meta Model API (Muse Spark)',
+      role: 'Multi-LLM Council fallback #2 (muse-spark-1.3 text) — PAID, opt-in',
+      envVarsChecked: ['MODEL_API_KEY', 'META_MODEL_API_KEY'],
+      present: meta,
+      covers: ['Council fallback when Gemini is rate-limited', 'Hook & caption rewrites'],
+      howToConfigure: meta
+        ? 'Present in server runtime environment. Paid usage bills to your Meta Model API account.'
+        : 'Optional paid provider. Create a key at dev.meta.ai and add MODEL_API_KEY in AI Studio Settings > Secrets (or local .env on desktop) and restart. Skipped cleanly when absent.',
+    },
+    {
       id: 'openai',
       providerName: 'OpenAI',
-      role: 'Multi-LLM Council fallback #2 (gpt-4o-mini text & vision)',
+      role: 'Multi-LLM Council fallback #3 (gpt-4o-mini text & vision)',
       envVarsChecked: ['OPENAI_API_KEY'],
       present: openai,
       covers: ['Clip ranking / council fallback', 'Hook & caption rewrites', 'Vision frame analysis fallback'],
@@ -112,7 +136,7 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
     {
       id: 'grok',
       providerName: 'Grok (xAI)',
-      role: 'Multi-LLM Council fallback #3 (grok-3-mini)',
+      role: 'Multi-LLM Council fallback #4 (grok-3-mini)',
       envVarsChecked: ['XAI_API_KEY', 'GROK_API_KEY'],
       present: grok,
       covers: ['Clip ranking / council fallback', 'Hook & caption rewrites'],
@@ -123,7 +147,7 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
     {
       id: 'openrouter',
       providerName: 'OpenRouter (Free Models)',
-      role: 'Multi-LLM Council fallback #4 (free-tier Llama / Gemma models)',
+      role: 'Multi-LLM Council fallback #5 (free-tier Llama / Gemma models)',
       envVarsChecked: ['OPENROUTER_API_KEY'],
       present: openrouter,
       covers: ['Free-tier fallback when Gemini/OpenAI/Grok are rate-limited or out of balance'],
@@ -167,7 +191,7 @@ function summarizeExternalError(providerLabel: string, status: number, bodyText:
 }
 
 async function callOpenAiCompatibleChat(params: {
-  provider: 'openai' | 'grok' | 'openrouter';
+  provider: 'meta' | 'openai' | 'grok' | 'openrouter';
   url: string;
   apiKey: string;
   model: string;
@@ -205,7 +229,7 @@ async function callOpenAiCompatibleChat(params: {
     ],
   };
 
-  if (params.expectJson && params.provider !== 'openrouter') {
+  if (params.expectJson && params.provider !== 'openrouter' && params.provider !== 'meta') {
     payload.response_format = { type: 'json_object' };
   }
 
@@ -268,9 +292,10 @@ interface StepOutput {
 /**
  * Multi-LLM Fallback Chain:
  *   1. Gemini (Google Key #1: gemini-4-hydrogen -> gemini-3.1-flash-lite; Google Key #2 if present)
- *   2. OpenAI (gpt-4o-mini)
- *   3. Grok / xAI (grok-3-mini)
- *   4. OpenRouter Free Models (llama-3.3-70b-instruct:free, gemma-3-27b-it:free)
+ *   2. Meta Model API (muse-spark-1.3) — PAID, only when MODEL_API_KEY is set, else skipped
+ *   3. OpenAI (gpt-4o-mini)
+ *   4. Grok / xAI (grok-3-mini)
+ *   5. OpenRouter Free Models (llama-3.3-70b-instruct:free, gemma-3-27b-it:free)
  *
  * Retries, backoff, the circuit breaker and the per-stage record live in
  * src/lib/llmResilience.ts. No API key characters are ever logged.
@@ -343,7 +368,7 @@ export async function callMultiLlmChain(params: {
     }
   }
 
-  const addCompatible = (provider: 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
+  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>) => {
     steps.push({
       id: `${provider}/${model}`,
       provider,
@@ -367,6 +392,10 @@ export async function callMultiLlmChain(params: {
   };
 
   if (!params.geminiOnly) {
+    const metaKey = resolveMetaModelApiKey();
+    if (metaKey && !hasImages) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
+    else if (!metaKey) notConfigured.push(`meta/${META_MODEL_API_MODEL}: skipped (no MODEL_API_KEY — optional paid provider)`);
+
     const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
     if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
     else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);

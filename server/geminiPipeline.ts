@@ -2312,8 +2312,8 @@ ${JUDGE_RUBRIC}`;
       stage4Multi.provider !== stage2Multi.provider
         ? `Cross-provider review active: Script ran on ${stage2Multi.provider}/${stage2Multi.model}; Stranger Critique ran on ${stage4Multi.provider}/${critiqueModel}.`
         : stage4Multi.usedFallback
-        ? `Multi-LLM fallback notice: Ran on ${stage4Multi.provider}/${critiqueModel} (${stage4Multi.fallbackSummary ?? 'primary rate-limited'}). Add OpenAI/Grok/OpenRouter keys in Secrets for cross-provider review.`
-        : 'Single-provider notice: Only Gemini is configured in this workspace. Add OpenAI, Grok, or OpenRouter keys for cross-provider review.',
+        ? `Multi-LLM fallback notice: Ran on ${stage4Multi.provider}/${critiqueModel} (${stage4Multi.fallbackSummary ?? 'primary rate-limited'}). Add Meta (MODEL_API_KEY, paid)/OpenAI/Grok/OpenRouter keys in Secrets for cross-provider review.`
+        : 'Single-provider notice: Only Gemini is configured in this workspace. Add Meta (paid), OpenAI, Grok, or OpenRouter keys for cross-provider review.',
   });
 
   // Hashes the fixed instructions and schema, not the reel under review.

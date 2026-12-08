@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import {
+  callMultiLlmChain,
+  getProviderKeyPresenceList,
+  resolveMetaModelApiKey,
+  META_MODEL_API_CHAT_URL,
+  META_MODEL_API_MODEL,
+} from './multiLlm';
+
+const ENV_KEYS = [
+  'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'USER_GEMINI_API_KEY', 'GOOGLE_API_KEY_2', 'GEMINI_API_KEY_2',
+  'MODEL_API_KEY', 'META_MODEL_API_KEY', 'OPENAI_API_KEY', 'XAI_API_KEY', 'GROK_API_KEY', 'OPENROUTER_API_KEY',
+] as const;
+
+const savedEnv = new Map<string, string | undefined>();
+const realFetch = globalThis.fetch;
+
+function okJson(text: string): Response {
+  return new Response(
+    JSON.stringify({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 3, completion_tokens: 5 } }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  );
+}
+
+beforeEach(() => {
+  for (const k of ENV_KEYS) {
+    savedEnv.set(k, process.env[k]);
+    delete process.env[k];
+  }
+});
+
+afterEach(() => {
+  for (const k of ENV_KEYS) {
+    const v = savedEnv.get(k);
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  globalThis.fetch = realFetch;
+});
+
+describe('Meta Model API provider (paid, opt-in)', () => {
+  it('key absent: skipped cleanly, chain uses next provider, no Meta fetch', async () => {
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      return okJson('openai answer');
+    }) as typeof fetch;
+
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
+    assert.ok(res.attemptedChain.some((a) => a.includes('meta/muse-spark-1.3: skipped (no MODEL_API_KEY')));
+    const presence = getProviderKeyPresenceList().find((p) => p.id === 'meta');
+    assert.equal(presence?.present, false);
+  });
+
+  it('key present: correct URL, auth header, model, and no unsupported params', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    let seenUrl = '';
+    let seenInit: RequestInit | undefined;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      seenUrl = String(url);
+      seenInit = init;
+      return okJson('{"ok":true}');
+    }) as typeof fetch;
+
+    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    assert.equal(res.provider, 'meta');
+    assert.equal(res.model, META_MODEL_API_MODEL);
+    assert.equal(seenUrl, META_MODEL_API_CHAT_URL);
+    assert.equal(seenUrl, 'https://api.meta.ai/v1/chat/completions');
+    const headers = seenInit?.headers as Record<string, string>;
+    assert.equal(headers.Authorization, 'Bearer test-meta-key');
+    const body = JSON.parse(String(seenInit?.body)) as Record<string, unknown>;
+    assert.equal(body.model, 'muse-spark-1.3');
+    for (const unsupported of ['stop', 'logit_bias', 'logprobs', 'temperature', 'response_format']) {
+      assert.equal(unsupported in body, false, `${unsupported} must not be sent to Meta Model API`);
+    }
+  });
+
+  it('META_MODEL_API_KEY alias is accepted, MODEL_API_KEY wins', () => {
+    process.env.META_MODEL_API_KEY = 'alias-key';
+    assert.equal(resolveMetaModelApiKey(), 'alias-key');
+    process.env.MODEL_API_KEY = 'primary-key';
+    assert.equal(resolveMetaModelApiKey(), 'primary-key');
+    assert.equal(getProviderKeyPresenceList().find((p) => p.id === 'meta')?.present, true);
+  });
+
+  it('Meta HTTP 429 surfaces as provider failure and chain continues to OpenAI', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      if (String(url).includes('api.meta.ai')) {
+        return new Response('rate limited', { status: 429 });
+      }
+      return okJson('openai after meta 429');
+    }) as typeof fetch;
+
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+    assert.equal(res.text, 'openai after meta 429');
+    assert.ok(urls[0].includes('api.meta.ai'), 'Meta attempted before OpenAI');
+    assert.ok(urls.some((u) => u.includes('api.openai.com')));
+    assert.ok(res.attemptedChain.some((a) => a.toLowerCase().includes('meta') && a.includes('429')));
+  });
+});

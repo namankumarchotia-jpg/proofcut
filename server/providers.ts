@@ -13,7 +13,7 @@ import type {
   ProviderProbeResult,
 } from '../src/types/studio';
 import { probeGeminiConnection } from './geminiPipeline';
-import { resolveYouTubeApiKey } from './multiLlm';
+import { resolveMetaModelApiKey, resolveYouTubeApiKey } from './multiLlm';
 import { checkElevenLabsBalanceBeforeRun, isEdgeTtsInstalled } from './voiceChain';
 
 const MAX_AUDIO_DOWNLOAD_BYTES = 8 * 1024 * 1024; // 8 MB safety limit
@@ -311,6 +311,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const igVal = getEnvValue('INSTAGRAM_ACCESS_TOKEN');
   const ytVal = resolveYouTubeApiKey() ?? getEnvValue('YOUTUBE_CLIENT_ID');
   const driveVal = getEnvValue('GOOGLE_DRIVE_ACCESS_TOKEN');
+  const metaVal = resolveMetaModelApiKey();
   const openaiVal = getEnvValue('OPENAI_API_KEY');
   const grokVal = getEnvValue('XAI_API_KEY') ?? getEnvValue('GROK_API_KEY');
   const openrouterVal = getEnvValue('OPENROUTER_API_KEY');
@@ -646,8 +647,26 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       checkedAt: providerProbeCache.get('google-drive')?.checkedAt ?? now,
     },
     {
+      id: 'meta',
+      name: 'Meta Model API (Multi-LLM Fallback #2 · muse-spark-1.3 · PAID opt-in)',
+      category: 'llm',
+      status: metaVal ? (providerProbeCache.get('meta')?.status ?? 'Not connected yet') : 'Not connected yet',
+      envVar: 'MODEL_API_KEY (alias META_MODEL_API_KEY)',
+      configured: Boolean(metaVal),
+      maskedKey: maskEnvKey(metaVal ?? undefined),
+      commercialNote: 'Paid provider: usage bills to your Meta Model API account (dev.meta.ai). Takes over for Council/hooks/captions if Gemini hits HTTP 429. Skipped cleanly when no key is set.',
+      detail:
+        providerProbeCache.get('meta')?.detail ??
+        (metaVal
+          ? 'Meta Model API key present in server env. Click Test to verify live access.'
+          : 'Not connected yet. Optional: create a key at dev.meta.ai and add MODEL_API_KEY in AI Studio Secrets or local .env to enable Meta fallback.'),
+      httpStatus: providerProbeCache.get('meta')?.httpStatus,
+      latencyMs: providerProbeCache.get('meta')?.latencyMs,
+      checkedAt: providerProbeCache.get('meta')?.checkedAt ?? now,
+    },
+    {
       id: 'openai',
-      name: 'OpenAI (Multi-LLM Fallback #2 · gpt-4o-mini Text & Vision)',
+      name: 'OpenAI (Multi-LLM Fallback #3 · gpt-4o-mini Text & Vision)',
       category: 'llm',
       status: openaiVal ? (providerProbeCache.get('openai')?.status ?? 'Not connected yet') : 'Not connected yet',
       envVar: 'OPENAI_API_KEY',
@@ -665,7 +684,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
     {
       id: 'grok',
-      name: 'Grok / xAI (Multi-LLM Fallback #3 · grok-3-mini)',
+      name: 'Grok / xAI (Multi-LLM Fallback #4 · grok-3-mini)',
       category: 'llm',
       status: grokVal ? (providerProbeCache.get('grok')?.status ?? 'Not connected yet') : 'Not connected yet',
       envVar: 'XAI_API_KEY or GROK_API_KEY',
@@ -683,7 +702,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
     {
       id: 'openrouter',
-      name: 'OpenRouter Free Models (Multi-LLM Fallback #4 · Llama/Gemma Free)',
+      name: 'OpenRouter Free Models (Multi-LLM Fallback #5 · Llama/Gemma Free)',
       category: 'llm',
       status: openrouterVal ? (providerProbeCache.get('openrouter')?.status ?? 'Not connected yet') : 'Not connected yet',
       envVar: 'OPENROUTER_API_KEY',
@@ -707,12 +726,12 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       envVar: 'ANTHROPIC_API_KEY',
       configured: Boolean(anthropicVal),
       maskedKey: anthropicVal ? maskEnvKey(anthropicVal) : 'Not set — intentionally skipped',
-      commercialNote: 'Intentionally skipped (paid model; not in multi-LLM council: Gemini → OpenAI → Grok → OpenRouter).',
+      commercialNote: 'Intentionally skipped (paid model; not in multi-LLM council: Gemini → Meta (opt-in paid) → OpenAI → Grok → OpenRouter).',
       detail:
         providerProbeCache.get('anthropic')?.detail ??
         (anthropicVal
           ? 'ANTHROPIC_API_KEY detected locally. Click Test to verify live API access.'
-          : 'Not set — intentionally skipped. Anthropic is paid and not in the multi-LLM council (Gemini → OpenAI → Grok → OpenRouter).'),
+          : 'Not set — intentionally skipped. Anthropic is paid and not in the multi-LLM council (Gemini → Meta (opt-in paid) → OpenAI → Grok → OpenRouter).'),
       httpStatus: providerProbeCache.get('anthropic')?.httpStatus,
       latencyMs: providerProbeCache.get('anthropic')?.latencyMs,
       checkedAt: providerProbeCache.get('anthropic')?.checkedAt ?? now,
@@ -932,7 +951,7 @@ export async function probeSingleProvider(
     const result: ProviderProbeResult = {
       ...template,
       status: 'Not set — intentionally skipped',
-      detail: 'ANTHROPIC_API_KEY is intentionally skipped (paid model; not in multi-LLM council: Gemini → OpenAI → Grok → OpenRouter).',
+      detail: 'ANTHROPIC_API_KEY is intentionally skipped (paid model; not in multi-LLM council: Gemini → Meta (opt-in paid) → OpenAI → Grok → OpenRouter).',
       checkedAt,
     };
     providerProbeCache.set(providerId, result);
@@ -1135,9 +1154,11 @@ export async function probeSingleProvider(
     return result;
   }
 
-  if (providerId === 'openai' || providerId === 'grok' || providerId === 'openrouter') {
+  if (providerId === 'meta' || providerId === 'openai' || providerId === 'grok' || providerId === 'openrouter') {
     const cfg =
-      providerId === 'openai'
+      providerId === 'meta'
+        ? { key: resolveMetaModelApiKey(), url: 'https://api.meta.ai/v1/models', name: 'Meta Model API' }
+        : providerId === 'openai'
         ? { key: getEnvValue('OPENAI_API_KEY'), url: 'https://api.openai.com/v1/models', name: 'OpenAI' }
         : providerId === 'grok'
         ? {
