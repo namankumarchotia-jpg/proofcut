@@ -18,6 +18,7 @@ import {
   workspaceFileExists,
 } from './server/store';
 import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
+import { getMakeReelJob, startMakeReelJob } from './server/makeReelJobs';
 import {
   isLearnedEditingStyle,
   type LearnedEditingStyle,
@@ -1491,6 +1492,12 @@ async function startServer() {
         return;
       }
 
+      // Async job: return 202 now, client polls. Holding this request open
+      // for the whole pipeline is what the preview proxy dropped as
+      // "Failed to fetch" (8 Dec 2026).
+      const job = startMakeReelJob(req.params.id, async () => {
+        try {
+
       const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
       const topic =
         typeof req.body?.topic === 'string' && req.body.topic.trim()
@@ -1601,7 +1608,7 @@ async function startServer() {
       });
 
       saveCreatorWorkspace(ws);
-      res.status(201).json({ run, workspace: ws });
+      return { statusCode: 201, body: { run, workspace: ws } };
     } catch (err) {
       if (err instanceof PipelineStageError) {
         const status = [400, 402, 403, 404, 423, 429, 502, 503, 504].includes(err.httpStatus)
@@ -1617,7 +1624,7 @@ async function startServer() {
         } else if (status === 403 || status === 400) {
           friendly = `Gemini API rejected the request (HTTP ${status} ${err.code}) during ${err.stage}.`;
         }
-        res.status(status).json({
+        return { statusCode: status, body: {
           error: friendly,
           stage: err.stage,
           model: err.model,
@@ -1625,22 +1632,51 @@ async function startServer() {
           code: err.code,
           retryAfterSec: err.retryAfterSec,
           detail: err.detail ?? err.message,
-        });
-        return;
+        } };
       }
 
       const parsed = parseGeminiApiError(err);
       console.error('make-reel unexpected error:', err);
-      res.status(parsed.httpStatus || 500).json({
+      return { statusCode: parsed.httpStatus || 500, body: {
         error: parsed.message,
         stage: 'Server Handler',
         statusCode: parsed.httpStatus || 500,
         code: parsed.code,
         retryAfterSec: parsed.retryAfterSec,
         detail: parsed.detail,
+      } };
+        }
+      });
+      res.status(202).json({ jobId: job.id, status: job.status });
+    } catch (err) {
+      console.error('make-reel start error:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Could not start reel generation.',
+        stage: 'Server Handler',
+        code: 'JOB_START_FAILED',
       });
     }
   });
+
+  app.get('/api/creators/:id/studio/make-reel/:jobId', (req, res) => {
+    const job = getMakeReelJob(req.params.id, req.params.jobId);
+    if (!job) {
+      res.status(404).json({
+        error: 'Generation job not found (the server may have restarted). Check the run list, then generate again.',
+        stage: 'Make Reel Job',
+        code: 'JOB_NOT_FOUND',
+        status: 'error',
+        statusCode: 404,
+      });
+      return;
+    }
+    if (job.status === 'running') {
+      res.json({ jobId: job.id, status: 'running' });
+      return;
+    }
+    res.json({ jobId: job.id, status: job.status, ...(job.result?.body ?? {}) });
+  });
+
 
   app.post('/api/creators/:id/reels/:runId/targeted-edit', async (req, res) => {
     try {

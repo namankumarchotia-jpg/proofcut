@@ -684,7 +684,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
     {
       id: 'grok',
-      name: 'Grok / xAI (Multi-LLM Fallback #4 · grok-3-mini)',
+      name: 'Grok / xAI (Multi-LLM Fallback #4 · grok-4.3)',
       category: 'llm',
       status: grokVal ? (providerProbeCache.get('grok')?.status ?? 'Not connected yet') : 'Not connected yet',
       envVar: 'XAI_API_KEY or GROK_API_KEY',

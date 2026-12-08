@@ -10,7 +10,7 @@ import {
 
 const ENV_KEYS = [
   'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'USER_GEMINI_API_KEY', 'GOOGLE_API_KEY_2', 'GEMINI_API_KEY_2',
-  'MODEL_API_KEY', 'META_MODEL_API_KEY', 'OPENAI_API_KEY', 'XAI_API_KEY', 'GROK_API_KEY', 'OPENROUTER_API_KEY',
+  'MODEL_API_KEY', 'META_MODEL_API_KEY', 'OPENAI_API_KEY', 'XAI_API_KEY', 'GROK_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY',
 ] as const;
 
 const savedEnv = new Map<string, string | undefined>();
@@ -106,5 +106,103 @@ describe('Meta Model API provider (paid, opt-in)', () => {
     assert.ok(urls[0].includes('api.meta.ai'), 'Meta attempted before OpenAI');
     assert.ok(urls.some((u) => u.includes('api.openai.com')));
     assert.ok(res.attemptedChain.some((a) => a.toLowerCase().includes('meta') && a.includes('429')));
+  });
+});
+
+describe('generation failure fix (8 Dec 2026)', () => {
+  it('Meta key present: Meta first with reasoning_effort low, Gemini not called', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const urls: string[] = [];
+    let body: Record<string, unknown> = {};
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      urls.push(String(url));
+      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return okJson('meta first');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'meta');
+    assert.deepEqual(urls, ['https://api.meta.ai/v1/chat/completions']);
+    assert.equal(body.reasoning_effort, 'low');
+  });
+
+  it('Meta empty content and malformed JSON fall through, never crash', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    let metaCalls = 0;
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes('api.meta.ai')) {
+        metaCalls += 1;
+        return metaCalls === 1
+          ? new Response(JSON.stringify({ choices: [{ message: { content: '' } }] }), { status: 200 })
+          : new Response('not json{', { status: 200 });
+      }
+      return okJson('openai fallback');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openai');
+  });
+
+  it('Meta content as parts array is parsed', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '{"a":' }, { type: 'text', text: '1}' }] } }] }),
+        { status: 200 }
+      )) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    assert.equal(res.text, '{"a":1}');
+  });
+
+  it('hung Meta call times out per-call and chain continues', async () => {
+    process.env.MODEL_API_KEY = 'test-meta-key';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      if (String(url).includes('api.meta.ai')) {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted due to timeout'), { name: 'TimeoutError' }))
+          );
+        });
+      }
+      return Promise.resolve(okJson('after timeout'));
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 1_600 });
+    assert.equal(res.provider, 'openai');
+    assert.equal(res.text, 'after timeout');
+  });
+});
+
+describe('free fallback chain repair', () => {
+  it('Groq free provider wired, clean skip without key, used with key', async () => {
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      return okJson('groq answer');
+    }) as typeof fetch;
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'groq');
+    assert.deepEqual(urls, ['https://api.groq.com/openai/v1/chat/completions']);
+    delete process.env.GROQ_API_KEY;
+    process.env.OPENROUTER_API_KEY = 'test-or-key';
+    const res2 = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.ok(res2.attemptedChain.some((a) => a.includes('groq/') && a.includes('skipped')));
+  });
+
+  it('OpenRouter uses free router first, dead 404 ids gone; Grok model current', async () => {
+    const { OPENROUTER_FREE_MODELS, GROK_FALLBACK_MODEL } = await import('./multiLlm');
+    assert.equal(OPENROUTER_FREE_MODELS[0], 'openrouter/free');
+    assert.ok(!OPENROUTER_FREE_MODELS.some((m) => m.includes('llama-3.3-70b-instruct') || m.includes('gemma-3')));
+    assert.equal(GROK_FALLBACK_MODEL, 'grok-4.3');
+    process.env.OPENROUTER_API_KEY = 'test-or-key';
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return okJson('or free answer');
+    }) as typeof fetch;
+    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    assert.equal(res.provider, 'openrouter');
+    assert.equal(bodies[0].model, 'openrouter/free');
   });
 });

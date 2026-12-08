@@ -15,7 +15,7 @@ import {
   getKeySourceDisplayLabel,
   summarizeRunModels,
 } from '../lib/costCalculator';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { canApproveReel } from '../lib/critiqueRules';
 import {
   RECIPE_PRESET_IDS,
@@ -358,12 +358,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         runSettings,
         activeThemePack?.name ?? 'Confirmed Theme'
       );
-      const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
-        `/api/creators/${workspace.id}/studio/make-reel`,
+      const data = await makeReelAndWait<{ run: ReelRun; workspace: CreatorWorkspace }>(
+        workspace.id,
         {
-          method: 'POST',
-          timeoutMs: 95_000,
-          body: {
             reworkFromRunId: selectedRun.id,
             strictPassCheck: false,
             includeVoiceover: Boolean(selectedRun.audioWavBase64),
@@ -383,7 +380,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
-          },
         }
       );
       onWorkspaceUpdated(data.workspace);
@@ -406,12 +402,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         runSettings,
         activeThemePack?.name ?? 'Confirmed Theme'
       );
-      const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
-        `/api/creators/${workspace.id}/studio/make-reel`,
+      const data = await makeReelAndWait<{ run: ReelRun; workspace: CreatorWorkspace }>(
+        workspace.id,
         {
-          method: 'POST',
-          timeoutMs: 95_000,
-          body: {
             focusPrompt: directive,
             topic: runSettings?.sourceTopic,
             strictPassCheck: false,
@@ -429,7 +422,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
-          },
         }
       );
       onWorkspaceUpdated(data.workspace);
