@@ -25,6 +25,16 @@ export interface DesktopEncoderStatus {
   label: string;
 }
 
+export interface DesktopUpdateState {
+  phase: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error' | 'disabled';
+  currentVersion: string;
+  availableVersion: string | null;
+  percent: number | null;
+  message: string;
+  canRestartToUpdate: boolean;
+  lastCheckedAt: number | null;
+}
+
 export interface ProofCutDesktopBridge {
   openVideoFile: () => Promise<DesktopLocalFile | null>;
   probeLocalFile: (path: string) => Promise<DesktopProbe>;
@@ -36,6 +46,10 @@ export interface ProofCutDesktopBridge {
   revealInFolder: (path: string) => Promise<void>;
   encoderStatus: () => Promise<DesktopEncoderStatus>;
   appInfo: () => Promise<{ version: string; platform: string; desktop: true }>;
+  updateStatus: () => Promise<DesktopUpdateState>;
+  checkForUpdates: () => Promise<DesktopUpdateState>;
+  installUpdate: () => Promise<boolean>;
+  onUpdateState: (cb: (state: DesktopUpdateState) => void) => () => void;
 }
 
 const BRIDGE_METHODS = [
@@ -45,6 +59,10 @@ const BRIDGE_METHODS = [
   'revealInFolder',
   'encoderStatus',
   'appInfo',
+  'updateStatus',
+  'checkForUpdates',
+  'installUpdate',
+  'onUpdateState',
 ] as const;
 
 /** Shape-check an unknown bridge object (used by tests + detection). */

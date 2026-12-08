@@ -12,4 +12,12 @@ contextBridge.exposeInMainWorld('proofcutDesktop', {
   revealInFolder: (path: string) => ipcRenderer.invoke('proofcut:revealInFolder', path),
   encoderStatus: () => ipcRenderer.invoke('proofcut:encoderStatus'),
   appInfo: () => ipcRenderer.invoke('proofcut:appInfo'),
+  updateStatus: () => ipcRenderer.invoke('proofcut:updateStatus'),
+  checkForUpdates: () => ipcRenderer.invoke('proofcut:checkForUpdates'),
+  installUpdate: () => ipcRenderer.invoke('proofcut:installUpdate'),
+  onUpdateState: (cb: (state: unknown) => void) => {
+    const listener = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on('proofcut:updateState', listener as never);
+    return () => ipcRenderer.removeListener('proofcut:updateState', listener as never);
+  },
 });
