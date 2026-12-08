@@ -37,6 +37,8 @@ export interface ReelRecipe {
   chosenBy: 'auto' | 'human';
   reason: string;
   mood: ReelMood;
+  /** Optional pacing learned from a reference video (average seconds per shot). Set by applyLearnedStyleToRecipe; the Studio passes it as targetPacingSec when a learned style is picked. */
+  pacingSecondsPerScene?: number;
   caption: {
     style: CaptionAnimationStyleId;
     karaokeStyle: KaraokeCaptionStyleId;

@@ -17,6 +17,11 @@ import {
   saveCreatorWorkspace,
   workspaceFileExists,
 } from './server/store';
+import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
+import {
+  isLearnedEditingStyle,
+  type LearnedEditingStyle,
+} from './src/lib/videoLearning';
 import {
   PipelineStageError,
   applyOneSentenceTargetedEdit,
@@ -1424,6 +1429,56 @@ async function startServer() {
   });
 
   // ── One-Button Agent Team Run + Targeted 1-Sentence Edit + Approval ────────
+  // Learn from Video (Round 16): analyse a reference video with Gemini and
+  // return its learned editing style. Nothing is saved server-side; the
+  // Studio saves the style in the browser (localStorage).
+  app.post('/api/video-learning/analyze', async (req, res) => {
+    try {
+      const sourceLabel =
+        typeof req.body?.sourceLabel === 'string' ? req.body.sourceLabel.trim() : '';
+      const youtubeUrl =
+        typeof req.body?.youtubeUrl === 'string' && req.body.youtubeUrl.trim()
+          ? req.body.youtubeUrl.trim()
+          : undefined;
+      const base64Data =
+        typeof req.body?.base64Data === 'string' && req.body.base64Data.trim()
+          ? req.body.base64Data.trim()
+          : undefined;
+      const mimeType =
+        typeof req.body?.mimeType === 'string' && req.body.mimeType.trim()
+          ? req.body.mimeType.trim()
+          : undefined;
+      if (!sourceLabel) {
+        res.status(400).json({ error: 'Enter a label for the reference video.' });
+        return;
+      }
+      if (!youtubeUrl && !base64Data) {
+        res.status(400).json({ error: 'Provide a YouTube URL or upload a video file.' });
+        return;
+      }
+      if (youtubeUrl && !isYouTubeUrl(youtubeUrl)) {
+        res.status(400).json({ error: 'That does not look like a YouTube URL.' });
+        return;
+      }
+      const style = await analyzeVideoWithGemini({ sourceLabel, youtubeUrl, base64Data, mimeType });
+      res.status(200).json({ style });
+    } catch (err) {
+      if (err instanceof PipelineStageError) {
+        res.status(502).json({
+          error: err.message,
+          stage: err.stage,
+          code: err.code,
+        });
+        return;
+      }
+      console.error('video-learning analyze error:', err);
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Video analysis failed.',
+        stage: 'Video Learning',
+      });
+    }
+  });
+
   app.post('/api/creators/:id/studio/make-reel', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -1496,11 +1551,17 @@ async function startServer() {
         typeof req.body?.themeId === 'string' && req.body.themeId.trim()
           ? req.body.themeId.trim().slice(0, 80)
           : undefined;
+      // Learn from Video (Round 16): a learned editing style picked in the
+      // Studio. Invalid values are ignored — the reel generates without it.
+      const learnedStyle = isLearnedEditingStyle(req.body?.learnedStyle)
+        ? (req.body.learnedStyle as LearnedEditingStyle)
+        : undefined;
 
       const run = await generateFullReelRun({
         workspace: ws,
         focusPrompt,
         topic,
+        learnedStyle,
         strictPassCheck,
         includeVoiceover,
         ttsVoiceName,

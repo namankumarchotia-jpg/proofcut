@@ -9,10 +9,9 @@
  * sources (>=5min) are noted as long-form, not presented as reel pacing.
  * Licence for every entry: licence unknown.
  *
- * NOT yet merged into KNOWLEDGE_BOOK_ENTRIES, so
- * resolveKnowledgeBookContextForRun does not select these yet. To activate,
- * spread DISTILLED_KNOWLEDGE_BOOK_ENTRIES into KNOWLEDGE_BOOK_ENTRIES in
- * ./knowledgeBook after review; matched entries then flow into the Stage 2
+ * Merged into KNOWLEDGE_BOOK_ENTRIES in ./knowledgeBook (spread at the end
+ * of that array), so lookup, search and resolveKnowledgeBookContextForRun
+ * all read these entries; a matched distilled entry flows into the Stage 2
  * prompt via kbContext.promptSummary, alongside the single-video Learn from
  * Video learnedStyleBlock.
  */
