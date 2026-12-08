@@ -8,6 +8,8 @@ import type {
   ScheduledPostItem,
 } from '../types/studio';
 import { sanitizeUntrustedText } from './inboxTriage';
+import { buildApprovalAssets } from './studioUx';
+import type { AssetProvenance } from '../types/studio';
 
 export interface KaraokeStyleSpec {
   id: KaraokeCaptionStyleId;
@@ -376,7 +378,8 @@ export function buildClipHandoverPack(
   run: ReelRun,
   creatorHandle: string,
   brandKit: BrandKit,
-  coverPngIncluded: boolean
+  coverPngIncluded: boolean,
+  materials: AssetProvenance[] = []
 ): Record<string, unknown> {
   const hashtagPack = buildSafeHashtagPack(run, creatorHandle);
   const retention = computeClipRetentionCurve(run);
@@ -433,6 +436,34 @@ export function buildClipHandoverPack(
     coverPngIncluded,
     youtubeShortsHandover: run.youtubeHandover ?? null,
     aiDisclosure: run.aiDisclosure,
+    // Licence sheet (#10): per-asset licence/credit/source from recorded
+    // provenance only. Unknown licences stay flagged, never upgraded.
+    licenceSheet: buildApprovalAssets(run, materials).map((a) => ({
+      role: a.role,
+      title: a.title,
+      licence: a.licence,
+      credit: a.credit,
+      sourceUrl: a.sourceUrl,
+      licenceUnknown: a.licenceUnknown,
+    })),
+    qa: {
+      durationSec: Math.round(run.scenes.reduce((sum, sc) => sum + sc.durationSec, 0) * 10) / 10,
+      sceneCount: run.scenes.length,
+      resolution:
+        run.technicalChecks?.checks.find((c) => c.id === 'vertical-9-16')?.measuredValue ??
+        'not measured',
+      loudness: run.audioLoudness
+        ? {
+            estimatedLufs: run.audioLoudness.estimatedLufs,
+            peakDb: run.audioLoudness.peakDb,
+            clippedSamples: run.audioLoudness.clippedSamples,
+          }
+        : 'not measured',
+      critique: run.critique
+        ? { verdict: run.critique.verdict, overallScore: run.critique.overallScore }
+        : null,
+      coherenceLintPassed: run.coherenceLint ? run.coherenceLint.allPassed : null,
+    },
   };
 }
 

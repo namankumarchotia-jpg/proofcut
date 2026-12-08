@@ -51,6 +51,8 @@ export interface MakeReelJob {
   id: string;
   creatorId: string;
   status: 'running' | 'done' | 'error';
+  /** Latest pipeline stage label reported by the executor, for progress UI. */
+  stage?: string;
   createdAt: number;
   finishedAt?: number;
   progress: MakeReelJobProgress;
@@ -98,6 +100,7 @@ export function startMakeReelJob(
         costCapUsd: update.costCapUsd ?? job.progress.costCapUsd,
         updatedAt: Date.now(),
       };
+      job.stage = job.progress.stage;
     }
     const attempts = [
       ...(update.providerAttempt ? [update.providerAttempt] : []),

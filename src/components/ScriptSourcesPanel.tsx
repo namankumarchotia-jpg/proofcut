@@ -361,7 +361,7 @@ export function ScriptSourcesPanel({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] hover:bg-[#e2b354] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-[#d9a441] bg-[#d9a441] text-[#0a0a0b] hover:bg-[#e5b354] cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               <span>
                 {selectedSource === 'final_draft'
@@ -473,7 +473,7 @@ export function ScriptSourcesPanel({
                 onApplyScriptPrompt(parsedScript.plainTextSummary.slice(0, 1200));
                 setNotice(`Applied "${parsedScript.title}" to the Daily Run script direction above.`);
               }}
-              className="px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354] cursor-pointer"
+              className="px-3 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] cursor-pointer"
             >
               Use in Built-in Script Step
             </button>

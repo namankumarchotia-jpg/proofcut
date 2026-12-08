@@ -101,3 +101,21 @@ describe('job cost guardrail fields (ideas #5/#23)', () => {
     await tick();
   });
 });
+describe('makeReelJobs stage reporting', () => {
+  it('executor stage labels land on the job for progress polling', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const job = startMakeReelJob('creator-a', async (report) => {
+      report({ stage: '2. Orchestrator, Council & Script' });
+      await gate;
+      report({ stage: '4. Independent Stranger Critique' });
+      return { statusCode: 201, body: {} };
+    });
+    await tick();
+    assert.equal(getMakeReelJob('creator-a', job.id)?.stage, '2. Orchestrator, Council & Script');
+    release();
+    await tick();
+    assert.equal(getMakeReelJob('creator-a', job.id)?.status, 'done');
+    assert.equal(getMakeReelJob('creator-a', job.id)?.stage, '4. Independent Stranger Critique');
+  });
+});

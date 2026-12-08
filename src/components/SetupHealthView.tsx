@@ -11,6 +11,16 @@ import type {
   SetupServiceCheck,
 } from '../types/studio';
 import { GoogleChatPanel } from './GoogleChatPanel';
+import {
+  PROVIDER_GROUP_LABELS,
+  groupProviders,
+  providerCost,
+  providerCostLabel,
+  providerPlainStatus,
+  providerSetupHint,
+  summarizeProviders,
+  type ProviderGroupId,
+} from '../lib/studioUx';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import {
   type HumanVoiceTake,
@@ -730,11 +740,11 @@ export function SetupHealthView({
       <section className="border border-[#26262e] p-5 bg-[#111114] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26262e] pb-3">
           <div>
-            <h2 className="text-base font-semibold text-[#f3f2ee]">
-              Provider Settings & Live Probes (Voice, Music, Stock, Platforms, Storage)
-            </h2>
+            <h2 className="text-base font-semibold text-[#f3f2ee]">Providers — what is working</h2>
             <p className="text-xs text-[#a8a69e] mt-0.5">
-              Keys live strictly in local server <code className="font-mono text-[#f3f2ee]">.env</code> / Secrets (masked only, never entered in browser). No provider is ever marked [Working] without a live probe succeeding; honest states include [Working], [Needs key], [Fallback], and [Unavailable]. Every fetched asset records its source URL and licence (or &quot;licence unknown&quot;) with zero licence gating.
+              The services ProofCut can call for text, voice, stock and storage. A provider only counts as
+              Working after a live test succeeds. Keys live in server Secrets (masked here, never typed into
+              the browser). Most of this list is optional fallback — you do not need all of it connected.
             </p>
           </div>
           <button
@@ -754,65 +764,130 @@ export function SetupHealthView({
           </div>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse border border-[#26262e]">
-            <thead>
-              <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
-                <th className="border border-[#26262e] px-3 py-2">Provider</th>
-                <th className="border border-[#26262e] px-3 py-2">Status</th>
-                <th className="border border-[#26262e] px-3 py-2">Local Env Var / Key</th>
-                <th className="border border-[#26262e] px-3 py-2">Live Probe Detail &amp; Sourcing / Stage 1 Rule</th>
-                <th className="border border-[#26262e] px-3 py-2">Probe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {providers.map((p) => {
-                const statusColor =
-                  p.status === 'Working'
-                    ? 'text-[#d9a441]'
-                    : p.status === 'Needs key'
-                    ? 'text-[#e5b354]'
-                    : p.status === 'Unavailable' || p.status === 'Failed'
-                    ? 'text-[#f87171]'
-                    : 'text-[#b5b3aa]';
-                return (
-                  <tr key={p.id} className="bg-[#0e0e12]">
-                    <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">
-                      <div>{p.name}</div>
-                      <div className="text-[11px] font-mono text-[#8f8d85] uppercase">{p.category}</div>
-                    </td>
-                    <td
-                      className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold whitespace-nowrap ${statusColor}`}
-                    >
-                      [{p.status}]
-                      {typeof p.latencyMs === 'number' && (
-                        <div className="text-[11px] font-normal text-[#8f8d85]">{p.latencyMs}ms</div>
-                      )}
-                    </td>
-                    <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
-                      <div>{p.envVar}</div>
-                      <div className="text-[#8f8d85]">{p.maskedKey ?? 'Not set locally'}</div>
-                    </td>
-                    <td className="border border-[#26262e] px-3 py-2 align-top space-y-1">
-                      <p className="text-[#f3f2ee]">{p.detail}</p>
-                      <p className="text-[11px] text-[#a8a69e]">{p.commercialNote}</p>
-                    </td>
-                    <td className="border border-[#26262e] px-3 py-2 align-top whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleProbeProvider(p.id)}
-                        disabled={probingId === p.id || probingAll}
-                        className="px-2.5 py-1 text-xs font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40"
-                      >
-                        {probingId === p.id ? 'Testing...' : 'Test'}
-                      </button>
-                    </td>
+        {(() => {
+          const summary = summarizeProviders(providers);
+          const groups = groupProviders(providers);
+          const renderTable = (rows: ProviderProbeResult[], deEmphasised: boolean) => (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse border border-[#26262e]">
+                <thead>
+                  <tr className="bg-[#16161b] text-left font-mono text-[#a8a69e]">
+                    <th className="border border-[#26262e] px-3 py-2">Provider</th>
+                    <th className="border border-[#26262e] px-3 py-2">Status</th>
+                    <th className="border border-[#26262e] px-3 py-2">Cost</th>
+                    <th className="border border-[#26262e] px-3 py-2">Key (server Secrets)</th>
+                    <th className="border border-[#26262e] px-3 py-2">Detail</th>
+                    <th className="border border-[#26262e] px-3 py-2">Test</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {rows.map((prov) => (
+                    <tr key={prov.id} className={`bg-[#0e0e12] ${deEmphasised ? 'opacity-60' : ''}`}>
+                      <td className="border border-[#26262e] px-3 py-2 align-top font-medium text-[#f3f2ee]">
+                        <div>{prov.name}</div>
+                        <div className="text-[11px] font-mono text-[#8f8d85] uppercase">
+                          {prov.category.replace(/_/g, ' ')}
+                        </div>
+                      </td>
+                      <td
+                        className={`border border-[#26262e] px-3 py-2 align-top font-mono font-semibold ${
+                          prov.status === 'Working' ? 'text-[#d9a441]' : 'text-[#f3f2ee]'
+                        }`}
+                      >
+                        {providerPlainStatus(prov)}
+                        {typeof prov.latencyMs === 'number' && (
+                          <div className="text-[11px] font-normal text-[#8f8d85]">{prov.latencyMs}ms</div>
+                        )}
+                      </td>
+                      <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
+                        {providerCostLabel(providerCost(prov))}
+                      </td>
+                      <td className="border border-[#26262e] px-3 py-2 align-top font-mono text-[11px] text-[#e2e0d8]">
+                        <div>{prov.envVar}</div>
+                        <div className="text-[#8f8d85]">{prov.maskedKey ?? 'Not set'}</div>
+                      </td>
+                      <td className="border border-[#26262e] px-3 py-2 align-top space-y-1">
+                        <p className="text-[#f3f2ee]">{prov.detail}</p>
+                        <p className="text-[11px] text-[#a8a69e]">{prov.commercialNote}</p>
+                        {(() => {
+                          const hint = providerSetupHint(prov);
+                          return hint ? (
+                            <p className="text-[11px] text-[#b5b3aa]">
+                              <a
+                                href={hint.signupUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline text-[#d9a441] hover:text-[#e5b354]"
+                              >
+                                {hint.signupLabel}
+                              </a>{' '}
+                              · add secret{hint.secretNames.length > 1 ? 's' : ''}{' '}
+                              <code className="font-mono text-[#f3f2ee]">{hint.secretNames.join(' + ')}</code>{' '}
+                              in AI Studio Secrets. {hint.note}
+                            </p>
+                          ) : null;
+                        })()}
+                      </td>
+                      <td className="border border-[#26262e] px-3 py-2 align-top whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleProbeProvider(prov.id)}
+                          disabled={probingId === prov.id || probingAll}
+                          className="px-2.5 py-1 text-xs font-semibold border border-[#343440] bg-[#16161b] text-[#f3f2ee] hover:border-[#d9a441] hover:text-[#d9a441] disabled:opacity-40 cursor-pointer"
+                        >
+                          {probingId === prov.id ? 'Testing…' : 'Test'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+          return (
+            <div className="space-y-4">
+              <div role="status" className="border border-[#26262e] bg-[#0e0e12] p-3 space-y-1">
+                <p className="text-sm font-semibold text-[#f3f2ee]">{summary.headline}</p>
+                <p className="text-xs text-[#b5b3aa]">{summary.detail}</p>
+                {providers.length > 0 && (
+                  <p className="text-[11px] font-mono text-[#8f8d85]">
+                    Working {summary.working} · Needs attention {summary.needsAttention} · Needs a key or a
+                    test {summary.needsKey} · Optional {summary.optional}
+                  </p>
+                )}
+              </div>
+              {providers.length === 0 ? (
+                <p className="text-xs text-[#a8a69e]">
+                  No provider status yet. This list loads from the ProofCut server — if it stays empty,
+                  reload the page or check the server is running.
+                </p>
+              ) : (
+                <>
+                  {(['working', 'needs_attention', 'needs_key'] as ProviderGroupId[]).map(
+                    (groupId) =>
+                      groups[groupId].length > 0 && (
+                        <div key={groupId} className="space-y-2">
+                          <h3 className="text-xs font-semibold text-[#f3f2ee]">
+                            {PROVIDER_GROUP_LABELS[groupId]} ({groups[groupId].length})
+                          </h3>
+                          {renderTable(groups[groupId], false)}
+                        </div>
+                      )
+                  )}
+                  {groups.optional.length > 0 && (
+                    <details className="border border-[#26262e] bg-[#0e0e12] p-3">
+                      <summary className="text-xs font-semibold text-[#a8a69e] cursor-pointer">
+                        {PROVIDER_GROUP_LABELS.optional} ({groups.optional.length}) — fallbacks, manual
+                        imports and skipped seats. Open only if you want to connect one.
+                      </summary>
+                      <div className="mt-3">{renderTable(groups.optional, true)}</div>
+                    </details>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {/* SECTION 2D: Engines & Script Sources Registry (Live GET /api/engines) */}

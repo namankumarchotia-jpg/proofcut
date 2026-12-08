@@ -223,6 +223,12 @@ test('buildSafeHashtagPack enforces max-1-hashtag rule and excludes hype tags', 
   const handover = buildClipHandoverPack(run, '@dead_deeds', createDefaultBrandKit(), true);
   assert.equal(handover.runId, 'run-sample-1');
   assert.equal(handover.coverPngIncluded, true);
+  // Licence sheet + QA line from recorded data only (#10)
+  const sheet = handover.licenceSheet as Array<{ role: string; licence: string }>;
+  assert.ok(sheet.some((a) => a.role === 'Music'));
+  const qa = handover.qa as { durationSec: number; sceneCount: number; loudness: unknown };
+  assert.equal(qa.sceneCount, 2);
+  assert.equal(qa.durationSec, 8.9);
 });
 
 test('computeLocalAnalytics excludes calibration fixture from live stats and computes exact pass rate & cost', () => {
