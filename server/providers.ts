@@ -7,6 +7,7 @@ import {
   type BpmDetectionResult,
 } from '../src/lib/audioProcessing';
 import { normalizeLicenceLabel } from '../src/lib/mediaSourcing';
+import { cloudflareConfigDetail } from '../src/lib/qualityPipeline';
 import type {
   GeminiKeySource,
   OpenverseTrackResult,
@@ -322,6 +323,25 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const freesoundVal = getEnvValue('FREESOUND_API_KEY');
   const edgeInstalled = isEdgeTtsInstalled();
   const piperInstalled = isPiperInstalled();
+
+  // A cached probe from before a secret was added/removed must not
+  // override current env configuration (live bug 8 Dec 2026: Groq
+  // showed "not set" after its key was added). Drop mismatches.
+  const configuredById: Record<string, boolean> = {
+    groq: Boolean(groqVal),
+    cloudflare: Boolean(cloudflareCfg),
+    openrouter: Boolean(openrouterVal),
+    grok: Boolean(grokVal),
+    openai: Boolean(openaiVal),
+    pexels: Boolean(pexelsVal),
+    pixabay: Boolean(pixabayVal),
+    elevenlabs: Boolean(elevenVal),
+    sambanova: Boolean(sambanovaVal),
+  };
+  for (const [id, configured] of Object.entries(configuredById)) {
+    const cached = providerProbeCache.get(id);
+    if (cached && cached.configured !== configured) providerProbeCache.delete(id);
+  }
 
   const defaults: ProviderProbeResult[] = [
     {
@@ -732,9 +752,10 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       commercialNote: 'Free tier: 10,000 Neurons/day, resets 00:00 UTC, no surprise billing. Needs BOTH token and account id; skipped unless both are set.',
       detail:
         providerProbeCache.get('cloudflare')?.detail ??
-        (cloudflareCfg
-          ? 'Cloudflare token + account id present in server env. Click Test to verify live access.'
-          : 'Not connected yet. Free: create a Workers AI API token at dash.cloudflare.com and add BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in AI Studio Secrets or local .env.'),
+        cloudflareConfigDetail(
+          Boolean(getEnvValue('CLOUDFLARE_API_TOKEN')),
+          Boolean(getEnvValue('CLOUDFLARE_ACCOUNT_ID'))
+        ),
       httpStatus: providerProbeCache.get('cloudflare')?.httpStatus,
       latencyMs: providerProbeCache.get('cloudflare')?.latencyMs,
       checkedAt: providerProbeCache.get('cloudflare')?.checkedAt ?? now,
