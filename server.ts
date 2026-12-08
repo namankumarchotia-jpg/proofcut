@@ -18,6 +18,8 @@ import {
   workspaceFileExists,
 } from './server/store';
 import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
+import { downloadInstagramUrlAsAsset } from './server/videoSourcing';
+import { isInstagramUrl } from './src/lib/videoSourcing';
 import { getMakeReelJob, serializeMakeReelJob, startMakeReelJob } from './server/makeReelJobs';
 import { providerHealth } from './server/providerHealth';
 import {
@@ -1619,6 +1621,43 @@ const app = express();
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Video analysis failed.',
         stage: 'Video Learning',
+      });
+    }
+  });
+
+  // ── Video sourcing (Round 17): Instagram pasted-URL download ─────────────
+  // Instagram is never searched (no public search API; the app's Instagram
+  // token is invalid). A pasted reel/post URL is downloaded with yt-dlp,
+  // verified on disk, and saved into the workspace materials so it can be
+  // used as a scene visual. Licence is recorded as "licence unknown".
+  app.post('/api/creators/:id/video-sourcing/instagram', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const url =
+        typeof req.body?.url === 'string' && req.body.url.trim() ? req.body.url.trim() : '';
+      if (!url) {
+        res.status(400).json({ error: 'Provide an Instagram reel or post URL.' });
+        return;
+      }
+      if (!isInstagramUrl(url)) {
+        res.status(400).json({ error: 'That does not look like an Instagram reel or post URL.' });
+        return;
+      }
+      const asset = await downloadInstagramUrlAsAsset({ creatorId: ws.id, url });
+      ws.materials.unshift(asset);
+      saveCreatorWorkspace(ws);
+      res.status(200).json({ asset });
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      console.error('instagram video-sourcing error:', err);
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Instagram download failed.',
+        stage: 'Video Sourcing',
+        ...(code ? { code } : {}),
       });
     }
   });

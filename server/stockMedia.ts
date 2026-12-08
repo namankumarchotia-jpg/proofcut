@@ -31,7 +31,16 @@ export interface StockCandidate {
   mediaUrl: string;
   sourcePageUrl: string;
   creatorCredit: string;
-  provider: 'Pixabay Video' | 'Pixabay Photo' | 'Openverse Image' | 'Pexels Video' | 'Pexels Photo';
+  provider:
+    | 'Pixabay Video'
+    | 'Pixabay Photo'
+    | 'Openverse Image'
+    | 'Pexels Video'
+    | 'Pexels Photo'
+    | 'YouTube Video'
+    | 'Imgflip Meme'
+    | 'Giphy Meme'
+    | 'Instagram Video';
   mediaType: 'video' | 'image';
   licence: string;
   tags: string[];
@@ -620,7 +629,8 @@ export async function downloadAndCacheStockAsset(params: {
 
 /**
  * Ensures EVERY scene in a generated ReelRun has a real, locally cached visual asset
- * (verified on disk) fetched from Pixabay (video/photo) or Openverse (image), or kept
+ * (verified on disk) fetched from Pixabay (video/photo), Openverse (image),
+ * YouTube (video via yt-dlp), or meme templates (Imgflip/Giphy), or kept
  * from verified creator-uploaded media. Fails loudly if ANY scene lacks a valid visual.
  */
 export async function sourceRealVisualsForScenes(params: {
@@ -649,6 +659,11 @@ export async function sourceRealVisualsForScenes(params: {
 
   const resolvedScenes: ReelScene[] = [];
   const sceneErrors: string[] = [];
+
+  // Video sourcing (Round 17) is loaded lazily: server/videoSourcing imports
+  // this module for StockCandidate/verifyAssetOnDisk, so a static import
+  // here would be a cycle. The dynamic import is cached after first load.
+  const videoSourcing = await import('./videoSourcing');
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -721,13 +736,16 @@ export async function sourceRealVisualsForScenes(params: {
       const q = queries[qi];
       if (cachedAsset) break;
 
-      // Collect candidates across Pixabay Video, Pixabay Photo, and Openverse Image
+      // Collect candidates across Pixabay Video, Pixabay Photo, and Openverse Image,
+      // then (Round 17) YouTube videos and meme templates as later rungs.
       let candidates: StockCandidate[] = [];
       try {
-        const [pxVideos, pxPhotos, ovImages] = await Promise.all([
+        const [pxVideos, pxPhotos, ovImages, ytVideos, memeCandidates] = await Promise.all([
           searchPixabayVideos(q).catch(() => []),
           searchPixabayImages(q).catch(() => []),
           searchOpenverseImages(q).catch(() => []),
+          videoSourcing.searchYouTubeVideos(q).catch(() => []),
+          videoSourcing.searchMemeTemplates(q, kbMemeMatch ?? undefined).catch(() => []),
         ]);
 
         // Prefer Pixabay motion video on odd/hook scenes, mix photos for pacing variety
@@ -736,6 +754,8 @@ export async function sourceRealVisualsForScenes(params: {
         } else {
           candidates.push(...pxPhotos.slice(0, 3), ...pxVideos.slice(0, 3), ...ovImages.slice(0, 4));
         }
+        // YouTube video clips, then meme templates — after the stock rungs.
+        candidates.push(...ytVideos.slice(0, 3), ...memeCandidates.slice(0, 3));
       } catch (err) {
         errorsForScene.push(err instanceof Error ? err.message : 'search error');
       }
@@ -757,11 +777,23 @@ export async function sourceRealVisualsForScenes(params: {
         if (overlapCount === 0) break;
         if (usedUrls.has(cand.mediaUrl) || usedUrls.has(cand.sourcePageUrl)) continue;
         try {
-          const downloaded = await downloadAndCacheStockAsset({
-            creatorId: workspace.id,
-            candidate: cand,
-            sceneNumber,
-          });
+          // YouTube candidates are watch URLs, not direct files, so they are
+          // downloaded with yt-dlp (graceful degradation inside: a missing
+          // binary or failed download throws here and is recorded below,
+          // exactly like a Pixabay/Openverse download failure). Every other
+          // provider downloads through the shared fetch-and-cache path.
+          const downloaded =
+            cand.provider === 'YouTube Video'
+              ? await videoSourcing.downloadYouTubeCandidateAsAsset({
+                  creatorId: workspace.id,
+                  candidate: cand,
+                  sceneNumber,
+                })
+              : await downloadAndCacheStockAsset({
+                  creatorId: workspace.id,
+                  candidate: cand,
+                  sceneNumber,
+                });
           // downloadAndCacheStockAsset already verified on disk before returning;
           // re-check the recorded path so the record and the warning share one source.
           const verification = verifyAssetRecord(
@@ -808,7 +840,8 @@ export async function sourceRealVisualsForScenes(params: {
       }
       sceneErrors.push(
         `Scene ${sceneNumber} ("${primaryQuery}"): ${
-          errorsForScene.slice(0, 3).join('; ') || 'No downloadable visual returned by Pixabay or Openverse'
+          errorsForScene.slice(0, 3).join('; ') ||
+          'No downloadable visual returned by Pixabay, Openverse, YouTube, or meme sources'
         }`
       );
       continue;
