@@ -9,6 +9,7 @@ import {
   Palette,
   Pause,
   Play,
+  Clapperboard,
   Plus,
   RefreshCw,
   Trash2,
@@ -23,13 +24,14 @@ import type {
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { formatInr, formatUsd } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { UploadToReelView } from './UploadToReelView';
 import {
   KARAOKE_STYLE_LIST,
   computeReframeCropBox,
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
 
-type SubTabId = 'batch' | 'reframe' | 'brand' | 'schedule';
+type SubTabId = 'batch' | 'upload' | 'reframe' | 'brand' | 'schedule';
 
 interface ProductionQueueViewProps {
   workspace: CreatorWorkspace;
@@ -524,13 +526,14 @@ export function ProductionQueueView({
             Production & Queue — {workspace.handle}
           </h2>
           <p className="text-xs text-[#a8a69e]">
-            Sequential batch processing, FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
+            Sequential batch processing, Upload to Reel, FFmpeg 9:16 reframe, per-creator Brand Kit, opt-in Saved Reels library, and Manual Handover / Buffer scheduling.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           {(
             [
               { id: 'batch', label: `Batch Queue (${batchQueue.length})`, icon: Layers },
+              { id: 'upload', label: `Upload to Reel (${(workspace.uploadReels ?? []).length})`, icon: Clapperboard },
               { id: 'reframe', label: `9:16 Reframe (${reframedClips.length})`, icon: Crop },
               { id: 'brand', label: 'Brand Kit & Saved Reels', icon: Palette },
               { id: 'schedule', label: `Schedule (${scheduledPosts.length})`, icon: Calendar },
@@ -816,6 +819,11 @@ export function ProductionQueueView({
             )}
           </section>
         </div>
+      )}
+
+      {/* ── SUB-TAB: UPLOAD TO REEL ─────────────────────────────────────────── */}
+      {subTab === 'upload' && (
+        <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
       )}
 
       {/* ── SUB-TAB 2: 9:16 VIDEO REFRAME ────────────────────────────────────── */}

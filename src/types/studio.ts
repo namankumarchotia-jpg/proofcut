@@ -571,6 +571,7 @@ export interface CreatorWorkspace {
   batchQueue?: BatchQueueJob[];
   batchQueuePaused?: boolean;
   reframedClips?: ReframedClipRecord[];
+  uploadReels?: UploadReelRecord[];
   scheduledPosts?: ScheduledPostItem[];
 }
 
@@ -759,6 +760,62 @@ export interface ReframedClipRecord {
   trackingHonestNote: string;
   durationSec?: number;
   createdAt: string;
+}
+
+/** One paced segment of an upload-to-reel draft. Cuts are pacing-plan
+ * segments of the uploaded clip, not detected shots — labelled as such. */
+export interface UploadReelScene {
+  sceneNumber: number;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  onScreenCaption: string;
+  voiceoverLine: string;
+  visualNote: string;
+}
+
+export interface UploadReelCheck {
+  id: string;
+  label: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+}
+
+export type UploadReelStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'rework_requested'
+  | 'rejected';
+
+/**
+ * A reel drafted from user-uploaded media: FFmpeg 9:16 reframe plus a
+ * deterministic pacing/caption draft. The media is NOT AI-analysed in
+ * this MVP; honestyNotes say so in the UI. Auto-publish is always off;
+ * download/export is gated on human approval.
+ */
+export interface UploadReelRecord {
+  id: string;
+  title: string;
+  topic: string;
+  hook: string;
+  clip: ReframedClipRecord;
+  isImage: boolean;
+  scenes: UploadReelScene[];
+  totalDurationSec: number;
+  pacingLabel: string;
+  styleLabel?: string;
+  postCaption: CaptionOption;
+  checks: UploadReelCheck[];
+  lintPassed: boolean;
+  blockingIssues: string[];
+  licenceNote: string;
+  musicNote: string;
+  honestyNotes: string[];
+  status: UploadReelStatus;
+  autoPublishEnabled: false;
+  decisionNote?: string;
+  createdAt: string;
+  decidedAt?: string;
 }
 
 export type ScheduleItemStatus = 'manual_handover_scheduled' | 'posted' | 'cancelled';
