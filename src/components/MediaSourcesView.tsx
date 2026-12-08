@@ -17,7 +17,8 @@ import type {
   RightsDeclaration,
   UploadReelRecord,
 } from '../types/studio';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
+import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { plainError } from '../lib/uxNav';
 import { EmptyState } from './UxHelpers';
 import { KNOWLEDGE_BOOK_ENTRIES } from '../data/knowledgeBook';
@@ -52,14 +53,6 @@ const goldBtn =
 const ghostBtn =
   'inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer text-xs';
 
-function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Could not read that file.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function MediaSourcesView({
   workspace,
@@ -91,10 +84,10 @@ export function MediaSourcesView({
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
   const [topText, setTopText] = useState('');
   const [bottomText, setBottomText] = useState('');
-  const [memeImage, setMemeImage] = useState<{ name: string; mimeType: string; dataUrl: string } | null>(null);
+  const [memeImage, setMemeImage] = useState<{ name: string; mimeType: string; raw: File; sizeBytes: number } | null>(null);
 
   // Excerpt lane
-  const [excerptFile, setExcerptFile] = useState<{ name: string; mimeType: string; dataUrl: string } | null>(null);
+  const [excerptFile, setExcerptFile] = useState<{ name: string; mimeType: string; raw: File; sizeBytes: number } | null>(null);
   const [sourceName, setSourceName] = useState('');
   const [creditName, setCreditName] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
@@ -175,6 +168,7 @@ export function MediaSourcesView({
 
   const buildMeme = () =>
     run(async () => {
+      const uploaded = memeImage ? await uploadMediaFile(workspace.id, memeImage.raw) : null;
       const data = await apiFetchJson<{
         mediaSource: MediaSourceRecord;
         uploadReel?: UploadReelRecord;
@@ -188,7 +182,7 @@ export function MediaSourcesView({
           bottomText,
           filename: memeImage?.name,
           mimeType: memeImage?.mimeType,
-          base64Data: memeImage?.dataUrl,
+          uploadId: uploaded?.uploadId,
         },
       });
       onWorkspaceUpdated(data.workspace);
@@ -202,6 +196,7 @@ export function MediaSourcesView({
   const buildExcerpt = () =>
     run(async () => {
       if (!excerptFile) throw new Error('Upload the excerpt clip you already have first.');
+      const uploaded = await uploadMediaFile(workspace.id, excerptFile.raw);
       const data = await apiFetchJson<{
         mediaSource: MediaSourceRecord;
         uploadReel: UploadReelRecord;
@@ -213,7 +208,7 @@ export function MediaSourcesView({
         body: {
           filename: excerptFile.name,
           mimeType: excerptFile.mimeType,
-          base64Data: excerptFile.dataUrl,
+          uploadId: uploaded.uploadId,
           sourceName,
           creditName: creditName || sourceName,
           sourceUrl,
@@ -228,17 +223,21 @@ export function MediaSourcesView({
       );
     });
 
-  async function onPickFile(
+  function onPickFile(
     e: ChangeEvent<HTMLInputElement>,
-    setter: (f: { name: string; mimeType: string; dataUrl: string }) => void
+    setter: (f: { name: string; mimeType: string; raw: File; sizeBytes: number } | null) => void
   ) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 12 * 1024 * 1024) {
-      setError('File is over 12 MB. Trim the excerpt and try again.');
+    const validation = validateUploadMedia({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
+    if (!validation.ok) {
+      setter(null);
+      setError(validation.errors.join(' '));
       return;
     }
-    setter({ name: file.name, mimeType: file.type, dataUrl: await readFile(file) });
+    setError(null);
+    setter({ name: file.name, mimeType: file.type, raw: file, sizeBytes: file.size });
   }
 
   const selectedTemplate = templates.find((t) => t.id === templateId);
@@ -438,10 +437,10 @@ export function MediaSourcesView({
               </div>
             </div>
             <div>
-              <label className={labelCls} htmlFor="meme-image">Your template image (optional, PNG/JPG/WebP, max 12 MB)</label>
-              <input id="meme-image" type="file" accept="image/png,image/jpeg,image/webp" className={inputCls}
+              <label className={labelCls} htmlFor="meme-image">Your template image (optional, PNG/JPG/WebP/HEIC/GIF, max 3 GB)</label>
+              <input id="meme-image" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/gif,.heic,.heif,.gif" className={inputCls}
                 onChange={(e) => onPickFile(e, setMemeImage)} />
-              {memeImage && <p className="text-[11px] font-mono text-[#6B7280] mt-1">{memeImage.name}</p>}
+              {memeImage && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {memeImage.name} · {formatUploadMb(memeImage.sizeBytes)}</p>}
             </div>
             <button type="button" className={goldBtn} disabled={busy || !templateId} onClick={buildMeme}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -461,10 +460,10 @@ export function MediaSourcesView({
               Keep it short (guidance: under 15s). Approval gate applies, auto-publish OFF.
             </p>
             <div>
-              <label className={labelCls} htmlFor="excerpt-file">Excerpt clip you already have (video/image, max 12 MB)</label>
-              <input id="excerpt-file" type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
+              <label className={labelCls} htmlFor="excerpt-file">Excerpt clip you already have (video/image incl. MKV/AVI, max 3 GB)</label>
+              <input id="excerpt-file" type="file" accept={UPLOAD_ACCEPT}
                 className={inputCls} onChange={(e) => onPickFile(e, setExcerptFile)} />
-              {excerptFile && <p className="text-[11px] font-mono text-[#6B7280] mt-1">{excerptFile.name}</p>}
+              {excerptFile && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {excerptFile.name} · {formatUploadMb(excerptFile.sizeBytes)}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

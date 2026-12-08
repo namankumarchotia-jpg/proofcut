@@ -265,3 +265,146 @@ export async function makeReelAndWait<T>(
     }
   }
 }
+
+export interface MediaUploadResult {
+  uploadId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: 'video' | 'image';
+}
+
+const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+
+async function uploadJson<T>(url: string, method: string, body?: unknown): Promise<T> {
+  const resp = await fetch(url, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  let parsed: { error?: string } = {};
+  try { parsed = await resp.json(); } catch { /* empty */ }
+  if (!resp.ok) {
+    throw new ApiRequestError({
+      message: parsed.error || `Upload failed with HTTP ${resp.status}. Try again.`,
+      status: resp.status,
+    });
+  }
+  return parsed as T;
+}
+
+function putChunk(
+  url: string,
+  blob: Blob,
+  signal: AbortSignal | undefined,
+  onBytes: (loadedInChunk: number) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.timeout = 300_000;
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onBytes(e.loaded); };
+    xhr.onload = () => {
+      signal?.removeEventListener('abort', onAbort);
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else {
+        let msg = `Upload part failed with HTTP ${xhr.status}.`;
+        try { msg = JSON.parse(xhr.responseText).error || msg; } catch { /* keep */ }
+        reject(new ApiRequestError({ message: msg, status: xhr.status }));
+      }
+    };
+    xhr.onerror = () => reject(new ApiRequestError({
+      message: 'Connection dropped during upload. Reconnect and build again — finished parts are kept and the upload resumes.',
+      status: 0,
+    }));
+    xhr.onabort = () => reject(new ApiRequestError({ message: 'Upload cancelled.', status: 0, code: 'UPLOAD_CANCELLED' }));
+    xhr.ontimeout = () => reject(new ApiRequestError({
+      message: 'An upload part timed out. Build again to resume from the finished parts.',
+      status: 504,
+    }));
+    xhr.send(blob);
+  });
+}
+
+/**
+ * Chunked media upload: 8 MB parts streamed to disk, resumable via a
+ * session id kept in localStorage (same file = same session), with
+ * progress % and cancellation. The whole file is never held in memory
+ * as base64. Limit 3 GB (server-enforced, disk-space checked).
+ */
+export async function uploadMediaFile(
+  creatorId: string,
+  file: File,
+  onProgress?: (pct: number) => void,
+  signal?: AbortSignal
+): Promise<MediaUploadResult> {
+  const storageKey = `proofcut-upload:${creatorId}:${file.name}:${file.size}:${file.lastModified}`;
+  let uploadId: string | null = null;
+  let received = new Set<number>();
+  try { uploadId = window.localStorage.getItem(storageKey); } catch { /* private mode */ }
+  if (uploadId) {
+    try {
+      const status = await uploadJson<{ receivedChunks: number[]; sizeBytes: number }>(
+        `/api/creators/${creatorId}/media-upload/${uploadId}`, 'GET'
+      );
+      if (status.sizeBytes === file.size) received = new Set(status.receivedChunks);
+      else uploadId = null;
+    } catch {
+      uploadId = null;
+    }
+  }
+  if (!uploadId) {
+    const init = await uploadJson<{ uploadId: string }>(
+      `/api/creators/${creatorId}/media-upload/init`, 'POST',
+      { filename: file.name, mimeType: file.type || '', sizeBytes: file.size }
+    );
+    uploadId = init.uploadId;
+    received = new Set();
+    try { window.localStorage.setItem(storageKey, uploadId); } catch { /* ignore */ }
+  }
+  const totalChunks = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK_BYTES));
+  let sentBytes = 0;
+  for (const i of received) sentBytes += Math.min(UPLOAD_CHUNK_BYTES, file.size - i * UPLOAD_CHUNK_BYTES);
+  onProgress?.(Math.round((sentBytes / file.size) * 100));
+  try {
+    for (let i = 0; i < totalChunks; i++) {
+      if (received.has(i)) continue;
+      if (signal?.aborted) throw new ApiRequestError({ message: 'Upload cancelled.', status: 0, code: 'UPLOAD_CANCELLED' });
+      const start = i * UPLOAD_CHUNK_BYTES;
+      const blob = file.slice(start, Math.min(file.size, start + UPLOAD_CHUNK_BYTES));
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await putChunk(
+            `/api/creators/${creatorId}/media-upload/${uploadId}/chunks/${i}`,
+            blob, signal,
+            (loaded) => onProgress?.(Math.min(99, Math.round(((sentBytes + loaded) / file.size) * 100)))
+          );
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if ((err as ApiRequestError).code === 'UPLOAD_CANCELLED') throw err;
+        }
+      }
+      if (lastErr) throw lastErr;
+      sentBytes += blob.size;
+      onProgress?.(Math.min(99, Math.round((sentBytes / file.size) * 100)));
+    }
+    const done = await uploadJson<MediaUploadResult>(
+      `/api/creators/${creatorId}/media-upload/${uploadId}/complete`, 'POST', {}
+    );
+    onProgress?.(100);
+    try { window.localStorage.removeItem(storageKey); } catch { /* ignore */ }
+    return done;
+  } catch (err) {
+    if ((err as ApiRequestError).code === 'UPLOAD_CANCELLED') {
+      try { window.localStorage.removeItem(storageKey); } catch { /* ignore */ }
+      void fetch(`/api/creators/${creatorId}/media-upload/${uploadId}`, { method: 'DELETE' }).catch(() => undefined);
+    }
+    throw err;
+  }
+}

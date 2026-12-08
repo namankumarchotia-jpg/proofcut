@@ -37,17 +37,57 @@ import {
   spellOutDigitsInVoiceover,
 } from './generationQuality';
 
-export const UPLOAD_REEL_MAX_BYTES = 12 * 1024 * 1024;
+export const UPLOAD_REEL_MAX_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB, chunked streamed upload
+export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB parts
+export function planUploadChunks(sizeBytes: number): { chunkSize: number; totalChunks: number } {
+  return { chunkSize: UPLOAD_CHUNK_BYTES, totalChunks: Math.max(1, Math.ceil(sizeBytes / UPLOAD_CHUNK_BYTES)) };
+}
+export function missingUploadChunks(totalChunks: number, received: number[]): number[] {
+  const have = new Set(received);
+  return Array.from({ length: totalChunks }, (_, i) => i).filter((i) => !have.has(i));
+}
 export const UPLOAD_REEL_MAX_DURATION_SEC = 30;
 /** Default cut length when no learned style is picked. A planning
  * default, not a measured metric — labelled as such in the UI. */
 export const UPLOAD_REEL_DEFAULT_PER_SCENE_SEC = 3;
 export const UPLOAD_REEL_DEFAULT_TOTAL_SEC = 24;
 
-const VIDEO_EXTS = ['.mp4', '.webm', '.mov'];
-const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
-const VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/quicktime'];
-const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp'];
+export const UPLOAD_VIDEO_EXTS = ['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v', '.3gp', '.mpeg', '.mpg'];
+export const UPLOAD_IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.heic', '.heif', '.gif'];
+const VIDEO_MIMES = [
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska',
+  'video/x-msvideo', 'video/avi', 'video/x-m4v', 'video/3gpp',
+  'video/mpeg', 'video/x-mpeg',
+];
+const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
+/** File-picker accept list; extension check also runs, FFmpeg is final arbiter. */
+export const UPLOAD_ACCEPT =
+  'video/mp4,video/webm,video/quicktime,video/x-matroska,video/x-msvideo,video/x-m4v,video/3gpp,video/mpeg,image/png,image/jpeg,image/webp,image/heic,image/heif,image/gif,.mkv,.avi,.m4v,.3gp,.mpeg,.mpg,.heic,.heif,.gif';
+export const UPLOAD_FORMATS_LABEL =
+  'MP4, MOV, MKV, WebM, AVI, M4V, 3GP, MPEG video or PNG, JPG, WebP, HEIC, GIF photo — max 3 GB';
+export function formatUploadMb(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+export const formatUploadSize = formatUploadMb;
+/** Canonical on-disk extension for an accepted upload, or null. */
+export function uploadExtensionFor(filename: string, mimeType: string): { ext: string; isImage: boolean } | null {
+  const name = (filename || '').toLowerCase();
+  const mime = (mimeType || '').toLowerCase();
+  for (const ext of UPLOAD_IMAGE_EXTS) if (name.endsWith(ext)) return { ext: ext === '.jpeg' ? '.jpg' : ext, isImage: true };
+  for (const ext of UPLOAD_VIDEO_EXTS) if (name.endsWith(ext)) return { ext, isImage: false };
+  const byMime: Record<string, { ext: string; isImage: boolean }> = {
+    'image/png': { ext: '.png', isImage: true }, 'image/jpeg': { ext: '.jpg', isImage: true },
+    'image/webp': { ext: '.webp', isImage: true }, 'image/heic': { ext: '.heic', isImage: true },
+    'image/heif': { ext: '.heif', isImage: true }, 'image/gif': { ext: '.gif', isImage: true },
+    'video/mp4': { ext: '.mp4', isImage: false }, 'video/webm': { ext: '.webm', isImage: false },
+    'video/quicktime': { ext: '.mov', isImage: false }, 'video/x-matroska': { ext: '.mkv', isImage: false },
+    'video/x-msvideo': { ext: '.avi', isImage: false }, 'video/avi': { ext: '.avi', isImage: false },
+    'video/x-m4v': { ext: '.m4v', isImage: false }, 'video/3gpp': { ext: '.3gp', isImage: false },
+    'video/mpeg': { ext: '.mpeg', isImage: false }, 'video/x-mpeg': { ext: '.mpeg', isImage: false },
+  };
+  return byMime[mime] ?? null;
+}
 
 export interface UploadMediaValidation {
   ok: boolean;
@@ -63,18 +103,19 @@ export function validateUploadMedia(input: {
   const errors: string[] = [];
   const name = (input.filename || '').toLowerCase();
   const mime = (input.mimeType || '').toLowerCase();
-  const isVideo = VIDEO_MIMES.includes(mime) || VIDEO_EXTS.some((e) => name.endsWith(e));
-  const isImage = IMAGE_MIMES.includes(mime) || IMAGE_EXTS.some((e) => name.endsWith(e));
+  const isVideo = VIDEO_MIMES.includes(mime) || UPLOAD_VIDEO_EXTS.some((e) => name.endsWith(e));
+  const isImage = IMAGE_MIMES.includes(mime) || UPLOAD_IMAGE_EXTS.some((e) => name.endsWith(e));
   if (!isVideo && !isImage) {
+    const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')) : 'unknown';
     errors.push(
-      'Upload a video (MP4, WebM or MOV) or an image (PNG, JPG or WebP).'
+      `"${input.filename}" (${ext}) is not a format ProofCut can open yet. Use ${UPLOAD_FORMATS_LABEL}.`
     );
   }
   if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) {
-    errors.push('The uploaded file is empty.');
+    errors.push(`"${input.filename}" looks empty (0 MB). Pick the original file and try again.`);
   } else if (input.sizeBytes > UPLOAD_REEL_MAX_BYTES) {
     errors.push(
-      `File is too large (${(input.sizeBytes / (1024 * 1024)).toFixed(1)} MB). Max upload is 12 MB.`
+      `This file is ${formatUploadMb(input.sizeBytes)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`
     );
   }
   return { ok: errors.length === 0, kind: isImage ? 'image' : isVideo ? 'video' : null, errors };

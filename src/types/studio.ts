@@ -763,6 +763,9 @@ export interface ReframedClipRecord {
   trackingMode: 'manual_focal_point_ffmpeg' | 'manual_focal_point_canvas' | 'auto_focal_estimate_ffmpeg';
   trackingHonestNote: string;
   durationSec?: number;
+  /** Original uploaded duration before 30s reel trim. */
+  sourceDurationSec?: number;
+  sourceTrimNote?: string;
   /** Quality pipeline (8 Dec 2026): detected shot cuts in output timeline. */
   detectedCutsSec?: number[];
   sceneDetectMode?: 'ffmpeg_scene_detect' | 'pacing_grid_fallback' | 'still_image';

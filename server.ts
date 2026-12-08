@@ -41,7 +41,7 @@ import {
   searchOpenverseTracks,
   setCachedProviderProbe,
 } from './server/providers';
-import { burnCaptionsIntoClip, reframeUploadedMediaTo916 } from './server/videoReframe';
+import { burnCaptionsIntoClip, reframeUploadedMediaFileTo916, reframeUploadedMediaTo916, MAX_UPLOAD_BYTES } from './server/videoReframe';
 import { generateProviderCopy } from './server/qualityCopy';
 import { getLiveEngineRegistry } from './server/engineRegistry';
 import { runRealEyesAndEarsOnRun } from './server/eyesAndEars';
@@ -140,6 +140,10 @@ import type {
 import {
   buildUploadReelDraft,
   decideUploadReel,
+  UPLOAD_CHUNK_BYTES,
+  formatUploadMb,
+  planUploadChunks,
+  uploadExtensionFor,
   validateUploadMedia,
   type UploadReelDecision,
 } from './src/lib/uploadReel';
@@ -390,6 +394,69 @@ function finalizeDraftBurn(
     check.status = clip.captionsBurned ? 'pass' : 'warn';
     check.detail = clip.captionBurnNote ?? check.detail;
   }
+}
+
+
+/** Raw streamed uploads: file bytes go straight to disk (no base64 JSON
+ * inflation), capped at 3 GB, chunked. Draft endpoints then
+ * reference the staged upload by id. Legacy base64 still accepted. */
+interface ResolvedMediaUpload {
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: 'video' | 'image';
+  sourcePath?: string;
+  base64Data?: string;
+}
+function stagedVideosDir(creatorId: string): string {
+  const dir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'videos');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+function resolveMediaUpload(
+  creatorId: string,
+  body: Record<string, unknown> | undefined,
+  fallbackName: string,
+  fallbackMime: string
+): ResolvedMediaUpload | { error: string; status: number } {
+  const filename = String(body?.filename ?? fallbackName).trim() || fallbackName;
+  const mimeType = String(body?.mimeType ?? fallbackMime).trim() || fallbackMime;
+  const uploadId = String(body?.uploadId ?? '').trim();
+  if (uploadId) {
+    if (!/^staged-[a-z0-9-]+$/.test(uploadId)) return { error: 'That upload reference is not valid. Upload the file again.', status: 400 };
+    const dir = stagedVideosDir(creatorId);
+    const found = fs.readdirSync(dir).find((f) => f.startsWith(`${uploadId}-src`));
+    if (!found) return { error: 'The uploaded file expired or was already used. Upload it again.', status: 400 };
+    const sourcePath = path.resolve(dir, found);
+    const sizeBytes = fs.statSync(sourcePath).size;
+    const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
+    if (!validation.ok || !validation.kind) {
+      fs.rmSync(sourcePath, { force: true });
+      return { error: validation.errors.join(' '), status: 400 };
+    }
+    return { filename, mimeType, sizeBytes, kind: validation.kind, sourcePath };
+  }
+  const base64Data = String(body?.base64Data ?? '');
+  if (!base64Data) return { error: '', status: 400 };
+  const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+  const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
+  const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
+  if (!validation.ok || !validation.kind) return { error: validation.errors.join(' '), status: 400 };
+  return { filename, mimeType, sizeBytes, kind: validation.kind, base64Data };
+}
+function reframeResolvedUpload(
+  creatorId: string,
+  up: ResolvedMediaUpload,
+  params: {
+    subjectXNorm: number; subjectYNorm: number;
+    focalMode?: 'auto' | 'manual'; animateStill?: boolean;
+    trimStartSec?: number; trimEndSec?: number; stillDurationSec?: number;
+  }
+) {
+  const base = { creatorId, filename: up.filename, mimeType: up.mimeType, ...params };
+  return up.sourcePath
+    ? reframeUploadedMediaFileTo916({ ...base, sourcePath: up.sourcePath })
+    : reframeUploadedMediaTo916({ ...base, base64Data: up.base64Data ?? '' });
 }
 
 const app = express();
@@ -2899,6 +2966,253 @@ const app = express();
     }
   });
 
+
+  // Streamed raw media upload (3 GB cap enforced while streaming).
+  app.post('/api/creators/:id/media-upload', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const filename = String(req.query.filename ?? 'upload.mp4').slice(0, 160);
+    const mimeType = String(req.query.mimeType ?? req.headers['content-type'] ?? '').split(';')[0].trim();
+    const detected = uploadExtensionFor(filename, mimeType);
+    if (!detected) {
+      res.status(400).json({ error: validateUploadMedia({ filename, mimeType, sizeBytes: 1 }).errors.join(' ') });
+      req.resume();
+      return;
+    }
+    const dir = stagedVideosDir(ws.id);
+    // Clean staged uploads older than an hour.
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.startsWith('staged-')) continue;
+      try {
+        const fp = path.join(dir, f);
+        if (Date.now() - fs.statSync(fp).mtimeMs > 60 * 60 * 1000) fs.rmSync(fp, { force: true });
+      } catch { /* ignore */ }
+    }
+    const uploadId = `staged-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const dest = path.join(dir, `${uploadId}-src${detected.ext}`);
+    const out = fs.createWriteStream(dest);
+    let received = 0;
+    let rejected = false;
+    req.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (received > MAX_UPLOAD_BYTES && !rejected) {
+        rejected = true;
+        out.destroy();
+        fs.rmSync(dest, { force: true });
+        res.status(413).json({
+          error: `This file is over ${formatUploadMb(received)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`,
+        });
+        req.destroy();
+      }
+    });
+    req.pipe(out);
+    out.on('finish', () => {
+      if (rejected) return;
+      if (received === 0) {
+        fs.rmSync(dest, { force: true });
+        res.status(400).json({ error: `"${filename}" looks empty (0 MB). Pick the original file and try again.` });
+        return;
+      }
+      res.status(201).json({
+        uploadId, filename, mimeType, sizeBytes: received,
+        kind: detected.isImage ? 'image' : 'video',
+      });
+    });
+    out.on('error', () => {
+      fs.rmSync(dest, { force: true });
+      if (!res.headersSent) res.status(500).json({ error: 'Upload failed while saving the file. Try again.' });
+    });
+    req.on('error', () => { out.destroy(); fs.rmSync(dest, { force: true }); });
+  });
+
+
+  // ── Chunked upload sessions (8 MB parts, resumable, cancellable) ──
+  // Parts stream to disk; assembly streams parts into the staged file;
+  // the whole file is never held in memory or sent as base64.
+  interface UploadSessionMeta {
+    uploadId: string; filename: string; mimeType: string;
+    sizeBytes: number; totalChunks: number; createdAt: string;
+  }
+  const sessionMetaPath = (dir: string, id: string) => path.join(dir, `${id}.json`);
+  const sessionPartsDir = (dir: string, id: string) => path.join(dir, `${id}.parts`);
+  const readSession = (dir: string, id: string): UploadSessionMeta | null => {
+    if (!/^staged-[a-z0-9-]+$/.test(id)) return null;
+    try { return JSON.parse(fs.readFileSync(sessionMetaPath(dir, id), 'utf8')); } catch { return null; }
+  };
+  const receivedChunks = (dir: string, id: string): number[] => {
+    const pd = sessionPartsDir(dir, id);
+    if (!fs.existsSync(pd)) return [];
+    return fs.readdirSync(pd)
+      .map((f) => /^part-(\d+)$/.exec(f)?.[1])
+      .filter((x): x is string => x != null)
+      .map(Number).sort((a, b) => a - b);
+  };
+  const freeDiskBytes = (dir: string): number => {
+    try {
+      const st = fs.statfsSync(dir);
+      return Number(st.bavail) * Number(st.bsize);
+    } catch { return Number.POSITIVE_INFINITY; }
+  };
+  const cleanupOldUploadSessions = (dir: string) => {
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.startsWith('staged-')) continue;
+      try {
+        const fp = path.join(dir, f);
+        if (Date.now() - fs.statSync(fp).mtimeMs > 24 * 60 * 60 * 1000) {
+          fs.rmSync(fp, { recursive: true, force: true });
+        }
+      } catch { /* ignore */ }
+    }
+  };
+
+  app.post('/api/creators/:id/media-upload/init', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const filename = String(req.body?.filename ?? 'upload.mp4').slice(0, 160);
+    const mimeType = String(req.body?.mimeType ?? '').trim();
+    const sizeBytes = Number(req.body?.sizeBytes ?? 0);
+    const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
+    if (!validation.ok || !validation.kind) {
+      res.status(400).json({ error: validation.errors.join(' ') });
+      return;
+    }
+    const dir = stagedVideosDir(ws.id);
+    cleanupOldUploadSessions(dir);
+    const free = freeDiskBytes(dir);
+    // Assembly briefly needs a second copy; keep 256 MB headroom for output.
+    const needed = sizeBytes + 256 * 1024 * 1024;
+    if (free < needed) {
+      res.status(507).json({
+        error: `Not enough server disk space for a ${formatUploadMb(sizeBytes)} upload (about ${formatUploadMb(Math.max(0, free))} free). Free space or upload a smaller/trimmed file.`,
+      });
+      return;
+    }
+    const { totalChunks } = planUploadChunks(sizeBytes);
+    const uploadId = `staged-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const meta: UploadSessionMeta = {
+      uploadId, filename, mimeType, sizeBytes, totalChunks,
+      createdAt: new Date().toISOString(),
+    };
+    fs.mkdirSync(sessionPartsDir(dir, uploadId), { recursive: true });
+    fs.writeFileSync(sessionMetaPath(dir, uploadId), JSON.stringify(meta));
+    res.status(201).json({ uploadId, chunkSize: UPLOAD_CHUNK_BYTES, totalChunks, receivedChunks: [] });
+  });
+
+  app.get('/api/creators/:id/media-upload/:uploadId', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const dir = stagedVideosDir(ws.id);
+    const meta = readSession(dir, req.params.uploadId);
+    if (!meta) { res.status(404).json({ error: 'Upload session not found or expired. Start the upload again.' }); return; }
+    res.json({ ...meta, chunkSize: UPLOAD_CHUNK_BYTES, receivedChunks: receivedChunks(dir, meta.uploadId) });
+  });
+
+  app.put('/api/creators/:id/media-upload/:uploadId/chunks/:index', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); req.resume(); return; }
+    const dir = stagedVideosDir(ws.id);
+    const meta = readSession(dir, req.params.uploadId);
+    const index = Number(req.params.index);
+    if (!meta || !Number.isInteger(index) || index < 0 || index >= meta.totalChunks) {
+      res.status(400).json({ error: 'That upload part is not valid. Restart the upload.' });
+      req.resume();
+      return;
+    }
+    const expected = Math.min(UPLOAD_CHUNK_BYTES, meta.sizeBytes - index * UPLOAD_CHUNK_BYTES);
+    const dest = path.join(sessionPartsDir(dir, meta.uploadId), `part-${index}`);
+    const tmp = `${dest}.tmp-${Math.random().toString(36).slice(2, 6)}`;
+    const out = fs.createWriteStream(tmp);
+    let received = 0;
+    let rejected = false;
+    req.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (received > expected && !rejected) {
+        rejected = true;
+        out.destroy();
+        fs.rmSync(tmp, { force: true });
+        res.status(400).json({ error: 'Upload part was larger than expected. Restart the upload.' });
+        req.destroy();
+      }
+    });
+    req.pipe(out);
+    out.on('finish', () => {
+      if (rejected) return;
+      if (received !== expected) {
+        fs.rmSync(tmp, { force: true });
+        res.status(400).json({ error: `Upload part ${index + 1} arrived incomplete (${received} of ${expected} bytes). It will be retried.` });
+        return;
+      }
+      fs.renameSync(tmp, dest);
+      res.json({ uploadId: meta.uploadId, index, receivedChunks: receivedChunks(dir, meta.uploadId) });
+    });
+    out.on('error', () => {
+      fs.rmSync(tmp, { force: true });
+      if (!res.headersSent) res.status(500).json({ error: 'Could not save that upload part. It will be retried.' });
+    });
+    req.on('error', () => { out.destroy(); fs.rmSync(tmp, { force: true }); });
+  });
+
+  app.post('/api/creators/:id/media-upload/:uploadId/complete', async (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const dir = stagedVideosDir(ws.id);
+    const meta = readSession(dir, req.params.uploadId);
+    if (!meta) { res.status(404).json({ error: 'Upload session not found or expired. Start the upload again.' }); return; }
+    const received = receivedChunks(dir, meta.uploadId);
+    if (received.length !== meta.totalChunks) {
+      res.status(409).json({
+        error: `Upload is not complete yet (${received.length} of ${meta.totalChunks} parts received). Resume the upload to send the missing parts.`,
+        receivedChunks: received,
+      });
+      return;
+    }
+    const detected = uploadExtensionFor(meta.filename, meta.mimeType);
+    if (!detected) { res.status(400).json({ error: 'That file format is not supported.' }); return; }
+    const dest = path.join(dir, `${meta.uploadId}-src${detected.ext}`);
+    try {
+      const out = fs.createWriteStream(dest);
+      for (let i = 0; i < meta.totalChunks; i++) {
+        await new Promise<void>((resolve, reject) => {
+          const inp = fs.createReadStream(path.join(sessionPartsDir(dir, meta.uploadId), `part-${i}`));
+          inp.on('error', reject);
+          inp.on('end', resolve);
+          inp.pipe(out, { end: false });
+        });
+      }
+      await new Promise<void>((resolve, reject) => { out.end(() => resolve()); out.on('error', reject); });
+      const assembled = fs.statSync(dest).size;
+      if (assembled !== meta.sizeBytes) {
+        fs.rmSync(dest, { force: true });
+        res.status(400).json({ error: 'Assembled file size did not match the upload. Restart the upload.' });
+        return;
+      }
+      fs.rmSync(sessionPartsDir(dir, meta.uploadId), { recursive: true, force: true });
+      fs.rmSync(sessionMetaPath(dir, meta.uploadId), { force: true });
+      res.status(201).json({
+        uploadId: meta.uploadId, filename: meta.filename, mimeType: meta.mimeType,
+        sizeBytes: assembled, kind: detected.isImage ? 'image' : 'video',
+      });
+    } catch {
+      fs.rmSync(dest, { force: true });
+      res.status(500).json({ error: 'Could not assemble the uploaded parts. Resume the upload to try again.' });
+    }
+  });
+
+  app.delete('/api/creators/:id/media-upload/:uploadId', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const dir = stagedVideosDir(ws.id);
+    const id = req.params.uploadId;
+    if (/^staged-[a-z0-9-]+$/.test(id)) {
+      fs.rmSync(sessionPartsDir(dir, id), { recursive: true, force: true });
+      fs.rmSync(sessionMetaPath(dir, id), { force: true });
+      for (const f of fs.readdirSync(dir)) {
+        if (f.startsWith(`${id}-src`)) fs.rmSync(path.join(dir, f), { force: true });
+      }
+    }
+    res.json({ cancelled: true });
+  });
+
   app.post('/api/creators/:id/reframe-video', (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -2906,26 +3220,15 @@ const app = express();
         res.status(404).json({ error: 'Creator workspace not found.' });
         return;
       }
-      const filename = String(req.body?.filename ?? 'clip.mp4').trim();
-      const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
-      const base64Data = String(req.body?.base64Data ?? '');
       const subjectXNorm = Number(req.body?.subjectXNorm ?? 0.5);
       const subjectYNorm = Number(req.body?.subjectYNorm ?? 0.5);
       const addToMaterials = req.body?.addToMaterials !== false;
-
-      if (!base64Data) {
-        res.status(400).json({ error: 'Upload a video or image file to reframe to 9:16.' });
+      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4');
+      if ('error' in up) {
+        res.status(up.status).json({ error: up.error || 'Upload a video or image file to reframe to 9:16.' });
         return;
       }
-
-      const clip = reframeUploadedMediaTo916({
-        creatorId: ws.id,
-        filename,
-        mimeType,
-        base64Data,
-        subjectXNorm,
-        subjectYNorm,
-      });
+      const clip = reframeResolvedUpload(ws.id, up, { subjectXNorm, subjectYNorm });
 
       ws.reframedClips = [clip, ...(ws.reframedClips ?? [])].slice(0, 20);
 
@@ -2971,20 +3274,12 @@ const app = express();
         res.status(404).json({ error: 'Creator workspace not found.' });
         return;
       }
-      const filename = String(req.body?.filename ?? 'clip.mp4').trim();
-      const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
-      const base64Data = String(req.body?.base64Data ?? '');
-      if (!base64Data) {
-        res.status(400).json({ error: 'Upload a video or image file to build a reel from.' });
+      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4');
+      if ('error' in up) {
+        res.status(up.status).json({ error: up.error || 'Upload a video or image file to build a reel from.' });
         return;
       }
-      const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
-      const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-      if (!validation.ok || !validation.kind) {
-        res.status(400).json({ error: validation.errors.join(' ') });
-        return;
-      }
+      const validation = { ok: true, kind: up.kind };
       const avgShotRaw = req.body?.avgShotLengthSec;
       const avgShotLengthSec =
         avgShotRaw == null || avgShotRaw === '' ? null : Number(avgShotRaw);
@@ -2997,15 +3292,13 @@ const app = express();
       }
       const styleLabel = String(req.body?.styleLabel ?? '').trim().slice(0, 120) || undefined;
 
-      const clip = reframeUploadedMediaTo916({
-        creatorId: ws.id,
-        filename,
-        mimeType,
-        base64Data,
+      const trimStartRaw = Number(req.body?.trimStartSec ?? 0);
+      const clip = reframeResolvedUpload(ws.id, up, {
         subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
         subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
         focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',
         animateStill: true,
+        trimStartSec: Number.isFinite(trimStartRaw) && trimStartRaw > 0 ? trimStartRaw : undefined,
       });
       const isImage = validation.kind === 'image';
       const draftInput = {
@@ -3532,7 +3825,7 @@ const app = express();
         res.status(400).json({ error: captions.issues.join(' ') });
         return;
       }
-      const base64Data = String(req.body?.base64Data ?? '');
+      const hasUpload = Boolean(String(req.body?.base64Data ?? '') || String(req.body?.uploadId ?? ''));
       const record: MediaSourceRecord = {
         id: `media-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         platform: 'meme_template',
@@ -3550,7 +3843,7 @@ const app = express();
         bottomCaption: captions.bottomCaption,
         notes: [
           'Meme format with caption slots; licence status as labelled, not cleared by ProofCut.',
-          base64Data
+          hasUpload
             ? 'Template image supplied by user; draft built in Upload to Reel for approval.'
             : 'Upload your own template image to turn this into a reel draft.',
         ],
@@ -3558,27 +3851,16 @@ const app = express();
       };
 
       let uploadReel: UploadReelRecord | undefined;
-      if (base64Data) {
-        const filename = String(req.body?.filename ?? 'meme-template.png').trim();
-        const mimeType = String(req.body?.mimeType ?? 'image/png').trim();
-        const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-        const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
-        const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-        if (!validation.ok || validation.kind !== 'image') {
+      if (hasUpload) {
+        const up = resolveMediaUpload(ws.id, req.body, 'meme-template.png', 'image/png');
+        if ('error' in up || up.kind !== 'image') {
           res.status(400).json({
-            error: 'Meme template image must be PNG, JPG or WebP, max 12 MB.',
+            error: ('error' in up && up.error) || 'Meme template must be an image (PNG, JPG, WebP, HEIC or GIF), max 3 GB.',
           });
           return;
         }
-        const clip = reframeUploadedMediaTo916({
-          creatorId: ws.id,
-          filename,
-          mimeType,
-          base64Data,
-          subjectXNorm: 0.5,
-          subjectYNorm: 0.5,
-          focalMode: 'auto',
-          animateStill: true,
+        const clip = reframeResolvedUpload(ws.id, up, {
+          subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
         });
         const draft = buildUploadReelDraft({
           filename: clip.sourceFilename,
@@ -3671,22 +3953,14 @@ const app = express();
         res.status(404).json({ error: 'Creator workspace not found.' });
         return;
       }
-      const filename = String(req.body?.filename ?? 'excerpt.mp4').trim();
-      const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
-      const base64Data = String(req.body?.base64Data ?? '');
-      if (!base64Data) {
-        res.status(400).json({
-          error: 'Upload the excerpt clip you already have. ProofCut does not download clips from YouTube or Instagram.',
+      const up = resolveMediaUpload(ws.id, req.body, 'excerpt.mp4', 'video/mp4');
+      if ('error' in up) {
+        res.status(up.status).json({
+          error: up.error || 'Upload the excerpt clip you already have. ProofCut does not download clips from YouTube or Instagram.',
         });
         return;
       }
-      const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
-      const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-      if (!validation.ok || !validation.kind) {
-        res.status(400).json({ error: validation.errors.join(' ') });
-        return;
-      }
+      const validation = { ok: true, kind: up.kind };
       const sourceName = String(req.body?.sourceName ?? '').trim().slice(0, 120);
       const sourceUrl = String(req.body?.sourceUrl ?? '').trim().slice(0, 500);
       const purpose = String(req.body?.purpose ?? '');
@@ -3703,15 +3977,8 @@ const app = express();
         res.status(400).json({ error: preCheck.errors.join(' ') });
         return;
       }
-      const clip = reframeUploadedMediaTo916({
-        creatorId: ws.id,
-        filename,
-        mimeType,
-        base64Data,
-        subjectXNorm: 0.5,
-        subjectYNorm: 0.5,
-        focalMode: 'auto',
-        animateStill: true,
+      const clip = reframeResolvedUpload(ws.id, up, {
+        subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
       });
       const checked = validateExcerpt({
         sourceName,
@@ -4078,8 +4345,7 @@ const app = express();
         return;
       }
 
-      const base64Data = String(req.body?.base64Data ?? '');
-      const fileSupplied = Boolean(base64Data);
+      const fileSupplied = Boolean(String(req.body?.base64Data ?? '') || String(req.body?.uploadId ?? ''));
       const footage = canBuildFootageDraft(item, fileSupplied);
       const now = new Date().toISOString();
       let uploadReel: UploadReelRecord | undefined;
@@ -4091,20 +4357,13 @@ const app = express();
       ];
 
       if (footage.ok && fileSupplied) {
-        const filename = String(req.body?.filename ?? 'client-clip.mp4').trim();
-        const mimeType = String(req.body?.mimeType ?? 'video/mp4').trim();
-        const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-        const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
-        const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-        if (!validation.ok || !validation.kind) {
-          res.status(400).json({ error: validation.errors.join(' ') });
+        const up = resolveMediaUpload(ws.id, req.body, 'client-clip.mp4', 'video/mp4');
+        if ('error' in up) {
+          res.status(up.status).json({ error: up.error || 'Upload the client file to build this clip.' });
           return;
         }
-        const clip = reframeUploadedMediaTo916({
-          creatorId: ws.id,
-          filename,
-          mimeType,
-          base64Data,
+        const validation = { ok: true, kind: up.kind };
+        const clip = reframeResolvedUpload(ws.id, up, {
           subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
           subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
           focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',

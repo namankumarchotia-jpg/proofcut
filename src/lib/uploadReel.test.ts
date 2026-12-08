@@ -5,6 +5,10 @@ import {
   buildUploadReelDraft,
   decideUploadReel,
   planUploadScenes,
+  UPLOAD_REEL_MAX_BYTES,
+  missingUploadChunks,
+  planUploadChunks,
+  uploadExtensionFor,
   validateUploadMedia,
 } from './uploadReel';
 import { checkCaptionVoiceMismatch } from './generationQuality';
@@ -20,7 +24,32 @@ describe('validateUploadMedia', () => {
     assert.equal(img.kind, 'image');
   });
 
-  it('rejects unsupported types, empty files, and files over 12 MB', () => {
+  it('accepts phone/creator formats and files up to 3 GB', () => {
+    for (const [filename, mimeType, kind] of [
+      ['clip.mkv', 'video/x-matroska', 'video'],
+      ['clip.avi', '', 'video'],
+      ['clip.m4v', 'video/x-m4v', 'video'],
+      ['clip.3gp', 'video/3gpp', 'video'],
+      ['clip.mpeg', 'video/mpeg', 'video'],
+      ['clip.mov', 'video/quicktime', 'video'],
+      ['photo.heic', 'image/heic', 'image'],
+      ['anim.gif', 'image/gif', 'image'],
+    ] as const) {
+      const v = validateUploadMedia({ filename, mimeType, sizeBytes: 38 * 1024 * 1024 });
+      assert.equal(v.ok, true, filename);
+      assert.equal(v.kind, kind, filename);
+    }
+    assert.equal(UPLOAD_REEL_MAX_BYTES, 3 * 1024 * 1024 * 1024);
+    assert.deepEqual(uploadExtensionFor('a.MKV', ''), { ext: '.mkv', isImage: false });
+    assert.deepEqual(uploadExtensionFor('a.heic', ''), { ext: '.heic', isImage: true });
+    assert.equal(uploadExtensionFor('a.txt', 'text/plain'), null);
+    // Chunk math: 31 MB -> 4 parts of 8 MB; 3 GB -> 384 parts.
+    assert.deepEqual(planUploadChunks(31 * 1024 * 1024), { chunkSize: 8 * 1024 * 1024, totalChunks: 4 });
+    assert.equal(planUploadChunks(3 * 1024 * 1024 * 1024).totalChunks, 384);
+    assert.deepEqual(missingUploadChunks(5, [0, 2, 4]), [1, 3]);
+  });
+
+  it('rejects unsupported types, empty files, and files over 3 GB with a plain reason', () => {
     assert.equal(
       validateUploadMedia({ filename: 'notes.txt', mimeType: 'text/plain', sizeBytes: 10 }).ok,
       false
@@ -32,10 +61,12 @@ describe('validateUploadMedia', () => {
     const big = validateUploadMedia({
       filename: 'clip.mp4',
       mimeType: 'video/mp4',
-      sizeBytes: 13 * 1024 * 1024,
+      sizeBytes: 3 * 1024 * 1024 * 1024 + 1024,
     });
     assert.equal(big.ok, false);
-    assert.match(big.errors.join(' '), /12 MB/);
+    assert.match(big.errors.join(' '), /limit is 3 GB/);
+    const bad = validateUploadMedia({ filename: 'notes.txt', mimeType: 'text/plain', sizeBytes: 10 });
+    assert.match(bad.errors.join(' '), /not a format ProofCut can open/);
   });
 });
 

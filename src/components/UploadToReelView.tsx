@@ -12,9 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import type { CreatorWorkspace, UploadReelRecord } from '../types/studio';
-import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { listDistilledStyles } from '../lib/distilledStyles';
-import { validateUploadMedia } from '../lib/uploadReel';
+import { UPLOAD_ACCEPT, UPLOAD_FORMATS_LABEL, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { APPROVAL_WORDING, UPLOAD_STEPS, plainError, uploadStep } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
 
@@ -37,12 +37,16 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   const records = workspace.uploadReels ?? [];
   const styles = useMemo(() => listDistilledStyles(), []);
   const [file, setFile] = useState<{
+    raw: File;
     name: string;
     mimeType: string;
     sizeBytes: number;
-    dataUrl: string;
     isImage: boolean;
+    durationSec: number | null;
   } | null>(null);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [trimStartSec, setTrimStartSec] = useState(0);
   const [title, setTitle] = useState('');
   const [topic, setTopic] = useState('');
   const [styleId, setStyleId] = useState('');
@@ -61,6 +65,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   const [editCaptions, setEditCaptions] = useState<string[]>([]);
   const [copyBusy, setCopyBusy] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
 
   const selected: UploadReelRecord | null =
     records.find((r) => r.id === selectedId) ?? records[0] ?? null;
@@ -107,9 +112,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
     }
   }
 
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0];
-    if (!picked) return;
+  function acceptFile(picked: File) {
     setError(null);
     setNotice(null);
     const validation = validateUploadMedia({
@@ -123,22 +126,35 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
       setError(validation.errors.join(' '));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFile({
-        name: picked.name,
-        mimeType: picked.type || (validation.kind === 'image' ? 'image/png' : 'video/mp4'),
-        sizeBytes: picked.size,
-        dataUrl: String(reader.result || ''),
-        isImage: validation.kind === 'image',
-      });
-      setPhase('idle');
-    };
-    reader.onerror = () => {
-      setPhase('error');
-      setError('Could not read that file in the browser. Try a different file.');
-    };
-    reader.readAsDataURL(picked);
+    const isImage = validation.kind === 'image';
+    setTrimStartSec(0);
+    setFile({
+      raw: picked,
+      name: picked.name,
+      mimeType: picked.type || (isImage ? 'image/png' : 'video/mp4'),
+      sizeBytes: picked.size,
+      isImage,
+      durationSec: null,
+    });
+    setPhase('idle');
+    if (!isImage) {
+      const url = URL.createObjectURL(picked);
+      const probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.onloadedmetadata = () => {
+        const dur = Number.isFinite(probe.duration) ? Math.round(probe.duration * 10) / 10 : null;
+        setFile((prev) => (prev && prev.raw === picked ? { ...prev, durationSec: dur } : prev));
+        URL.revokeObjectURL(url);
+      };
+      probe.onerror = () => URL.revokeObjectURL(url);
+      probe.src = url;
+    }
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (picked) acceptFile(picked);
+    e.target.value = '';
   }
 
   async function handleBuild() {
@@ -162,6 +178,11 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
     const style = styles.find((s) => s.id === styleId);
     setPhase('building');
     try {
+      setUploadPct(0);
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+      const uploaded = await uploadMediaFile(workspace.id, file.raw, setUploadPct, controller.signal);
+      setUploadPct(null);
       const data = await apiFetchJson<{
         uploadReel: UploadReelRecord;
         workspace: CreatorWorkspace;
@@ -171,7 +192,8 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
         body: {
           filename: file.name,
           mimeType: file.mimeType,
-          base64Data: file.dataUrl,
+          uploadId: uploaded.uploadId,
+          trimStartSec: trimStartSec > 0 ? trimStartSec : undefined,
           subjectXNorm: subjectX / 100,
           subjectYNorm: subjectY / 100,
           focalMode: autoFocal ? 'auto' : 'manual',
@@ -186,9 +208,10 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
       setSelectedId(data.uploadReel.id);
       setPhase('ready');
       setNotice(
-        `Built "${data.uploadReel.title}" — ${data.uploadReel.scenes.length} scenes, ${data.uploadReel.totalDurationSec}s. It is waiting for your approval; nothing was published.`
+        `Built "${data.uploadReel.title}" — ${data.uploadReel.scenes.length} scenes, ${data.uploadReel.totalDurationSec}s. It is waiting for your approval; nothing was published.${data.uploadReel.clip.sourceTrimNote ? ' ' + data.uploadReel.clip.sourceTrimNote : ''}`
       );
     } catch (err) {
+      setUploadPct(null);
       setPhase('error');
       setError(formatApiErrorForUi(err));
     }
@@ -257,20 +280,71 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
           <div className="lg:col-span-7 space-y-3">
             <div>
               <label htmlFor="upload-reel-file" className="block font-medium text-[#111827] mb-1">
-                1. Choose your video or photo (MP4, WebM, MOV, PNG, JPG, WebP — max 12 MB)
+                1. Choose your video or photo ({UPLOAD_FORMATS_LABEL}). Long videos: only the 30s part you pick is processed.
               </label>
-              <input
-                id="upload-reel-file"
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp"
-                onChange={handleFileChange}
-                className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]"
-              />
+              <div
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const dropped = e.dataTransfer.files?.[0];
+                  if (dropped) acceptFile(dropped);
+                }}
+                className={`border-2 border-dashed p-4 text-center ${dragOver ? 'border-[#4F46E5] bg-[#EEF2FF]' : 'border-[#D1D5DB] bg-[#F7F7F8]'}`}
+              >
+                <p className="text-sm text-[#111827]">Drag &amp; drop your video here, or</p>
+                <input
+                  id="upload-reel-file"
+                  type="file"
+                  accept={UPLOAD_ACCEPT}
+                  onChange={handleFileChange}
+                  className="mt-2 w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#FFFFFF] text-[#111827]"
+                />
+              </div>
               {file && (
-                <p className="font-mono text-[11px] text-[#4B5563] mt-1">
-                  {file.name} · {(file.sizeBytes / (1024 * 1024)).toFixed(1)} MB ·{' '}
-                  {file.isImage ? 'image (slow-zoom animated)' : 'video'}
+                <p className="text-[12px] text-[#065F46] mt-1" role="status">
+                  ✓ {file.name} · {formatUploadMb(file.sizeBytes)}
+                  {file.isImage
+                    ? ' · photo (slow-zoom animated)'
+                    : ` · video${file.durationSec != null ? ` · ${file.durationSec}s long` : ''}`}
                 </p>
+              )}
+              {file && !file.isImage && file.durationSec != null && file.durationSec > 30 && (
+                <div className="mt-2 border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+                  <label htmlFor="upload-reel-trim" className="block font-medium text-[#111827] mb-1">
+                    Your video is {file.durationSec}s — reels use 30s. Start at (seconds):
+                  </label>
+                  <input
+                    id="upload-reel-trim"
+                    type="number"
+                    min={0}
+                    max={Math.max(0, Math.floor(file.durationSec - 1))}
+                    value={trimStartSec}
+                    onChange={(e) => setTrimStartSec(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-28 border border-[#D1D5DB] p-2 bg-[#FFFFFF] text-[#111827]"
+                  />
+                  <span className="ml-2 text-[11px] text-[#6B7280]">
+                    Uses {trimStartSec}s–{Math.min(file.durationSec, trimStartSec + 30)}s of your video.
+                  </span>
+                </div>
+              )}
+              {uploadPct != null && (
+                <div className="mt-2" role="status" aria-label={`Uploading ${uploadPct}%`}>
+                  <div className="h-2 w-full bg-[#E5E7EB]">
+                    <div className="h-2 bg-[#4F46E5]" style={{ width: `${uploadPct}%` }} />
+                  </div>
+                  <p className="text-[11px] text-[#4B5563] mt-1">
+                    Uploading your file in parts… {uploadPct}% — if the connection drops, build again and it resumes.
+                    <button
+                      type="button"
+                      onClick={() => uploadAbortRef.current?.abort()}
+                      className="ml-2 underline text-[#B91C1C] cursor-pointer"
+                    >
+                      Cancel upload
+                    </button>
+                  </p>
+                </div>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

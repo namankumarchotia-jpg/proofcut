@@ -9,9 +9,10 @@ import {
   type AssSceneCaption,
 } from '../src/lib/qualityPipeline';
 import type { ReframedClipRecord } from '../src/types/studio';
+import { uploadExtensionFor, formatUploadMb } from '../src/lib/uploadReel';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
-const MAX_UPLOAD_BYTES = 12 * 1024 * 1024; // 12 MB local preview cap
+export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB chunked-upload cap
 export const EXPORT_WIDTH = 1080;
 export const EXPORT_HEIGHT = 1920;
 
@@ -62,16 +63,7 @@ function probeMedia(filePath: string): {
 }
 
 function detectExtension(mimeType: string, filename: string): { ext: string; isImage: boolean } {
-  const mt = mimeType.toLowerCase();
-  const fn = filename.toLowerCase();
-  if (mt.includes('png') || fn.endsWith('.png')) return { ext: '.png', isImage: true };
-  if (mt.includes('jpeg') || mt.includes('jpg') || fn.endsWith('.jpg') || fn.endsWith('.jpeg')) {
-    return { ext: '.jpg', isImage: true };
-  }
-  if (mt.includes('webp') || fn.endsWith('.webp')) return { ext: '.webp', isImage: true };
-  if (mt.includes('webm') || fn.endsWith('.webm')) return { ext: '.webm', isImage: false };
-  if (mt.includes('quicktime') || fn.endsWith('.mov')) return { ext: '.mov', isImage: false };
-  return { ext: '.mp4', isImage: false };
+  return uploadExtensionFor(filename, mimeType) ?? { ext: '.mp4', isImage: false };
 }
 
 function runFfmpeg(args: string[], timeoutMs: number): string {
@@ -220,40 +212,71 @@ export function framingRetainedPct(
  * still images animated with a slow zoompan when requested.
  * Honest labels throughout — no ML face tracking is claimed.
  */
-export function reframeUploadedMediaTo916(params: {
+export interface ReframeParams {
   creatorId: string;
   filename: string;
   mimeType: string;
-  base64Data: string;
   subjectXNorm: number;
   subjectYNorm: number;
-  /** 'auto' (default) estimates subject centre; 'manual' uses sliders. */
   focalMode?: 'auto' | 'manual';
   trimStartSec?: number;
   trimEndSec?: number;
-  /** Still image -> slow-zoom video instead of a static PNG. */
   animateStill?: boolean;
   stillDurationSec?: number;
-}): ReframedClipRecord {
-  const { creatorId, filename, mimeType, base64Data } = params;
-  const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+}
+
+export function reframeUploadedMediaTo916(params: ReframeParams & { base64Data: string }): ReframedClipRecord {
+  const cleanB64 = params.base64Data.includes(',') ? params.base64Data.split(',')[1] : params.base64Data;
   const buf = Buffer.from(cleanB64, 'base64');
-  if (buf.length === 0) throw new Error('Uploaded file is empty.');
+  if (buf.length === 0) throw new Error(`"${params.filename}" looks empty (0 MB). Pick the original file and try again.`);
   if (buf.length > MAX_UPLOAD_BYTES) {
-    throw new Error(`File is too large (${(buf.length / (1024 * 1024)).toFixed(1)} MB). Max local preview upload is 12 MB.`);
+    throw new Error(`This file is ${formatUploadMb(buf.length)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`);
   }
-
-  const videosDir = ensureSafeVideosDir(creatorId);
+  const videosDir = ensureSafeVideosDir(params.creatorId);
   const clipId = `reframe-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-  const { ext, isImage } = detectExtension(mimeType, filename);
+  const { ext, isImage } = detectExtension(params.mimeType, params.filename);
   const safeInputPath = path.resolve(videosDir, `${clipId}-src${ext}`);
-  if (!safeInputPath.startsWith(videosDir + path.sep)) {
-    throw new Error('Path confinement check failed.');
-  }
+  if (!safeInputPath.startsWith(videosDir + path.sep)) throw new Error('Path confinement check failed.');
   fs.writeFileSync(safeInputPath, buf);
+  return processReframedMedia(params, videosDir, clipId, safeInputPath, ext, isImage);
+}
 
+/** Reframe a file already streamed to disk by the raw upload endpoint. Consumes (deletes) the staged file. */
+export function reframeUploadedMediaFileTo916(params: ReframeParams & { sourcePath: string }): ReframedClipRecord {
+  const videosDir = ensureSafeVideosDir(params.creatorId);
+  const safeInputPath = path.resolve(params.sourcePath);
+  if (!safeInputPath.startsWith(videosDir + path.sep) || !fs.existsSync(safeInputPath)) {
+    throw new Error('Uploaded file was not found on the server. Upload it again.');
+  }
+  const size = fs.statSync(safeInputPath).size;
+  if (size === 0) { fs.rmSync(safeInputPath, { force: true }); throw new Error(`"${params.filename}" looks empty (0 MB). Pick the original file and try again.`); }
+  if (size > MAX_UPLOAD_BYTES) {
+    fs.rmSync(safeInputPath, { force: true });
+    throw new Error(`This file is ${formatUploadMb(size)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`);
+  }
+  const clipId = `reframe-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+  const { ext, isImage } = detectExtension(params.mimeType, params.filename);
+  return processReframedMedia(params, videosDir, clipId, safeInputPath, ext, isImage);
+}
+
+function processReframedMedia(
+  params: ReframeParams,
+  videosDir: string,
+  clipId: string,
+  safeInputPath: string,
+  ext: string,
+  isImage: boolean
+): ReframedClipRecord {
+  const { creatorId, filename } = params;
   try {
-    const probed = probeMedia(safeInputPath);
+    let probed: ReturnType<typeof probeMedia>;
+    try {
+      probed = probeMedia(safeInputPath);
+    } catch {
+      throw new Error(
+        `ProofCut could not read "${filename}". The file may be damaged, or use a codec FFmpeg cannot decode. Export it as MP4 (H.264) or JPG and upload again.`
+      );
+    }
     const trimStart =
       !isImage && params.trimStartSec != null && Number.isFinite(params.trimStartSec) && params.trimStartSec > 0
         ? params.trimStartSec
@@ -385,6 +408,11 @@ export function reframeUploadedMediaTo916(params: {
       trackingMode,
       trackingHonestNote: `FFmpeg 9:16 crop (${crop.width}x${crop.height} at x=${crop.x}, y=${crop.y} -> ${EXPORT_WIDTH}x${EXPORT_HEIGHT}) centred on ${focalNote}.`,
       durationSec: outputDurationSec,
+      sourceDurationSec: probed.durationSec,
+      sourceTrimNote:
+        !isImage && probed.durationSec != null && probed.durationSec > (outputDurationSec ?? 0) + 0.2
+          ? `Your video is ${probed.durationSec}s; this reel uses ${trimStart > 0 ? `the part from ${trimStart}s, ` : 'the first '}${outputDurationSec}s (reels are capped at 30s here). Pick a different start time to use another part.`
+          : undefined,
       detectedCutsSec: detectedCuts,
       sceneDetectMode: isImage
         ? 'still_image'
