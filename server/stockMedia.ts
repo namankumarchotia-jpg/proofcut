@@ -31,7 +31,7 @@ export interface StockCandidate {
   mediaUrl: string;
   sourcePageUrl: string;
   creatorCredit: string;
-  provider: 'Pixabay Video' | 'Pixabay Photo' | 'Openverse Image';
+  provider: 'Pixabay Video' | 'Pixabay Photo' | 'Openverse Image' | 'Pexels Video' | 'Pexels Photo';
   mediaType: 'video' | 'image';
   licence: string;
   tags: string[];
@@ -439,6 +439,68 @@ export async function searchOpenverseImages(query: string): Promise<StockCandida
       tags: (item.tags ?? [])
         .map((t) => (t.name || '').trim())
         .filter(Boolean),
+    });
+  }
+  return items;
+}
+
+function getPexelsKey(): string | null {
+  const raw = process.env.PEXELS_API_KEY?.trim();
+  if (!raw || /^MY_[A-Z0-9_]+$/.test(raw)) return null;
+  return raw;
+}
+
+/** Which stock providers can actually run right now (no key values). */
+export function stockProviderStatus(): {
+  pixabay: 'configured' | 'needs_key';
+  openverse: 'keyless';
+  pexels: 'configured' | 'needs_key';
+} {
+  return {
+    pixabay: getPixabayKey() ? 'configured' : 'needs_key',
+    openverse: 'keyless',
+    pexels: getPexelsKey() ? 'configured' : 'needs_key',
+  };
+}
+
+/** Pexels video search; skips cleanly (empty) without a free API key. */
+export async function searchPexelsVideos(query: string): Promise<StockCandidate[]> {
+  const key = getPexelsKey();
+  if (!key) return [];
+  const cleanQ = query.trim().slice(0, 90) || 'city night';
+  const url = new URL('https://api.pexels.com/videos/search');
+  url.searchParams.set('query', cleanQ);
+  url.searchParams.set('per_page', '8');
+  const resp = await fetch(url.toString(), {
+    headers: { Authorization: key, 'User-Agent': 'creator-studio-local/1.0' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!resp.ok) return [];
+  const data = (await resp.json()) as {
+    videos?: Array<{
+      id?: number | string;
+      url?: string;
+      user?: { name?: string };
+      video_files?: Array<{ link?: string; quality?: string; width?: number }>;
+    }>;
+  };
+  const items: StockCandidate[] = [];
+  for (const video of data.videos ?? []) {
+    const files = (video.video_files ?? []).filter((f) => f.link && isSafeOpenverseAudioUrl(f.link));
+    if (files.length === 0) continue;
+    // Prefer an HD-ish file, not the largest original.
+    const chosen =
+      files.find((f) => (f.width ?? 0) >= 720 && (f.width ?? 0) <= 1920) ?? files[0];
+    items.push({
+      id: `pxl-${video.id ?? items.length}`,
+      title: `Pexels Video — ${cleanQ}`,
+      mediaUrl: chosen.link as string,
+      sourcePageUrl: video.url || 'https://www.pexels.com/videos/',
+      creatorCredit: (video.user?.name || 'Pexels Contributor').trim(),
+      provider: 'Pexels Video',
+      mediaType: 'video',
+      licence: 'Pexels License (Free Commercial Use)',
+      tags: cleanQ.split(/\s+/).slice(0, 5),
     });
   }
   return items;
