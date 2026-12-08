@@ -15,6 +15,8 @@ export interface MakeReelJob {
   id: string;
   creatorId: string;
   status: 'running' | 'done' | 'error';
+  /** Latest pipeline stage label reported by the executor, for progress UI. */
+  stage?: string;
   createdAt: number;
   finishedAt?: number;
   result?: MakeReelJobResult;
@@ -26,7 +28,7 @@ let seq = 0;
 
 export function startMakeReelJob(
   creatorId: string,
-  execute: () => Promise<MakeReelJobResult>
+  execute: (reportStage: (stage: string) => void) => Promise<MakeReelJobResult>
 ): MakeReelJob {
   seq += 1;
   const job: MakeReelJob = {
@@ -44,7 +46,7 @@ export function startMakeReelJob(
     }
   }
   // Never let a job rejection crash the server or hang the poller.
-  execute()
+  execute((stage) => { job.stage = stage; })
     .then((result) => {
       job.result = result;
       job.status = result.statusCode >= 200 && result.statusCode < 300 ? 'done' : 'error';

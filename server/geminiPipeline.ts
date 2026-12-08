@@ -942,6 +942,8 @@ export async function generateFullReelRun(params: {
   recipeOverrideReason?: string;
   /** Active theme id, used only to suggest a recipe preset when none was sent. */
   themeId?: string;
+  /** Progress reporter for the async job UI (stage labels only, no internals). */
+  onStage?: (stage: string) => void;
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
   const runId = `run-${runStartMs}`;
@@ -1083,6 +1085,7 @@ export async function generateFullReelRun(params: {
     : '';
 
   // ── STAGE 1: Signals & US Market Radar (Google Search Grounding, non-blocking) ──
+  params.onStage?.('1. Market Radar (US Trends)');
   let trendsChecked: TrendSignal[] = [];
   let trendFreshnessNote = '';
 
@@ -1255,6 +1258,7 @@ Return ONLY valid JSON:
   }
 
   // ── STAGE 2: Orchestrator & 3-Viewpoint Council + Content Engine ───────────
+  params.onStage?.('2. Orchestrator, Council & Script');
   const budgetAfterS1 = checkBudget(ESTIMATED_TEXT_STAGE_USD);
   if (!budgetAfterS1.allowed) {
     const totals = sumCostBreakdown(costs);
@@ -1925,6 +1929,7 @@ Return structured JSON matching the exact schema.`;
   const primaryHashtags = primaryCaption?.text.match(/#[A-Za-z0-9_]+/g) ?? [];
 
   // ── STAGE 3: Voice Chain (ElevenLabs Paid balance-checked -> Gemini TTS -> edge-tts -> text-led) ─
+  params.onStage?.('3. Voice Chain');
   let audioWavBase64: string | undefined;
   let audioMimeType: string | undefined;
   let audioVoiceName: string | undefined;
@@ -1998,6 +2003,7 @@ Return structured JSON matching the exact schema.`;
   }
 
   // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
+  params.onStage?.('3B. Eyes & Ears Inspection');
   const usedMaterials = workspace.materials.filter(
     (m) =>
       (stage2Data.usedCreatorMaterialIds ?? []).includes(m.id) ||
@@ -2157,6 +2163,7 @@ Return structured JSON matching the exact schema.`;
     : `Eyes & Ears analysis unavailable: ${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'}.`;
 
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
+  params.onStage?.('4. Independent Stranger Critique');
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
 - Title: ${stage2Data.title}
 - Recommended format: ${recommendedFormat}

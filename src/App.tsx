@@ -212,7 +212,7 @@ export default function App() {
                   disabled={pauseBusy}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     workspace.systemPaused
-                      ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] hover:bg-[#e2b354]'
+                      ? 'bg-[#d9a441] text-[#0a0a0b] border-[#d9a441] hover:bg-[#e5b354]'
                       : 'bg-[#16161b] text-[#f3f2ee] border-[#32323c] hover:border-[#d9a441]'
                   }`}
                 >
@@ -468,7 +468,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={creating}
-                  className="px-4 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354]"
+                  className="px-4 py-1.5 font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354]"
                 >
                   {creating ? 'Creating...' : 'Create Workspace'}
                 </button>

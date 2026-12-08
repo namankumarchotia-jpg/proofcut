@@ -1495,7 +1495,7 @@ async function startServer() {
       // Async job: return 202 now, client polls. Holding this request open
       // for the whole pipeline is what the preview proxy dropped as
       // "Failed to fetch" (8 Dec 2026).
-      const job = startMakeReelJob(req.params.id, async () => {
+      const job = startMakeReelJob(req.params.id, async (reportStage) => {
         try {
 
       const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
@@ -1582,6 +1582,7 @@ async function startServer() {
         recipePresetId,
         recipeOverrideReason,
         themeId,
+        onStage: reportStage,
       });
 
       ws.reelRuns.unshift(run);
@@ -1671,7 +1672,7 @@ async function startServer() {
       return;
     }
     if (job.status === 'running') {
-      res.json({ jobId: job.id, status: 'running' });
+      res.json({ jobId: job.id, status: 'running', stage: job.stage ?? null });
       return;
     }
     res.json({ jobId: job.id, status: job.status, ...(job.result?.body ?? {}) });

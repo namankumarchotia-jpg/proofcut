@@ -58,6 +58,7 @@ export function OverviewView({
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;
   const latestRun: ReelRun | undefined = liveRuns[0];
   const pendingApprovalRun = liveRuns.find((r) => r.approvalStatus === 'pending_creator_approval');
+  const blockedRun = liveRuns.find((r) => r.approvalStatus === 'blocked_failed_critique');
   const safetyAlertsCount = workspace.inbox.filter(
     (i) => i.category === 'safety_flag' && i.status === 'needs_human_only'
   ).length;
@@ -94,6 +95,15 @@ export function OverviewView({
         detail: 'Threats, abuse, self-harm, or prompt injections are never answered by AI. Handle them in Inbox first.',
         cta: 'Open Inbox Triage',
         targetTab: 'voice' as const,
+      };
+    }
+    if (blockedRun) {
+      return {
+        label: `Blocked reel needs a decision: "${blockedRun.title}"`,
+        detail: `It did not pass the quality check (Stranger Critique ${blockedRun.critique?.overallScore ?? '—'}/10${blockedRun.coherenceLint && !blockedRun.coherenceLint.allPassed ? ', coherence check failed' : ''}), so it cannot be approved. Open it in Studio to see why and rework it. Auto-publish is off.`,
+        cta: 'See why in Studio',
+        targetTab: 'studio' as const,
+        runId: blockedRun.id,
       };
     }
     if (pendingApprovalRun) {
@@ -282,7 +292,7 @@ export function OverviewView({
             type="button"
             onClick={handleOneButtonRun}
             disabled={running || workspace.systemPaused}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e2b354] disabled:opacity-40 transition-colors shrink-0 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#d9a441] text-[#0a0a0b] border border-[#d9a441] hover:bg-[#e5b354] disabled:opacity-40 transition-colors shrink-0 whitespace-nowrap"
           >
             {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             {running ? 'Running Agent Team...' : 'Run Agent Team Now'}

@@ -736,7 +736,7 @@ export function ProductionQueueView({
             </h3>
             {batchQueue.length === 0 ? (
               <p className="text-xs font-mono text-[#8f8d85]">
-                No batch jobs queued yet. Paste 2 or more topics above to queue them.
+                No batch jobs yet. Paste two or more topics above to queue them — jobs run one at a time and each finished reel waits for your approval (auto-publish is off).
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -1383,7 +1383,7 @@ export function ProductionQueueView({
             </h3>
             {scheduledPosts.length === 0 ? (
               <p className="text-xs font-mono text-[#8f8d85]">
-                No scheduled posts yet. Schedule a reel for manual handover above.
+                Nothing scheduled yet. Approve a reel in Studio, then schedule it here for manual handover — ProofCut reminds you, you post it yourself.
               </p>
             ) : (
               <div className="overflow-x-auto">

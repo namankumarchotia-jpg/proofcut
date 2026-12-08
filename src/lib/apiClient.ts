@@ -168,13 +168,21 @@ export async function apiFetchJson<T>(
 export async function makeReelAndWait<T>(
   creatorId: string,
   body: unknown,
-  opts: { pollMs?: number; maxWaitMs?: number; sleep?: (ms: number) => Promise<void> } = {}
+  opts: {
+    pollMs?: number;
+    maxWaitMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+    /** Called while the job runs so the UI can show plain-language progress. */
+    onProgress?: (info: { status: 'starting' | 'running'; elapsedSec: number; stage?: string | null }) => void;
+  } = {}
 ): Promise<T> {
   const started = await apiFetchJson<T & { jobId?: string; status?: string }>(
     `/api/creators/${creatorId}/studio/make-reel`,
     { method: 'POST', timeoutMs: 30_000, body }
   );
   if (!started.jobId) return started;
+  const jobStartedAt = Date.now();
+  opts.onProgress?.({ status: 'starting', elapsedSec: 0 });
   const pollMs = opts.pollMs ?? 3_000;
   const maxWaitMs = opts.maxWaitMs ?? 5 * 60_000;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -189,16 +197,23 @@ export async function makeReelAndWait<T>(
       });
     }
     await sleep(pollMs);
-    const job = await apiFetchJson<T & { status: string; error?: string; stage?: string; code?: string; statusCode?: number; detail?: string }>(
+    const job = await apiFetchJson<T & { status: string; error?: string; stage?: string | null; code?: string; statusCode?: number; detail?: string }>(
       `/api/creators/${creatorId}/studio/make-reel/${started.jobId}`,
       { timeoutMs: 30_000 }
     );
     if (job.status === 'done') return job;
+    if (job.status === 'running') {
+      opts.onProgress?.({
+        status: 'running',
+        elapsedSec: Math.round((Date.now() - jobStartedAt) / 1000),
+        stage: job.stage ?? null,
+      });
+    }
     if (job.status === 'error') {
       throw new ApiRequestError({
         message: job.error || 'Reel generation failed.',
         status: job.statusCode ?? 500,
-        stage: job.stage,
+        stage: job.stage ?? undefined,
         code: job.code,
         detail: job.detail,
       });
