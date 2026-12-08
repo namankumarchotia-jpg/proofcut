@@ -1,0 +1,75 @@
+/**
+ * GPU/CPU H.264 encoder selection for the desktop app (pure logic).
+ * Hardware encoders are preferred for export speed; libx264 is the
+ * always-available fallback. Presence in `ffmpeg -encoders` does not
+ * guarantee the GPU/driver works, so callers must retry with libx264
+ * if a hardware encode fails (see main.ts extractSegment).
+ */
+export type VideoEncoder = 'h264_nvenc' | 'h264_qsv' | 'h264_videotoolbox' | 'libx264';
+
+export const HARDWARE_ENCODERS: readonly VideoEncoder[] = [
+  'h264_nvenc',
+  'h264_qsv',
+  'h264_videotoolbox',
+];
+
+/** Parse `ffmpeg -hide_banner -encoders` output into encoder names. */
+export function parseFfmpegEncoders(output: string): Set<string> {
+  const names = new Set<string>();
+  for (const line of output.split('\n')) {
+    const m = line.match(/^\s*[VAS.][A-Z.]{5}\s+(\S+)\s/);
+    if (m) names.add(m[1]);
+  }
+  return names;
+}
+
+export interface EncoderStatus {
+  available: VideoEncoder[];
+  selected: VideoEncoder;
+  hardware: boolean;
+  label: string;
+}
+
+const LABELS: Record<VideoEncoder, string> = {
+  h264_nvenc: 'NVIDIA NVENC (GPU)',
+  h264_qsv: 'Intel Quick Sync (GPU)',
+  h264_videotoolbox: 'Apple VideoToolbox (GPU)',
+  libx264: 'libx264 (CPU)',
+};
+
+/**
+ * Pick the best encoder for this platform from those FFmpeg lists.
+ * macOS prefers VideoToolbox; Windows/Linux prefer NVENC then QSV.
+ */
+export function selectEncoder(
+  platform: string,
+  available: ReadonlySet<string> | readonly string[],
+): EncoderStatus {
+  const set = available instanceof Set ? available : new Set(available);
+  const order: VideoEncoder[] =
+    platform === 'darwin'
+      ? ['h264_videotoolbox', 'h264_nvenc', 'h264_qsv', 'libx264']
+      : ['h264_nvenc', 'h264_qsv', 'h264_videotoolbox', 'libx264'];
+  const found = order.filter((e) => set.has(e));
+  const selected = found[0] ?? 'libx264';
+  return {
+    available: found.length ? found : ['libx264'],
+    selected,
+    hardware: selected !== 'libx264',
+    label: LABELS[selected],
+  };
+}
+
+/** FFmpeg quality args per encoder, roughly matched visual quality. */
+export function encoderArgs(encoder: VideoEncoder): string[] {
+  switch (encoder) {
+    case 'h264_nvenc':
+      return ['-c:v', encoder, '-preset', 'p5', '-cq', '23', '-pix_fmt', 'yuv420p'];
+    case 'h264_qsv':
+      return ['-c:v', encoder, '-preset', 'medium', '-global_quality', '23', '-pix_fmt', 'yuv420p'];
+    case 'h264_videotoolbox':
+      return ['-c:v', encoder, '-q:v', '65', '-pix_fmt', 'yuv420p'];
+    default:
+      return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p'];
+  }
+}

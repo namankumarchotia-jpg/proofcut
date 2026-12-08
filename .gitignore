@@ -7,3 +7,9 @@ coverage/
 .env*
 !.env.example
 /data/
+
+# Electron desktop build output
+desktop/dist/
+release/
+
+resources/ffmpeg/
