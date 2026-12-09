@@ -29,3 +29,11 @@ describe('keyframed zoom execution (Round 6)', () => {
     assert.equal(planEditPlanRenderExecution(run).kenBurnsBySceneIndex[0], 'zoom_out_center');
   });
 });
+describe('caption style execution (Round 7)', () => {
+  it('kinetic-captions style maps to caption animation', () => {
+    const run = { editPlan: { version: 1, formatId: 'reels-shorts', title: 't',
+      scenes: [{ id: 's1', startSec: 0, durationSec: 3, role: 'hook', techniques: [{ techniqueId: 'kinetic-captions', params: { style: 'typewriter' } }] }],
+      globalTechniques: [] } } as unknown as ReelRun;
+    assert.equal(planEditPlanRenderExecution(run).captionAnimation, 'typewriter');
+  });
+});

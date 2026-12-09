@@ -27,6 +27,7 @@ export interface EditPlanExecutionReport {
   recordedOnlyTechniqueIds: string[];
   transitionBySceneIndex: Record<number, SceneTransitionType>;
   kenBurnsBySceneIndex: Record<number, KenBurnsPreset>;
+  captionAnimation?: CaptionAnimationStyleId;
 }
 const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','keyframed-transform','ken-burns','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame']);
 export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionReport {
@@ -49,6 +50,10 @@ export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionRepo
       report.kenBurnsBySceneIndex[idx] = to >= from ? 'zoom_in_center' : 'zoom_out_center';
     }
   });
+  const captionNode = run.editPlan.scenes.flatMap((sc) => sc.techniques).find((t) => t.techniqueId === 'kinetic-captions');
+  const style = String((captionNode?.params as any)?.style ?? '');
+  const valid = ['split_flap','typewriter','mask_rise','word_stagger','marker_highlight'];
+  if (valid.includes(style)) report.captionAnimation = style as CaptionAnimationStyleId;
   return report;
 }
 
@@ -450,7 +455,7 @@ export function renderRunToServerMp4(params: {
     const assContent = buildAssSubtitleForRun({
       run,
       karaokeStyle: params.karaokeStyle,
-      captionAnimationOverride: params.captionAnimationOverride,
+      captionAnimationOverride: params.captionAnimationOverride ?? editPlanExecution.captionAnimation,
       brandKit,
       creditOverlayText,
       totalDurationSec,
