@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "education-learning",
-  "videoCount": 2,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T08:30:36.454343Z",
+  "updatedAt": "2026-12-09T08:25:20.221066Z",
   "videos": [
     {
       "id": "learned-education-learning-76yqErAib5g",
@@ -27,6 +27,16 @@
       "profilePath": "youtube/education-learning/WXnioZZVXtA.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T08:30:36.453612Z"
+    },
+    {
+      "id": "learned-education-learning-eUYtuFidDy8",
+      "sourceLabel": "Ali Abdaal \u2014 Education & Learning",
+      "sourceUrl": "https://www.youtube.com/watch?v=eUYtuFidDy8",
+      "category": "education-learning",
+      "source": "youtube",
+      "profilePath": "youtube/education-learning/eUYtuFidDy8.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:25:20.220362Z"
     }
   ],
   "failures": []

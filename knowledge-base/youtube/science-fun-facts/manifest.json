@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "science-fun-facts",
-  "videoCount": 1,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T04:53:59.547314Z",
+  "updatedAt": "2026-12-09T08:28:43.248942Z",
   "videos": [
     {
       "id": "learned-science-fun-facts-xoxhDk-hwuo",
@@ -17,6 +17,26 @@
       "profilePath": "youtube/science-fun-facts/xoxhDk-hwuo.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T04:53:59.546707Z"
+    },
+    {
+      "id": "learned-science-fun-facts-JqVtNEQJQaY",
+      "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+      "sourceUrl": "https://www.youtube.com/watch?v=JqVtNEQJQaY",
+      "category": "science-fun-facts",
+      "source": "youtube",
+      "profilePath": "youtube/science-fun-facts/JqVtNEQJQaY.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:13:42.024514Z"
+    },
+    {
+      "id": "learned-science-fun-facts-AzNj9WTq_aY",
+      "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+      "sourceUrl": "https://www.youtube.com/watch?v=AzNj9WTq_aY",
+      "category": "science-fun-facts",
+      "source": "youtube",
+      "profilePath": "youtube/science-fun-facts/AzNj9WTq_aY.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:28:43.248245Z"
     }
   ],
   "failures": []

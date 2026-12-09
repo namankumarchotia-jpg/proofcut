@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "cars-automotive",
-  "videoCount": 2,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T08:26:19.851306Z",
+  "updatedAt": "2026-12-09T08:14:06.656662Z",
   "videos": [
     {
       "id": "learned-cars-automotive-6mdwWB9shMM",
@@ -27,6 +27,16 @@
       "profilePath": "youtube/cars-automotive/O-vccak2uzQ.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T08:26:19.850605Z"
+    },
+    {
+      "id": "learned-cars-automotive-fZgEzDiR2qE",
+      "sourceLabel": "Supercar Blondie \u2014 Cars & Automotive",
+      "sourceUrl": "https://www.youtube.com/watch?v=fZgEzDiR2qE",
+      "category": "cars-automotive",
+      "source": "youtube",
+      "profilePath": "youtube/cars-automotive/fZgEzDiR2qE.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:14:06.655960Z"
     }
   ],
   "failures": []

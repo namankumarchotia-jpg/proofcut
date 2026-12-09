@@ -1,0 +1,39 @@
+{
+  "id": "learned-gaming-1wzzrOvl_Jg",
+  "sourceLabel": "IShowSpeed \u2014 Gaming",
+  "sourceUrl": "https://www.youtube.com/watch?v=1wzzrOvl_Jg",
+  "analyzedAt": "2026-12-09T08:13:11.256595Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.1,
+    "cutsPerMinute": 27.2,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "large graphic logo overlay at start",
+    "captionAnimation": "static pop-in",
+    "effects": [
+      "zoom punch-ins",
+      "handheld camera shake"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "vibrant, high contrast, purple and blue neon lighting",
+    "hookStyle": "high energy entrance with a large graphic overlay",
+    "structure": [
+      "hook",
+      "anticipation building",
+      "climax",
+      "reaction sequence"
+    ],
+    "strengths": [
+      "maintains high energy throughout",
+      "clear visual distinction between speaker and content"
+    ],
+    "replicate": [
+      "cut between speaker and screen every 2 seconds",
+      "use high-energy movement in the first second",
+      "use vibrant background lighting"
+    ]
+  }
+}

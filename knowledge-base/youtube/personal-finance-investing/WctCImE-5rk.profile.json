@@ -1,0 +1,41 @@
+{
+  "id": "learned-personal-finance-investing-WctCImE-5rk",
+  "sourceLabel": "Vivian Tu \u2014 Personal Finance & Investing",
+  "sourceUrl": "https://www.youtube.com/watch?v=WctCImE-5rk",
+  "analyzedAt": "2026-12-09T08:28:03.120085Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.68,
+    "cutsPerMinute": 14.8,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold yellow serif font with black drop shadow, centered bottom-third",
+    "captionAnimation": "phrases pop in and out synchronized with dialogue",
+    "effects": [
+      "zoom punch-ins",
+      "relevant stock footage overlays",
+      "static end card graphic"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "vibrant studio lighting with high contrast and saturated greens",
+    "hookStyle": "immediate verbal delivery of a numbered tip with a persistent title caption",
+    "structure": [
+      "hook",
+      "instructional context",
+      "b-roll demonstration",
+      "psychological reasoning",
+      "outro/cta"
+    ],
+    "strengths": [
+      "efficient use of short b-roll to maintain visual interest",
+      "clear and distinct font choice for readability"
+    ],
+    "replicate": [
+      "use yellow serif font for high-contrast captions",
+      "insert b-roll for approximately 1 second every 6-8 seconds",
+      "use zoom punch-ins to emphasize key phrases"
+    ]
+  }
+}

@@ -2,10 +2,12 @@
  * Distilled learned-style profiles — GENERATED, do not edit by hand.
  *
  * Source of truth: knowledge-base/youtube/<category>/<videoId>.profile.json
- * (47 Gemini-measured profiles, 8 Dec 2026: 29 of the original 30 plus
- * 18 from the additional-60 batches; Huberman health-wellness original is
- * still missing — timeout, HTTP 429, then HTTP 503 on 8 Dec 2026, and
- * 42 of the additional 60 remain queued). This file is a generated copy
+ * (62 Gemini-measured profiles, 8-9 Dec 2026: 29 of the original 30 plus
+ * 33 from the additional-60 batches; Andrew Huberman's original
+ * health-wellness video is still missing — timeout, HTTP 429, then
+ * HTTP 503 on 8 Dec 2026 — health-wellness is n=1 from a 35s Huberman
+ * short analysed 9 Dec 2026, and 27 of the additional 60 remain queued
+ * for the 10-11 Dec 2026 batches). This file is a generated copy
  * under src/data/ so Vite/TypeScript can bundle the profiles without
  * importing JSON from outside src/. Regenerate it from knowledge-base/
  * whenever a profile is added; src/lib/distilledStyles.ts validates every
@@ -102,6 +104,88 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "keep a static title at the top for video context",
         "use floating icons that animate in as mentioned",
         "use zoom punch-ins to emphasize transitions between list items"
+      ]
+    }
+  },
+  {
+    "id": "learned-education-learning-eUYtuFidDy8",
+    "sourceLabel": "Ali Abdaal — Education & Learning",
+    "sourceUrl": "https://www.youtube.com/watch?v=eUYtuFidDy8",
+    "analyzedAt": "2026-12-09T08:25:20.220362Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.4,
+      "cutsPerMinute": 23.3,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut",
+        "zoom cut"
+      ],
+      "captionStyle": "white sans-serif lowercase for dialogue, bold multicolored all-caps for hook text",
+      "captionAnimation": "phrases pop in synchronized with speech",
+      "effects": [
+        "zoom punch-in",
+        "motion graphic book covers",
+        "animated diagram lines",
+        "image grid overlays"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "natural, warm skin tones, bright and professional",
+      "hookStyle": "large bold text overlay at 0.0s with high-energy statement",
+      "structure": [
+        "hook",
+        "product introduction",
+        "feature highlight",
+        "social proof",
+        "status update",
+        "closing recommendation"
+      ],
+      "strengths": [
+        "excellent use of visual aids to illustrate abstract concepts like plot",
+        "clean and seamless jump cuts that maintain focus"
+      ],
+      "replicate": [
+        "cut on average every 2.4 seconds using punch-in zooms",
+        "overlay relevant book covers or product shots as they are mentioned",
+        "use animated dots and lines to visualize mental maps"
+      ]
+    }
+  },
+  {
+    "id": "learned-health-wellness-ZXWTTacxvJc",
+    "sourceLabel": "Andrew Huberman — Health & Wellness",
+    "sourceUrl": "https://www.youtube.com/watch?v=ZXWTTacxvJc",
+    "analyzedAt": "2026-12-09T08:16:18.790658Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3.8,
+      "cutsPerMinute": 14.1,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "bold white sans-serif, lowercase, centered, initial hook in blue-bordered box",
+      "captionAnimation": "words pop in one at a time",
+      "effects": [
+        "zoom punch-in"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "natural, high contrast studio lighting",
+      "hookStyle": "bold headline in a blue-accented box at 0:00",
+      "structure": [
+        "hook",
+        "historical context",
+        "scientific findings",
+        "conclusion"
+      ],
+      "strengths": [
+        "alternating camera angles maintains visual interest",
+        "high-contrast captions are very readable"
+      ],
+      "replicate": [
+        "use a colored-border hook box for the first second",
+        "cut between speakers to create a conversational flow",
+        "center-aligned word-by-word captions"
       ]
     }
   },
@@ -273,6 +357,46 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-fashion-styling-jFkbmxgqvak",
+    "sourceLabel": "Chiara Ferragni — Fashion & Styling",
+    "sourceUrl": "https://www.youtube.com/watch?v=jFkbmxgqvak",
+    "analyzedAt": "2026-12-09T08:27:34.136064Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.6,
+      "cutsPerMinute": 23.1,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut",
+        "whip pan"
+      ],
+      "captionStyle": "white sans-serif, centered bottom, static",
+      "captionAnimation": "none",
+      "effects": [
+        "handheld camera movement",
+        "zoom punch-in"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, clean, bright",
+      "hookStyle": "close-up shot of cookies baking in the oven",
+      "structure": [
+        "hook",
+        "reaction",
+        "preparation",
+        "assembly",
+        "final presentation"
+      ],
+      "strengths": [
+        "consistent caption presence provides context throughout",
+        "rhythmic cuts align with the musical beat"
+      ],
+      "replicate": [
+        "keep a fixed caption at the bottom of the screen for the entire duration",
+        "use a mix of medium and close-up shots for food prep"
+      ]
+    }
+  },
+  {
     "id": "learned-fitness-gym-xTwXdusvyKA",
     "sourceLabel": "Chris Bumstead — Fitness & Gym",
     "sourceUrl": "https://www.youtube.com/watch?v=xTwXdusvyKA",
@@ -381,6 +505,43 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "maintain the hook text at the top for the entire duration",
         "use a zoom-in on the face for the final punchline at 0:28",
         "center captions in the lower third for readability"
+      ]
+    }
+  },
+  {
+    "id": "learned-career-corporate-life-dUwq6TmD8LY",
+    "sourceLabel": "Corporate Natalie — Career & Corporate Life",
+    "sourceUrl": "https://www.youtube.com/watch?v=dUwq6TmD8LY",
+    "analyzedAt": "2026-12-09T08:22:47.902311Z",
+    "model": "gemini-3.8-flash",
+    "patterns": {
+      "avgShotLengthSec": 3.94,
+      "cutsPerMinute": 13.5,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "top contextual header in white with dark outline, bottom dialogue subtitles in clean white sans-serif with black shadow",
+      "captionAnimation": "sentence-by-sentence pop",
+      "effects": [],
+      "musicSync": "off-beat",
+      "colorLook": "natural indoor airplane cabin lighting, neutral contrast",
+      "hookStyle": "relatable POV premise text anchored on top with in media res dialogue",
+      "structure": [
+        "premise setup hook",
+        "escalating passenger interactions",
+        "exaggerated role adoption",
+        "awkward confrontation payoff"
+      ],
+      "strengths": [
+        "variety of seat angles keeps a single location visually dynamic",
+        "comedic timing preserved through concise cuts between dialogue beats",
+        "persistent relatable header anchors context throughout the sketch"
+      ],
+      "replicate": [
+        "place a persistent context hook at top center for the entire duration",
+        "change camera position every 2 to 4 seconds to vary comedic delivery",
+        "use hard cuts timed precisely to punchlines and reaction shots"
       ]
     }
   },
@@ -604,6 +765,48 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-sports-athletics-QlWWjFoFDYs",
+    "sourceLabel": "Dude Perfect — Sports & Athletics",
+    "sourceUrl": "https://www.youtube.com/watch?v=QlWWjFoFDYs",
+    "analyzedAt": "2026-12-09T08:24:51.865155Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.7,
+      "cutsPerMinute": 34,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "white sans-serif font, main hook centered at the top, score counters and names appear in the lower center",
+      "captionAnimation": "static pop-in",
+      "effects": [
+        "score counter overlays"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "bright, high saturation, clean gym lighting with teal accents",
+      "hookStyle": "immediate visual hook with the rule 'Most Makes Wins' centered at the top",
+      "structure": [
+        "hook",
+        "player 1 sequence",
+        "player 2 sequence",
+        "player 3 sequence",
+        "player 4 sequence",
+        "final player payoff",
+        "conclusion"
+      ],
+      "strengths": [
+        "rapid sequence editing maintains high engagement",
+        "clear on-screen tracking of the game state",
+        "cuts land perfectly with the rhythmic sound of the basketball"
+      ],
+      "replicate": [
+        "cut to the next player immediately after a miss",
+        "maintain the header caption throughout the entire duration",
+        "use a fast-paced shot-per-second ratio for competition videos"
+      ]
+    }
+  },
+  {
     "id": "learned-spirituality-faith-cyaFMYWA0Qk",
     "sourceLabel": "Gaur Gopal Das — Spirituality & Faith",
     "sourceUrl": "https://www.youtube.com/watch?v=cyaFMYWA0Qk",
@@ -644,6 +847,49 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "use a semi-transparent banner for the hook text",
         "animate a simple flowchart step-by-step to explain a logical point",
         "mix live speech with rapid b-roll montages to keep visual interest"
+      ]
+    }
+  },
+  {
+    "id": "learned-spirituality-faith-4ggy3GX9HTM",
+    "sourceLabel": "Gaur Gopal Das — Spirituality & Faith",
+    "sourceUrl": "https://www.youtube.com/watch?v=4ggy3GX9HTM",
+    "analyzedAt": "2026-12-09T08:30:11.949906Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.15,
+      "cutsPerMinute": 27.9,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "Elegant serif font, centered bottom, yellow and white colors, small word count per screen",
+      "captionAnimation": "Fade in",
+      "effects": [
+        "zoom punch-in",
+        "background blur on text slides",
+        "color grading"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "Warm, vibrant, high saturation with golden tones",
+      "hookStyle": "Direct address with a punchy three-word conceptual list",
+      "structure": [
+        "hook",
+        "detailed elaboration",
+        "textual summary slide",
+        "branding and social handles",
+        "product showcase",
+        "subscribe call to action",
+        "app download CTA"
+      ],
+      "strengths": [
+        "dynamic camera angle switches prevent visual fatigue",
+        "clear and aesthetically pleasing text design"
+      ],
+      "replicate": [
+        "alternate between medium and tight shots every 2-3 seconds",
+        "use audience reaction shots to emphasize the impact of the speech",
+        "include a text-only summary slide before the final call to action"
       ]
     }
   },
@@ -741,6 +987,50 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-beauty-skincare-i564Y8UnSbE",
+    "sourceLabel": "Huda Kattan — Beauty & Skincare",
+    "sourceUrl": "https://www.youtube.com/watch?v=i564Y8UnSbE",
+    "analyzedAt": "2026-12-09T08:26:35.350544Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 4.2,
+      "cutsPerMinute": 14.2,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut",
+        "zoom cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "zoom punch-in",
+        "extreme close-up",
+        "studio ring lighting"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "warm, high-saturation, vibrant, studio-glam",
+      "hookStyle": "immediate product reveal with high-energy verbal announcement",
+      "structure": [
+        "product hook",
+        "application tutorial",
+        "results demonstration",
+        "before and after comparison",
+        "final product benefits",
+        "high-energy reaction"
+      ],
+      "strengths": [
+        "extreme close-ups prove product efficacy clearly",
+        "high-energy delivery keeps engagement",
+        "consistent lighting supports the no-filter claim"
+      ],
+      "replicate": [
+        "use hard cuts to jump between medium and extreme close-up shots",
+        "show the product label clearly in the first 2 seconds",
+        "film in 4K with studio lighting to highlight skin texture"
+      ]
+    }
+  },
+  {
     "id": "learned-gaming-uz4kL66Iwa0",
     "sourceLabel": "IShowSpeed — Gaming",
     "sourceUrl": "https://www.youtube.com/watch?v=uz4kL66Iwa0",
@@ -778,6 +1068,84 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "use an average shot length of 6-7 seconds for raw vlog feel",
         "employ zoom punch-ins on facial reactions",
         "start with high-volume audio and movement to hook viewers"
+      ]
+    }
+  },
+  {
+    "id": "learned-gaming-1wzzrOvl_Jg",
+    "sourceLabel": "IShowSpeed — Gaming",
+    "sourceUrl": "https://www.youtube.com/watch?v=1wzzrOvl_Jg",
+    "analyzedAt": "2026-12-09T08:13:11.256595Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.1,
+      "cutsPerMinute": 27.2,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "large graphic logo overlay at start",
+      "captionAnimation": "static pop-in",
+      "effects": [
+        "zoom punch-ins",
+        "handheld camera shake"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "vibrant, high contrast, purple and blue neon lighting",
+      "hookStyle": "high energy entrance with a large graphic overlay",
+      "structure": [
+        "hook",
+        "anticipation building",
+        "climax",
+        "reaction sequence"
+      ],
+      "strengths": [
+        "maintains high energy throughout",
+        "clear visual distinction between speaker and content"
+      ],
+      "replicate": [
+        "cut between speaker and screen every 2 seconds",
+        "use high-energy movement in the first second",
+        "use vibrant background lighting"
+      ]
+    }
+  },
+  {
+    "id": "learned-gaming-kVk_Nwca6Wk",
+    "sourceLabel": "IShowSpeed — Gaming",
+    "sourceUrl": "https://www.youtube.com/watch?v=kVk_Nwca6Wk",
+    "analyzedAt": "2026-12-09T08:15:49.649340Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3,
+      "cutsPerMinute": 18.2,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "zoom punch-in",
+        "slow zoom"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "warm interior with high-contrast neon accents",
+      "hookStyle": "high-energy verbal commentary immediately on start",
+      "structure": [
+        "reaction setup",
+        "climax of visual event",
+        "emotional reaction",
+        "physical outburst"
+      ],
+      "strengths": [
+        "alternating camera angles maintain visual variety",
+        "pacing speeds up slightly during the climax of the reaction"
+      ],
+      "replicate": [
+        "use hard cuts between over-the-shoulder and front-facing shots",
+        "slowly zoom in on face during intense emotional dialogue",
+        "average 3 seconds per shot to keep a medium pace"
       ]
     }
   },
@@ -1185,6 +1553,94 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-science-fun-facts-JqVtNEQJQaY",
+    "sourceLabel": "Mark Rober — Science & Fun Facts",
+    "sourceUrl": "https://www.youtube.com/watch?v=JqVtNEQJQaY",
+    "analyzedAt": "2026-12-09T08:13:42.024514Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.25,
+      "cutsPerMinute": 48,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut",
+        "zoom cut"
+      ],
+      "captionStyle": "Emoji scoreboard with large bold numbers in red/blue boxes",
+      "captionAnimation": "static overlay with pop-in effect",
+      "effects": [
+        "red tracking arrow",
+        "on-screen score graphics",
+        "zoom punch-in"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "vibrant, high contrast, saturated blues and yellows",
+      "hookStyle": "Immediate action shot of a great white shark biting a yellow dry bag",
+      "structure": [
+        "action hook",
+        "verbal setup",
+        "initial loss/score update",
+        "high-intensity battle montage",
+        "payoff and final score"
+      ],
+      "strengths": [
+        "dynamic perspective switching between handheld and drone",
+        "rapid editing maintains high energy",
+        "clear gamification through scoreboard overlays"
+      ],
+      "replicate": [
+        "start with an extreme close-up of the main action",
+        "maintain an average shot length of under 1.5 seconds",
+        "use drone overheads to provide spatial context during action"
+      ]
+    }
+  },
+  {
+    "id": "learned-science-fun-facts-AzNj9WTq_aY",
+    "sourceLabel": "Mark Rober — Science & Fun Facts",
+    "sourceUrl": "https://www.youtube.com/watch?v=AzNj9WTq_aY",
+    "analyzedAt": "2026-12-09T08:28:43.248245Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.2,
+      "cutsPerMinute": 50.0,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut",
+        "zoom cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "digital overlays (X and O markers)",
+        "color-coded frame highlights",
+        "zoom punch-ins",
+        "audio-synced impact graphics"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "bright, studio-lit, high vibrance",
+      "hookStyle": "immediate verbal setup of rules and stakes within 3 seconds",
+      "structure": [
+        "hook and rules",
+        "alternating gameplay shots",
+        "high-tension climax",
+        "winning payoff",
+        "punishment payoff"
+      ],
+      "strengths": [
+        "extremely tight editing during the game montage",
+        "clear visual feedback for game progress using graphics",
+        "excellent use of reaction shots to heighten competition"
+      ],
+      "replicate": [
+        "use 1-second cut rhythms during competitive sequences",
+        "sync impact sound effects to digital visual markers",
+        "film close-ups of the goal and wide shots of players for variety",
+        "keep the hook under 4 seconds"
+      ]
+    }
+  },
+  {
     "id": "learned-dating-relationships-XuRIk-t_sLo",
     "sourceLabel": "Matthew Hussey — Dating & Relationships",
     "sourceUrl": "https://www.youtube.com/watch?v=XuRIk-t_sLo",
@@ -1515,6 +1971,49 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-food-quick-recipes-mJEv9rk5Uqw",
+    "sourceLabel": "Nick DiGiovanni — Food & Quick Recipes",
+    "sourceUrl": "https://www.youtube.com/watch?v=mJEv9rk5Uqw",
+    "analyzedAt": "2026-12-09T08:25:58.615738Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.4,
+      "cutsPerMinute": 42.2,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "zoom punch-in",
+        "flag progress bar overlay",
+        "sound effect synchronization"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, vibrant, and high contrast",
+      "hookStyle": "Novelty food visual combined with immediate consumption",
+      "structure": [
+        "hook",
+        "vietnamese street food",
+        "japanese street food",
+        "italian street food",
+        "turkish street food",
+        "indian street food"
+      ],
+      "strengths": [
+        "highly dynamic pacing",
+        "seamless transitions between varied global locations",
+        "strong audio-visual cohesion"
+      ],
+      "replicate": [
+        "maintain average shot length under 1.5 seconds",
+        "use flag overlays to track video progress",
+        "cut on-beat to an upbeat background track"
+      ]
+    }
+  },
+  {
     "id": "learned-luxury-wealth-display-4dewVn5ggq0",
     "sourceLabel": "Olivia Palermo — Luxury & Wealth Display",
     "sourceUrl": "https://www.youtube.com/watch?v=4dewVn5ggq0",
@@ -1696,6 +2195,51 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "use top-down shots for room transitions",
         "integrate construction progress clips with current tour",
         "employ a grid-style montage for summary segments"
+      ]
+    }
+  },
+  {
+    "id": "learned-real-estate-n8RmLhV1zIc",
+    "sourceLabel": "Ryan Serhant — Real Estate",
+    "sourceUrl": "https://www.youtube.com/watch?v=n8RmLhV1zIc",
+    "analyzedAt": "2026-12-09T08:27:04.792619Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.85,
+      "cutsPerMinute": 32,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut",
+        "hand over lens",
+        "whip pan"
+      ],
+      "captionStyle": "bold white all-caps stacked top-centered",
+      "captionAnimation": "none",
+      "effects": [
+        "speed ramping",
+        "smooth tracking shots",
+        "camera following subject"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "bright, airy, high-end luxury, clean whites",
+      "hookStyle": "scenic rooftop view with large static text overlay",
+      "structure": [
+        "exterior rooftop hook",
+        "descending entry",
+        "living space montage",
+        "kitchen sequence",
+        "bedroom reveal",
+        "closing hero shot"
+      ],
+      "strengths": [
+        "seamless transitions between rooms",
+        "energetic camera work matching subject pace",
+        "consistent branding through static header"
+      ],
+      "replicate": [
+        "average shot length under 2 seconds",
+        "use a hand-cover-lens transition to change locations",
+        "keep property specs visible at the top of the frame for the entire duration"
       ]
     }
   },
@@ -1947,6 +2491,47 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-cars-automotive-fZgEzDiR2qE",
+    "sourceLabel": "Supercar Blondie — Cars & Automotive",
+    "sourceUrl": "https://www.youtube.com/watch?v=fZgEzDiR2qE",
+    "analyzedAt": "2026-12-09T08:14:06.655960Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3.8,
+      "cutsPerMinute": 13.5,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "bold white sans-serif with a black drop shadow, bottom-centered",
+      "captionAnimation": "words appear in phrases synced with voiceover",
+      "effects": [
+        "ken burns slow zoom",
+        "mechanical motion emphasis"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "natural and vibrant with high contrast, emphasizes the blue of the car",
+      "hookStyle": "visual curiosity of a large trunk opening paired with a historical claim",
+      "structure": [
+        "hook",
+        "model identification",
+        "mechanical demonstration",
+        "historical context",
+        "rarity and current valuation"
+      ],
+      "strengths": [
+        "smooth visual flow matching the mechanical roof movement",
+        "clear and concise historical facts",
+        "uncluttered frame focus"
+      ],
+      "replicate": [
+        "use an average shot length of 3.8 seconds",
+        "center captions at the bottom of the screen",
+        "showcase a unique mechanical feature from multiple angles during the explanation"
+      ]
+    }
+  },
+  {
     "id": "learned-personal-finance-investing-hSwS0KUmN0I",
     "sourceLabel": "Vivian Tu — Personal Finance & Investing",
     "sourceUrl": "https://www.youtube.com/watch?v=hSwS0KUmN0I",
@@ -1988,6 +2573,47 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
         "use zoom punch-ins for verbal emphasis every 5-10 seconds",
         "create a high-intensity quote montage as the hook",
         "apply consistent numbered overlays for list-based content"
+      ]
+    }
+  },
+  {
+    "id": "learned-personal-finance-investing-WctCImE-5rk",
+    "sourceLabel": "Vivian Tu — Personal Finance & Investing",
+    "sourceUrl": "https://www.youtube.com/watch?v=WctCImE-5rk",
+    "analyzedAt": "2026-12-09T08:28:03.120085Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3.68,
+      "cutsPerMinute": 14.8,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "bold yellow serif font with black drop shadow, centered bottom-third",
+      "captionAnimation": "phrases pop in and out synchronized with dialogue",
+      "effects": [
+        "zoom punch-ins",
+        "relevant stock footage overlays",
+        "static end card graphic"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "vibrant studio lighting with high contrast and saturated greens",
+      "hookStyle": "immediate verbal delivery of a numbered tip with a persistent title caption",
+      "structure": [
+        "hook",
+        "instructional context",
+        "b-roll demonstration",
+        "psychological reasoning",
+        "outro/cta"
+      ],
+      "strengths": [
+        "efficient use of short b-roll to maintain visual interest",
+        "clear and distinct font choice for readability"
+      ],
+      "replicate": [
+        "use yellow serif font for high-contrast captions",
+        "insert b-roll for approximately 1 second every 6-8 seconds",
+        "use zoom punch-ins to emphasize key phrases"
       ]
     }
   }

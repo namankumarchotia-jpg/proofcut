@@ -1,0 +1,38 @@
+{
+  "id": "learned-health-wellness-ZXWTTacxvJc",
+  "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",
+  "sourceUrl": "https://www.youtube.com/watch?v=ZXWTTacxvJc",
+  "analyzedAt": "2026-12-09T08:16:18.790658Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.8,
+    "cutsPerMinute": 14.1,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white sans-serif, lowercase, centered, initial hook in blue-bordered box",
+    "captionAnimation": "words pop in one at a time",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "natural, high contrast studio lighting",
+    "hookStyle": "bold headline in a blue-accented box at 0:00",
+    "structure": [
+      "hook",
+      "historical context",
+      "scientific findings",
+      "conclusion"
+    ],
+    "strengths": [
+      "alternating camera angles maintains visual interest",
+      "high-contrast captions are very readable"
+    ],
+    "replicate": [
+      "use a colored-border hook box for the first second",
+      "cut between speakers to create a conversational flow",
+      "center-aligned word-by-word captions"
+    ]
+  }
+}

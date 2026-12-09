@@ -1,0 +1,41 @@
+{
+  "id": "learned-cars-automotive-fZgEzDiR2qE",
+  "sourceLabel": "Supercar Blondie \u2014 Cars & Automotive",
+  "sourceUrl": "https://www.youtube.com/watch?v=fZgEzDiR2qE",
+  "analyzedAt": "2026-12-09T08:14:06.655960Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.8,
+    "cutsPerMinute": 13.5,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white sans-serif with a black drop shadow, bottom-centered",
+    "captionAnimation": "words appear in phrases synced with voiceover",
+    "effects": [
+      "ken burns slow zoom",
+      "mechanical motion emphasis"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "natural and vibrant with high contrast, emphasizes the blue of the car",
+    "hookStyle": "visual curiosity of a large trunk opening paired with a historical claim",
+    "structure": [
+      "hook",
+      "model identification",
+      "mechanical demonstration",
+      "historical context",
+      "rarity and current valuation"
+    ],
+    "strengths": [
+      "smooth visual flow matching the mechanical roof movement",
+      "clear and concise historical facts",
+      "uncluttered frame focus"
+    ],
+    "replicate": [
+      "use an average shot length of 3.8 seconds",
+      "center captions at the bottom of the screen",
+      "showcase a unique mechanical feature from multiple angles during the explanation"
+    ]
+  }
+}

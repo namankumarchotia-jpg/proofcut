@@ -31,20 +31,23 @@ function installLocalStorageMock(): Map<string, string> {
 }
 
 describe('distilled styles loader', () => {
-  it('loads 47 measured profiles (29 original + 18 additional; Huberman original missing, not invented)', () => {
+  it('loads 62 measured profiles (29 original + 33 additional; Huberman original missing, health n=1 short)', () => {
     const styles = listDistilledStyles();
-    assert.equal(styles.length, 47);
+    assert.equal(styles.length, 62);
     assert.ok(styles.every((s) => isLearnedEditingStyle(s)));
-    assert.ok(!styles.some((s) => s.sourceLabel.includes('Huberman')));
+    const huberman = styles.filter((s) => s.sourceLabel.includes('Huberman'));
+    assert.equal(huberman.length, 1);
+    assert.equal(huberman[0].id, 'learned-health-wellness-ZXWTTacxvJc');
+    assert.equal(huberman[0].patterns.avgShotLengthSec, 3.8);
     // Every niche exactly once: ids are unique.
-    assert.equal(new Set(styles.map((s) => s.id)).size, 47);
+    assert.equal(new Set(styles.map((s) => s.id)).size, 62);
   });
 
   it('loads caption-less profiles with empty captionStyle', () => {
     const captionLess = listDistilledStyles().filter(
       (s) => s.patterns.captionStyle === ''
     );
-    assert.equal(captionLess.length, 14);
+    assert.equal(captionLess.length, 18);
   });
 
   it('example: Nick DiGiovanni profile loads and builds its prompt block', () => {
@@ -70,7 +73,7 @@ describe('distilled styles loader', () => {
     // Saving a distilled style locally must not duplicate it in the picker.
     assert.equal(saveLearnedStyle(nick), true);
     const all = listAllLearnedStyles();
-    assert.equal(all.length, 47);
+    assert.equal(all.length, 62);
     assert.equal(all[0].id, nick.id);
     assert.ok(isDistilledStyleId(nick.id));
     assert.ok(!isDistilledStyleId('learned-not-a-real-id'));

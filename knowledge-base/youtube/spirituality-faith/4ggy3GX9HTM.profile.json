@@ -1,0 +1,43 @@
+{
+  "id": "learned-spirituality-faith-4ggy3GX9HTM",
+  "sourceLabel": "Gaur Gopal Das \u2014 Spirituality & Faith",
+  "sourceUrl": "https://www.youtube.com/watch?v=4ggy3GX9HTM",
+  "analyzedAt": "2026-12-09T08:30:11.949906Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.15,
+    "cutsPerMinute": 27.9,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "Elegant serif font, centered bottom, yellow and white colors, small word count per screen",
+    "captionAnimation": "Fade in",
+    "effects": [
+      "zoom punch-in",
+      "background blur on text slides",
+      "color grading"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "Warm, vibrant, high saturation with golden tones",
+    "hookStyle": "Direct address with a punchy three-word conceptual list",
+    "structure": [
+      "hook",
+      "detailed elaboration",
+      "textual summary slide",
+      "branding and social handles",
+      "product showcase",
+      "subscribe call to action",
+      "app download CTA"
+    ],
+    "strengths": [
+      "dynamic camera angle switches prevent visual fatigue",
+      "clear and aesthetically pleasing text design"
+    ],
+    "replicate": [
+      "alternate between medium and tight shots every 2-3 seconds",
+      "use audience reaction shots to emphasize the impact of the speech",
+      "include a text-only summary slide before the final call to action"
+    ]
+  }
+}

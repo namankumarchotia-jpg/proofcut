@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "real-estate",
-  "videoCount": 1,
+  "videoCount": 2,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T05:11:26.525540Z",
+  "updatedAt": "2026-12-09T08:27:04.793518Z",
   "videos": [
     {
       "id": "learned-real-estate-IUqWqi6kmNo",
@@ -17,6 +17,16 @@
       "profilePath": "youtube/real-estate/IUqWqi6kmNo.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T05:11:26.525013Z"
+    },
+    {
+      "id": "learned-real-estate-n8RmLhV1zIc",
+      "sourceLabel": "Ryan Serhant \u2014 Real Estate",
+      "sourceUrl": "https://www.youtube.com/watch?v=n8RmLhV1zIc",
+      "category": "real-estate",
+      "source": "youtube",
+      "profilePath": "youtube/real-estate/n8RmLhV1zIc.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:27:04.792619Z"
     }
   ],
   "failures": []

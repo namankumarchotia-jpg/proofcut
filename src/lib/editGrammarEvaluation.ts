@@ -1,7 +1,7 @@
 /**
  * Held-out (leave-one-out) evaluation of pacing prediction + optimiser.
  *
- * For each of the 47 measured profiles, predict its avgShotLengthSec
+ * For each of the 62 measured profiles, predict its avgShotLengthSec
  * from the other 46 only:
  *  - nicheMedian: median of the same niche's other profiles
  *    (undefined for n=1 niches — reported, not imputed);

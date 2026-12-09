@@ -1,0 +1,39 @@
+{
+  "id": "learned-gaming-kVk_Nwca6Wk",
+  "sourceLabel": "IShowSpeed \u2014 Gaming",
+  "sourceUrl": "https://www.youtube.com/watch?v=kVk_Nwca6Wk",
+  "analyzedAt": "2026-12-09T08:15:49.649340Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3,
+    "cutsPerMinute": 18.2,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in",
+      "slow zoom"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm interior with high-contrast neon accents",
+    "hookStyle": "high-energy verbal commentary immediately on start",
+    "structure": [
+      "reaction setup",
+      "climax of visual event",
+      "emotional reaction",
+      "physical outburst"
+    ],
+    "strengths": [
+      "alternating camera angles maintain visual variety",
+      "pacing speeds up slightly during the climax of the reaction"
+    ],
+    "replicate": [
+      "use hard cuts between over-the-shoulder and front-facing shots",
+      "slowly zoom in on face during intense emotional dialogue",
+      "average 3 seconds per shot to keep a medium pace"
+    ]
+  }
+}

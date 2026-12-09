@@ -2,10 +2,23 @@
   "version": 1,
   "source": "youtube",
   "category": "health-wellness",
-  "videoCount": 0,
-  "models": [],
-  "updatedAt": "2026-12-08T08:11:34.470278Z",
-  "videos": [],
+  "videoCount": 1,
+  "models": [
+    "gemini-3-flash-preview"
+  ],
+  "updatedAt": "2026-12-09T08:16:18.791350Z",
+  "videos": [
+    {
+      "id": "learned-health-wellness-ZXWTTacxvJc",
+      "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",
+      "sourceUrl": "https://www.youtube.com/watch?v=ZXWTTacxvJc",
+      "category": "health-wellness",
+      "source": "youtube",
+      "profilePath": "youtube/health-wellness/ZXWTTacxvJc.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:16:18.790658Z"
+    }
+  ],
   "failures": [
     {
       "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",

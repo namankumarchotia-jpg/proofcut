@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "gaming",
-  "videoCount": 1,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T08:30:51.905532Z",
+  "updatedAt": "2026-12-09T08:15:49.649995Z",
   "videos": [
     {
       "id": "learned-gaming-uz4kL66Iwa0",
@@ -17,16 +17,27 @@
       "profilePath": "youtube/gaming/uz4kL66Iwa0.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T04:39:58.899020Z"
-    }
-  ],
-  "failures": [
+    },
     {
+      "id": "learned-gaming-1wzzrOvl_Jg",
       "sourceLabel": "IShowSpeed \u2014 Gaming",
       "sourceUrl": "https://www.youtube.com/watch?v=1wzzrOvl_Jg",
       "category": "gaming",
       "source": "youtube",
-      "error": "HTTP 429 rate limited on gemini-3-flash-preview: HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 23h29m7.339474538s.\",\n    \"s",
-      "at": "2026-12-08T08:30:51.895148Z"
+      "profilePath": "youtube/gaming/1wzzrOvl_Jg.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:13:11.256595Z"
+    },
+    {
+      "id": "learned-gaming-kVk_Nwca6Wk",
+      "sourceLabel": "IShowSpeed \u2014 Gaming",
+      "sourceUrl": "https://www.youtube.com/watch?v=kVk_Nwca6Wk",
+      "category": "gaming",
+      "source": "youtube",
+      "profilePath": "youtube/gaming/kVk_Nwca6Wk.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:15:49.649340Z"
     }
-  ]
+  ],
+  "failures": []
 }

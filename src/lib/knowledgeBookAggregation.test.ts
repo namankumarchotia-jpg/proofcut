@@ -6,31 +6,40 @@ import {
   nicheFromProfileId,
 } from './knowledgeBookAggregation';
 
-describe('distilled profile aggregation (47 profiles, 8 Dec 2026)', () => {
+describe('distilled profile aggregation (62 profiles, 8-9 Dec 2026)', () => {
   const evidence = aggregateDistilledProfiles(listDistilledStyles());
   const byNiche = new Map(evidence.map((e) => [e.niche, e]));
 
-  it('counts 47 videos across 29 niches; health-wellness n=0 (Huberman missing)', () => {
+  it('counts 62 videos across 30 niches; health-wellness n=1 (Huberman short only)', () => {
     assert.equal(
       evidence.reduce((sum, e) => sum + e.n, 0),
-      47
+      62
     );
-    assert.equal(evidence.length, 29);
-    assert.equal(byNiche.has('health-wellness'), false);
+    assert.equal(evidence.length, 30);
+    assert.equal(byNiche.get('health-wellness')?.n, 1);
+    assert.equal(byNiche.get('health-wellness')?.eligibleForPerNicheEntry, false);
   });
 
-  it('exactly five niches at n=3, eight at n=2, sixteen at n=1', () => {
+  it('exactly thirteen niches at n=3, six at n=2, eleven at n=1', () => {
     const count = (n: number) => evidence.filter((e) => e.n === n).length;
-    assert.equal(count(3), 5);
-    assert.equal(count(2), 8);
-    assert.equal(count(1), 16);
+    assert.equal(count(3), 13);
+    assert.equal(count(2), 6);
+    assert.equal(count(1), 11);
     assert.deepEqual(
       evidence.filter((e) => e.eligibleForPerNicheEntry).map((e) => e.niche),
       [
+        'beauty-skincare',
+        'career-corporate-life',
+        'cars-automotive',
         'comedy-sketch',
         'dating-relationships',
+        'education-learning',
+        'fashion-styling',
+        'food-quick-recipes',
+        'gaming',
         'home-interior-diy',
         'pets-animals',
+        'science-fun-facts',
         'travel-destinations',
       ]
     );

@@ -1,0 +1,44 @@
+{
+  "id": "learned-education-learning-eUYtuFidDy8",
+  "sourceLabel": "Ali Abdaal \u2014 Education & Learning",
+  "sourceUrl": "https://www.youtube.com/watch?v=eUYtuFidDy8",
+  "analyzedAt": "2026-12-09T08:25:20.220362Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.4,
+    "cutsPerMinute": 23.3,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "white sans-serif lowercase for dialogue, bold multicolored all-caps for hook text",
+    "captionAnimation": "phrases pop in synchronized with speech",
+    "effects": [
+      "zoom punch-in",
+      "motion graphic book covers",
+      "animated diagram lines",
+      "image grid overlays"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "natural, warm skin tones, bright and professional",
+    "hookStyle": "large bold text overlay at 0.0s with high-energy statement",
+    "structure": [
+      "hook",
+      "product introduction",
+      "feature highlight",
+      "social proof",
+      "status update",
+      "closing recommendation"
+    ],
+    "strengths": [
+      "excellent use of visual aids to illustrate abstract concepts like plot",
+      "clean and seamless jump cuts that maintain focus"
+    ],
+    "replicate": [
+      "cut on average every 2.4 seconds using punch-in zooms",
+      "overlay relevant book covers or product shots as they are mentioned",
+      "use animated dots and lines to visualize mental maps"
+    ]
+  }
+}

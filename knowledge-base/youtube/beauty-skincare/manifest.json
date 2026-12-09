@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "beauty-skincare",
-  "videoCount": 2,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T06:38:22.314843Z",
+  "updatedAt": "2026-12-09T08:26:35.358658Z",
   "videos": [
     {
       "id": "learned-beauty-skincare-Ps-HlfBVfuU",
@@ -27,6 +27,16 @@
       "profilePath": "youtube/beauty-skincare/3qyPXUFD8ew.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T06:38:22.311329Z"
+    },
+    {
+      "id": "learned-beauty-skincare-i564Y8UnSbE",
+      "sourceLabel": "Huda Kattan \u2014 Beauty & Skincare",
+      "sourceUrl": "https://www.youtube.com/watch?v=i564Y8UnSbE",
+      "category": "beauty-skincare",
+      "source": "youtube",
+      "profilePath": "youtube/beauty-skincare/i564Y8UnSbE.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:26:35.350544Z"
     }
   ],
   "failures": []

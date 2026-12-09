@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "personal-finance-investing",
-  "videoCount": 1,
+  "videoCount": 2,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T05:08:21.863842Z",
+  "updatedAt": "2026-12-09T08:28:03.120841Z",
   "videos": [
     {
       "id": "learned-personal-finance-investing-hSwS0KUmN0I",
@@ -17,6 +17,16 @@
       "profilePath": "youtube/personal-finance-investing/hSwS0KUmN0I.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T05:08:21.863268Z"
+    },
+    {
+      "id": "learned-personal-finance-investing-WctCImE-5rk",
+      "sourceLabel": "Vivian Tu \u2014 Personal Finance & Investing",
+      "sourceUrl": "https://www.youtube.com/watch?v=WctCImE-5rk",
+      "category": "personal-finance-investing",
+      "source": "youtube",
+      "profilePath": "youtube/personal-finance-investing/WctCImE-5rk.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:28:03.120085Z"
     }
   ],
   "failures": []
