@@ -268,6 +268,8 @@ const FFMPEG_FRAGMENTS: Record<
   'blur-fill-reframe': (p) => buildBlurFillReframe({ blurSigma: num(p, 'blurSigma', 40) }),
   'platform-safe-zones': () => buildSafeZoneGuides({}) + ' (preview/QA guides only, never final export)',
   'audio-crossfade': (p) => `acrossfade=d=${num(p, 'durationSec', 0.5)}:c1=tri:c2=tri`,
+  // Render lane blends final frames back to the opening frame (serverRender).
+  'seamless-loop': (p) => `xfade=transition=fade:duration=${Math.min(0.6, Math.max(0.2, num(p, 'blendSec', 0.4)))} (to opening frame, same total duration)`, 
   'loudness-normalise': (p) => `loudnorm=I=${num(p, 'targetLufs', -14)}:TP=-1:LRA=11 (two-pass)`,
   'export-vertical-master': (p) => `scale=${num(p, 'width', 1080)}:${num(p, 'height', 1920)},format=yuv420p`,
 };

@@ -290,6 +290,12 @@ export function providerCostLabel(cost: ProviderCost): string {
 /** Plain-language status. "Not connected yet" hid two different things:
  *  no key at all, vs a key that simply has not been live-tested yet. */
 export function providerPlainStatus(p: ProviderProbeResult): string {
+  if (p.lastVerifiedAt && p.verificationStale) {
+    return `Last verified ${p.lastVerifiedAt.slice(0, 10)} — stale, retest`;
+  }
+  if (p.status === 'Working' && p.lastVerifiedAt) {
+    return `Working — last verified ${p.lastVerifiedAt.slice(0, 10)}`;
+  }
   switch (p.status) {
     case 'Working':
       return 'Working';

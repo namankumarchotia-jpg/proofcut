@@ -58,7 +58,7 @@ describe('editing taxonomy', () => {
     assert.equal(cov.shortForm, 12);
     assert.equal(cov.techniques, 44);
     assert.equal(Object.keys(cov.byDomain).length, 12);
-    assert.deepEqual(cov.byExecution, { implemented: 15, partial: 21, missing: 8 });
+    assert.deepEqual(cov.byExecution, { implemented: 15, partial: 22, missing: 7 });
     assert.deepEqual(cov.byEvidence, { distilled47: 25, 'ave-shot': 1, general: 18 });
   });
 

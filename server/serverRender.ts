@@ -28,10 +28,26 @@ export interface EditPlanExecutionReport {
   transitionBySceneIndex: Record<number, SceneTransitionType>;
   kenBurnsBySceneIndex: Record<number, KenBurnsPreset>;
   captionAnimation?: CaptionAnimationStyleId;
+  /** Seconds of final blend back to the opening frame; 0 = no loop rendered. */
+  loopBlendSec: number;
 }
-const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','keyframed-transform','ken-burns','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame']);
+const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','keyframed-transform','ken-burns','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame','seamless-loop']);
+/** Seamless-loop plan: final blendSec crossfades the last scene back to
+ * the opening frame, inside the same total duration. Enabled by the run's
+ * loopStrategy or an edit-plan seamless-loop technique. Pure/testable. */
+export function planSeamlessLoop(run: ReelRun, totalDurationSec: number, sceneCount: number): { enabled: boolean; blendSec: number; offsetSec: number } {
+  const node = run.editPlan?.scenes.flatMap((sc) => sc.techniques).find((t) => t.techniqueId === 'seamless-loop')
+    ?? run.editPlan?.globalTechniques?.find((t) => t.techniqueId === 'seamless-loop');
+  const enabled = sceneCount >= 2 && totalDurationSec > 2 && (run.loopStrategy === 'seamless_loop' || Boolean(node));
+  const rawBlend = Number((node?.params as any)?.blendSec ?? 0.4);
+  const blendSec = enabled ? Math.min(0.6, Math.max(0.2, Number.isFinite(rawBlend) ? rawBlend : 0.4)) : 0;
+  return { enabled, blendSec, offsetSec: Math.max(0, Math.round((totalDurationSec - blendSec) * 1000) / 1000) };
+}
+
 export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionReport {
-  const report: EditPlanExecutionReport = { executedTechniqueIds: [], recordedOnlyTechniqueIds: [], transitionBySceneIndex: {}, kenBurnsBySceneIndex: {} };
+  const sceneCount = run.editPlan?.scenes.length ?? run.scenes?.length ?? 0;
+  const totalSec = (run.editPlan?.scenes ?? []).reduce((a, sc) => a + (sc.durationSec || 0), 0);
+  const report: EditPlanExecutionReport = { executedTechniqueIds: [], recordedOnlyTechniqueIds: [], transitionBySceneIndex: {}, kenBurnsBySceneIndex: {}, loopBlendSec: planSeamlessLoop(run, totalSec || 10, Math.max(sceneCount, 2)).blendSec };
   if (!run.editPlan) return report;
   const { steps } = compileEditPlan(run.editPlan);
   for (const step of steps) {
@@ -383,6 +399,7 @@ export function renderRunToServerMp4(params: {
   width: number;
   height: number;
   creditOverlayText: string | null;
+  loopBlendSec: number;
   editPlanExecution: EditPlanExecutionReport;
   qa: ServerRenderQa;
 } {
@@ -442,6 +459,8 @@ export function renderRunToServerMp4(params: {
 
     const totalDurationSec =
       Math.round(resolvedScenes.reduce((acc, s) => acc + s.durationSec, 0) * 100) / 100;
+    const loopPlan = planSeamlessLoop(run, totalDurationSec, resolvedScenes.length);
+    editPlanExecution.loopBlendSec = loopPlan.blendSec;
 
     // 1. Write ASS subtitle file encoding all 18 Knowledge Book caption animations
     const brandKit: BrandKit = sanitizeBrandKit(
@@ -486,7 +505,8 @@ export function renderRunToServerMp4(params: {
         i < resolvedScenes.length - 1
           ? getTransitionDurationSec(resolvedScenes[i + 1].transitionIn)
           : 0;
-      return Math.round((sc.durationSec + nextOverlap) * 1000) / 1000;
+      const loopPad = i === resolvedScenes.length - 1 ? loopPlan.blendSec : 0;
+      return Math.round((sc.durationSec + nextOverlap + loopPad) * 1000) / 1000;
     });
 
     resolvedScenes.forEach((sc, i) => {
@@ -532,6 +552,12 @@ export function renderRunToServerMp4(params: {
     });
 
     let currentVLabel = '[v0]';
+    if (loopPlan.enabled) {
+      // Reserve the opening frames to blend back into at the end.
+      filterParts.push(`[v0]split=2[v0main][v0loop]`);
+      filterParts.push(`[v0loop]trim=start=0:end=${loopPlan.blendSec.toFixed(3)},setpts=PTS-STARTPTS[vloop]`);
+      currentVLabel = '[v0main]';
+    }
     let offsetCursor = resolvedScenes[0].durationSec;
     const transitionsUsed: SceneTransitionType[] = [];
 
@@ -546,6 +572,14 @@ export function renderRunToServerMp4(params: {
       );
       currentVLabel = outLabel;
       offsetCursor += resolvedScenes[i].durationSec;
+    }
+
+    if (loopPlan.enabled) {
+      filterParts.push(
+        `${currentVLabel}[vloop]xfade=transition=fade:duration=${loopPlan.blendSec.toFixed(3)}:offset=${loopPlan.offsetSec.toFixed(3)}[vlooped]`
+      );
+      currentVLabel = '[vlooped]';
+      transitionsUsed.push('crossfade');
     }
 
     // Caption backing only — a translucent band behind the caption/spoken
@@ -636,6 +670,7 @@ export function renderRunToServerMp4(params: {
       width: qa.width,
       height: qa.height,
       creditOverlayText,
+      loopBlendSec: loopPlan.blendSec,
       qa,
     };
   } finally {

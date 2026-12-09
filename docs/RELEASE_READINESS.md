@@ -10,7 +10,7 @@
 - Upload: chunked, resumable, SHA-256 chunk verification, beat/shot/silence snap.
 - Desktop: loopback + per-launch token, DevTools off packaged, honest encoder.
 - ML: 47 measured profiles, taxonomy 44 techniques (15 implemented /
-  21 partial / 8 missing), LOO evidence documented without predictive claims.
+  22 partial / 7 missing), LOO evidence documented without predictive claims.
 
 ## Not yet / owner-gated
 - Live end-to-end generation retest by Shiv (pull main first).

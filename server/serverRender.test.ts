@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import {
   deriveRenderCreditOverlay,
   parseRenderProbeJson,
+  planSeamlessLoop,
   renderRunToServerMp4,
   serverRenderTimeoutMs,
 } from './serverRender';
@@ -140,6 +141,41 @@ describe('server render MP4 (synthetic media only)', () => {
       fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), {
         recursive: true, force: true,
       });
+    }
+  });
+});
+
+describe('seamless loop rendering (synthetic media only)', () => {
+  it('plans blend inside total duration only when loop is requested', () => {
+    assert.deepEqual(planSeamlessLoop({ loopStrategy: 'seamless_loop' } as never, 10, 4),
+      { enabled: true, blendSec: 0.4, offsetSec: 9.6 });
+    assert.equal(planSeamlessLoop({ loopStrategy: 'clean_payoff_end' } as never, 10, 4).enabled, false);
+    assert.equal(planSeamlessLoop({ loopStrategy: 'seamless_loop' } as never, 10, 1).enabled, false);
+  });
+
+  it('renders loop blend back to opening frame without extending duration', { timeout: 120_000 }, () => {
+    const creatorId = `synthetic-loop-test-${process.pid}`;
+    const scene = (n: number, caption: string) => ({
+      sceneNumber: n, durationSec: 2, visualSourceType: 'text_card',
+      visualDescription: 'synthetic text card', onScreenCaption: caption,
+      voiceoverLine: 'Synthetic voice line.', soundCue: 'none', safeZoneNote: 'center',
+      transitionIn: 'crossfade', captionAnimation: 'word_stagger',
+    });
+    const run = {
+      id: 'synthetic-loop-run', title: 'Synthetic loop test', loopStrategy: 'seamless_loop',
+      scenes: [scene(1, 'synthetic hook caption'), scene(2, 'synthetic payoff caption')],
+      audioWavBase64: syntheticWavBase64(4),
+    } as never;
+    const workspace = { id: creatorId, materials: [] } as never;
+    try {
+      const rendered = renderRunToServerMp4({ workspace, run });
+      assert.equal(rendered.loopBlendSec, 0.4);
+      assert.equal(rendered.editPlanExecution.loopBlendSec, 0.4);
+      assert.ok(rendered.qa.durationSec != null && Math.abs(rendered.qa.durationSec - 4) <= 0.75,
+        `loop render duration ${rendered.qa.durationSec}`);
+      assert.equal(rendered.qa.videoCodec, 'h264');
+    } finally {
+      fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
     }
   });
 });

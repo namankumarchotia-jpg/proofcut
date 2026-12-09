@@ -179,6 +179,17 @@ describe('provider health grouping', () => {
     assert.match(s.detail, /does not block making reels/);
   });
 
+  it('last-verified label: fresh shows working date, stale asks for retest', () => {
+    assert.equal(
+      providerPlainStatus(provider({ status: 'Working', configured: true, lastVerifiedAt: '2026-12-08T10:00:00.000Z', verificationStale: false })),
+      'Working — last verified 2026-12-08'
+    );
+    assert.equal(
+      providerPlainStatus(provider({ status: 'Not connected yet', configured: true, lastVerifiedAt: '2026-11-01T10:00:00.000Z', verificationStale: true })),
+      'Last verified 2026-11-01 — stale, retest'
+    );
+  });
+
   it('empty provider list is an honest empty state, not a blank table', () => {
     assert.match(summarizeProviders([]).headline, /not loaded yet/);
   });
