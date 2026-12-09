@@ -1156,7 +1156,11 @@ export async function generateFullReelRun(params: {
     };
   }
 
-  const ai = getAiClient(keySource);
+  // Gemini is one seat in the multi-provider chain, not a hard prerequisite:
+  // a local/desktop setup with only e.g. GROQ_API_KEY must still generate.
+  // The Gemini client is used here only for Stage 1 Search Grounding, which
+  // is skipped honestly when no Gemini key is configured.
+  const ai = resolveServerApiKey(keySource) ? getAiClient(keySource) : null;
 
   const commercialMaterials = workspace.materials;
   const creatorMaterialsSummary = commercialMaterials
@@ -1226,6 +1230,14 @@ Return ONLY valid JSON:
     trendsChecked = cachedTrends;
     trendFreshnessNote = `Reused today's ${cachedTrends.length} searched signal(s); no new grounded call.`;
     groundingRecord = buildGroundingRunRecord({ status: 'ok', reason: trendFreshnessNote, callsMade: 0, cachedResult: true });
+  } else if (!ai) {
+    trendFreshnessNote =
+      'No Gemini key configured — Search Grounding skipped; proceeded from creator-owned material without inventing web trends. Text generation uses the configured provider chain.';
+    groundingRecord = buildGroundingRunRecord({
+      status: 'skipped',
+      reason: trendFreshnessNote,
+      callsMade: 0,
+    });
   } else if (!groundingDecision.useGrounding) {
     trendFreshnessNote = groundingDecision.reason;
     groundingRecord = buildGroundingRunRecord({
