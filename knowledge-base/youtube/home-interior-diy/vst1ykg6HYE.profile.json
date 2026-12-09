@@ -1,0 +1,39 @@
+{
+  "id": "learned-home-interior-diy-vst1ykg6HYE",
+  "sourceLabel": "Shea McGee \u2014 Home & Interior / DIY",
+  "sourceUrl": "https://www.youtube.com/watch?v=vst1ykg6HYE",
+  "analyzedAt": "2026-12-08T08:21:54.417251Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.07,
+    "cutsPerMinute": 56.25,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "ken burns slow zoom",
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, bright, high-end interior lighting",
+    "hookStyle": "direct address followed by rapid-fire B-roll montage",
+    "structure": [
+      "introduction hook",
+      "behind-the-scenes preparation",
+      "final reveal montage"
+    ],
+    "strengths": [
+      "dynamic pacing keeps the viewer engaged",
+      "seamless integration of talking head and B-roll",
+      "cuts land perfectly on musical shifts"
+    ],
+    "replicate": [
+      "cut every 1.1 seconds for high-energy montages",
+      "use zoom punch-ins on the subject to emphasize key phrases",
+      "apply a slow Ken Burns zoom to static interior shots to maintain visual momentum"
+    ]
+  }
+}

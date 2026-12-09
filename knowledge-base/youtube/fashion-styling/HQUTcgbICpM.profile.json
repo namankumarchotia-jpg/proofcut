@@ -1,0 +1,38 @@
+{
+  "id": "learned-fashion-styling-HQUTcgbICpM",
+  "sourceLabel": "Chiara Ferragni \u2014 Fashion & Styling",
+  "sourceUrl": "https://www.youtube.com/watch?v=HQUTcgbICpM",
+  "analyzedAt": "2026-12-08T08:11:45.334894Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 7.8,
+    "cutsPerMinute": 3.85,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "white sans-serif, bottom-centered, lowercase with sparkle emoji",
+    "captionAnimation": "none",
+    "effects": [
+      "handheld pan",
+      "slow zoom"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "dreamy pink and gold tones, warm temperature, high brightness",
+    "hookStyle": "immediate text overlay stating the aspirational topic",
+    "structure": [
+      "mirror selfie hook",
+      "wide room reveal",
+      "detail-focused room pan"
+    ],
+    "strengths": [
+      "atmospheric lighting creates mood",
+      "simple and clear hook text"
+    ],
+    "replicate": [
+      "keep caption on screen for the full duration",
+      "use a 1-second mirror intro before the main content",
+      "maintain a slow steady pan to show a large area"
+    ]
+  }
+}

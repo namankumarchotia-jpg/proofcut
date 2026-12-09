@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "dating-relationships",
-  "videoCount": 1,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T05:00:27.053242Z",
+  "updatedAt": "2026-12-08T08:25:53.080875Z",
   "videos": [
     {
       "id": "learned-dating-relationships-tIw1G-C-Iww",
@@ -17,6 +17,26 @@
       "profilePath": "youtube/dating-relationships/tIw1G-C-Iww.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T05:00:27.052634Z"
+    },
+    {
+      "id": "learned-dating-relationships-_RPT8lZbRJQ",
+      "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+      "sourceUrl": "https://www.youtube.com/watch?v=_RPT8lZbRJQ",
+      "category": "dating-relationships",
+      "source": "youtube",
+      "profilePath": "youtube/dating-relationships/_RPT8lZbRJQ.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T08:22:25.416078Z"
+    },
+    {
+      "id": "learned-dating-relationships-XuRIk-t_sLo",
+      "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+      "sourceUrl": "https://www.youtube.com/watch?v=XuRIk-t_sLo",
+      "category": "dating-relationships",
+      "source": "youtube",
+      "profilePath": "youtube/dating-relationships/XuRIk-t_sLo.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T08:25:53.080199Z"
     }
   ],
   "failures": []

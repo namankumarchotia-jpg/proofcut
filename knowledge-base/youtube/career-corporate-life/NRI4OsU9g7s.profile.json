@@ -1,0 +1,34 @@
+{
+  "id": "learned-career-corporate-life-NRI4OsU9g7s",
+  "sourceLabel": "Corporate Natalie \u2014 Career & Corporate Life",
+  "sourceUrl": "https://www.youtube.com/watch?v=NRI4OsU9g7s",
+  "analyzedAt": "2026-12-08T08:25:22.859334Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.1,
+    "cutsPerMinute": 24.7,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "white sans-serif text centered at the top",
+    "captionAnimation": "static",
+    "effects": [],
+    "musicSync": "off-beat",
+    "colorLook": "natural indoor lighting with warm tones",
+    "hookStyle": "relatable premise text overlay from the first second",
+    "structure": [
+      "hook",
+      "dialogue sequence"
+    ],
+    "strengths": [
+      "tight dialogue pacing",
+      "clear character distinction through rapid switching"
+    ],
+    "replicate": [
+      "cut every 2 seconds on average",
+      "use a static hook text at the top of the frame",
+      "match cuts precisely to speech pauses and reaction beats"
+    ]
+  }
+}

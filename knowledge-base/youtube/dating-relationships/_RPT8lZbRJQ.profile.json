@@ -1,0 +1,37 @@
+{
+  "id": "learned-dating-relationships-_RPT8lZbRJQ",
+  "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+  "sourceUrl": "https://www.youtube.com/watch?v=_RPT8lZbRJQ",
+  "analyzedAt": "2026-12-08T08:22:25.416078Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.67,
+    "cutsPerMinute": 7.06,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white sans-serif, sentence case, centered in the lower third",
+    "captionAnimation": "phrases appear instantly in sync with speech",
+    "effects": [
+      "split-screen layout"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "clean, professional podcast grade, natural skin tones, bright neutral lighting",
+    "hookStyle": "immediate request for repetition highlights importance of the upcoming message",
+    "structure": [
+      "reaction hook",
+      "core advice",
+      "value proposition"
+    ],
+    "strengths": [
+      "split-screen maintains connection between speaker and listener",
+      "minimalist edit focuses on message content"
+    ],
+    "replicate": [
+      "use split-screen for conversational podcast clips",
+      "keep cuts infrequent for serious or reflective advice",
+      "place captions in the lower third"
+    ]
+  }
+}

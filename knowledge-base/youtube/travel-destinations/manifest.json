@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "travel-destinations",
-  "videoCount": 1,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T04:40:40.522341Z",
+  "updatedAt": "2026-12-08T08:12:48.535294Z",
   "videos": [
     {
       "id": "learned-travel-destinations-lwReWlXl2Eo",
@@ -17,6 +17,26 @@
       "profilePath": "youtube/travel-destinations/lwReWlXl2Eo.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T04:40:40.521751Z"
+    },
+    {
+      "id": "learned-travel-destinations-o4q_QBdUxW0",
+      "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+      "sourceUrl": "https://www.youtube.com/watch?v=o4q_QBdUxW0",
+      "category": "travel-destinations",
+      "source": "youtube",
+      "profilePath": "youtube/travel-destinations/o4q_QBdUxW0.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T06:36:38.475489Z"
+    },
+    {
+      "id": "learned-travel-destinations-bUqeZPpjIb0",
+      "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+      "sourceUrl": "https://www.youtube.com/watch?v=bUqeZPpjIb0",
+      "category": "travel-destinations",
+      "source": "youtube",
+      "profilePath": "youtube/travel-destinations/bUqeZPpjIb0.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T08:12:48.534607Z"
     }
   ],
   "failures": []

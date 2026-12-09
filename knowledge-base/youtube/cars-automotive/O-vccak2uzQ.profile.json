@@ -1,0 +1,35 @@
+{
+  "id": "learned-cars-automotive-O-vccak2uzQ",
+  "sourceLabel": "Supercar Blondie \u2014 Cars & Automotive",
+  "sourceUrl": "https://www.youtube.com/watch?v=O-vccak2uzQ",
+  "analyzedAt": "2026-12-08T08:26:19.850605Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 7.67,
+    "cutsPerMinute": 5.22,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [],
+    "musicSync": "off-beat",
+    "colorLook": "Natural, cool, overcast winter tones",
+    "hookStyle": "Loud engine roar and immediate snow-throwing action",
+    "structure": [
+      "Hook: Close-up snow revving",
+      "Transition: Driving through snowy terrain",
+      "Payoff: Final engine revving and snow spray"
+    ],
+    "strengths": [
+      "Immersive natural sound design from engine",
+      "Continuous shots allow the action to feel authentic"
+    ],
+    "replicate": [
+      "Prioritize high-quality ambient engine sound",
+      "Use long takes for high-impact physical actions",
+      "Keep editing simple with hard cuts between distinct locations"
+    ]
+  }
+}

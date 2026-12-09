@@ -31,26 +31,25 @@ function installLocalStorageMock(): Map<string, string> {
 }
 
 describe('distilled styles loader', () => {
-  it('loads 29 of 30 measured profiles (Huberman missing, not invented)', () => {
+  it('loads 47 measured profiles (29 original + 18 additional; Huberman original missing, not invented)', () => {
     const styles = listDistilledStyles();
-    assert.equal(styles.length, 29);
+    assert.equal(styles.length, 47);
     assert.ok(styles.every((s) => isLearnedEditingStyle(s)));
     assert.ok(!styles.some((s) => s.sourceLabel.includes('Huberman')));
     // Every niche exactly once: ids are unique.
-    assert.equal(new Set(styles.map((s) => s.id)).size, 29);
+    assert.equal(new Set(styles.map((s) => s.id)).size, 47);
   });
 
   it('loads caption-less profiles with empty captionStyle', () => {
     const captionLess = listDistilledStyles().filter(
       (s) => s.patterns.captionStyle === ''
     );
-    // Jiffpom, IShowSpeed, Murad Osmann, Jay Shetty, Dr. Becky Kennedy.
-    assert.equal(captionLess.length, 5);
+    assert.equal(captionLess.length, 14);
   });
 
   it('example: Nick DiGiovanni profile loads and builds its prompt block', () => {
-    const nick = listDistilledStyles().find((s) =>
-      s.sourceLabel.includes('Nick DiGiovanni')
+    const nick = listDistilledStyles().find(
+      (s) => s.id === 'learned-food-quick-recipes-wfTISOEGVqQ'
     );
     assert.ok(nick, 'Nick DiGiovanni style should load');
     assert.equal(nick.patterns.avgShotLengthSec, 1.2);
@@ -64,14 +63,14 @@ describe('distilled styles loader', () => {
 
   it('merges localStorage styles ahead of distilled styles without duplicates', () => {
     installLocalStorageMock();
-    const nick = listDistilledStyles().find((s) =>
-      s.sourceLabel.includes('Nick DiGiovanni')
+    const nick = listDistilledStyles().find(
+      (s) => s.id === 'learned-food-quick-recipes-wfTISOEGVqQ'
     );
     assert.ok(nick);
     // Saving a distilled style locally must not duplicate it in the picker.
     assert.equal(saveLearnedStyle(nick), true);
     const all = listAllLearnedStyles();
-    assert.equal(all.length, 29);
+    assert.equal(all.length, 47);
     assert.equal(all[0].id, nick.id);
     assert.ok(isDistilledStyleId(nick.id));
     assert.ok(!isDistilledStyleId('learned-not-a-real-id'));

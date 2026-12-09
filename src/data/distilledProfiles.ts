@@ -2,17 +2,19 @@
  * Distilled learned-style profiles — GENERATED, do not edit by hand.
  *
  * Source of truth: knowledge-base/youtube/<category>/<videoId>.profile.json
- * (29 Gemini-measured profiles, 8 Dec 2026; Huberman health-wellness is
- * missing — timeout, then HTTP 429). This file is a generated copy under
- * src/data/ so Vite/TypeScript can bundle the profiles without importing
- * JSON from outside src/. Regenerate it from knowledge-base/ whenever a
- * profile is added; src/lib/distilledStyles.ts validates every entry with
- * isLearnedEditingStyle before exposing it to Learn from Video.
+ * (47 Gemini-measured profiles, 8 Dec 2026: 29 of the original 30 plus
+ * 18 from the additional-60 batches; Huberman health-wellness original is
+ * still missing — timeout, HTTP 429, then HTTP 503 on 8 Dec 2026, and
+ * 42 of the additional 60 remain queued). This file is a generated copy
+ * under src/data/ so Vite/TypeScript can bundle the profiles without
+ * importing JSON from outside src/. Regenerate it from knowledge-base/
+ * whenever a profile is added; src/lib/distilledStyles.ts validates every
+ * entry with isLearnedEditingStyle before exposing it to Learn from Video.
  */
 export const DISTILLED_PROFILE_DATA: unknown[] = [
   {
     "id": "learned-education-learning-76yqErAib5g",
-    "sourceLabel": "Ali Abdaal \u2014 Education & Learning",
+    "sourceLabel": "Ali Abdaal — Education & Learning",
     "sourceUrl": "https://www.youtube.com/watch?v=76yqErAib5g",
     "analyzedAt": "2026-12-08T05:04:39.426077Z",
     "model": "gemini-3-flash-preview",
@@ -60,8 +62,52 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-education-learning-WXnioZZVXtA",
+    "sourceLabel": "Ali Abdaal — Education & Learning",
+    "sourceUrl": "https://www.youtube.com/watch?v=WXnioZZVXtA",
+    "analyzedAt": "2026-12-08T08:30:36.453612Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 4.7,
+      "cutsPerMinute": 12.8,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut",
+        "punch-in"
+      ],
+      "captionStyle": "lowercase sans-serif text on a rounded white pill background",
+      "captionAnimation": "words pop in sync with speech",
+      "effects": [
+        "floating app icons",
+        "dynamic text overlays",
+        "zoom punch-ins",
+        "digital UI pop-ups"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "clean, bright, natural office lighting with high clarity",
+      "hookStyle": "direct camera address with floating icons and a bold category title immediately visible",
+      "structure": [
+        "hook",
+        "app 1 showcase",
+        "app 2 showcase",
+        "app 3 showcase",
+        "app 4 showcase",
+        "app 5 showcase"
+      ],
+      "strengths": [
+        "excellent visual hierarchy using the top of the frame for icons and bottom for captions",
+        "seamless integration of UI graphics with live-action footage"
+      ],
+      "replicate": [
+        "keep a static title at the top for video context",
+        "use floating icons that animate in as mentioned",
+        "use zoom punch-ins to emphasize transitions between list items"
+      ]
+    }
+  },
+  {
     "id": "learned-horror-true-crime-gjySnrspD7E",
-    "sourceLabel": "Bailey Sarian \u2014 Horror & True Crime",
+    "sourceLabel": "Bailey Sarian — Horror & True Crime",
     "sourceUrl": "https://www.youtube.com/watch?v=gjySnrspD7E",
     "analyzedAt": "2026-12-08T05:27:15.092075Z",
     "model": "gemini-3.1-flash-lite",
@@ -99,7 +145,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-music-musicians-6gTmyhRM6k0",
-    "sourceLabel": "Charlie Puth \u2014 Music & Musicians",
+    "sourceLabel": "Charlie Puth — Music & Musicians",
     "sourceUrl": "https://www.youtube.com/watch?v=6gTmyhRM6k0",
     "analyzedAt": "2026-12-08T04:51:28.264386Z",
     "model": "gemini-3-flash-preview",
@@ -140,8 +186,46 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-fashion-styling-HQUTcgbICpM",
+    "sourceLabel": "Chiara Ferragni — Fashion & Styling",
+    "sourceUrl": "https://www.youtube.com/watch?v=HQUTcgbICpM",
+    "analyzedAt": "2026-12-08T08:11:45.334894Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 7.8,
+      "cutsPerMinute": 3.85,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "white sans-serif, bottom-centered, lowercase with sparkle emoji",
+      "captionAnimation": "none",
+      "effects": [
+        "handheld pan",
+        "slow zoom"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "dreamy pink and gold tones, warm temperature, high brightness",
+      "hookStyle": "immediate text overlay stating the aspirational topic",
+      "structure": [
+        "mirror selfie hook",
+        "wide room reveal",
+        "detail-focused room pan"
+      ],
+      "strengths": [
+        "atmospheric lighting creates mood",
+        "simple and clear hook text"
+      ],
+      "replicate": [
+        "keep caption on screen for the full duration",
+        "use a 1-second mirror intro before the main content",
+        "maintain a slow steady pan to show a large area"
+      ]
+    }
+  },
+  {
     "id": "learned-fashion-styling-KXbQ6CGG-hw",
-    "sourceLabel": "Chiara Ferragni \u2014 Fashion & Styling",
+    "sourceLabel": "Chiara Ferragni — Fashion & Styling",
     "sourceUrl": "https://www.youtube.com/watch?v=KXbQ6CGG-hw",
     "analyzedAt": "2026-12-08T04:45:19.883765Z",
     "model": "gemini-3-flash-preview",
@@ -190,7 +274,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-fitness-gym-xTwXdusvyKA",
-    "sourceLabel": "Chris Bumstead \u2014 Fitness & Gym",
+    "sourceLabel": "Chris Bumstead — Fitness & Gym",
     "sourceUrl": "https://www.youtube.com/watch?v=xTwXdusvyKA",
     "analyzedAt": "2026-12-08T04:55:54.119844Z",
     "model": "gemini-3-flash-preview",
@@ -230,8 +314,42 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-career-corporate-life-NRI4OsU9g7s",
+    "sourceLabel": "Corporate Natalie — Career & Corporate Life",
+    "sourceUrl": "https://www.youtube.com/watch?v=NRI4OsU9g7s",
+    "analyzedAt": "2026-12-08T08:25:22.859334Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.1,
+      "cutsPerMinute": 24.7,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "white sans-serif text centered at the top",
+      "captionAnimation": "static",
+      "effects": [],
+      "musicSync": "off-beat",
+      "colorLook": "natural indoor lighting with warm tones",
+      "hookStyle": "relatable premise text overlay from the first second",
+      "structure": [
+        "hook",
+        "dialogue sequence"
+      ],
+      "strengths": [
+        "tight dialogue pacing",
+        "clear character distinction through rapid switching"
+      ],
+      "replicate": [
+        "cut every 2 seconds on average",
+        "use a static hook text at the top of the frame",
+        "match cuts precisely to speech pauses and reaction beats"
+      ]
+    }
+  },
+  {
     "id": "learned-career-corporate-life-vp6GQXPpQyI",
-    "sourceLabel": "Corporate Natalie \u2014 Career & Corporate Life",
+    "sourceLabel": "Corporate Natalie — Career & Corporate Life",
     "sourceUrl": "https://www.youtube.com/watch?v=vp6GQXPpQyI",
     "analyzedAt": "2026-12-08T04:39:28.536445Z",
     "model": "gemini-3-flash-preview",
@@ -268,7 +386,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-history-documentary-SQcWh4xmK0k",
-    "sourceLabel": "Dan Snow \u2014 History & Documentary",
+    "sourceLabel": "Dan Snow — History & Documentary",
     "sourceUrl": "https://www.youtube.com/watch?v=SQcWh4xmK0k",
     "analyzedAt": "2026-12-08T05:20:49.783057Z",
     "model": "gemini-3-flash-preview",
@@ -315,7 +433,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-art-design-JqBjDb9xd_o",
-    "sourceLabel": "Devon Rodriguez \u2014 Art & Design",
+    "sourceLabel": "Devon Rodriguez — Art & Design",
     "sourceUrl": "https://www.youtube.com/watch?v=JqBjDb9xd_o",
     "analyzedAt": "2026-12-08T04:42:01.291511Z",
     "model": "gemini-3-flash-preview",
@@ -358,7 +476,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-parenting-mom-life-67-D1uostqs",
-    "sourceLabel": "Dr. Becky Kennedy \u2014 Parenting & Mom Life",
+    "sourceLabel": "Dr. Becky Kennedy — Parenting & Mom Life",
     "sourceUrl": "https://www.youtube.com/watch?v=67-D1uostqs",
     "analyzedAt": "2026-12-08T05:02:57.538270Z",
     "model": "gemini-3-flash-preview",
@@ -400,7 +518,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-psychology-human-behaviour-kkWICmJQtbs",
-    "sourceLabel": "Dr. Nicole LePera \u2014 Psychology & Human Behaviour",
+    "sourceLabel": "Dr. Nicole LePera — Psychology & Human Behaviour",
     "sourceUrl": "https://www.youtube.com/watch?v=kkWICmJQtbs",
     "analyzedAt": "2026-12-08T04:54:57.180400Z",
     "model": "gemini-3-flash-preview",
@@ -445,7 +563,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-sports-athletics-A2FsgKoGD04",
-    "sourceLabel": "Dude Perfect \u2014 Sports & Athletics",
+    "sourceLabel": "Dude Perfect — Sports & Athletics",
     "sourceUrl": "https://www.youtube.com/watch?v=A2FsgKoGD04",
     "analyzedAt": "2026-12-08T04:52:17.093821Z",
     "model": "gemini-3-flash-preview",
@@ -487,7 +605,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-spirituality-faith-cyaFMYWA0Qk",
-    "sourceLabel": "Gaur Gopal Das \u2014 Spirituality & Faith",
+    "sourceLabel": "Gaur Gopal Das — Spirituality & Faith",
     "sourceUrl": "https://www.youtube.com/watch?v=cyaFMYWA0Qk",
     "analyzedAt": "2026-12-08T04:41:11.760970Z",
     "model": "gemini-3-flash-preview",
@@ -530,8 +648,49 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-beauty-skincare-3qyPXUFD8ew",
+    "sourceLabel": "Huda Kattan — Beauty & Skincare",
+    "sourceUrl": "https://www.youtube.com/watch?v=3qyPXUFD8ew",
+    "analyzedAt": "2026-12-08T06:38:22.311329Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.15,
+      "cutsPerMinute": 48,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut",
+        "color wipe"
+      ],
+      "captionStyle": "white sans-serif, centered top for hook, bottom left for products",
+      "captionAnimation": "fade in",
+      "effects": [
+        "zoom punch-in",
+        "speed ramping"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, high saturation, soft lighting",
+      "hookStyle": "bold text claim over direct eye contact",
+      "structure": [
+        "hook",
+        "application steps",
+        "smudge test",
+        "final reveal"
+      ],
+      "strengths": [
+        "fast rhythmic pacing",
+        "clear visual instructions",
+        "dynamic framing changes"
+      ],
+      "replicate": [
+        "cut on every beat",
+        "change camera distance every 1.5 seconds",
+        "use high-contrast product labels"
+      ]
+    }
+  },
+  {
     "id": "learned-beauty-skincare-Ps-HlfBVfuU",
-    "sourceLabel": "Huda Kattan \u2014 Beauty & Skincare",
+    "sourceLabel": "Huda Kattan — Beauty & Skincare",
     "sourceUrl": "https://www.youtube.com/watch?v=Ps-HlfBVfuU",
     "analyzedAt": "2026-12-08T04:59:05.617497Z",
     "model": "gemini-3-flash-preview",
@@ -583,7 +742,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-gaming-uz4kL66Iwa0",
-    "sourceLabel": "IShowSpeed \u2014 Gaming",
+    "sourceLabel": "IShowSpeed — Gaming",
     "sourceUrl": "https://www.youtube.com/watch?v=uz4kL66Iwa0",
     "analyzedAt": "2026-12-08T04:39:58.899020Z",
     "model": "gemini-3-flash-preview",
@@ -624,7 +783,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-books-reading-xtG4OKU7q-M",
-    "sourceLabel": "Jack Edwards \u2014 Books & Reading",
+    "sourceLabel": "Jack Edwards — Books & Reading",
     "sourceUrl": "https://www.youtube.com/watch?v=xtG4OKU7q-M",
     "analyzedAt": "2026-12-08T05:13:42.832486Z",
     "model": "gemini-3-flash-preview",
@@ -677,8 +836,49 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-self-improvement-motivation-3CwWIiyytSQ",
+    "sourceLabel": "Jay Shetty — Self-Improvement & Motivation",
+    "sourceUrl": "https://www.youtube.com/watch?v=3CwWIiyytSQ",
+    "analyzedAt": "2026-12-08T08:27:44.955630Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3.25,
+      "cutsPerMinute": 16.2,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut",
+        "zoom punch-in",
+        "zoom punch-out"
+      ],
+      "captionStyle": "bold white and yellow all-caps, bottom-center placement",
+      "captionAnimation": "word-by-word highlighting with a subtle pop effect",
+      "effects": [
+        "dynamic punch-in for emphasis",
+        "color grading for warm skin tones"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "warm, high-clarity studio aesthetic with soft bokeh",
+      "hookStyle": "immediate counter-intuitive statement delivered with direct eye contact",
+      "structure": [
+        "hook",
+        "repetitive proof points",
+        "conceptual bridge",
+        "final wisdom payoff"
+      ],
+      "strengths": [
+        "rhythmic punch-ins that mirror the speaker's vocal emphasis",
+        "high legibility of captions against the background"
+      ],
+      "replicate": [
+        "punch-in the frame every 3-4 seconds to maintain engagement",
+        "use a contrasting color like yellow to highlight the spoken word in captions",
+        "center the subject and mic for a professional podcast look"
+      ]
+    }
+  },
+  {
     "id": "learned-self-improvement-motivation-Ga1sYKQ7BzA",
-    "sourceLabel": "Jay Shetty \u2014 Self-Improvement & Motivation",
+    "sourceLabel": "Jay Shetty — Self-Improvement & Motivation",
     "sourceUrl": "https://www.youtube.com/watch?v=Ga1sYKQ7BzA",
     "analyzedAt": "2026-12-08T05:01:40.179342Z",
     "model": "gemini-3-flash-preview",
@@ -719,8 +919,40 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-pets-animals-VtepSb_2fCY",
+    "sourceLabel": "Jiffpom — Pets & Animals",
+    "sourceUrl": "https://www.youtube.com/watch?v=VtepSb_2fCY",
+    "analyzedAt": "2026-12-08T06:37:02.718745Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 15,
+      "cutsPerMinute": 0,
+      "pacing": "slow",
+      "transitions": [],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [],
+      "musicSync": "off-beat",
+      "colorLook": "natural indoor lighting, neutral and realistic",
+      "hookStyle": "immediate visual spectacle with no text",
+      "structure": [
+        "hook",
+        "continuous action",
+        "payoff"
+      ],
+      "strengths": [
+        "uninterrupted long take",
+        "focus on the subject's unique skill"
+      ],
+      "replicate": [
+        "use a single continuous shot for physical stunts",
+        "match music mood to the playful action"
+      ]
+    }
+  },
+  {
     "id": "learned-pets-animals-XBvhlMLoFrs",
-    "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+    "sourceLabel": "Jiffpom — Pets & Animals",
     "sourceUrl": "https://www.youtube.com/watch?v=XBvhlMLoFrs",
     "analyzedAt": "2026-12-08T04:38:33.169140Z",
     "model": "gemini-3-flash-preview",
@@ -758,8 +990,117 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-pets-animals-eq59IWfCCRU",
+    "sourceLabel": "Jiffpom — Pets & Animals",
+    "sourceUrl": "https://www.youtube.com/watch?v=eq59IWfCCRU",
+    "analyzedAt": "2026-12-08T06:37:28.283319Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 7.5,
+      "cutsPerMinute": 4,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [],
+      "musicSync": "off-beat",
+      "colorLook": "natural daylight, high clarity, standard contrast",
+      "hookStyle": "immediate visual of the dog performing a unique trick",
+      "structure": [
+        "hook",
+        "extended performance"
+      ],
+      "strengths": [
+        "allows the viewer to see the full movement without interruption",
+        "smooth tracking of the moving subject"
+      ],
+      "replicate": [
+        "use long takes for physical stunts",
+        "center framing of the subject",
+        "natural lighting"
+      ]
+    }
+  },
+  {
+    "id": "learned-comedy-sketch-EdYITBycizU",
+    "sourceLabel": "Khaby Lame — Comedy & Sketch",
+    "sourceUrl": "https://www.youtube.com/watch?v=EdYITBycizU",
+    "analyzedAt": "2026-12-08T08:28:41.060489Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 4.5,
+      "cutsPerMinute": 11.1,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [],
+      "musicSync": "on-beat",
+      "colorLook": "natural, high-key lighting in the second half",
+      "hookStyle": "fast-paced rhythmic sequence",
+      "structure": [
+        "gym montage setup",
+        "rhythmic action sequence",
+        "extended reaction punchline"
+      ],
+      "strengths": [
+        "excellent rhythmic timing",
+        "clear visual storytelling without text or dialogue",
+        "effective contrast in shot duration for comedic effect"
+      ],
+      "replicate": [
+        "sequential comparison of high-intensity vs low-intensity actions",
+        "match the rhythm of the source footage in the reaction clip",
+        "use a long-take for the punchline to contrast with faster setup cuts"
+      ]
+    }
+  },
+  {
+    "id": "learned-comedy-sketch-YQAweIj8lWs",
+    "sourceLabel": "Khaby Lame — Comedy & Sketch",
+    "sourceUrl": "https://www.youtube.com/watch?v=YQAweIj8lWs",
+    "analyzedAt": "2026-12-08T08:13:16.909400Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 3.5,
+      "cutsPerMinute": 13.7,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "digital zoom-in"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "natural cool tones, high contrast",
+      "hookStyle": "immediate visual of a ridiculous head-mounted gadget",
+      "structure": [
+        "setup",
+        "reaction",
+        "logic reveal",
+        "shrug payoff"
+      ],
+      "strengths": [
+        "clear visual juxtaposition between segments",
+        "transition from music to ambient rain sound emphasizes the reality check",
+        "comedic timing on the final shrug"
+      ],
+      "replicate": [
+        "use a hard cut between contrasting scenarios",
+        "end with a slow digital zoom on the reaction",
+        "eliminate background music during the reaction phase to shift tone"
+      ]
+    }
+  },
+  {
     "id": "learned-khaby-gl5IyDR9s5U",
-    "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+    "sourceLabel": "Khaby Lame — Comedy & Sketch",
     "sourceUrl": "https://www.youtube.com/watch?v=gl5IyDR9s5U",
     "analyzedAt": "2026-12-08T04:29:57.017730Z",
     "model": "gemini-3-flash-preview",
@@ -795,7 +1136,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-science-fun-facts-xoxhDk-hwuo",
-    "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+    "sourceLabel": "Mark Rober — Science & Fun Facts",
     "sourceUrl": "https://www.youtube.com/watch?v=xoxhDk-hwuo",
     "analyzedAt": "2026-12-08T04:53:59.546707Z",
     "model": "gemini-3-flash-preview",
@@ -844,8 +1185,84 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-dating-relationships-XuRIk-t_sLo",
+    "sourceLabel": "Matthew Hussey — Dating & Relationships",
+    "sourceUrl": "https://www.youtube.com/watch?v=XuRIk-t_sLo",
+    "analyzedAt": "2026-12-08T08:25:53.080199Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 5.2,
+      "cutsPerMinute": 9.23,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "bold white sans-serif font, sentence case, centered at bottom",
+      "captionAnimation": "text appears phrase by phrase without animation",
+      "effects": [
+        "zoom punch-in"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "warm, natural studio lighting with soft shadows",
+      "hookStyle": "direct address bold claim",
+      "structure": [
+        "hook",
+        "defining characteristics",
+        "counter-point comparison",
+        "concluding insight"
+      ],
+      "strengths": [
+        "subtle zoom-ins maintain focus on key emotional shifts",
+        "clean and distraction-free background",
+        "highly legible captions"
+      ],
+      "replicate": [
+        "use zoom punch-ins at 0:04 and 0:17 to emphasize key definitions",
+        "place captions in the bottom third of the frame",
+        "maintain a consistent 5-second average shot length for a conversational feel"
+      ]
+    }
+  },
+  {
+    "id": "learned-dating-relationships-_RPT8lZbRJQ",
+    "sourceLabel": "Matthew Hussey — Dating & Relationships",
+    "sourceUrl": "https://www.youtube.com/watch?v=_RPT8lZbRJQ",
+    "analyzedAt": "2026-12-08T08:22:25.416078Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 5.67,
+      "cutsPerMinute": 7.06,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "bold white sans-serif, sentence case, centered in the lower third",
+      "captionAnimation": "phrases appear instantly in sync with speech",
+      "effects": [
+        "split-screen layout"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "clean, professional podcast grade, natural skin tones, bright neutral lighting",
+      "hookStyle": "immediate request for repetition highlights importance of the upcoming message",
+      "structure": [
+        "reaction hook",
+        "core advice",
+        "value proposition"
+      ],
+      "strengths": [
+        "split-screen maintains connection between speaker and listener",
+        "minimalist edit focuses on message content"
+      ],
+      "replicate": [
+        "use split-screen for conversational podcast clips",
+        "keep cuts infrequent for serious or reflective advice",
+        "place captions in the lower third"
+      ]
+    }
+  },
+  {
     "id": "learned-dating-relationships-tIw1G-C-Iww",
-    "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+    "sourceLabel": "Matthew Hussey — Dating & Relationships",
     "sourceUrl": "https://www.youtube.com/watch?v=tIw1G-C-Iww",
     "analyzedAt": "2026-12-08T05:00:27.052634Z",
     "model": "gemini-3-flash-preview",
@@ -888,8 +1305,46 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-travel-destinations-bUqeZPpjIb0",
+    "sourceLabel": "Murad Osmann — Travel & Destinations",
+    "sourceUrl": "https://www.youtube.com/watch?v=bUqeZPpjIb0",
+    "analyzedAt": "2026-12-08T08:12:48.534607Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.9,
+      "cutsPerMinute": 31.5,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "stop-motion style montage",
+        "rhythmic repetition"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, high contrast, bright natural sunlight",
+      "hookStyle": "POV hand-grab 'follow me' perspective walking into a scenic vista",
+      "structure": [
+        "hook",
+        "rhythmic movement montage",
+        "rhythmic pose buildup"
+      ],
+      "strengths": [
+        "cuts are perfectly timed to the vocal chant",
+        "maintains consistent framing of the subject despite changing backgrounds"
+      ],
+      "replicate": [
+        "cut every 1.4 to 2.8 seconds in sync with audio",
+        "use a POV hand-grab to establish the hook",
+        "cycle through similar poses in different locations to create a stop-motion effect"
+      ]
+    }
+  },
+  {
     "id": "learned-travel-destinations-lwReWlXl2Eo",
-    "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+    "sourceLabel": "Murad Osmann — Travel & Destinations",
     "sourceUrl": "https://www.youtube.com/watch?v=lwReWlXl2Eo",
     "analyzedAt": "2026-12-08T04:40:40.521751Z",
     "model": "gemini-3-flash-preview",
@@ -934,8 +1389,90 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-travel-destinations-o4q_QBdUxW0",
+    "sourceLabel": "Murad Osmann — Travel & Destinations",
+    "sourceUrl": "https://www.youtube.com/watch?v=o4q_QBdUxW0",
+    "analyzedAt": "2026-12-08T06:36:38.475489Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 2.8,
+      "cutsPerMinute": 17.1,
+      "pacing": "medium",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "slow motion",
+        "handheld camera movement"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, high contrast, saturated oranges and blues",
+      "hookStyle": "iconic POV hand-holding 'follow me' shot",
+      "structure": [
+        "hook",
+        "environment exploration",
+        "dynamic posing",
+        "resolution"
+      ],
+      "strengths": [
+        "iconic and consistent perspective",
+        "vibrant color grading",
+        "smooth slow-motion movement"
+      ],
+      "replicate": [
+        "use the 'follow me' hand-hold perspective",
+        "cut consistently every 2 seconds",
+        "utilize high-contrast warm and cool color separation"
+      ]
+    }
+  },
+  {
+    "id": "learned-food-quick-recipes-8nlWfe0Ja7k",
+    "sourceLabel": "Nick DiGiovanni — Food & Quick Recipes",
+    "sourceUrl": "https://www.youtube.com/watch?v=8nlWfe0Ja7k",
+    "analyzedAt": "2026-12-08T08:26:53.226465Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.0,
+      "cutsPerMinute": 60,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut",
+        "zoom cut"
+      ],
+      "captionStyle": "bold colored numbers for statistics, emoji-style icons for progress tracking at top",
+      "captionAnimation": "numbers pop in centered",
+      "effects": [
+        "pixelation blur for suspense",
+        "on-screen progress bar",
+        "fast-motion cutting shots"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "bright, warm, high saturation, professional studio lighting",
+      "hookStyle": "immediate visual challenge with a direct question",
+      "structure": [
+        "hook",
+        "progressive trials with increasing difficulty",
+        "climax with suspense blur",
+        "payoff"
+      ],
+      "strengths": [
+        "high-speed narrative keeps viewer engaged",
+        "perfect synchronization between sound effects and cuts",
+        "visual tracking of progress provides clear structure"
+      ],
+      "replicate": [
+        "use a top-of-screen icon row to track segment progress",
+        "cut exactly on every major action sound effect",
+        "pixelate the final result for one second to build tension"
+      ]
+    }
+  },
+  {
     "id": "learned-food-quick-recipes-wfTISOEGVqQ",
-    "sourceLabel": "Nick DiGiovanni \u2014 Food & Quick Recipes",
+    "sourceLabel": "Nick DiGiovanni — Food & Quick Recipes",
     "sourceUrl": "https://www.youtube.com/watch?v=wfTISOEGVqQ",
     "analyzedAt": "2026-12-08T04:39:01.449073Z",
     "model": "gemini-3-flash-preview",
@@ -979,7 +1516,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-luxury-wealth-display-4dewVn5ggq0",
-    "sourceLabel": "Olivia Palermo \u2014 Luxury & Wealth Display",
+    "sourceLabel": "Olivia Palermo — Luxury & Wealth Display",
     "sourceUrl": "https://www.youtube.com/watch?v=4dewVn5ggq0",
     "analyzedAt": "2026-12-08T04:42:34.871361Z",
     "model": "gemini-3-flash-preview",
@@ -1027,8 +1564,46 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-luxury-wealth-display-MrgTfzp51Sw",
+    "sourceLabel": "Olivia Palermo — Luxury & Wealth Display",
+    "sourceUrl": "https://www.youtube.com/watch?v=MrgTfzp51Sw",
+    "analyzedAt": "2026-12-08T06:37:55.177672Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 0.9,
+      "cutsPerMinute": 64,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "Bold sans-serif paired with elegant serif font, high-contrast black and white, centered",
+      "captionAnimation": "none",
+      "effects": [
+        "black and white color grade",
+        "slow motion"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "High-contrast black and white with clean whites and deep blacks",
+      "hookStyle": "Immediate subject reveal with large centered text overlay",
+      "structure": [
+        "branding hook",
+        "fashion montage",
+        "logo outro"
+      ],
+      "strengths": [
+        "impeccable timing of cuts to the rhythmic drum track",
+        "consistent minimalist aesthetic through monochrome grading"
+      ],
+      "replicate": [
+        "Maintain an average shot duration of 0.9 seconds",
+        "Sync every visual cut to the audio beat",
+        "Use high-contrast black and white filters for luxury branding"
+      ]
+    }
+  },
+  {
     "id": "learned-technology-ai-tools-vBag4KrnxS0",
-    "sourceLabel": "Parker Prompts \u2014 Technology & AI Tools",
+    "sourceLabel": "Parker Prompts — Technology & AI Tools",
     "sourceUrl": "https://www.youtube.com/watch?v=vBag4KrnxS0",
     "analyzedAt": "2026-12-08T04:53:14.260404Z",
     "model": "gemini-3-flash-preview",
@@ -1076,7 +1651,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-real-estate-IUqWqi6kmNo",
-    "sourceLabel": "Ryan Serhant \u2014 Real Estate",
+    "sourceLabel": "Ryan Serhant — Real Estate",
     "sourceUrl": "https://www.youtube.com/watch?v=IUqWqi6kmNo",
     "analyzedAt": "2026-12-08T05:11:26.525013Z",
     "model": "gemini-3-flash-preview",
@@ -1126,7 +1701,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-home-interior-diy-BT2ARyMGTPY",
-    "sourceLabel": "Shea McGee \u2014 Home & Interior / DIY",
+    "sourceLabel": "Shea McGee — Home & Interior / DIY",
     "sourceUrl": "https://www.youtube.com/watch?v=BT2ARyMGTPY",
     "analyzedAt": "2026-12-08T05:06:42.253791Z",
     "model": "gemini-3-flash-preview",
@@ -1171,8 +1746,86 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-home-interior-diy-QkFI-NDnRak",
+    "sourceLabel": "Shea McGee — Home & Interior / DIY",
+    "sourceUrl": "https://www.youtube.com/watch?v=QkFI-NDnRak",
+    "analyzedAt": "2026-12-08T08:21:21.440194Z",
+    "model": "gemini-3.1-flash-lite",
+    "patterns": {
+      "avgShotLengthSec": 1.5,
+      "cutsPerMinute": 40,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "zoom punch-in"
+      ],
+      "musicSync": "off-beat",
+      "colorLook": "bright, natural, high exposure",
+      "hookStyle": "talking head with immediate context",
+      "structure": [
+        "hook",
+        "bts montage",
+        "project update",
+        "closing"
+      ],
+      "strengths": [
+        "dynamic pacing",
+        "varied shot framing",
+        "clear storytelling"
+      ],
+      "replicate": [
+        "1.5s avg shot length",
+        "use zoom punch-in to emphasize speaker",
+        "intercut talking head with b-roll"
+      ]
+    }
+  },
+  {
+    "id": "learned-home-interior-diy-vst1ykg6HYE",
+    "sourceLabel": "Shea McGee — Home & Interior / DIY",
+    "sourceUrl": "https://www.youtube.com/watch?v=vst1ykg6HYE",
+    "analyzedAt": "2026-12-08T08:21:54.417251Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 1.07,
+      "cutsPerMinute": 56.25,
+      "pacing": "fast",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [
+        "ken burns slow zoom",
+        "zoom punch-in"
+      ],
+      "musicSync": "on-beat",
+      "colorLook": "warm, bright, high-end interior lighting",
+      "hookStyle": "direct address followed by rapid-fire B-roll montage",
+      "structure": [
+        "introduction hook",
+        "behind-the-scenes preparation",
+        "final reveal montage"
+      ],
+      "strengths": [
+        "dynamic pacing keeps the viewer engaged",
+        "seamless integration of talking head and B-roll",
+        "cuts land perfectly on musical shifts"
+      ],
+      "replicate": [
+        "cut every 1.1 seconds for high-energy montages",
+        "use zoom punch-ins on the subject to emphasize key phrases",
+        "apply a slow Ken Burns zoom to static interior shots to maintain visual momentum"
+      ]
+    }
+  },
+  {
     "id": "learned-business-entrepreneurship-yUNoJ32eLBc",
-    "sourceLabel": "Steven Bartlett \u2014 Business & Entrepreneurship",
+    "sourceLabel": "Steven Bartlett — Business & Entrepreneurship",
     "sourceUrl": "https://www.youtube.com/watch?v=yUNoJ32eLBc",
     "analyzedAt": "2026-12-08T05:31:35.384601Z",
     "model": "gemini-3.1-flash-lite",
@@ -1212,7 +1865,7 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
   },
   {
     "id": "learned-cars-automotive-6mdwWB9shMM",
-    "sourceLabel": "Supercar Blondie \u2014 Cars & Automotive",
+    "sourceLabel": "Supercar Blondie — Cars & Automotive",
     "sourceUrl": "https://www.youtube.com/watch?v=6mdwWB9shMM",
     "analyzedAt": "2026-12-08T04:57:18.598715Z",
     "model": "gemini-3-flash-preview",
@@ -1259,8 +1912,43 @@ export const DISTILLED_PROFILE_DATA: unknown[] = [
     }
   },
   {
+    "id": "learned-cars-automotive-O-vccak2uzQ",
+    "sourceLabel": "Supercar Blondie — Cars & Automotive",
+    "sourceUrl": "https://www.youtube.com/watch?v=O-vccak2uzQ",
+    "analyzedAt": "2026-12-08T08:26:19.850605Z",
+    "model": "gemini-3-flash-preview",
+    "patterns": {
+      "avgShotLengthSec": 7.67,
+      "cutsPerMinute": 5.22,
+      "pacing": "slow",
+      "transitions": [
+        "hard cut"
+      ],
+      "captionStyle": "",
+      "captionAnimation": "",
+      "effects": [],
+      "musicSync": "off-beat",
+      "colorLook": "Natural, cool, overcast winter tones",
+      "hookStyle": "Loud engine roar and immediate snow-throwing action",
+      "structure": [
+        "Hook: Close-up snow revving",
+        "Transition: Driving through snowy terrain",
+        "Payoff: Final engine revving and snow spray"
+      ],
+      "strengths": [
+        "Immersive natural sound design from engine",
+        "Continuous shots allow the action to feel authentic"
+      ],
+      "replicate": [
+        "Prioritize high-quality ambient engine sound",
+        "Use long takes for high-impact physical actions",
+        "Keep editing simple with hard cuts between distinct locations"
+      ]
+    }
+  },
+  {
     "id": "learned-personal-finance-investing-hSwS0KUmN0I",
-    "sourceLabel": "Vivian Tu \u2014 Personal Finance & Investing",
+    "sourceLabel": "Vivian Tu — Personal Finance & Investing",
     "sourceUrl": "https://www.youtube.com/watch?v=hSwS0KUmN0I",
     "analyzedAt": "2026-12-08T05:08:21.863268Z",
     "model": "gemini-3-flash-preview",

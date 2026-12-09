@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "luxury-wealth-display",
-  "videoCount": 1,
+  "videoCount": 2,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T04:42:34.871916Z",
+  "updatedAt": "2026-12-08T06:37:55.178352Z",
   "videos": [
     {
       "id": "learned-luxury-wealth-display-4dewVn5ggq0",
@@ -17,6 +17,16 @@
       "profilePath": "youtube/luxury-wealth-display/4dewVn5ggq0.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T04:42:34.871361Z"
+    },
+    {
+      "id": "learned-luxury-wealth-display-MrgTfzp51Sw",
+      "sourceLabel": "Olivia Palermo \u2014 Luxury & Wealth Display",
+      "sourceUrl": "https://www.youtube.com/watch?v=MrgTfzp51Sw",
+      "category": "luxury-wealth-display",
+      "source": "youtube",
+      "profilePath": "youtube/luxury-wealth-display/MrgTfzp51Sw.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T06:37:55.177672Z"
     }
   ],
   "failures": []

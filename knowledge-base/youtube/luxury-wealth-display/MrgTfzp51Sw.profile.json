@@ -1,0 +1,38 @@
+{
+  "id": "learned-luxury-wealth-display-MrgTfzp51Sw",
+  "sourceLabel": "Olivia Palermo \u2014 Luxury & Wealth Display",
+  "sourceUrl": "https://www.youtube.com/watch?v=MrgTfzp51Sw",
+  "analyzedAt": "2026-12-08T06:37:55.177672Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 0.9,
+    "cutsPerMinute": 64,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "Bold sans-serif paired with elegant serif font, high-contrast black and white, centered",
+    "captionAnimation": "none",
+    "effects": [
+      "black and white color grade",
+      "slow motion"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "High-contrast black and white with clean whites and deep blacks",
+    "hookStyle": "Immediate subject reveal with large centered text overlay",
+    "structure": [
+      "branding hook",
+      "fashion montage",
+      "logo outro"
+    ],
+    "strengths": [
+      "impeccable timing of cuts to the rhythmic drum track",
+      "consistent minimalist aesthetic through monochrome grading"
+    ],
+    "replicate": [
+      "Maintain an average shot duration of 0.9 seconds",
+      "Sync every visual cut to the audio beat",
+      "Use high-contrast black and white filters for luxury branding"
+    ]
+  }
+}

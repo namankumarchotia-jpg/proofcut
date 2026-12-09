@@ -1,0 +1,38 @@
+{
+  "id": "learned-travel-destinations-bUqeZPpjIb0",
+  "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+  "sourceUrl": "https://www.youtube.com/watch?v=bUqeZPpjIb0",
+  "analyzedAt": "2026-12-08T08:12:48.534607Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.9,
+    "cutsPerMinute": 31.5,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "stop-motion style montage",
+      "rhythmic repetition"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, high contrast, bright natural sunlight",
+    "hookStyle": "POV hand-grab 'follow me' perspective walking into a scenic vista",
+    "structure": [
+      "hook",
+      "rhythmic movement montage",
+      "rhythmic pose buildup"
+    ],
+    "strengths": [
+      "cuts are perfectly timed to the vocal chant",
+      "maintains consistent framing of the subject despite changing backgrounds"
+    ],
+    "replicate": [
+      "cut every 1.4 to 2.8 seconds in sync with audio",
+      "use a POV hand-grab to establish the hook",
+      "cycle through similar poses in different locations to create a stop-motion effect"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "learned-dating-relationships-XuRIk-t_sLo",
+  "sourceLabel": "Matthew Hussey \u2014 Dating & Relationships",
+  "sourceUrl": "https://www.youtube.com/watch?v=XuRIk-t_sLo",
+  "analyzedAt": "2026-12-08T08:25:53.080199Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 5.2,
+    "cutsPerMinute": 9.23,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "bold white sans-serif font, sentence case, centered at bottom",
+    "captionAnimation": "text appears phrase by phrase without animation",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, natural studio lighting with soft shadows",
+    "hookStyle": "direct address bold claim",
+    "structure": [
+      "hook",
+      "defining characteristics",
+      "counter-point comparison",
+      "concluding insight"
+    ],
+    "strengths": [
+      "subtle zoom-ins maintain focus on key emotional shifts",
+      "clean and distraction-free background",
+      "highly legible captions"
+    ],
+    "replicate": [
+      "use zoom punch-ins at 0:04 and 0:17 to emphasize key definitions",
+      "place captions in the bottom third of the frame",
+      "maintain a consistent 5-second average shot length for a conversational feel"
+    ]
+  }
+}
