@@ -12,6 +12,7 @@ import type {
 } from '../types/studio';
 import { GoogleChatPanel } from './GoogleChatPanel';
 import { plainSetupSummary } from '../lib/uxNav';
+import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import {
   PROVIDER_GROUP_LABELS,
   groupProviders,
@@ -163,7 +164,7 @@ export function SetupHealthView({
         setEngineRegistry(data as EngineRegistrySnapshot);
       })
       .catch((err) => {
-        setEnginesErr(err instanceof Error ? err.message : 'Failed to load engine registry.');
+        setEnginesErr(formatApiErrorForUi(err) || 'Failed to load engine registry.');
       })
       .finally(() => setEnginesLoading(false));
   }, []);
@@ -177,7 +178,7 @@ export function SetupHealthView({
       if (!resp.ok) throw new Error(data.error || 'Failed to refresh engine registry.');
       setEngineRegistry(data as EngineRegistrySnapshot);
     } catch (err) {
-      setEnginesErr(err instanceof Error ? err.message : 'Failed to refresh engine registry.');
+      setEnginesErr(formatApiErrorForUi(err) || 'Failed to refresh engine registry.');
     } finally {
       setEnginesLoading(false);
     }
@@ -203,20 +204,17 @@ export function SetupHealthView({
     setCapMsg(null);
     setCapErr(null);
     try {
-      const resp = await fetch(`/api/creators/${workspace.id}/cost-limits`, {
+      const data = await apiFetchJson<any>(`/api/creators/${workspace.id}/cost-limits`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(next),
+        body: next,
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Failed to update cost caps.');
       onWorkspaceUpdated(data.workspace);
       const saved = data.workspace.costLimits;
       setCapMsg(
         `Saved workspace caps: ${formatUsd(saved.maxPerReelUsd)}/reel · ${formatUsd(saved.maxDailyUsd)}/day · ${formatUsd(saved.maxMonthlyUsd)}/month.`
       );
     } catch (err) {
-      setCapErr(err instanceof Error ? err.message : 'Failed to save cost caps.');
+      setCapErr(formatApiErrorForUi(err) || 'Failed to save cost caps.');
     } finally {
       setCapSaving(false);
     }
@@ -239,17 +237,14 @@ export function SetupHealthView({
     setKeyMsg(null);
     setKeyErr(null);
     try {
-      const resp = await fetch(`/api/creators/${workspace.id}/key-source`, {
+      const data = await apiFetchJson<any>(`/api/creators/${workspace.id}/key-source`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ geminiKeySource: nextSource }),
+        body: { geminiKeySource: nextSource },
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Could not update Gemini key source.');
       onWorkspaceUpdated(data.workspace, data.keySources);
       setKeyMsg(`Workspace ${workspace.handle} now uses: ${getKeySourceDisplayLabel(nextSource)}.`);
     } catch (err) {
-      setKeyErr(err instanceof Error ? err.message : 'Failed to change key source.');
+      setKeyErr(formatApiErrorForUi(err) || 'Failed to change key source.');
     } finally {
       setKeyBusy(false);
     }
@@ -260,18 +255,15 @@ export function SetupHealthView({
     setTesting(true);
     setTestErr(null);
     try {
-      const resp = await fetch('/api/setup/test', {
+      const data = await apiFetchJson<any>('/api/setup/test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keySource: sourceToTest, creatorId: workspace.id }),
+        body: { keySource: sourceToTest, creatorId: workspace.id },
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Connection test failed.');
       onChecksUpdated(data.checks, data.checkedAt, data.keySources);
       if (Array.isArray(data.providers)) setProviders(data.providers);
       setLastTestedSourceLabel(data.testedKeyLabel ?? getKeySourceDisplayLabel(sourceToTest));
     } catch (err) {
-      setTestErr(err instanceof Error ? err.message : 'Test failed.');
+      setTestErr(formatApiErrorForUi(err) || 'Test failed.');
     } finally {
       setTesting(false);
     }
@@ -281,17 +273,14 @@ export function SetupHealthView({
     setTtsBusy(true);
     setTtsErr(null);
     try {
-      const resp = await fetch('/api/setup/tts-preview', {
+      const data = await apiFetchJson<any>('/api/setup/tts-preview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           keySource: workspace.geminiKeySource ?? 'platform',
           voiceName: ttsVoice,
           sampleText: ttsText,
-        }),
+        },
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'TTS preview failed.');
       setTtsResult({
         audioUrl: `data:${data.audioMimeType || 'audio/wav'};base64,${data.audioWavBase64}`,
         voiceName: data.voiceName,
@@ -303,7 +292,7 @@ export function SetupHealthView({
       });
       if (Array.isArray(data.providers)) setProviders(data.providers);
     } catch (err) {
-      setTtsErr(err instanceof Error ? err.message : 'TTS preview failed.');
+      setTtsErr(formatApiErrorForUi(err) || 'TTS preview failed.');
     } finally {
       setTtsBusy(false);
     }
@@ -313,16 +302,13 @@ export function SetupHealthView({
     setProbingId(providerId);
     setProviderErr(null);
     try {
-      const resp = await fetch(`/api/providers/${encodeURIComponent(providerId)}/test`, {
+      const data = await apiFetchJson<any>(`/api/providers/${encodeURIComponent(providerId)}/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keySource: workspace.geminiKeySource ?? 'platform' }),
+        body: { keySource: workspace.geminiKeySource ?? 'platform' },
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Provider test failed.');
       if (Array.isArray(data.providers)) setProviders(data.providers);
     } catch (err) {
-      setProviderErr(err instanceof Error ? err.message : 'Provider test failed.');
+      setProviderErr(formatApiErrorForUi(err) || 'Provider test failed.');
     } finally {
       setProbingId(null);
     }
@@ -333,18 +319,16 @@ export function SetupHealthView({
     setProviderErr(null);
     try {
       for (const p of providers) {
-        const resp = await fetch(`/api/providers/${encodeURIComponent(p.id)}/test`, {
+        const data = await apiFetchJson<any>(`/api/providers/${encodeURIComponent(p.id)}/test`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ keySource: workspace.geminiKeySource ?? 'platform' }),
+          body: { keySource: workspace.geminiKeySource ?? 'platform' },
         });
-        const data = await resp.json();
-        if (resp.ok && Array.isArray(data.providers)) {
+        if (Array.isArray(data.providers)) {
           setProviders(data.providers);
         }
       }
     } catch (err) {
-      setProviderErr(err instanceof Error ? err.message : 'Provider probes failed.');
+      setProviderErr(formatApiErrorForUi(err) || 'Provider probes failed.');
     } finally {
       setProbingAll(false);
     }
@@ -356,19 +340,16 @@ export function SetupHealthView({
     setHealthMsg(null);
     setHealthErr(null);
     try {
-      const resp = await fetch(`/api/creators/${workspace.id}/account-health`, {
+      const data = await apiFetchJson<any>(`/api/creators/${workspace.id}/account-health`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountType, recommendationEligible }),
+        body: { accountType, recommendationEligible },
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Could not save account health.');
       onWorkspaceUpdated(data.workspace);
       setHealthMsg(
         `Saved account health (${data.workspace.accountHealth.accountType}) · Policy check date: ${data.workspace.accountHealth.policyWatchLastChecked}.`
       );
     } catch (err) {
-      setHealthErr(err instanceof Error ? err.message : 'Save failed.');
+      setHealthErr(formatApiErrorForUi(err) || 'Save failed.');
     } finally {
       setHealthSaving(false);
     }
