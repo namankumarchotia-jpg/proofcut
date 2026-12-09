@@ -26,10 +26,11 @@ export interface EditPlanExecutionReport {
   executedTechniqueIds: string[];
   recordedOnlyTechniqueIds: string[];
   transitionBySceneIndex: Record<number, SceneTransitionType>;
+  kenBurnsBySceneIndex: Record<number, KenBurnsPreset>;
 }
-const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame']);
+const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','keyframed-transform','ken-burns','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame']);
 export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionReport {
-  const report: EditPlanExecutionReport = { executedTechniqueIds: [], recordedOnlyTechniqueIds: [], transitionBySceneIndex: {} };
+  const report: EditPlanExecutionReport = { executedTechniqueIds: [], recordedOnlyTechniqueIds: [], transitionBySceneIndex: {}, kenBurnsBySceneIndex: {} };
   if (!run.editPlan) return report;
   const { steps } = compileEditPlan(run.editPlan);
   for (const step of steps) {
@@ -39,6 +40,14 @@ export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionRepo
   run.editPlan.scenes.forEach((scene, idx) => {
     const node = scene.techniques.find((t) => ['crossfade','whip-pan','zoom-transition'].includes(t.techniqueId));
     if (node) report.transitionBySceneIndex[idx] = node.techniqueId === 'whip-pan' ? 'whip_pan' : node.techniqueId === 'zoom-transition' ? 'zoom_cut' : 'crossfade';
+  });
+  run.editPlan.scenes.forEach((scene, idx) => {
+    const zoom = scene.techniques.find((t) => t.techniqueId === 'keyframed-transform' || t.techniqueId === 'ken-burns');
+    if (zoom) {
+      const from = Number((zoom.params as any)?.scaleFrom ?? 1);
+      const to = Number((zoom.params as any)?.scaleTo ?? 1.15);
+      report.kenBurnsBySceneIndex[idx] = to >= from ? 'zoom_in_center' : 'zoom_out_center';
+    }
   });
   return report;
 }
@@ -389,7 +398,7 @@ export function renderRunToServerMp4(params: {
           durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
           transitionIn:
             params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
-          kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
+          kenBurnsPreset: editPlanExecution.kenBurnsBySceneIndex[idx] ?? sc.kenBurnsPreset ?? 'zoom_in_center',
           punchInAtSec: null,
           filePath: '',
           isVideo: false,
@@ -418,7 +427,7 @@ export function renderRunToServerMp4(params: {
         durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
         transitionIn:
           params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
-        kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
+        kenBurnsPreset: editPlanExecution.kenBurnsBySceneIndex[idx] ?? sc.kenBurnsPreset ?? 'zoom_in_center',
         punchInAtSec: typeof sc.punchInAtSec === 'number' ? sc.punchInAtSec : null,
         filePath: found.filePath,
         isVideo: found.isVideo,
