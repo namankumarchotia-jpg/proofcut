@@ -29,7 +29,12 @@ export function buildCreditLine(input: {
 }): CreditLine | null {
   const creditName = clean(input.creditName, 90);
   if (!creditName) return null;
-  const sourceUrl = clean(input.sourceUrl, 500) || undefined;
+  const rawSource = clean(input.sourceUrl, 500);
+  let sourceUrl: string | undefined;
+  try {
+    const parsed = new URL(rawSource);
+    if (parsed.protocol === 'https:') sourceUrl = parsed.toString();
+  } catch { sourceUrl = undefined; }
   const overlayText = `Credit: ${creditName}`.slice(0, 80);
   const descriptionLines = [`Credit: ${creditName}`];
   if (sourceUrl) descriptionLines.push(`Source: ${sourceUrl}`);
@@ -47,6 +52,6 @@ export function buildCreditLine(input: {
 export function appendCreditToDescription(baseText: string, credit: CreditLine | null): string {
   const base = (baseText || '').trim();
   if (!credit) return base;
-  if (base.includes(credit.overlayText)) return base;
+  if (base.includes(credit.descriptionText)) return base;
   return base ? `${base}\n\n${credit.descriptionText}` : credit.descriptionText;
 }

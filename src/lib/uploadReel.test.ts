@@ -263,3 +263,31 @@ describe('silence vs shot cuts (Round 2)', () => {
     assert.equal(plan.silenceSnappedCount, 0);
   });
 });
+
+describe('beat-snap upload cuts (Round 3)', () => {
+  it('beats snap boundaries when no shot cuts, labelled as beats', async () => {
+    const { planUploadScenes, buildUploadReelDraft } = await import('./uploadReel');
+    const beats = [0.5, 1.0, 1.5, 2.0, 2.5, 3.1, 3.6, 4.1, 4.6, 5.1, 5.6, 6.1, 6.6, 7.1, 7.6, 8.1, 8.6, 9.1, 9.6, 10.1, 10.6, 11.1, 11.6];
+    const plan = planUploadScenes({
+      isImage: false, durationSec: 12, avgShotLengthSec: 3,
+      detectedCutsSec: [], beatTimestampsSec: beats, silenceStartsSec: [3.0],
+    });
+    assert.ok(plan.beatSnappedCount >= 1, JSON.stringify(plan));
+    assert.equal(plan.silenceSnappedCount, 0);
+    const draft = buildUploadReelDraft({
+      filename: 'clip.mp4', isImage: false, durationSec: 12,
+      detectedCutsSec: [], beatTimestampsSec: beats,
+    });
+    const check = draft.checks.find((c) => c.id === 'scene_cuts');
+    assert.match(check?.detail ?? '', /snapped to detected beats/);
+  });
+  it('shot cuts still take precedence over beats', async () => {
+    const { planUploadScenes } = await import('./uploadReel');
+    const plan = planUploadScenes({
+      isImage: false, durationSec: 12, avgShotLengthSec: 3,
+      detectedCutsSec: [4, 8], beatTimestampsSec: [3.1, 6.1, 9.1],
+    });
+    assert.ok(plan.snappedBoundaryCount >= 1);
+    assert.equal(plan.beatSnappedCount, 0);
+  });
+});

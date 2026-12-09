@@ -104,11 +104,13 @@ import {
   buildPacingPromptSection,
   enforcePacingPlan,
   pacingAcceptance,
-  planLearnedPacing,
+  resolvePacingPlan,
+  type PacingAcceptance,
   repairCaptionVoiceScenes,
   repairLintFailuresOnce,
   visionStatusLabel,
 } from '../src/lib/generationQuality';
+import { buildSceneEditPlan } from '../src/lib/editRecipeTechniques';
 import {
   computeMusicDuckingGain,
   inferMusicMoodFromRun,
@@ -1416,9 +1418,14 @@ Return ONLY valid JSON:
   // PR-A: learned pacing is a plan, not prompt decoration. The measured
   // avgShotLengthSec (or explicit targetPacingSec) sets scene count,
   // per-scene seconds and the spoken-word budget, enforced below.
-  const pacingPlan = planLearnedPacing(
-    learnedStyle?.patterns.avgShotLengthSec ?? targetPacingSec
-  );
+  // Always a plan: learned style > explicit target > cited cross-niche
+  // medium band default (n=9). Unstyled runs no longer get hardcoded
+  // 4 scenes / integer durations with no voice-word budget.
+  const pacing = resolvePacingPlan({
+    learnedAvgShotLengthSec: learnedStyle?.patterns.avgShotLengthSec,
+    targetPacingSec,
+  });
+  const pacingPlan = pacing.plan;
   const generationRepairs: string[] = [];
   const kbContext = resolveKnowledgeBookContextForRun({
     focusPrompt: safeFocus,
@@ -1487,8 +1494,8 @@ INSTRUCTIONS:
    - ZERO colon headings (no "Lesson:", "Hook:").
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
-4. ${pacingPlan ? `Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s, learned-style pacing). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.` : 'Produce 4 tight scenes (total 16–26s).'} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
-${pacingPlan ? buildPacingPromptSection(pacingPlan) + '\n' : ''}   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
+${buildPacingPromptSection(pacingPlan) + '\n'}   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -1807,9 +1814,7 @@ Return structured JSON matching the exact schema.`;
   // but the pipeline never called it, so the style changed nothing.
   const effectiveRecipe: ReelRecipe = learnedStyle
     ? applyLearnedStyleToRecipe(baseRecipe, learnedStyle)
-    : pacingPlan
-      ? { ...baseRecipe, pacingSecondsPerScene: pacingPlan.perSceneSec }
-      : baseRecipe;
+    : { ...baseRecipe, pacingSecondsPerScene: pacingPlan.perSceneSec };
   logStage(runId, 'Recipe', 'OK', {
     presetId: effectiveRecipe.presetId,
     chosenBy: effectiveRecipe.chosenBy,
@@ -1942,7 +1947,7 @@ Return structured JSON matching the exact schema.`;
   }
 
   // Normalize draft scenes (preserving verified creator_original uploads if picked)
-  const rawDraftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, pacingPlan ? 12 : 5).map((sc, idx) => {
+  const rawDraftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 12).map((sc, idx) => {
     const pickedCreatorAsset = sc.visualAssetId
       ? workspace.materials.find(
           (m) =>
@@ -1954,9 +1959,7 @@ Return structured JSON matching the exact schema.`;
 
     return {
       sceneNumber: idx + 1,
-      durationSec: pacingPlan
-        ? pacingPlan.perSceneSec
-        : Math.max(3, Math.min(8, Math.round(sc.durationSec || 5))),
+      durationSec: pacingPlan.perSceneSec,
       visualSourceType: pickedCreatorAsset ? 'creator_original' : 'licensed_stock',
       visualAssetId: pickedCreatorAsset?.id,
       visualDescription: sc.visualDescription,
@@ -1988,11 +1991,13 @@ Return structured JSON matching the exact schema.`;
     ...captionVoiceRepair.flags.map((r) => `Scene ${r.sceneNumber} FLAGGED: ${r.action}`)
   );
   let draftScenes = captionVoiceRepair.scenes;
-  if (pacingPlan) {
+  {
     const paced = enforcePacingPlan(draftScenes, pacingPlan);
     draftScenes = paced.scenes;
     generationRepairs.push(...paced.repairs);
-    logStage(runId, '2A. Learned Pacing', 'OK', {
+    logStage(runId, '2A. Pacing Plan', 'OK', {
+      source: pacing.source,
+      citation: pacing.citation,
       perSceneSec: pacingPlan.perSceneSec,
       targetSceneCount: pacingPlan.targetSceneCount,
       targetTotalSec: pacingPlan.targetTotalSec,
@@ -2384,13 +2389,15 @@ Return structured JSON matching the exact schema.`;
     failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
     vision: visionStatusLabel(eyesAndEars),
   });
-  if (pacingPlan) {
-    const acceptance = pacingAcceptance(normalizedScenes, pacingPlan);
-    generationRepairs.push(acceptance.note);
-    logStage(runId, '3C. Pacing Acceptance (±25%)', acceptance.passed ? 'OK' : 'FALLBACK', {
-      ...acceptance,
-    });
-  }
+  const pacingAcceptanceResult: PacingAcceptance = {
+    ...pacingAcceptance(normalizedScenes, pacingPlan),
+    source: pacing.source,
+    citation: pacing.citation,
+  };
+  generationRepairs.push(pacingAcceptanceResult.note);
+  logStage(runId, '3C. Pacing Acceptance (±25%)', pacingAcceptanceResult.passed ? 'OK' : 'FAIL', {
+    ...pacingAcceptanceResult,
+  });
 
   onProgress?.({ stage: '4. Independent Stranger Critique', progress: 82 });
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
@@ -2723,8 +2730,22 @@ ${JUDGE_RUBRIC}`;
     totalCostInr: totals.totalCostInr,
     keySource,
     keySourceLabel,
+    pacingAcceptance: pacingAcceptanceResult,
+    editPlan: buildSceneEditPlan({
+      title: stage2Data.title,
+      scenes: normalizedScenes,
+      perSceneSec: pacingPlan.perSceneSec,
+      creditEnabled: Boolean(musicTrack?.creatorCredit),
+    }),
+    // Status-honest: pending only when critique, lint and pacing all pass.
     approvalStatus:
-      critique.verdict === 'PASS' ? 'pending_creator_approval' : 'blocked_failed_critique',
+      critique.verdict !== 'PASS'
+        ? 'blocked_failed_critique'
+        : !coherenceLint.allPassed
+          ? 'blocked_failed_lint'
+          : !pacingAcceptanceResult.passed
+            ? 'blocked_failed_pacing'
+            : 'pending_creator_approval',
   };
 }
 
@@ -2747,7 +2768,7 @@ export async function applyOneSentenceTargetedEdit(params: {
 
   const prompt = `You are making a SURGICAL ONE-PART EDIT for ${workspace.handle}.
 Creator voice: ${workspace.voiceProfile.tone} | Language mix: ${workspace.voiceProfile.languageMix}.
-Strict caption rules: short lines, lowercase where natural, no numbered lists, no colon headings, no "unlock"/"transform"/"follow for more", at most 1 hashtag.
+Strict caption rules: short lines, lowercase where natural, no numbered lists, no colon headings, no "unlock"/"transform"/"follow for more", at most 1 hashtag. If editing the hook: at most 9 words, no generic opener (Most people / Hey guys / Did you know / Welcome back), fresh wording, never copy a style exemplar.
 
 AFFECTED PART ONLY: ${affectedPart}
 CREATOR'S ONE-SENTENCE REQUEST:
@@ -2819,6 +2840,19 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
   const updatedRun: ReelRun = { ...run };
 
   if (affectedPart === 'hook' && parsed.hook) {
+    // Same guard as generation: a targeted edit must not smuggle in a
+    // long/generic/canned hook the Stage 2 guard would have rejected.
+    try {
+      assertHookIsFresh(parsed.hook.trim(), collectAllPackExemplars(), '');
+      assertHookQuality(parsed.hook.trim());
+    } catch (guardErr) {
+      if (guardErr instanceof HookFreshnessError) {
+        throw new Error(
+          `Edited hook rejected by the hook guard (${guardErr.reason}): "${parsed.hook.trim()}". Ask for a shorter, specific hook (max 9 words, no generic opener).`
+        );
+      }
+      throw guardErr;
+    }
     updatedRun.hook = parsed.hook.trim();
     if (updatedRun.scenes.length > 0) {
       updatedRun.scenes = updatedRun.scenes.map((s, idx) =>
@@ -2867,7 +2901,19 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
       };
     });
     if (updatedRun.scenes[0]) {
-      updatedRun.hook = updatedRun.scenes[0].onScreenCaption;
+      // Scene-1 caption becomes the hook; only adopt it if it passes the
+      // hook guard, otherwise keep the previous guarded hook and say so.
+      const candidate = updatedRun.scenes[0].onScreenCaption;
+      try {
+        assertHookIsFresh(candidate, collectAllPackExemplars(), '');
+        assertHookQuality(candidate);
+        updatedRun.hook = candidate;
+      } catch {
+        updatedRun.generationRepairs = [
+          ...(updatedRun.generationRepairs ?? []),
+          `Scene edit: scene-1 caption "${candidate}" did not pass the hook guard, so the previous hook was kept.`,
+        ];
+      }
     }
   }
 

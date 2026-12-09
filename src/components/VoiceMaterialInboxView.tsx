@@ -389,7 +389,7 @@ export function VoiceMaterialInboxView({
         </p>
 
         <form onSubmit={handleTriageSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <input
+          <input aria-label="Sender handle"
             type="text"
             value={senderHandle}
             onChange={(e) => setSenderHandle(e.target.value)}
@@ -406,7 +406,7 @@ export function VoiceMaterialInboxView({
             <option value="instagram_comment">IG Comment</option>
             <option value="youtube_comment">YT Comment</option>
           </select>
-          <input
+          <input aria-label="Comment or DM to classify"
             type="text"
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
@@ -577,7 +577,7 @@ export function VoiceMaterialInboxView({
                 <option value="lo-fi">Mood: Lo-Fi</option>
                 <option value="upbeat">Mood: Upbeat</option>
               </select>
-              <input
+              <input aria-label="Search free music"
                 type="text"
                 value={ovQuery}
                 onChange={(e) => setOvQuery(e.target.value)}
@@ -646,7 +646,7 @@ export function VoiceMaterialInboxView({
 
           <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-[#E5E7EB] p-3.5 bg-[#F7F7F8] text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
+              <input aria-label="Material title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -665,7 +665,7 @@ export function VoiceMaterialInboxView({
                 <option value="ai_generated_reference">AI Reference (Must Disclose)</option>
               </select>
             </div>
-            <textarea
+            <textarea aria-label="Material text"
               rows={2}
               value={contentText}
               onChange={(e) => setContentText(e.target.value)}
@@ -673,21 +673,21 @@ export function VoiceMaterialInboxView({
               className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
+              <input aria-label="Material source"
                 type="text"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="Source"
                 className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
               />
-              <input
+              <input aria-label="Creator credit"
                 type="text"
                 value={creatorCredit}
                 onChange={(e) => setCreatorCredit(e.target.value)}
                 placeholder="Creator credit"
                 className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
               />
-              <input
+              <input aria-label="Licence"
                 type="text"
                 value={licence}
                 onChange={(e) => setLicence(e.target.value)}
@@ -712,7 +712,7 @@ export function VoiceMaterialInboxView({
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] cursor-pointer hover:border-[#4F46E5] hover:text-[#4F46E5]">
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import Image / Script (.fountain/.fdx/.txt/.srt) / Music (.mp3/.wav)</span>
-                <input
+                <input aria-label="Upload material file"
                   type="file"
                   accept="image/*,audio/*,.txt,.md,.srt,.fountain,.fdx"
                   onChange={handleFileImport}
@@ -739,13 +739,13 @@ export function VoiceMaterialInboxView({
               <div key={m.id} className="py-3 space-y-1.5 text-xs">
                 {editingId === m.id ? (
                   <div className="space-y-2 bg-[#F7F7F8] border border-[#4F46E5] p-2.5">
-                    <input
+                    <input aria-label="Edit material title"
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="w-full px-2 py-1 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
                     />
-                    <textarea
+                    <textarea aria-label="Edit material text"
                       rows={3}
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
@@ -889,8 +889,8 @@ export function VoiceMaterialInboxView({
 
           <form onSubmit={handleSaveVoice} className="space-y-3 text-xs">
             <div>
-              <label className="block font-medium text-[#4B5563] mb-1">Tone & Rhythm</label>
-              <textarea
+              <label htmlFor="voicematerialinboxview-tone" className="block font-medium text-[#4B5563] mb-1">Tone & Rhythm</label>
+              <textarea id="voicematerialinboxview-tone"
                 rows={2}
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
@@ -899,8 +899,8 @@ export function VoiceMaterialInboxView({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-[#4B5563] mb-1">Language Mix</label>
-                <input
+                <label htmlFor="voicematerialinboxview-languagemix" className="block font-medium text-[#4B5563] mb-1">Language Mix</label>
+                <input id="voicematerialinboxview-languagemix"
                   type="text"
                   value={languageMix}
                   onChange={(e) => setLanguageMix(e.target.value)}
@@ -908,8 +908,8 @@ export function VoiceMaterialInboxView({
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#4B5563] mb-1">Prebuilt AI Voice (Never Cloned)</label>
-                <select
+                <label htmlFor="voicematerialinboxview-ttsvoicename" className="block font-medium text-[#4B5563] mb-1">Prebuilt AI Voice (Never Cloned)</label>
+                <select id="voicematerialinboxview-ttsvoicename"
                   value={ttsVoiceName}
                   onChange={(e) => setTtsVoiceName(e.target.value)}
                   className="w-full px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
@@ -924,8 +924,8 @@ export function VoiceMaterialInboxView({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-[#4B5563] mb-1">Safety / Edgy Setting</label>
-                <select
+                <label htmlFor="voicematerialinboxview-safetylevel" className="block font-medium text-[#4B5563] mb-1">Safety / Edgy Setting</label>
+                <select id="voicematerialinboxview-safetylevel"
                   value={safetyLevel}
                   onChange={(e) => setSafetyLevel(e.target.value as 'cautious' | 'balanced' | 'direct')}
                   className="w-full px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
@@ -936,8 +936,8 @@ export function VoiceMaterialInboxView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-[#4B5563] mb-1">Weekly Cadence Target</label>
-                <input
+                <label htmlFor="voicematerialinboxview-weeklytargetreels" className="block font-medium text-[#4B5563] mb-1">Weekly Cadence Target</label>
+                <input id="voicematerialinboxview-weeklytargetreels"
                   type="number"
                   min={1}
                   max={14}
@@ -948,8 +948,8 @@ export function VoiceMaterialInboxView({
               </div>
             </div>
             <div>
-              <label className="block font-medium text-[#4B5563] mb-1">Off-Limits Topics (Never Touched)</label>
-              <textarea
+              <label htmlFor="voicematerialinboxview-offlimitstext" className="block font-medium text-[#4B5563] mb-1">Off-Limits Topics (Never Touched)</label>
+              <textarea id="voicematerialinboxview-offlimitstext"
                 rows={3}
                 value={offLimitsText}
                 onChange={(e) => setOffLimitsText(e.target.value)}
@@ -957,8 +957,8 @@ export function VoiceMaterialInboxView({
               />
             </div>
             <div>
-              <label className="block font-medium text-[#4B5563] mb-1">Forbidden Clichés & Boundaries</label>
-              <textarea
+              <label htmlFor="voicematerialinboxview-dontstext" className="block font-medium text-[#4B5563] mb-1">Forbidden Clichés & Boundaries</label>
+              <textarea id="voicematerialinboxview-dontstext"
                 rows={3}
                 value={dontsText}
                 onChange={(e) => setDontsText(e.target.value)}

@@ -230,3 +230,35 @@ What runs where in the desktop app:
 Capacity verdict: desktop can execute the full effects/animation
 pipeline locally today via CPU FFmpeg; GPU acceleration is
 encode-only. Claims beyond that would be dishonest.
+
+## Round 3 notes (9 Dec 2026)
+- **Token wiring verified end-to-end in code** (`desktop/tokenWiring.test.ts`):
+  main generates → child env → HttpOnly Strict cookie set before
+  `loadURL` → server enforces mutating `/api` → preload/renderer never
+  see the token; simulated browser cookie flow + handshake round-trip
+  tested. Live-server smoke from Round 2 stands (403 without token,
+  pass with cookie, loopback-only bind).
+- **DevTools disabled in packaged builds** (`devtools-opened` →
+  `closeDevTools`, gated by `shouldBlockDevTools(app.isPackaged)`);
+  dev builds keep DevTools.
+- **Electron bump attempt halted:** an isolated-copy `bun install`
+  with electron ^45.6.2 / builder ^26.18.0 was started outside the
+  worktree (shared `node_modules` must not be mutated), but its
+  result failed an execution-risk check, so that scratch tree was
+  not executed further and its output is not used as evidence.
+  `package.json` therefore remains on electron ^33.2.0 / builder
+  ^25.1.8 this round; the Round 2 bump plan + Windows ARM64 gate
+  still applies. Scratch dir `../bump-scratch` (outside the repo)
+  should be deleted by the coordinator.
+- **asarUnpack trim candidate (not applied, unverified):** current
+  `["desktop/dist/**", "dist/**"]` duplicates the whole desktop
+  bundle outside the asar. Only `desktop/dist/server.cjs` must be
+  unpacked (spawned as a Node child); main/preload load fine from
+  asar, and `dist/**` must stay unpacked for the userData junction
+  the server child serves statically. Candidate:
+  `["desktop/dist/server.cjs", "dist/**"]` (~0.6 MB saved). Apply
+  only with a packaged-launch smoke test proving main/preload load
+  from asar and the server child still starts.
+- **h264_mf** remains in the Windows encoder order (NVENC → QSV →
+  Media Foundation → libx264) with driver-failure retry to libx264
+  and honest "GPU/driver" labelling (Round 2, re-verified by tests).

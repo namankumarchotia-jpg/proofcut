@@ -190,6 +190,17 @@ export function ReelCanvasPlayer({
     [sceneTimeline]
   );
 
+  // Text alternative for the canvas: which scene is showing, its on-screen
+  // caption and its (separate) voiceover line, for screen readers.
+  const currentSceneItem =
+    sceneTimeline.find((item) => currentTimeSec >= item.start && currentTimeSec < item.end) ??
+    sceneTimeline[sceneTimeline.length - 1];
+  const currentSceneAnnouncement = currentSceneItem
+    ? `Scene ${currentSceneItem.scene.sceneNumber} of ${sceneTimeline.length}. ` +
+      `On-screen caption: ${currentSceneItem.scene.onScreenCaption || '(none)'}. ` +
+      `Voiceover: ${currentSceneItem.scene.voiceoverLine || '(none)'}`
+    : 'No scenes in this reel.';
+
   const audioUrl = useMemo(() => {
     if (humanVoiceTake && isValidHumanVoiceTake(humanVoiceTake)) {
       return humanVoiceTake.audioDataUrl;
@@ -1049,8 +1060,13 @@ export function ReelCanvasPlayer({
           ref={canvasRef}
           width={CANVAS_W}
           height={CANVAS_H}
+          role="img"
+          aria-label={`Reel preview: ${run.title}. ${currentSceneAnnouncement}`}
           className="w-full h-auto block aspect-[9/16]"
         />
+        <p aria-live="polite" className="sr-only">
+          {currentSceneAnnouncement}
+        </p>
         <div className="border-t border-[#E5E7EB] bg-[#F7F7F8] px-2.5 py-2 space-y-1">
           <input
             aria-label="Scrub reel timeline"
@@ -1146,6 +1162,22 @@ export function ReelCanvasPlayer({
           </button>
         </div>
       </div>
+
+      <details className="mx-auto max-w-[310px] border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2">
+        <summary className="min-h-11 cursor-pointer text-sm font-medium text-[#111827]">
+          Read the scenes instead (captions & voiceover)
+        </summary>
+        <ol className="space-y-2 pb-2 text-sm text-[#4B5563]">
+          {sceneTimeline.map((item) => (
+            <li key={item.scene.sceneNumber}>
+              <strong className="text-[#111827]">Scene {item.scene.sceneNumber}</strong> (
+              {item.scene.durationSec.toFixed(1)}s)
+              <span className="block">On-screen caption: {item.scene.onScreenCaption || '(none)'}</span>
+              <span className="block">Voiceover: {item.scene.voiceoverLine || '(none)'}</span>
+            </li>
+          ))}
+        </ol>
+      </details>
 
       {/* Editing Craft: 18 Text Animations, Transitions & Karaoke Styles */}
       <div className="max-w-[310px] mx-auto border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-2">

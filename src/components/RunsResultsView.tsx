@@ -801,14 +801,14 @@ export function RunsResultsView({
                   </option>
                 ))}
             </select>
-            <input
+            <input aria-label="Reel title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Post title"
               className="sm:col-span-2 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
             />
-            <select
+            <select aria-label="Format"
               value={format}
               onChange={(e) => setFormat(e.target.value as PostOutcome['format'])}
               className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
@@ -817,7 +817,7 @@ export function RunsResultsView({
               <option value="carousel">Carousel</option>
               <option value="still_post">Still Post</option>
             </select>
-            <select
+            <select aria-label="Posting slot (IST)"
               value={postedSlotIst}
               onChange={(e) => setPostedSlotIst(e.target.value as PostOutcome['postedSlotIst'])}
               className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] focus:outline-none focus:border-[#4F46E5]"

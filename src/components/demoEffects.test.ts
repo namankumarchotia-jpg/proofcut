@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_SAMPLES, DEMO_SAMPLE_LABEL, DEMO_STYLE_CARD } from './DemoModePanel.tsx';
-import { EFFECT_PRESETS, presetToRecipe, recipeToPresetState } from './EffectPresetPanel.tsx';
+import { techniqueSummary } from './EffectPresetPanel.tsx';
+import { EDITING_TECHNIQUES } from '../data/editingTaxonomy.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -44,38 +45,31 @@ describe('honest demo mode (docs/DEMO_MODE_SPEC.md)', () => {
   });
 });
 
-describe('manual effect presets mirror the declarative recipe', () => {
-  it('covers zoom, captions, transition and speed ramp with plain labels', () => {
-    const ids = new Set(EFFECT_PRESETS.map((p) => p.step.techniqueId));
-    assert.deepEqual([...ids].sort(), ['caption_style', 'speed_ramp', 'transition', 'zoom_keyframes']);
-    for (const p of EFFECT_PRESETS) assert.ok(p.label.length > 3 && p.detail.length > 10);
-  });
-
-  it('manual preset -> recipe -> manual state round-trips', () => {
-    for (const preset of EFFECT_PRESETS) {
-      const recipe = presetToRecipe(preset, preset.step.params);
-      assert.equal(recipe.source, 'manual');
-      const back = recipeToPresetState(recipe);
-      assert.equal(back.presetId, preset.id);
-      assert.deepEqual(back.params, preset.step.params);
-    }
-  });
-
-  it('a code-method step with custom params still loads into the panel', () => {
-    const back = recipeToPresetState({
-      techniqueId: 'zoom_keyframes',
-      params: { fromScale: 1.1, toScale: 1.4, easing: 'linear', anchor: 'centre' },
-      source: 'code',
-    });
-    assert.equal(back.presetId, null);
-    assert.deepEqual(back.params, { fromScale: 1.1, toScale: 1.4, easing: 'linear', anchor: 'centre' });
-  });
-
-  it('panel is honest that effects are not yet applied, approval unchanged', () => {
+describe('manual technique panel renders the taxonomy (manual<->code parity)', () => {
+  it('offers every taxonomy technique with evidence + execution status', () => {
+    assert.equal(EDITING_TECHNIQUES.length, 44); // 41 in Round 2 + 3 evidence-clean additions in Round 3 (blur-fill-reframe, seamless-loop, audio-crossfade)
     const src = read('src/components/EffectPresetPanel.tsx');
-    assert.match(src, /Not yet applied to generation/);
-    assert.match(src, /nothing posts automatically/);
-    assert.match(read('src/components/StudioView.tsx'), /<EffectPresetPanel \/>/);
+    assert.match(src, /EDITING_TECHNIQUES\.map|domains\.map/);
+    assert.match(src, /techniqueNodeToManualControls/);
+    assert.match(src, /manualControlsToTechniqueNode/);
+    assert.match(src, /Not yet executable/);
+    assert.match(src, /no metric claimed/);
+  });
+
+  it('recipe summary shows technique + params in plain form', () => {
+    assert.equal(
+      techniqueSummary({ techniqueId: 'zoom-transition', params: { scaleTo: 1.4 } }),
+      'Zoom cut / punch transition (scaleTo: 1.4)',
+    );
+    assert.match(techniqueSummary({ techniqueId: 'hard-cut', params: {} }), /default settings/);
+  });
+
+  it('Studio wires the panel: persisted choice, params in summary, honest status', () => {
+    const studio = read('src/components/StudioView.tsx');
+    assert.match(studio, /<EffectPresetPanel initialNode=\{manualTechnique\} onRecipeChange=\{handleManualTechnique\}/);
+    assert.match(studio, /techniqueSummary\(manualTechnique\)/);
+    assert.match(studio, /not yet applied to rendering/);
+    assert.match(read('src/components/EffectPresetPanel.tsx'), /nothing posts automatically/);
   });
 });
 

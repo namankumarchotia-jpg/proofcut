@@ -100,6 +100,41 @@ export function planLearnedPacing(
 }
 
 /** Stage 2 instruction block that replaces the hardcoded 4-scene rule. */
+/** Cross-niche medium pacing band (Knowledge Book kb-distilled-medium-hardcut):
+ * mean 2.84s/shot, range 2.5–3.6s, measured across n=9 user-picked videos
+ * (8 Dec 2026; several long-form sources, so it is a starting default for
+ * unstyled runs, not a per-niche rule). */
+export const DEFAULT_PACING_BAND = {
+  avgShotLengthSec: 2.84,
+  rangeSec: [2.5, 3.6] as [number, number],
+  sampleSize: 9,
+  citation:
+    'cross-niche medium pacing band, mean 2.84s/shot (range 2.5–3.6s), n=9 measured videos (Knowledge Book kb-distilled-medium-hardcut; several long-form sources)',
+} as const;
+
+export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band';
+
+/** Always returns a plan: learned style > explicit target > cited default
+ * band. Unstyled runs no longer fall back to hardcoded 4 scenes. */
+export function resolvePacingPlan(params: {
+  learnedAvgShotLengthSec?: number | null;
+  targetPacingSec?: number | null;
+}): { plan: PacingPlan; source: PacingPlanSource; citation: string } {
+  const learned = planLearnedPacing(params.learnedAvgShotLengthSec);
+  if (learned) {
+    return { plan: learned, source: 'learned_style', citation: 'learned style measured avgShotLengthSec' };
+  }
+  const target = planLearnedPacing(params.targetPacingSec);
+  if (target) {
+    return { plan: target, source: 'explicit_target', citation: 'explicit target pacing chosen in Studio' };
+  }
+  return {
+    plan: planLearnedPacing(DEFAULT_PACING_BAND.avgShotLengthSec)!,
+    source: 'default_medium_band',
+    citation: DEFAULT_PACING_BAND.citation,
+  };
+}
+
 export function buildPacingPromptSection(plan: PacingPlan): string {
   return [
     `PACING PLAN (learned style, enforced after generation — do not fight it):`,
@@ -628,17 +663,22 @@ export function isVisionSkipped(report: {
  * This is a measured check on the finished scenes, not a claim — when it
  * fails, the run says so instead of pretending the style was applied.
  */
-export function pacingAcceptance(
-  scenes: Array<{ durationSec: number }>,
-  plan: PacingPlan
-): {
+export interface PacingAcceptance {
   passed: boolean;
   avgSceneSec: number;
   totalSec: number;
   sceneCount: number;
   toleranceSec: [number, number];
   note: string;
-} {
+  /** Where the plan came from + citation, filled by the caller. */
+  source?: PacingPlanSource;
+  citation?: string;
+}
+
+export function pacingAcceptance(
+  scenes: Array<{ durationSec: number }>,
+  plan: PacingPlan
+): PacingAcceptance {
   const totalSec = round2(scenes.reduce((s, sc) => s + sc.durationSec, 0));
   const avgSceneSec = scenes.length ? round2(totalSec / scenes.length) : 0;
   const toleranceSec: [number, number] = [

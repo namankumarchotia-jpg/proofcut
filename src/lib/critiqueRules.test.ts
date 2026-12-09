@@ -177,3 +177,40 @@ test('runCalibrationYardstick verifies fixed good example passes and fixed bad e
   assert.equal(y.allPassed, true);
   assert.equal(y.cases.length, 3);
 });
+
+test('canApproveReel blocks on pacing-acceptance FAIL even with PASS critique and clean lint', () => {
+  const base = {
+    decision: 'made' as const,
+    approvalStatus: 'blocked_failed_pacing' as const,
+    critique: {
+      verdict: 'PASS' as const, overallScore: 8, hook2SecScore: 8,
+      soundOffReadabilityScore: 8, voiceAuthenticityScore: 7,
+      originalityVsSlopScore: 7, audioMatchScore: 8, nightComfortScore: 8,
+      strangerSummary: 'Strong', pictureReview: 'Strong', soundReview: 'Strong',
+      failedReasons: [], suggestedFix: 'None', reviewerModel: 'test',
+      singleProviderNotice: 'test',
+    },
+    hookScore: { score: 9, hookAppearsInFirst3Sec: true } as never,
+    selectedThumbnailId: 'first_frame' as never,
+    coherenceLint: { allPassed: true, failedRules: [], scenes: [], checkedAt: new Date().toISOString() },
+  };
+  const blocked = canApproveReel({
+    ...base,
+    pacingAcceptance: {
+      passed: false, avgSceneSec: 4.9, totalSec: 19.6, sceneCount: 4,
+      toleranceSec: [2.13, 3.55] as [number, number], note: 'FAIL',
+      source: 'default_medium_band' as const, citation: 'n=9',
+    },
+  });
+  assert.equal(blocked.allowed, false);
+  assert.match(blocked.reason ?? '', /Pacing check failed/);
+  const ok = canApproveReel({
+    ...base,
+    approvalStatus: 'pending_creator_approval' as const,
+    pacingAcceptance: {
+      passed: true, avgSceneSec: 2.84, totalSec: 22.72, sceneCount: 8,
+      toleranceSec: [2.13, 3.55] as [number, number], note: 'PASS',
+    },
+  });
+  assert.equal(ok.allowed, true);
+});

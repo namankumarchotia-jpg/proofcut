@@ -27,6 +27,7 @@ import {
   navigationDecision,
   parseDesktopPort,
   sanitizeExportBase,
+  shouldBlockDevTools,
   verifyDesktopHandshake,
 } from './security';
 import {
@@ -575,6 +576,9 @@ async function createWindow(): Promise<void> {
     if (navigationDecision(url, PORT) === 'external') void shell.openExternal(url);
     return { action: 'deny' };
   });
+  if (shouldBlockDevTools(app.isPackaged)) {
+    win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
+  }
   mainWindow = win;
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;

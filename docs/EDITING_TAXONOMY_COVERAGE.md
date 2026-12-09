@@ -10,14 +10,19 @@ Manual<->code: `src/lib/editPlanConversion.ts`. Optimiser prototype:
   podcast/interview, cinematic, sports, music video, ads; 12 short-form:
   reels/shorts, meme, captions-led, hook-led, loop, montage, talking
   head, product, travel, fitness, finance, comedy).
-- Techniques: **41** across 12 domains — cuts 5, transitions 4, pacing 4,
-  framing 4, captions/typography 3, motion graphics 4,
-  effects/animation 5, colour 2, audio/music/SFX 4, overlays/B-roll 3,
-  safe zones 1, export 2.
+- Techniques: **44** across 12 domains — cuts 5, transitions 4, pacing 5,
+  framing 5, captions/typography 3, motion graphics 4,
+  effects/animation 5, colour 2, audio/music/SFX 5, overlays/B-roll 3,
+  safe zones 1, export 2. (Round 3 added blur-fill-reframe,
+  seamless-loop, audio-crossfade — all general-knowledge labelled.)
 - Evidence: **25 distilled47** (counted from the 47 Gemini profiles,
   sample size stated), **1 AVE/SHOT** (licence unknown, movie-derived),
-  **15 general** (labelled general knowledge, no metric claimed).
-- Execution: **14 implemented, 17 partial, 10 missing** (see gaps).
+  **18 general** (labelled general knowledge, no metric claimed).
+- Execution: **15 implemented, 21 partial, 8 missing** (Round 3: compiler
+  now delegates to W5 `ffmpegFilters` builders — xfade, keyframed zoom/
+  overlay, speed ramp, focal crop, blur-fill, luma mask, safe-zone guides
+  emit real filter strings; speed-ramp/PiP/mask-reveal moved missing->
+  partial. Render-pipeline execution of compiled steps still pending.)
 
 Key measured anchors: hard cut 46/47 profiles; zoom punch-in effect
 25/47; on-beat music sync 21/47 (not universal); caption-less 14/47;
@@ -69,6 +74,24 @@ Equal split is optimal for pacing deviation alone by construction, so
 handling with a visible tradeoff knob (beatWeight). Keep as documented
 prototype; wire into generation only with real beat detection and a
 pacing-cost budget, then re-measure on real reels.
+
+## Leave-one-out pacing evaluation (Round 3, exact)
+
+Predict each profile's avg shot from the other 46: niche-median MAE
+**4.137s** (n=31, n=1 niches excluded), global-median MAE **3.760s**
+(n=47), optimiser-mean MAE **3.705s** (n=47, hook satisfied 47/47).
+Median abs errors 2.20s / 1.95s / 1.92s. Sobering: same-niche peers
+predict *worse* than the global median — within-creator variance and
+outliers (e.g. comedy 29s) swamp niche signal at current n. The
+optimiser is a constraint allocator, not a predictor; its value is
+hook/beat satisfaction, not pacing accuracy. Do not market learned
+pacing as predictive until the queued 42 profiles land and this is
+re-measured.
+
+Manual<->code parity (Round 3): W3 `EFFECT_PRESETS` round-trip through
+`editPlanPresetBridge` losslessly and compile to the same ffmpegFilters
+steps as code-authored nodes (tested). Demo data pack:
+`src/data/demoSamples.ts`, parity-tested against W3 DemoModePanel copy.
 
 ## Production vs prototype
 

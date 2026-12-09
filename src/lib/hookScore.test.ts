@@ -339,3 +339,21 @@ test('canApproveReel requires both hookScore and selectedThumbnailId alongside p
   });
   assert.equal(ok.allowed, true);
 });
+
+test('computeHookScore caps inflation: dense speech and metadata-only detail earn no bonus', () => {
+  const dense = computeHookScore({
+    hook: 'your savings leak quietly',
+    scenes: [{
+      sceneNumber: 1, durationSec: 2.8, visualSourceType: 'licensed_stock',
+      visualDescription: 'a very detailed description of a phone on a desk at night',
+      onScreenCaption: 'your savings leak quietly',
+      voiceoverLine: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty',
+      soundCue: 'Cut', safeZoneNote: 'Center',
+    }],
+  });
+  const audio = dense.reasons.find((r) => r.factor === 'spoken_audio');
+  assert.ok(audio && audio.points <= 1.0, `dense speech points ${audio?.points}`);
+  const screen = dense.reasons.find((r) => r.factor === 'on_screen');
+  // 4-word caption, no number on screen, no real frame: base 1.8, no +0.7 metadata bonus.
+  assert.equal(screen?.points, 1.8);
+});

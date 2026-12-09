@@ -336,7 +336,7 @@ export function ScriptSourcesPanel({
 
         {activeMeta.kind !== 'file_only' ? (
           <div className="flex flex-col sm:flex-row gap-2 pt-1">
-            <input
+            <input aria-label="Script resource link or text"
               type="text"
               value={resourceInput}
               onChange={(e) => setResourceInput(e.target.value)}
@@ -368,7 +368,7 @@ export function ScriptSourcesPanel({
                   ? 'Import Final Draft (.fdx) or .fountain'
                   : `Import ${activeMeta.label} (.fountain / .fdx)`}
               </span>
-              <input
+              <input aria-label="Upload a script file"
                 type="file"
                 accept=".fountain,.fdx,.txt"
                 onChange={handleFileSelected}
