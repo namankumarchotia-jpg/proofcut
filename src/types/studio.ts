@@ -1077,6 +1077,9 @@ export interface ProviderProbeResult {
   httpStatus?: number;
   latencyMs?: number;
   checkedAt: string;
+  /** Persisted last successful live probe (seat/timestamp/latency only). */
+  lastVerifiedAt?: string;
+  verificationStale?: boolean;
 }
 
 export interface ProviderKeyPresence {

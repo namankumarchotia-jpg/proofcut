@@ -14,7 +14,8 @@ describe('edit-plan render execution (Round 4)', () => {
     const r = planEditPlanRenderExecution(run);
     assert.equal(r.transitionBySceneIndex[0], 'whip_pan');
     assert.ok(r.executedTechniqueIds.includes('whip-pan'));
-    assert.ok(r.recordedOnlyTechniqueIds.includes('seamless-loop'));
+    assert.ok(r.executedTechniqueIds.includes('seamless-loop'), 'loop blend renders in serverRender');
+    assert.ok(r.loopBlendSec > 0);
   });
   it('no edit plan = empty report, no invented execution', () => {
     const r = planEditPlanRenderExecution({} as ReelRun);

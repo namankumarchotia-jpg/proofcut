@@ -18,7 +18,7 @@ Manual<->code: `src/lib/editPlanConversion.ts`. Optimiser prototype:
 - Evidence: **25 distilled47** (counted from the 47 Gemini profiles,
   sample size stated), **1 AVE/SHOT** (licence unknown, movie-derived),
   **18 general** (labelled general knowledge, no metric claimed).
-- Execution: **15 implemented, 21 partial, 8 missing** (Round 3: compiler
+- Execution: **15 implemented, 22 partial, 7 missing** (Round 3: compiler
   now delegates to W5 `ffmpegFilters` builders — xfade, keyframed zoom/
   overlay, speed ramp, focal crop, blur-fill, luma mask, safe-zone guides
   emit real filter strings; speed-ramp/PiP/mask-reveal moved missing->

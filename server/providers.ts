@@ -16,11 +16,18 @@ import type {
 import { probeGeminiConnection } from './geminiPipeline';
 import { resolveCloudflareConfig, resolveMetaModelApiKey, resolveYouTubeApiKey } from './multiLlm';
 import { checkElevenLabsBalanceBeforeRun, isEdgeTtsInstalled } from './voiceChain';
+import { applyProviderVerifications, recordProviderVerification } from './providerVerification';
 
 const MAX_AUDIO_DOWNLOAD_BYTES = 8 * 1024 * 1024; // 8 MB safety limit
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 
 const providerProbeCache = new Map<string, ProviderProbeResult>();
+
+/** Cache a probe and persist successful verifications across restarts. */
+function cacheProviderProbe(result: ProviderProbeResult): void {
+  providerProbeCache.set(result.id, result);
+  try { recordProviderVerification(result); } catch { /* health memory must never break a probe */ }
+}
 
 function isPiperInstalled(): boolean {
   try {
@@ -933,7 +940,7 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
   ];
 
-  return defaults;
+  return applyProviderVerifications(defaults);
 }
 
 /**
@@ -964,7 +971,7 @@ export async function probeSingleProvider(
       latencyMs,
       checkedAt,
     };
-    providerProbeCache.set(providerId, result);
+    cacheProviderProbe(result);
     return result;
   }
 
@@ -990,7 +997,7 @@ export async function probeSingleProvider(
         latencyMs,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1000,7 +1007,7 @@ export async function probeSingleProvider(
         latencyMs: Date.now() - t0,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1012,7 +1019,7 @@ export async function probeSingleProvider(
       detail: 'ANTHROPIC_API_KEY is intentionally skipped (paid model; not in multi-LLM council: Gemini → Meta (opt-in paid) → OpenAI → Grok → OpenRouter).',
       checkedAt,
     };
-    providerProbeCache.set(providerId, result);
+    cacheProviderProbe(result);
     return result;
   }
 
@@ -1025,7 +1032,7 @@ export async function probeSingleProvider(
         detail: 'Needs key: PEXELS_API_KEY is not set on free API tier. Add PEXELS_API_KEY to enable live Pexels probes.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1045,7 +1052,7 @@ export async function probeSingleProvider(
           : `Pexels API returned HTTP ${resp.status}. Check PEXELS_API_KEY.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1055,7 +1062,7 @@ export async function probeSingleProvider(
         detail: `Pexels probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1069,7 +1076,7 @@ export async function probeSingleProvider(
         detail: 'Needs key: PIXABAY_API_KEY is not set in local server .env.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1089,7 +1096,7 @@ export async function probeSingleProvider(
           : `Pixabay API returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1099,7 +1106,7 @@ export async function probeSingleProvider(
         detail: `Pixabay probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1131,7 +1138,7 @@ export async function probeSingleProvider(
           : `archive.org returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1141,7 +1148,7 @@ export async function probeSingleProvider(
         detail: `archive.org probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1182,7 +1189,7 @@ export async function probeSingleProvider(
           : `${target.label} probe returned HTTP ${resp.status} (${latencyMs}ms) — blocked or unavailable from this environment.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1192,7 +1199,7 @@ export async function probeSingleProvider(
         detail: `${target.label} reachability probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1208,7 +1215,7 @@ export async function probeSingleProvider(
       detail: bal.plainMessage,
       checkedAt,
     };
-    providerProbeCache.set(providerId, result);
+    cacheProviderProbe(result);
     return result;
   }
 
@@ -1253,7 +1260,7 @@ export async function probeSingleProvider(
         detail: `${cfg.name} key is not set in server environment. Multi-LLM chain skips cleanly to the next provider.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1273,7 +1280,7 @@ export async function probeSingleProvider(
           : `${cfg.name} API returned HTTP ${resp.status} — check key or balance.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1283,7 +1290,7 @@ export async function probeSingleProvider(
         detail: `${cfg.name} probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1297,7 +1304,7 @@ export async function probeSingleProvider(
         detail: 'Needs key: FREESOUND_API_KEY is not set in local server .env (get a free key at freesound.org/apiv2/apply).',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1320,7 +1327,7 @@ export async function probeSingleProvider(
           : `FreeSound APIv2 returned HTTP ${resp.status}. Verify FREESOUND_API_KEY.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1330,7 +1337,7 @@ export async function probeSingleProvider(
         detail: `FreeSound probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1355,7 +1362,7 @@ export async function probeSingleProvider(
           : `Pixabay Music web probe returned HTTP ${resp.status} (${latencyMs}ms).`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1365,7 +1372,7 @@ export async function probeSingleProvider(
         detail: `Pixabay Music reachability probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1393,7 +1400,7 @@ export async function probeSingleProvider(
           : `Imgflip API returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1403,7 +1410,7 @@ export async function probeSingleProvider(
         detail: `Imgflip probe failed: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1418,7 +1425,7 @@ export async function probeSingleProvider(
         : 'Unavailable: edge-tts is not installed in AI Studio preview container (available on local desktop).',
       checkedAt,
     };
-    providerProbeCache.set(providerId, result);
+    cacheProviderProbe(result);
     return result;
   }
 
@@ -1432,7 +1439,7 @@ export async function probeSingleProvider(
         : 'Unavailable: Piper TTS is not installed in AI Studio preview container (available on local desktop).',
       checkedAt,
     };
-    providerProbeCache.set(providerId, result);
+    cacheProviderProbe(result);
     return result;
   }
 
@@ -1446,7 +1453,7 @@ export async function probeSingleProvider(
           'INSTAGRAM_ACCESS_TOKEN is not set. Stage 1 remains manual handover + manual Results entry (zero auto-publishing).',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1467,7 +1474,7 @@ export async function probeSingleProvider(
           : `Instagram Graph v26.0 returned HTTP ${resp.status}: ${body.error?.message || 'invalid or expired token'}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1477,7 +1484,7 @@ export async function probeSingleProvider(
         detail: `Instagram Graph probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1493,7 +1500,7 @@ export async function probeSingleProvider(
           'YOUTUBE_API_KEY / YOUTUBE_CLIENT_ID not set. Studio still generates full manual YouTube Shorts handover copy.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     if (!apiKey && clientId) {
@@ -1504,7 +1511,7 @@ export async function probeSingleProvider(
           'YOUTUBE_CLIENT_ID is present, but no OAuth token or YOUTUBE_API_KEY is available to verify live YouTube Data API v3 access.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1524,7 +1531,7 @@ export async function probeSingleProvider(
           : `YouTube Data API v3 returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1534,7 +1541,7 @@ export async function probeSingleProvider(
         detail: `YouTube probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1549,7 +1556,7 @@ export async function probeSingleProvider(
           'GOOGLE_DRIVE_ACCESS_TOKEN is not set. Local creator storage (data/creators/<id>/) is active instead.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1569,7 +1576,7 @@ export async function probeSingleProvider(
           : `Google Drive API returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1579,7 +1586,7 @@ export async function probeSingleProvider(
         detail: `Google Drive probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1594,7 +1601,7 @@ export async function probeSingleProvider(
           'Not connected — add your own Buffer key (BUFFER_ACCESS_TOKEN) in Setup to enable auto-scheduling. Manual handover scheduling works locally without it.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1614,7 +1621,7 @@ export async function probeSingleProvider(
           : `Buffer API returned HTTP ${resp.status}. Manual handover scheduling remains active.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1624,7 +1631,7 @@ export async function probeSingleProvider(
         detail: `Buffer probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1639,7 +1646,7 @@ export async function probeSingleProvider(
           'Not connected — sign in at cardboard.ai (requires OAuth sign-in for https://mcp.cardboard.ai/mcp). Built-in FFmpeg handles all edits.',
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1665,7 +1672,7 @@ export async function probeSingleProvider(
           : `Cardboard MCP returned HTTP ${resp.status}. Not connected — sign in at cardboard.ai; built-in FFmpeg remains active.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1675,7 +1682,7 @@ export async function probeSingleProvider(
         detail: `Cardboard MCP probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1690,7 +1697,7 @@ export async function probeSingleProvider(
           "Not connected — sign in / add API key. No live call made. Fallback: ProofCut's built-in script step + FFmpeg.",
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1710,7 +1717,7 @@ export async function probeSingleProvider(
           : `Descript API returned HTTP ${resp.status}. Not connected — sign in / add API key.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1720,7 +1727,7 @@ export async function probeSingleProvider(
         detail: `Descript API probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1735,7 +1742,7 @@ export async function probeSingleProvider(
           "Not connected — sign in with Google (requires documents.readonly scope). No live call made. Fallback: ProofCut's built-in script step.",
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1754,7 +1761,7 @@ export async function probeSingleProvider(
           : `Google Docs token check returned HTTP ${resp.status}. Not connected — sign in with Google.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1764,7 +1771,7 @@ export async function probeSingleProvider(
         detail: `Google Docs probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1779,7 +1786,7 @@ export async function probeSingleProvider(
           "Not connected — add Notion integration (Bearer token + Notion-Version header). No live call made. Fallback: ProofCut's built-in script step.",
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
     const t0 = Date.now();
@@ -1802,7 +1809,7 @@ export async function probeSingleProvider(
           : `Notion API returned HTTP ${resp.status}. Not connected — add Notion integration.`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     } catch (err) {
       const result: ProviderProbeResult = {
@@ -1812,7 +1819,7 @@ export async function probeSingleProvider(
         detail: `Notion API probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      providerProbeCache.set(providerId, result);
+      cacheProviderProbe(result);
       return result;
     }
   }
@@ -1821,5 +1828,5 @@ export async function probeSingleProvider(
 }
 
 export function setCachedProviderProbe(result: ProviderProbeResult): void {
-  providerProbeCache.set(result.id, result);
+  cacheProviderProbe(result);
 }
