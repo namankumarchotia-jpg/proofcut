@@ -3,6 +3,8 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { createHash } from 'crypto';
+import { issueApprovalToken, verifyApprovalToken } from './server/agencyApprovalToken';
+import { buildAssetRegistry } from './src/lib/assetRegistry';
 import { execSync } from 'child_process';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -4827,6 +4829,29 @@ const app = express();
     }
   });
 
+
+  app.post('/api/creators/:id/agency/clips/:clipId/approval-token', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const record = (ws.agencyClipDrafts ?? []).find((c) => c.id === req.params.clipId);
+    if (!record) { res.status(404).json({ error: 'Agency clip not found.' }); return; }
+    if (record.status === 'approved' || record.status === 'rejected') {
+      res.status(409).json({ error: 'This clip is already decided; no approval token needed.' }); return;
+    }
+    const issued = issueApprovalToken({ clientId: record.clientId, clipId: record.id });
+    record.approvalTokenRecord = issued.record;
+    saveCreatorWorkspace(ws);
+    // Raw token returned once, never logged or stored.
+    res.json({ approvalToken: issued.token, expiresAt: issued.record.expiresAt, clipId: record.id });
+  });
+
+  app.get('/api/creators/:id/asset-registry', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const registry = buildAssetRegistry((ws.materials ?? []) as unknown as Parameters<typeof buildAssetRegistry>[0]);
+    res.json({ entries: registry.entries, flagged: registry.flagged, note: 'Licence unknown is never commercial-allowed. Credit is attribution, not permission.' });
+  });
+
   app.post('/api/creators/:id/agency/clips/:clipId/decision', (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -4846,6 +4871,13 @@ const app = express();
           error: 'Decision needs actor "internal" or "client" and action "approve", "rework" or "reject".',
         });
         return;
+      }
+      // Client decisions require the issued approval token when one exists
+      // (hash-only storage, single-use, expiry). Internal stage unaffected.
+      if (actor === 'client' && record.approvalTokenRecord) {
+        const presented = String(req.body?.approvalToken ?? '');
+        const verdict = verifyApprovalToken(record.approvalTokenRecord, presented, { clientId: record.clientId, clipId: record.id });
+        if (!verdict.ok) { res.status(403).json({ error: verdict.reason ?? 'Approval token invalid.' }); return; }
       }
       // Hard gates on top of the two-stage state machine: current
       // authorization re-check, failing checks block both stages, and
@@ -4879,6 +4911,7 @@ const app = express();
       if (actor === 'internal') record.internalDecisionNote = note;
       else record.clientDecisionNote = note;
       record.decidedAt = new Date().toISOString();
+      if (actor === 'client' && record.approvalTokenRecord) record.approvalTokenRecord.usedAt = record.decidedAt;
       if (action === 'approve' && actor === 'internal') {
         record.internalApprovedFingerprint = result.fingerprint;
       }
