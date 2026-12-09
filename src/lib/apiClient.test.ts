@@ -116,6 +116,63 @@ describe('makeReelAndWait polling', () => {
   });
 });
 
+describe('preview-proxy fallback (9 Dec 2026 workaround)', () => {
+  it('retries once as text/plain simple request after PREVIEW_BLOCKED, then polls', async () => {
+    const realFetch = globalThis.fetch;
+    const seen: Array<{ url: string; contentType: string | null }> = [];
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      seen.push({ url: String(url), contentType: headers.get('content-type') });
+      if (String(url).endsWith('/studio/make-reel') && seen.length === 1) {
+        return new Response('<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>', { status: 403 });
+      }
+      if (String(url).endsWith('/studio/make-reel')) {
+        return new Response(JSON.stringify({ jobId: 'job-9', status: 'running' }), { status: 202 });
+      }
+      return new Response(JSON.stringify({ jobId: 'job-9', status: 'done', run: { id: 'r9' } }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const data = await makeReelAndWait<{ run: { id: string } }>('creator-a', { topic: 'index funds', learnedStyleId: 'learned-x' }, {
+        pollMs: 1,
+        sleep: async () => {},
+      });
+      assert.equal(data.run.id, 'r9');
+      assert.equal(seen[0].contentType, 'application/json');
+      assert.match(seen[1].contentType ?? '', /^text\/plain/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('does not retry non-preview errors, and banner never duplicates 403 Forbidden', async () => {
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ error: 'Cross-origin blocked', code: 'CROSS_SITE_BLOCKED' }), { status: 403 });
+    }) as typeof fetch;
+    try {
+      await assert.rejects(
+        makeReelAndWait('creator-a', {}, { pollMs: 1, sleep: async () => {} }),
+        (err: unknown) => err instanceof ApiRequestError && err.code === 'CROSS_SITE_BLOCKED'
+      );
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const text = formatApiErrorForUi(
+      new ApiRequestError({
+        message: 'The preview blocked this request before it reached ProofCut (HTTP 403). Reload the preview and try again.',
+        status: 403,
+        code: 'PREVIEW_BLOCKED',
+        detail: '403 Forbidden 403 Forbidden',
+      })
+    );
+    assert.doesNotMatch(text, /403 Forbidden/);
+    assert.match(text, /preview blocked/);
+  });
+});
+
 describe('structured progress + provider errors (PR-B)', () => {
   it('onProgress receives stage/progress/elapsed; error keeps provider+code', async () => {
     const realFetch = globalThis.fetch;
