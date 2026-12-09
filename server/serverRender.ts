@@ -417,7 +417,7 @@ export function renderRunToServerMp4(params: {
       if (sc.visualSourceType === 'text_card' || sc.fallbackRung === 'text_card') {
         return {
           sceneIndex: idx,
-          durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
+          durationSec: Math.max(0.8, Number(sc.durationSec || 4)), // floor below fastest measured pacing (1.2-1.4s/shot) so learned pacing survives render
           transitionIn:
             params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
           kenBurnsPreset: editPlanExecution.kenBurnsBySceneIndex[idx] ?? sc.kenBurnsPreset ?? 'zoom_in_center',
@@ -446,7 +446,7 @@ export function renderRunToServerMp4(params: {
 
       return {
         sceneIndex: idx,
-        durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
+        durationSec: Math.max(0.8, Number(sc.durationSec || 4)), // floor below fastest measured pacing (1.2-1.4s/shot) so learned pacing survives render
         transitionIn:
           params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
         kenBurnsPreset: editPlanExecution.kenBurnsBySceneIndex[idx] ?? sc.kenBurnsPreset ?? 'zoom_in_center',
@@ -582,14 +582,14 @@ export function renderRunToServerMp4(params: {
       transitionsUsed.push('crossfade');
     }
 
-    // Caption backing only — a translucent band behind the caption/spoken
-    // zone (x 4%..86% clear of the right action rail, y 34%..76%), NOT a
+    // Caption backing only — a translucent band behind the caption zone
+    // (x 4%..86% clear of the right action rail, y 39.5%..56.5%), NOT a
     // full-frame black scrim darkening the whole picture. Alpha capped so
     // footage stays visible through it.
-    const backingAlpha = Math.max(0.2, Math.min(0.45, brandKit.scrimOpacity)).toFixed(2);
+    const backingAlpha = Math.max(0.12, Math.min(0.30, brandKit.scrimOpacity)).toFixed(2);
     const escapedAss = escapePathForAssFilter(assPath);
     filterParts.push(
-      `${currentVLabel}drawbox=x=iw*0.04:y=ih*0.34:w=iw*0.82:h=ih*0.42:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
+      `${currentVLabel}drawbox=x=iw*0.04:y=ih*0.395:w=iw*0.82:h=ih*0.17:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
     );
 
     // Audio mix: voiceover 100%, music ducked 20-26 dB under voice (8%) or solo 38%
