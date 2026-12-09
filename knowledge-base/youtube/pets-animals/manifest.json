@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "pets-animals",
-  "videoCount": 1,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T04:38:33.169727Z",
+  "updatedAt": "2026-12-08T06:37:28.283904Z",
   "videos": [
     {
       "id": "learned-pets-animals-XBvhlMLoFrs",
@@ -17,6 +17,26 @@
       "profilePath": "youtube/pets-animals/XBvhlMLoFrs.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T04:38:33.169140Z"
+    },
+    {
+      "id": "learned-pets-animals-VtepSb_2fCY",
+      "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+      "sourceUrl": "https://www.youtube.com/watch?v=VtepSb_2fCY",
+      "category": "pets-animals",
+      "source": "youtube",
+      "profilePath": "youtube/pets-animals/VtepSb_2fCY.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T06:37:02.718745Z"
+    },
+    {
+      "id": "learned-pets-animals-eq59IWfCCRU",
+      "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+      "sourceUrl": "https://www.youtube.com/watch?v=eq59IWfCCRU",
+      "category": "pets-animals",
+      "source": "youtube",
+      "profilePath": "youtube/pets-animals/eq59IWfCCRU.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T06:37:28.283319Z"
     }
   ],
   "failures": []

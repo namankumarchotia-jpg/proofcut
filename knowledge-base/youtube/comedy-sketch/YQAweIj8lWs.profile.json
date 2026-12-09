@@ -1,0 +1,39 @@
+{
+  "id": "learned-comedy-sketch-YQAweIj8lWs",
+  "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+  "sourceUrl": "https://www.youtube.com/watch?v=YQAweIj8lWs",
+  "analyzedAt": "2026-12-08T08:13:16.909400Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.5,
+    "cutsPerMinute": 13.7,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "digital zoom-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "natural cool tones, high contrast",
+    "hookStyle": "immediate visual of a ridiculous head-mounted gadget",
+    "structure": [
+      "setup",
+      "reaction",
+      "logic reveal",
+      "shrug payoff"
+    ],
+    "strengths": [
+      "clear visual juxtaposition between segments",
+      "transition from music to ambient rain sound emphasizes the reality check",
+      "comedic timing on the final shrug"
+    ],
+    "replicate": [
+      "use a hard cut between contrasting scenarios",
+      "end with a slow digital zoom on the reaction",
+      "eliminate background music during the reaction phase to shift tone"
+    ]
+  }
+}

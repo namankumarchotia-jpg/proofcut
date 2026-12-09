@@ -4,7 +4,7 @@
   "category": "health-wellness",
   "videoCount": 0,
   "models": [],
-  "updatedAt": "2026-12-08T05:57:07.897393Z",
+  "updatedAt": "2026-12-08T08:11:34.470278Z",
   "videos": [],
   "failures": [
     {
@@ -22,6 +22,14 @@
       "source": "youtube",
       "error": "HTTP 429 on gemini-3-flash-preview at 300s timeout retry (8 Dec 2026 11:27 IST): free-tier generate_content quota limit 20/day, model gemini-3-flash, please retry in 2h2m50s (~13:30 IST). Batch stopped, no further model attempted per 429 rule.",
       "at": "2026-12-08T05:57:07.897393Z"
+    },
+    {
+      "sourceLabel": "Andrew Huberman \u2014 Health & Wellness",
+      "sourceUrl": "https://www.youtube.com/watch?v=RTgJSQtvo88",
+      "category": "health-wellness",
+      "source": "youtube",
+      "error": "Failed on gemini-3-flash-preview: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}",
+      "at": "2026-12-08T08:11:34.470039Z"
     }
   ]
 }

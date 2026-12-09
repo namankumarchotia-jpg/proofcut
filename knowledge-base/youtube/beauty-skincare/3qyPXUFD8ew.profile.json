@@ -1,0 +1,41 @@
+{
+  "id": "learned-beauty-skincare-3qyPXUFD8ew",
+  "sourceLabel": "Huda Kattan \u2014 Beauty & Skincare",
+  "sourceUrl": "https://www.youtube.com/watch?v=3qyPXUFD8ew",
+  "analyzedAt": "2026-12-08T06:38:22.311329Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.15,
+    "cutsPerMinute": 48,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "color wipe"
+    ],
+    "captionStyle": "white sans-serif, centered top for hook, bottom left for products",
+    "captionAnimation": "fade in",
+    "effects": [
+      "zoom punch-in",
+      "speed ramping"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, high saturation, soft lighting",
+    "hookStyle": "bold text claim over direct eye contact",
+    "structure": [
+      "hook",
+      "application steps",
+      "smudge test",
+      "final reveal"
+    ],
+    "strengths": [
+      "fast rhythmic pacing",
+      "clear visual instructions",
+      "dynamic framing changes"
+    ],
+    "replicate": [
+      "cut on every beat",
+      "change camera distance every 1.5 seconds",
+      "use high-contrast product labels"
+    ]
+  }
+}

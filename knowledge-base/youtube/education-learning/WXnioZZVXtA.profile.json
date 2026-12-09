@@ -1,0 +1,44 @@
+{
+  "id": "learned-education-learning-WXnioZZVXtA",
+  "sourceLabel": "Ali Abdaal \u2014 Education & Learning",
+  "sourceUrl": "https://www.youtube.com/watch?v=WXnioZZVXtA",
+  "analyzedAt": "2026-12-08T08:30:36.453612Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.7,
+    "cutsPerMinute": 12.8,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "punch-in"
+    ],
+    "captionStyle": "lowercase sans-serif text on a rounded white pill background",
+    "captionAnimation": "words pop in sync with speech",
+    "effects": [
+      "floating app icons",
+      "dynamic text overlays",
+      "zoom punch-ins",
+      "digital UI pop-ups"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "clean, bright, natural office lighting with high clarity",
+    "hookStyle": "direct camera address with floating icons and a bold category title immediately visible",
+    "structure": [
+      "hook",
+      "app 1 showcase",
+      "app 2 showcase",
+      "app 3 showcase",
+      "app 4 showcase",
+      "app 5 showcase"
+    ],
+    "strengths": [
+      "excellent visual hierarchy using the top of the frame for icons and bottom for captions",
+      "seamless integration of UI graphics with live-action footage"
+    ],
+    "replicate": [
+      "keep a static title at the top for video context",
+      "use floating icons that animate in as mentioned",
+      "use zoom punch-ins to emphasize transitions between list items"
+    ]
+  }
+}

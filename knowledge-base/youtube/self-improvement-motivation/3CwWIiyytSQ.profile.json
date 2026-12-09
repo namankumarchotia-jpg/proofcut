@@ -1,0 +1,41 @@
+{
+  "id": "learned-self-improvement-motivation-3CwWIiyytSQ",
+  "sourceLabel": "Jay Shetty \u2014 Self-Improvement & Motivation",
+  "sourceUrl": "https://www.youtube.com/watch?v=3CwWIiyytSQ",
+  "analyzedAt": "2026-12-08T08:27:44.955630Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 3.25,
+    "cutsPerMinute": 16.2,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "zoom punch-in",
+      "zoom punch-out"
+    ],
+    "captionStyle": "bold white and yellow all-caps, bottom-center placement",
+    "captionAnimation": "word-by-word highlighting with a subtle pop effect",
+    "effects": [
+      "dynamic punch-in for emphasis",
+      "color grading for warm skin tones"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, high-clarity studio aesthetic with soft bokeh",
+    "hookStyle": "immediate counter-intuitive statement delivered with direct eye contact",
+    "structure": [
+      "hook",
+      "repetitive proof points",
+      "conceptual bridge",
+      "final wisdom payoff"
+    ],
+    "strengths": [
+      "rhythmic punch-ins that mirror the speaker's vocal emphasis",
+      "high legibility of captions against the background"
+    ],
+    "replicate": [
+      "punch-in the frame every 3-4 seconds to maintain engagement",
+      "use a contrasting color like yellow to highlight the spoken word in captions",
+      "center the subject and mic for a professional podcast look"
+    ]
+  }
+}

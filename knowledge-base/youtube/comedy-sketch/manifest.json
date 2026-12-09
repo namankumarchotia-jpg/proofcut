@@ -2,8 +2,8 @@
   "version": 1,
   "source": "youtube",
   "category": "comedy-sketch",
-  "updatedAt": "2026-12-08T04:29:57.017730Z",
-  "videoCount": 1,
+  "updatedAt": "2026-12-08T08:28:41.061226Z",
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
@@ -15,6 +15,26 @@
       "analyzedAt": "2026-12-08T04:29:57.017730Z",
       "model": "gemini-3-flash-preview",
       "profilePath": "knowledge-base/youtube/comedy-sketch/gl5IyDR9s5U.profile.json"
+    },
+    {
+      "id": "learned-comedy-sketch-YQAweIj8lWs",
+      "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+      "sourceUrl": "https://www.youtube.com/watch?v=YQAweIj8lWs",
+      "category": "comedy-sketch",
+      "source": "youtube",
+      "profilePath": "youtube/comedy-sketch/YQAweIj8lWs.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T08:13:16.909400Z"
+    },
+    {
+      "id": "learned-comedy-sketch-EdYITBycizU",
+      "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+      "sourceUrl": "https://www.youtube.com/watch?v=EdYITBycizU",
+      "category": "comedy-sketch",
+      "source": "youtube",
+      "profilePath": "youtube/comedy-sketch/EdYITBycizU.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-08T08:28:41.060489Z"
     }
   ],
   "failures": [

@@ -1,0 +1,40 @@
+{
+  "id": "learned-travel-destinations-o4q_QBdUxW0",
+  "sourceLabel": "Murad Osmann \u2014 Travel & Destinations",
+  "sourceUrl": "https://www.youtube.com/watch?v=o4q_QBdUxW0",
+  "analyzedAt": "2026-12-08T06:36:38.475489Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.8,
+    "cutsPerMinute": 17.1,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "slow motion",
+      "handheld camera movement"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, high contrast, saturated oranges and blues",
+    "hookStyle": "iconic POV hand-holding 'follow me' shot",
+    "structure": [
+      "hook",
+      "environment exploration",
+      "dynamic posing",
+      "resolution"
+    ],
+    "strengths": [
+      "iconic and consistent perspective",
+      "vibrant color grading",
+      "smooth slow-motion movement"
+    ],
+    "replicate": [
+      "use the 'follow me' hand-hold perspective",
+      "cut consistently every 2 seconds",
+      "utilize high-contrast warm and cool color separation"
+    ]
+  }
+}

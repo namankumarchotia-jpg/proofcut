@@ -1,0 +1,32 @@
+{
+  "id": "learned-pets-animals-VtepSb_2fCY",
+  "sourceLabel": "Jiffpom \u2014 Pets & Animals",
+  "sourceUrl": "https://www.youtube.com/watch?v=VtepSb_2fCY",
+  "analyzedAt": "2026-12-08T06:37:02.718745Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 15,
+    "cutsPerMinute": 0,
+    "pacing": "slow",
+    "transitions": [],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [],
+    "musicSync": "off-beat",
+    "colorLook": "natural indoor lighting, neutral and realistic",
+    "hookStyle": "immediate visual spectacle with no text",
+    "structure": [
+      "hook",
+      "continuous action",
+      "payoff"
+    ],
+    "strengths": [
+      "uninterrupted long take",
+      "focus on the subject's unique skill"
+    ],
+    "replicate": [
+      "use a single continuous shot for physical stunts",
+      "match music mood to the playful action"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "learned-comedy-sketch-EdYITBycizU",
+  "sourceLabel": "Khaby Lame \u2014 Comedy & Sketch",
+  "sourceUrl": "https://www.youtube.com/watch?v=EdYITBycizU",
+  "analyzedAt": "2026-12-08T08:28:41.060489Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.5,
+    "cutsPerMinute": 11.1,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [],
+    "musicSync": "on-beat",
+    "colorLook": "natural, high-key lighting in the second half",
+    "hookStyle": "fast-paced rhythmic sequence",
+    "structure": [
+      "gym montage setup",
+      "rhythmic action sequence",
+      "extended reaction punchline"
+    ],
+    "strengths": [
+      "excellent rhythmic timing",
+      "clear visual storytelling without text or dialogue",
+      "effective contrast in shot duration for comedic effect"
+    ],
+    "replicate": [
+      "sequential comparison of high-intensity vs low-intensity actions",
+      "match the rhythm of the source footage in the reaction clip",
+      "use a long-take for the punchline to contrast with faster setup cuts"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "learned-home-interior-diy-QkFI-NDnRak",
+  "sourceLabel": "Shea McGee \u2014 Home & Interior / DIY",
+  "sourceUrl": "https://www.youtube.com/watch?v=QkFI-NDnRak",
+  "analyzedAt": "2026-12-08T08:21:21.440194Z",
+  "model": "gemini-3.1-flash-lite",
+  "patterns": {
+    "avgShotLengthSec": 1.5,
+    "cutsPerMinute": 40,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "bright, natural, high exposure",
+    "hookStyle": "talking head with immediate context",
+    "structure": [
+      "hook",
+      "bts montage",
+      "project update",
+      "closing"
+    ],
+    "strengths": [
+      "dynamic pacing",
+      "varied shot framing",
+      "clear storytelling"
+    ],
+    "replicate": [
+      "1.5s avg shot length",
+      "use zoom punch-in to emphasize speaker",
+      "intercut talking head with b-roll"
+    ]
+  }
+}
