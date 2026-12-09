@@ -9,6 +9,57 @@ describe('apiClient', () => {
     assert.match(res.errorPayload?.error ?? '', /504/);
   });
 
+  it('maps the AI Studio preview HTML 403 to a plain reload message (9 Dec 2026 live failure)', () => {
+    // Exact shape seen live: HTML error page, stripped to "403 Forbidden 403 Forbidden".
+    const res = parseApiResponseBody(
+      '<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>',
+      403
+    );
+    assert.equal(res.okJson, false);
+    assert.equal(
+      res.errorPayload?.error,
+      'The preview blocked this request before it reached ProofCut (HTTP 403). Reload the preview and try again.'
+    );
+    assert.equal(res.errorPayload?.code, 'PREVIEW_BLOCKED');
+    assert.equal(res.errorPayload?.statusCode, 403);
+    // Raw snippet kept for diagnostics, not shown as the headline.
+    assert.match(res.errorPayload?.detail ?? '', /403 Forbidden/);
+    assert.doesNotMatch(res.errorPayload?.error ?? '', /Non-JSON/);
+  });
+
+  it('maps other non-JSON errors to plain language, preserving status and snippet', () => {
+    const res = parseApiResponseBody('<html><body>500 Internal Server Error</body></html>', 500);
+    assert.equal(res.okJson, false);
+    assert.match(res.errorPayload?.error ?? '', /unreadable response \(HTTP 500\)/);
+    assert.match(res.errorPayload?.error ?? '', /Reload the preview/);
+    assert.equal(res.errorPayload?.code, 'NON_JSON_RESPONSE');
+    assert.equal(res.errorPayload?.statusCode, 500);
+    assert.match(res.errorPayload?.detail ?? '', /Internal Server Error/);
+  });
+
+  it('keeps ProofCut JSON 403 reasons untouched (blocked cases stay blocked, plainly)', () => {
+    const csrf = parseApiResponseBody(
+      JSON.stringify({
+        error: 'Cross-origin request to the ProofCut API was blocked. Open ProofCut itself to make changes.',
+        code: 'CROSS_SITE_BLOCKED',
+      }),
+      403
+    );
+    assert.equal(csrf.okJson, true);
+    assert.equal(csrf.errorPayload?.code, 'CROSS_SITE_BLOCKED');
+    assert.match(csrf.errorPayload?.error ?? '', /Cross-origin request/);
+
+    const desktop = parseApiResponseBody(
+      JSON.stringify({
+        error: 'This change was blocked because it did not come from the ProofCut desktop app window. Open ProofCut itself to make changes.',
+        code: 'DESKTOP_TOKEN_REQUIRED',
+      }),
+      403
+    );
+    assert.equal(desktop.okJson, true);
+    assert.equal(desktop.errorPayload?.code, 'DESKTOP_TOKEN_REQUIRED');
+  });
+
   it('formats structured stage, HTTP status, model, and retry delay clearly for UI', () => {
     const err = new ApiRequestError({
       message: 'Quota exceeded on current key.',
