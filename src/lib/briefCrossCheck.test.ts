@@ -216,6 +216,27 @@ test('validateMaterialLicence blocks placeholder and non-commercial strings when
     }).valid,
     true
   );
+  // The codebase's own "licence unknown" label is not a confirmed
+  // commercial licence (regression: pattern only matched the
+  // reversed "unknown licence" word order).
+  assert.equal(
+    validateMaterialLicence({
+      source: 'Instagram download',
+      creatorCredit: 'Some Creator',
+      licence: 'licence unknown',
+      commercialAllowed: true,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateMaterialLicence({
+      source: 'Instagram download',
+      creatorCredit: 'Some Creator',
+      licence: 'licence unknown',
+      commercialAllowed: false,
+    }).valid,
+    true
+  );
 });
 
 test('checkAsciBrandDisclosure warns when #Ad disclosure is removed from brand reply', () => {

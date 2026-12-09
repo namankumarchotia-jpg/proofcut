@@ -328,12 +328,13 @@ test('canApproveReel requires both hookScore and selectedThumbnailId alongside p
   });
   assert.equal(failedCritique.allowed, false);
 
-  // Critique PASS + hookScore + selectedThumbnailId -> allowed
+  // Critique PASS + hookScore + clean lint + selectedThumbnailId -> allowed
   const ok = canApproveReel({
     decision: 'made',
     approvalStatus: 'pending_creator_approval',
     critique: PASSING_CRITIQUE,
     hookScore,
+    coherenceLint: { allPassed: true, failedRules: [], scenes: [], checkedAt: new Date().toISOString() },
     selectedThumbnailId: 'best_contrast',
   });
   assert.equal(ok.allowed, true);

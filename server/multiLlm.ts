@@ -60,10 +60,10 @@ export function resolveCloudflareConfig(): { apiToken: string; accountId: string
   const accountId = readNonEmptyEnv('CLOUDFLARE_ACCOUNT_ID');
   return apiToken && accountId ? { apiToken, accountId } : null;
 }
-// SambaNova (SambaCloud): free tier, no card while no payment method linked.
-// Preview models, 20 RPD each — last-resort spillover only (FREE_PROVIDERS.md).
-export const SAMBANOVA_FREE_MODELS = ['gpt-oss-120b', 'gemma-4-31B-it'] as const;
-export const SAMBANOVA_CHAT_URL = 'https://api.sambanova.ai/v1/chat/completions';
+// SambaNova: REMOVED 9 Dec 2026. Its free tier now requires a payment
+// method / purchased credits, so it is a paid seat — ProofCut's chain is
+// free-first with paid only where the user explicitly opted in (Meta).
+// A SAMBANOVA_API_KEY left in Secrets is ignored, never called.
 // Old ids (llama-3.3-70b-instruct:free, gemma-3-27b-it:free) returned
 // HTTP 404 live on 8 Dec 2026 — removed from OpenRouter's free catalogue.
 // openrouter/free is the documented free router (auto-selects a free model),
@@ -135,7 +135,6 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
   const groq = Boolean(readNonEmptyEnv('GROQ_API_KEY'));
   const cloudflare = Boolean(resolveCloudflareConfig());
   const openrouter = Boolean(readNonEmptyEnv('OPENROUTER_API_KEY'));
-  const sambanova = Boolean(readNonEmptyEnv('SAMBANOVA_API_KEY'));
   const elevenlabs = Boolean(readNonEmptyEnv('ELEVENLABS_API_KEY'));
 
   return [
@@ -228,17 +227,6 @@ export function getProviderKeyPresenceList(): ProviderKeyPresence[] {
         : 'Add OPENROUTER_API_KEY in AI Studio Settings > Secrets (or local .env on desktop) and restart.',
     },
     {
-      id: 'sambanova',
-      providerName: 'SambaNova (Free Tier, Preview)',
-      role: 'Multi-LLM free fallback #4, last-resort spillover (gpt-oss-120b, 20 req/day free)',
-      envVarsChecked: ['SAMBANOVA_API_KEY'],
-      present: sambanova,
-      covers: ['Free-tier spillover when other free seats are exhausted'],
-      howToConfigure: sambanova
-        ? 'Present in server runtime environment.'
-        : 'Free: create a key at cloud.sambanova.ai and add SAMBANOVA_API_KEY in AI Studio Settings > Secrets. Skipped cleanly when absent.',
-    },
-    {
       id: 'elevenlabs',
       providerName: 'ElevenLabs',
       role: 'Premium voiceover path (balance-checked BEFORE generation; Paid commercial tier required)',
@@ -274,7 +262,7 @@ function summarizeExternalError(providerLabel: string, status: number, bodyText:
 }
 
 async function callOpenAiCompatibleChat(params: {
-  provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova';
+  provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter';
   url: string;
   apiKey: string;
   model: string;
@@ -312,7 +300,7 @@ async function callOpenAiCompatibleChat(params: {
     ],
   };
 
-  if (params.expectJson && !['openrouter', 'meta', 'cloudflare', 'sambanova'].includes(params.provider)) {
+  if (params.expectJson && !['openrouter', 'meta', 'cloudflare'].includes(params.provider)) {
     payload.response_format = { type: 'json_object' };
   }
   if (params.provider === 'meta') {
@@ -406,7 +394,7 @@ interface StepOutput {
  *      Google Key #2 if present)
  *   3. Free seats, ranked (FREE_PROVIDERS.md): Groq (openai/gpt-oss-120b -> gpt-oss-20b)
  *      -> Cloudflare Workers AI (@cf/openai/gpt-oss-20b, needs token + account id)
- *      -> OpenRouter free router + free models -> SambaNova (gpt-oss-120b, spillover)
+ *      -> OpenRouter free router + free models (SambaNova removed: paid)
  *   4. Paid seats last: OpenAI (gpt-4o-mini), Grok / xAI (grok-4.3)
  * Each seat clean-skips when its env var(s) are absent.
  *
@@ -457,7 +445,7 @@ export async function callMultiLlmChain(params: {
   if (k2 && k2 !== k1) googleKeys.push({ label: 'Google Key #2', key: k2 });
   if (googleKeys.length === 0) notConfigured.push('gemini: skipped (no Google key configured)');
 
-  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>, keyGroup?: string) => {
+  const addCompatible = (provider: 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter', url: string, apiKey: string, model: string, extraHeaders?: Record<string, string>, keyGroup?: string) => {
     const dead = providerHealth.deadEntry(provider) ?? providerHealth.deadEntry(`${provider}/${model}`);
     if (dead) {
       notConfigured.push(`${provider}/${model}: ${describeDeadSkip(dead)}`);
@@ -571,12 +559,6 @@ export async function callMultiLlmChain(params: {
       }
     } else if (!openRouterKey) notConfigured.push('openrouter/free: skipped (no OPENROUTER_API_KEY)');
 
-    const sambanovaKey = readNonEmptyEnv('SAMBANOVA_API_KEY');
-    if (sambanovaKey && !hasImages) {
-      for (const model of SAMBANOVA_FREE_MODELS) {
-        addCompatible('sambanova', SAMBANOVA_CHAT_URL, sambanovaKey, model, undefined, `sambanova/${model}`);
-      }
-    } else if (!sambanovaKey) notConfigured.push(`sambanova/${SAMBANOVA_FREE_MODELS[0]}: skipped (no SAMBANOVA_API_KEY — free tier, cloud.sambanova.ai)`);
 
     // Paid seats last (free-first): Meta (unless proven-funded and leading),
     // then OpenAI, then Grok.

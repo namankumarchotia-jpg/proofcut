@@ -52,6 +52,12 @@ describe('desktop auto-update state machine', () => {
   it('dev builds are labelled disabled, packaged builds can update', () => {
     assert.match(updateDisabledReason({ isPackaged: false, platform: 'win32' }) ?? '', /development/);
     assert.equal(updateDisabledReason({ isPackaged: true, platform: 'win32' }), null);
+    assert.match(updateDisabledReason({ isPackaged: true, platform: 'darwin' }) ?? '', /signed macOS/);
+    assert.match(updateDisabledReason({ isPackaged: true, platform: 'linux' }) ?? '', /AppImage/);
+    assert.equal(
+      updateDisabledReason({ isPackaged: true, platform: 'linux', isAppImage: true }),
+      null,
+    );
     const s = reduceUpdate(initialUpdateState('0.1.0'), {
       type: 'disabled',
       reason: 'Updates are off in development builds.',
@@ -68,6 +74,18 @@ describe('desktop auto-update state machine', () => {
     assert.equal(shouldCheckForUpdate(checked, 10_000 + UPDATE_CHECK_INTERVAL_MS), true);
     const downloading = reduceUpdate(checked, { type: 'progress', percent: 10 });
     assert.equal(shouldCheckForUpdate(downloading, Number.MAX_SAFE_INTEGER), false);
+    // Manual check forces a retry inside the interval / after error,
+    // but never interrupts a download.
+    assert.equal(shouldCheckForUpdate(checked, 10_001, undefined, true), true);
+    const errored = reduceUpdate(checked, { type: 'error', message: 'offline' });
+    assert.equal(shouldCheckForUpdate(errored, 10_001, undefined, true), true);
+    assert.equal(shouldCheckForUpdate(downloading, 10_001, undefined, true), false);
+  });
+
+  it('survives NaN progress from the updater', () => {
+    const s = reduceUpdate(initialUpdateState('0.1.0'), { type: 'progress', percent: Number.NaN });
+    assert.equal(s.percent, 0);
+    assert.doesNotMatch(s.message, /NaN/);
   });
 
   it('pins the GitHub release feed', () => {

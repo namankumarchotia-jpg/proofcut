@@ -382,6 +382,9 @@ export interface ReelRun {
   approvalStatus: ReelApprovalStatus;
   approvedAt?: string;
   approvalNote?: string;
+  /** Fingerprint of the exact content approved (see lib/approvalIntegrity).
+   * Absent on records approved before hash-binding existed. */
+  approvedContentFingerprint?: string;
   postedUrl?: string;
   postedAt?: string;
   lastError?: string;
@@ -844,6 +847,8 @@ export interface UploadReelRecord {
   status: UploadReelStatus;
   autoPublishEnabled: false;
   decisionNote?: string;
+  /** Fingerprint of the exact content approved (see lib/approvalIntegrity). */
+  approvedContentFingerprint?: string;
   createdAt: string;
   decidedAt?: string;
 }
@@ -997,6 +1002,11 @@ export interface AgencyClipDraftRecord {
   autoPublishEnabled: false;
   internalDecisionNote?: string;
   clientDecisionNote?: string;
+  /** Content fingerprint bound at internal approval; client approval
+   * must match it exactly (see lib/approvalIntegrity). */
+  internalApprovedFingerprint?: string;
+  /** Content fingerprint bound at final client approval. */
+  approvedContentFingerprint?: string;
   createdAt: string;
   decidedAt?: string;
 }

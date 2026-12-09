@@ -99,7 +99,7 @@ test('canApproveReel blocks approval when the coherence lint failed (L1–L6)', 
     decision: 'made' as const,
     approvalStatus: 'pending_creator_approval' as const,
     critique: passingCritique,
-    hookScore: { score: 9 } as never,
+    hookScore: { score: 9, hookAppearsInFirst3Sec: true } as never,
     selectedThumbnailId: 'first_frame' as never,
   };
   // A failed lint blocks even with a passing critique, hook score and thumbnail.
@@ -122,8 +122,18 @@ test('canApproveReel blocks approval when the coherence lint failed (L1–L6)', 
     }).allowed,
     true
   );
-  // Runs made before the lint existed (no coherenceLint) are unaffected.
-  assert.equal(canApproveReel(base).allowed, true);
+  // Fail closed: a run whose lint never ran is unchecked, not passed.
+  const unchecked = canApproveReel(base);
+  assert.equal(unchecked.allowed, false);
+  assert.match(unchecked.reason ?? '', /lint has not run/);
+  // A weak deterministic hook check blocks even with PASS critique + clean lint.
+  const weakHook = canApproveReel({
+    ...base,
+    hookScore: { score: 4.2, hookAppearsInFirst3Sec: false } as never,
+    coherenceLint: { allPassed: true, failedRules: [], scenes: [], checkedAt: new Date().toISOString() },
+  });
+  assert.equal(weakHook.allowed, false);
+  assert.match(weakHook.reason ?? '', /Hook check failed/);
 });
 
 test('shouldPassToday halts when majority votes pass or strict skeptic vetoes', () => {

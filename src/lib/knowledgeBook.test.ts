@@ -169,8 +169,9 @@ test('resolveKnowledgeBookContextForRun resolves requested meme, motion style, m
 
 
 test('knowledgeBook includes the 6 distilled Gemini-measured entries in the book ProofCut reads', () => {
-  const distilled = KNOWLEDGE_BOOK_ENTRIES.filter((e) =>
-    e.id.startsWith('kb-distilled-')
+  const distilled = KNOWLEDGE_BOOK_ENTRIES.filter(
+    (e) =>
+      e.id.startsWith('kb-distilled-') && !e.id.startsWith('kb-distilled-niche-')
   );
   assert.equal(distilled.length, 6);
   for (const entry of distilled) {
@@ -220,4 +221,43 @@ test('knowledgeBook includes 7 AVE/SHOT dataset entries with honest labelling', 
   assert.match(ctx.promptSummary, /Dataset Editing Pattern Requested/);
   assert.match(ctx.promptSummary, /74\.71%/);
   assert.match(ctx.promptSummary, /licence unknown/i);
+});
+
+test('per-niche entries exist only for the five n=3 niches, labelled one-creator', () => {
+  const perNiche = KNOWLEDGE_BOOK_ENTRIES.filter((e) =>
+    e.id.startsWith('kb-distilled-niche-')
+  );
+  assert.deepEqual(
+    perNiche.map((e) => e.id).sort(),
+    [
+      'kb-distilled-niche-comedy-sketch-n3',
+      'kb-distilled-niche-dating-relationships-n3',
+      'kb-distilled-niche-home-interior-diy-n3',
+      'kb-distilled-niche-pets-animals-n3',
+      'kb-distilled-niche-travel-destinations-n3',
+    ]
+  );
+  for (const entry of perNiche) {
+    assert.match(entry.name, /\(n=3, one creator\)/);
+    assert.match(entry.licence, /licence unknown/i);
+    // The one-creator caveat must be in the first two patternRules: those
+    // are the only rules resolveKnowledgeBookContextForRun puts in the
+    // Stage 2 prompt for distilled entries.
+    assert.match(entry.patternRules?.[1] ?? '', /NOT a .* niche-wide rule/);
+    assert.equal(entry.sourcePostId.split(', ').length, 3);
+  }
+  // No entry claims n=3 for an n<=2 niche or health-wellness (n=0).
+  assert.ok(!perNiche.some((e) => e.id.includes('health')));
+  const travel = lookupEditingMethodByName('travel-destinations pacing n=3');
+  assert.equal(travel?.id, 'kb-distilled-niche-travel-destinations-n3');
+  const ctx = resolveKnowledgeBookContextForRun({
+    focusPrompt: 'use travel-destinations pacing n=3 for this reel',
+  });
+  assert.ok(
+    ctx.matchedEntries.some(
+      (e) => e.id === 'kb-distilled-niche-travel-destinations-n3'
+    )
+  );
+  assert.match(ctx.promptSummary, /one creator/);
+  assert.match(ctx.promptSummary, /NOT a travel-destinations niche-wide rule/);
 });

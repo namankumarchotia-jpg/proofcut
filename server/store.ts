@@ -721,23 +721,97 @@ export function loadAllWorkspaces(): CreatorWorkspace[] {
   const list: CreatorWorkspace[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || !isValidCreatorId(entry.name)) continue;
-    const ws = loadCreatorWorkspace(entry.name);
-    if (ws) list.push(ws);
+    try {
+      const ws = loadCreatorWorkspace(entry.name);
+      if (ws) list.push(ws);
+    } catch (err) {
+      console.error(`Skipping unreadable workspace ${entry.name}:`, err);
+    }
   }
   return list;
 }
 
+/**
+ * Atomic JSON write: write to a temp file in the same directory, fsync,
+ * keep the previous good file as `<file>.bak`, then rename over the
+ * target. A crash/power loss mid-save can no longer leave a truncated
+ * workspace.json that bricks every route for that creator (the previous
+ * direct writeFileSync could). Rename within one directory is atomic on
+ * POSIX and Windows NTFS for same-volume replaces via Node.
+ */
+export function writeJsonAtomic(filePath: string, value: unknown): void {
+  ensureDir(path.dirname(filePath));
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const payload = JSON.stringify(value, null, 2);
+  try {
+    const fd = fs.openSync(tmpPath, 'w');
+    try {
+      fs.writeFileSync(fd, payload, 'utf-8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (fs.existsSync(filePath)) {
+      // Only back up a parseable previous file — never overwrite a good
+      // .bak with an already-corrupt main file.
+      try {
+        JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        fs.copyFileSync(filePath, `${filePath}.bak`);
+      } catch { /* keep existing .bak */ }
+    }
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try { fs.rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
+    throw err;
+  }
+}
+
+/** Read JSON, falling back to `<file>.bak` when the main file is corrupt. */
+export function readJsonWithBackup<T>(filePath: string): T | null {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as T;
+  } catch (mainErr) {
+    const bakPath = `${filePath}.bak`;
+    if (fs.existsSync(bakPath)) {
+      try {
+        const recovered = JSON.parse(fs.readFileSync(bakPath, 'utf-8')) as T;
+        console.error(`Workspace file corrupt (${filePath}); recovered from backup.`, mainErr);
+        return recovered;
+      } catch { /* fall through to throw */ }
+    }
+    throw mainErr;
+  }
+}
+
 export function loadCreatorWorkspace(creatorId: string): CreatorWorkspace | null {
   const filePath = resolveWorkspacePath(creatorId);
-  if (!fs.existsSync(filePath)) return null;
-  const raw = fs.readFileSync(filePath, 'utf-8');
-  return normalizeWorkspace(JSON.parse(raw) as CreatorWorkspace);
+  const parsed = readJsonWithBackup<CreatorWorkspace>(filePath);
+  return parsed ? normalizeWorkspace(parsed) : null;
 }
 
 export function saveCreatorWorkspace(workspace: CreatorWorkspace): void {
-  const filePath = resolveWorkspacePath(workspace.id);
-  ensureDir(path.dirname(filePath));
-  fs.writeFileSync(filePath, JSON.stringify(workspace, null, 2), 'utf-8');
+  writeJsonAtomic(resolveWorkspacePath(workspace.id), workspace);
+}
+
+/**
+ * Merge a finished generation into the CURRENT workspace instead of
+ * saving the snapshot taken when the job started. Generation takes
+ * minutes; saving the stale snapshot silently reverted any approvals,
+ * edits, uploads or other runs made meanwhile (lost-update). Only the
+ * new run and any materials the pipeline itself added (e.g. imported
+ * music) are carried over; everything else comes from `fresh`.
+ */
+export function mergeGeneratedRun(
+  fresh: CreatorWorkspace,
+  stale: CreatorWorkspace,
+  run: ReelRun
+): CreatorWorkspace {
+  const freshMaterialIds = new Set(fresh.materials.map((m) => m.id));
+  const pipelineAdded = stale.materials.filter((m) => !freshMaterialIds.has(m.id));
+  fresh.materials = [...pipelineAdded, ...fresh.materials];
+  fresh.reelRuns = [run, ...fresh.reelRuns.filter((r) => r.id !== run.id)].slice(0, 25);
+  return fresh;
 }
 
 export function deleteCreatorWorkspace(creatorId: string): boolean {
@@ -757,7 +831,13 @@ export function listCreatorSummaries(): CreatorSummary[] {
 
   for (const entry of entries) {
     if (!entry.isDirectory() || !isValidCreatorId(entry.name)) continue;
-    const ws = loadCreatorWorkspace(entry.name);
+    let ws: CreatorWorkspace | null;
+    try {
+      ws = loadCreatorWorkspace(entry.name);
+    } catch (err) {
+      console.error(`Skipping unreadable workspace ${entry.name}:`, err);
+      continue;
+    }
     if (!ws) continue;
     const totalSpentUsd = ws.auditLog.reduce((sum, ev) => sum + (ev.costUsd || 0), 0);
     const approvedRunsCount = ws.reelRuns.filter(

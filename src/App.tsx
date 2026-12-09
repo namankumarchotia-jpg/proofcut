@@ -167,6 +167,12 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F7F7F8] text-[#111827] lg:flex-row">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#4F46E5] focus:bg-[#FFFFFF] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#4F46E5]"
+      >
+        Skip to main content
+      </a>
       {/* Left sidebar (top bar on phones) */}
       <header className="shrink-0 border-b border-[#E5E7EB] bg-[#FFFFFF] lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
         <div className="space-y-4 px-4 py-4 sm:px-5 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto">
@@ -265,6 +271,9 @@ export default function App() {
                     {badge > 0 && (
                       <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF]">
                         {badge}
+                        <span className="sr-only">
+                          {tab.id === 'voice' ? ' safety alerts' : ' drafts waiting for approval'}
+                        </span>
                       </span>
                     )}
                   </span>
@@ -279,9 +288,9 @@ export default function App() {
       </header>
 
       <div className="min-w-0 flex-1">
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
         {loading ? (
-          <p className="text-sm font-mono text-[#6B7280] py-8">Loading your workspace…</p>
+          <p role="status" className="py-8 text-sm text-[#4B5563]">Loading your workspace…</p>
         ) : loadError || !workspace ? (
           <div role="alert" className="border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-2">
             <p className="text-sm font-semibold text-[#111827]">{loadError || 'Workspace unavailable'}</p>
@@ -406,16 +415,19 @@ export default function App() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Add a creator workspace"
+          aria-labelledby="new-creator-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowNewModal(false);
+          }}
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
         >
           <div className="w-full max-w-md border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h2 className="text-sm font-semibold text-[#111827]">Add a creator</h2>
+              <h2 id="new-creator-title" className="text-base font-semibold text-[#111827]">Add a creator</h2>
               <button
                 type="button"
                 onClick={() => setShowNewModal(false)}
-                aria-label="Close"
+                aria-label="Close add a creator"
                 className="text-[#4B5563] hover:text-[#111827]"
               >
                 <X className="w-4 h-4" />
@@ -423,8 +435,10 @@ export default function App() {
             </div>
             <form onSubmit={handleCreateCreator} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-[#374151] mb-1">Workspace ID (lowercase, no spaces)</label>
+                <label htmlFor="new-creator-id" className="block font-medium text-[#374151] mb-1">Workspace ID (lowercase, no spaces)</label>
                 <input
+                  id="new-creator-id"
+                  autoFocus
                   type="text"
                   required
                   value={newId}
@@ -435,8 +449,9 @@ export default function App() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-medium text-[#374151] mb-1">Instagram Handle</label>
+                  <label htmlFor="new-creator-handle" className="block font-medium text-[#374151] mb-1">Instagram handle</label>
                   <input
+                    id="new-creator-handle"
                     type="text"
                     required
                     value={newHandle}
@@ -446,8 +461,9 @@ export default function App() {
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#374151] mb-1">Current Followers</label>
+                  <label htmlFor="new-creator-followers" className="block font-medium text-[#374151] mb-1">Current followers</label>
                   <input
+                    id="new-creator-followers"
                     type="number"
                     min="0"
                     value={newFollowers}
@@ -457,8 +473,9 @@ export default function App() {
                 </div>
               </div>
               <div>
-                <label className="block font-medium text-[#374151] mb-1">Display Name</label>
+                <label htmlFor="new-creator-name" className="block font-medium text-[#374151] mb-1">Display name</label>
                 <input
+                  id="new-creator-name"
                   type="text"
                   required
                   value={newName}
@@ -468,8 +485,9 @@ export default function App() {
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#374151] mb-1">Niche</label>
+                <label htmlFor="new-creator-niche" className="block font-medium text-[#374151] mb-1">Niche</label>
                 <input
+                  id="new-creator-niche"
                   type="text"
                   value={newNiche}
                   onChange={(e) => setNewNiche(e.target.value)}
@@ -477,7 +495,7 @@ export default function App() {
                   className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
                 />
               </div>
-              {createErr && <p className="font-mono text-[#4F46E5]">[ERROR] {createErr}</p>}
+              {createErr && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {createErr}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -491,7 +509,7 @@ export default function App() {
                   disabled={creating}
                   className="px-4 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA]"
                 >
-                  {creating ? 'Creating...' : 'Create Workspace'}
+                  {creating ? 'Creating…' : 'Create workspace'}
                 </button>
               </div>
             </form>

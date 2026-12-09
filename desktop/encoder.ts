@@ -52,8 +52,20 @@ export function selectEncoder(
       : ['h264_nvenc', 'h264_qsv', 'h264_videotoolbox', 'libx264'];
   const found = order.filter((e) => set.has(e));
   const selected = found[0] ?? 'libx264';
+  if (!found.length) {
+    // Honest empty state: FFmpeg is missing or has no H.264 encoder
+    // (e.g. a bundled LGPL build without libx264). Never claim a CPU
+    // fallback that will only fail at export time. `selected` keeps
+    // its type for the bridge; callers must check `available`.
+    return {
+      available: [],
+      selected,
+      hardware: false,
+      label: 'No H.264 encoder found \u2014 install FFmpeg or bundle it with the app',
+    };
+  }
   return {
-    available: found.length ? found : ['libx264'],
+    available: found,
     selected,
     hardware: selected !== 'libx264',
     label: LABELS[selected],

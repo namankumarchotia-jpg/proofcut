@@ -204,7 +204,7 @@ export function ProductionQueueView({
       ctx.fillRect(rx, 0, rw, ry);
       ctx.fillRect(rx, ry + rh, rw, ch - (ry + rh));
 
-      // Crisp 9:16 crop frame in Proof Gold
+      // Crisp 9:16 crop frame in the indigo accent
       ctx.strokeStyle = '#4F46E5';
       ctx.lineWidth = 2;
       ctx.strokeRect(rx, ry, rw, rh);
@@ -897,7 +897,7 @@ export function ProductionQueueView({
                   className="w-full h-auto border border-[#D1D5DB] bg-[#F7F7F8] block"
                 />
                 <p className="text-[11px] font-mono text-[#6B7280]">
-                  Proof Gold box = exact 9:16 output region · Crosshair = chosen subject focal point.
+                  Indigo box = exact 9:16 output region · Crosshair = chosen subject focal point.
                 </p>
               </div>
 
@@ -962,7 +962,7 @@ export function ProductionQueueView({
                 )}
                 {reframeError && (
                   <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-[#111827]">
-                    <span className="text-[#4F46E5]">[ERROR]</span> {reframeError}
+                    <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {reframeError}
                   </p>
                 )}
               </div>
@@ -1430,7 +1430,7 @@ export function ProductionQueueView({
                 </button>
               </div>
               {schedNotice && <p className="font-mono text-[#4F46E5]">{schedNotice}</p>}
-              {schedError && <p className="font-mono text-[#4F46E5]">[ERROR] {schedError}</p>}
+              {schedError && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {schedError}</p>}
             </form>
           </section>
 

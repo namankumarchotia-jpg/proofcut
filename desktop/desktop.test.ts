@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { encoderArgs, parseFfmpegEncoders, selectEncoder } from './encoder';
-import { DesktopPathAllowlist, validateSegment } from './allowlist';
+import { ALLOWLIST_MAX_ENTRIES, DesktopPathAllowlist, validateSegment } from './allowlist';
 import { formatFileSize, getDesktopBridge, isDesktopBridge } from '../src/lib/desktopBridge';
 
 const ENCODERS_OUTPUT = `
@@ -70,6 +70,34 @@ describe('desktop path allowlist', () => {
     assert.equal(validateSegment({ startSec: 20, endSec: 5 }, 60).ok, false);
     assert.equal(validateSegment({ startSec: 0, endSec: 90 }, 60).ok, false);
     assert.equal(validateSegment({ startSec: 0, endSec: 30 }, null).ok, true);
+    assert.equal(validateSegment({ startSec: 0, endSec: 601 }, null).ok, false);
+    assert.equal(validateSegment({ startSec: Number.NaN, endSec: 30 }, 60).ok, false);
+  });
+
+  it('rejects relative paths and caps its size', () => {
+    const list = new DesktopPathAllowlist();
+    list.add('/home/user/video.mp4');
+    assert.equal(list.has('video.mp4'), false);
+    assert.equal(list.has('../user/video.mp4'), false);
+    assert.throws(() => list.add('relative.mp4'), /not usable/);
+    for (let i = 0; i < ALLOWLIST_MAX_ENTRIES + 10; i++) list.add(`/tmp/v${i}.mp4`);
+    assert.equal(list.size, ALLOWLIST_MAX_ENTRIES);
+    assert.equal(list.has('/home/user/video.mp4'), false); // evicted oldest
+  });
+
+  it('normalises Windows paths case-insensitively', () => {
+    const list = new DesktopPathAllowlist(60_000, 'win32');
+    list.add('C:\\Users\\Shiv\\Video.MP4');
+    assert.equal(list.has('c:\\users\\shiv\\video.mp4'), true);
+    assert.equal(list.has('C:\\Users\\Shiv\\other.mp4'), false);
+    assert.equal(list.has('Users\\Shiv\\Video.MP4'), false);
+  });
+
+  it('reports no encoder honestly instead of faking libx264', () => {
+    const s = selectEncoder('win32', new Set());
+    assert.deepEqual(s.available, []);
+    assert.equal(s.hardware, false);
+    assert.match(s.label, /No H\.264 encoder/);
   });
 });
 

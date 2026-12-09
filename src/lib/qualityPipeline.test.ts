@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildAssCaptions,
+  buildSinglePassLoudnormFilter,
+  buildTwoPassLoudnormFilter,
   cloudflareConfigDetail,
   estimateFocalFromGrayFrames,
   parseLoudnormJson,
@@ -130,5 +132,49 @@ describe('buildShotSegments', () => {
   it('returns null with no cuts', async () => {
     const { buildShotSegments } = await import('./qualityPipeline');
     assert.equal(buildShotSegments(24, 2.8, []), null);
+  });
+  it('merges near-duplicate cuts so no flash scene is produced', async () => {
+    const { buildShotSegments } = await import('./qualityPipeline');
+    // Shot cut at 3.0 + silence start at 3.2 previously made a 0.2s scene.
+    const out = buildShotSegments(12, 3, [3, 3.2, 6, 9]);
+    assert.ok(out);
+    for (const seg of out.segments) assert.ok(seg.durationSec >= 0.8, JSON.stringify(seg));
+    assert.equal(out.segments[out.segments.length - 1].endSec, 12);
+  });
+  it('thins many real cuts instead of discarding them all', async () => {
+    const { buildShotSegments } = await import('./qualityPipeline');
+    const cuts = Array.from({ length: 20 }, (_, i) => i * 1.4 + 0.7);
+    const out = buildShotSegments(30, 2.8, cuts);
+    assert.ok(out, 'many-cut footage must keep real boundaries, not null');
+    assert.ok(out.segments.length <= 12, `${out.segments.length} scenes`);
+    assert.ok(out.cutsUsed >= 3, `cutsUsed=${out.cutsUsed}`);
+    for (const seg of out.segments) assert.ok(seg.durationSec >= 0.8, JSON.stringify(seg));
+  });
+});
+
+describe('loudnorm filter builders', () => {
+  it('two-pass filter carries measured values and pins 48 kHz + duration', () => {
+    const f = buildTwoPassLoudnormFilter(
+      { inputI: -23.5, inputTp: -4.2, inputLra: 6.1, inputThresh: -34, targetOffset: 0.3 },
+      24
+    );
+    assert.match(f, /measured_I=-23\.50/);
+    assert.match(f, /measured_thresh=-34\.00/);
+    assert.match(f, /offset=0\.30:linear=true/);
+    assert.match(f, /aresample=48000/);
+    assert.match(f, /atrim=end=24\.000/);
+  });
+  it('single-pass fallback also resamples to 48 kHz', () => {
+    assert.match(buildSinglePassLoudnormFilter(10), /aresample=48000/);
+  });
+  it('burned captions/credit sit above tray and clear of action rail', () => {
+    const ass = buildAssCaptions({
+      scenes: [{ startSec: 0, endSec: 3, onScreenCaption: 'hello' }],
+      creditOverlayText: 'Credit: example',
+      totalDurationSec: 3,
+    });
+    // Caption MarginR=150 (rail), MarginV=430 (tray); credit MarginV=330.
+    assert.match(ass, /Style: Caption,[^\n]*,2,60,150,430,1/);
+    assert.match(ass, /Style: Credit,[^\n]*,2,60,150,330,1/);
   });
 });

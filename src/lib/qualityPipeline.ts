@@ -203,11 +203,13 @@ export function buildAssCaptions(input: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    // Caption: bold white, dark outline, bottom-centre, MarginV lifts it
-    // above the platform caption tray (safe zone).
-    'Style: Caption,DejaVu Sans,64,&H00FFFFFF,&H0000FFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,2,80,80,360,1',
-    // Credit: small font, bottom-centre, below captions.
-    'Style: Credit,DejaVu Sans,30,&H00E8E8E8,&H0000FFFF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2,1,2,60,60,70,1',
+    // Caption: bold white, dark outline, bottom-centre. MarginV 430 lifts
+    // it above the platform caption tray; MarginR 150 keeps wrapped text
+    // clear of the right-hand action rail (like/comment/share column).
+    'Style: Caption,DejaVu Sans,64,&H00FFFFFF,&H0000FFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,150,430,1',
+    // Credit: small font, bottom-centre but above the tray occlusion zone
+    // (MarginV 70 sat inside the platform caption tray and was hidden).
+    'Style: Credit,DejaVu Sans,30,&H00E8E8E8,&H0000FFFF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2,1,2,60,150,330,1',
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -234,6 +236,7 @@ export interface LoudnormMeasurement {
   inputTp: number;
   inputLra: number;
   inputThresh: number;
+  targetOffset: number;
 }
 
 /** Parse the JSON block ffmpeg loudnorm prints with print_format=json. */
@@ -251,6 +254,7 @@ export function parseLoudnormJson(stderr: string): LoudnormMeasurement | null {
       inputTp,
       inputLra: Number(parsed.input_lra) || 0,
       inputThresh: Number(parsed.input_thresh) || 0,
+      targetOffset: Number(parsed.target_offset) || 0,
     };
   } catch {
     return null;
@@ -276,28 +280,97 @@ export function cloudflareConfigDetail(hasToken: boolean, hasAccountId: boolean)
  * boundaries; each shot is subdivided evenly at the pacing rate.
  * Returns null when there are no usable cuts (caller keeps pacing grid).
  */
+export const MIN_SCENE_SEC = 0.8;
+
 export function buildShotSegments(
   totalSec: number,
   perSceneSec: number,
   detectedCutsSec: number[],
-  maxScenes = 12
+  maxScenes = 12,
+  minSceneSec = MIN_SCENE_SEC
 ): { segments: UploadSceneSegment[]; cutsUsed: number } | null {
-  const cuts = [...new Set(detectedCutsSec)]
-    .filter((c) => Number.isFinite(c) && c > 0.4 && c < totalSec - 0.4)
-    .sort((a, b) => a - b);
-  if (cuts.length === 0 || totalSec <= 0) return null;
-  const bounds = [0, ...cuts, totalSec];
-  const segments: UploadSceneSegment[] = [];
-  for (let i = 0; i < bounds.length - 1; i++) {
-    const start = bounds[i];
-    const end = bounds[i + 1];
-    const parts = Math.max(1, Math.round((end - start) / Math.max(0.5, perSceneSec)));
-    for (let j = 0; j < parts; j++) {
-      const s = round2(start + ((end - start) * j) / parts);
-      const e = j === parts - 1 ? round2(end) : round2(start + ((end - start) * (j + 1)) / parts);
-      segments.push({ startSec: s, endSec: e, durationSec: round2(e - s) });
-    }
+  if (totalSec <= 0) return null;
+  // Merge near-duplicate detections (shot cut + silence start often land
+  // within a few frames of each other): a kept cut must leave at least
+  // minSceneSec on both sides, so no 0.2s flash scene can be produced.
+  let cuts: number[] = [];
+  for (const c of [...new Set(detectedCutsSec.map(round2))]
+    .filter((c) => Number.isFinite(c) && c >= minSceneSec && c <= totalSec - minSceneSec)
+    .sort((a, b) => a - b)) {
+    if (cuts.length === 0 || c - cuts[cuts.length - 1] >= minSceneSec) cuts.push(c);
   }
-  if (segments.length > maxScenes) return null; // pacing grid is safer
+  if (cuts.length === 0) return null;
+
+  const build = (kept: number[]): UploadSceneSegment[] => {
+    const bounds = [0, ...kept, totalSec];
+    const segments: UploadSceneSegment[] = [];
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const start = bounds[i];
+      const end = bounds[i + 1];
+      const len = end - start;
+      // Subdivide at the pacing rate, but never below minSceneSec each.
+      const parts = Math.max(
+        1,
+        Math.min(
+          Math.round(len / Math.max(0.5, perSceneSec)),
+          Math.floor(len / minSceneSec) || 1
+        )
+      );
+      for (let j = 0; j < parts; j++) {
+        const s = round2(start + (len * j) / parts);
+        const e = j === parts - 1 ? round2(end) : round2(start + (len * (j + 1)) / parts);
+        segments.push({ startSec: s, endSec: e, durationSec: round2(e - s) });
+      }
+    }
+    return segments;
+  };
+
+  let segments = build(cuts);
+  // Too many real cuts for the scene cap: thin them (keep every other,
+  // evenly spread) instead of discarding every detected cut and falling
+  // back to a blind pacing grid. Subdivision shrinks as cuts thin out.
+  while (segments.length > maxScenes && cuts.length > 1) {
+    cuts = cuts.filter((_, i) => i % 2 === 0);
+    segments = build(cuts);
+  }
+  if (segments.length > maxScenes) {
+    // Even one cut overflows (very fast pacing): keep the cut, drop the
+    // pacing subdivision so real boundaries survive within the cap.
+    const bounds = [0, ...cuts, totalSec];
+    segments = bounds.slice(0, -1).map((start, i) => ({
+      startSec: round2(start),
+      endSec: round2(bounds[i + 1]),
+      durationSec: round2(bounds[i + 1] - start),
+    }));
+    if (segments.length > maxScenes) return null;
+  }
   return { segments, cutsUsed: cuts.length };
+}
+
+/**
+ * Second-pass loudnorm filter from a measured first pass (linear mode
+ * when the measured values allow it), resampled back to 48 kHz —
+ * loudnorm internally upsamples to 192 kHz and without aresample the
+ * AAC export lands at 96 kHz, which platforms re-encode or reject.
+ * apad/atrim pins audio to the exact trim length (loudnorm + AAC
+ * priming otherwise drifted exports ~0.1s past the claimed duration).
+ */
+export function buildTwoPassLoudnormFilter(
+  measured: LoudnormMeasurement,
+  trimLenSec: number
+): string {
+  const f = (n: number) => n.toFixed(2);
+  return [
+    `loudnorm=I=-14:TP=-1:LRA=11:measured_I=${f(measured.inputI)}` +
+      `:measured_TP=${f(measured.inputTp)}:measured_LRA=${f(measured.inputLra)}` +
+      `:measured_thresh=${f(measured.inputThresh)}:offset=${f(measured.targetOffset)}:linear=true`,
+    'aresample=48000',
+    'apad',
+    `atrim=end=${trimLenSec.toFixed(3)}`,
+    'asetpts=N/SR/TB',
+  ].join(',');
+}
+
+export function buildSinglePassLoudnormFilter(trimLenSec: number): string {
+  return `loudnorm=I=-14:TP=-1:LRA=11,aresample=48000,apad,atrim=end=${trimLenSec.toFixed(3)},asetpts=N/SR/TB`;
 }

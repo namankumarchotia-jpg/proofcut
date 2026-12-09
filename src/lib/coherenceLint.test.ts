@@ -91,6 +91,9 @@ describe('Coherence lint L1–L6 (deterministic, not a score)', () => {
     const dirty = lintRunCoherence([baseInput({ assetVerified: false })]);
     assert.equal(dirty.allPassed, false);
     assert.equal(lintBlocksApproval(dirty), true);
+    // Fail closed: no lint report is unchecked, not passed.
+    assert.equal(lintBlocksApproval(undefined), true);
+    assert.equal(lintBlocksApproval(null), true);
     assert.deepEqual(
       dirty.failedRules.map((f) => `${f.sceneNumber}:${f.rule}`),
       ['1:L6']

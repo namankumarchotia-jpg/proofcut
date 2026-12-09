@@ -471,7 +471,7 @@ export function GoogleChatPanel({
 
       {generalError && (
         <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827]">
-          [ERROR] {generalError}
+          Something went wrong: {generalError}
         </div>
       )}
 

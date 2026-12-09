@@ -157,9 +157,17 @@ export function canApproveReel(
       reason: 'Failed Stranger Critique. A failed video is shown as failed and can never be approved.',
     };
   }
-  // Coherence lint (L1–L6): a run with a lint failure must not pass as ready.
-  // The caption does not fit its picture, or a voice line straddles a cut.
-  if (run.coherenceLint && !run.coherenceLint.allPassed) {
+  // Coherence lint (L1–L6+C1): fail closed. A run whose lint never ran is
+  // unchecked, not passed — approving it would present an unverified reel
+  // as ready (legacy runs need a rework/edit, which re-lints, first).
+  if (!run.coherenceLint) {
+    return {
+      allowed: false,
+      reason:
+        'Coherence lint has not run on this reel, so it cannot be approved as checked. Rework or edit it to run the lint first.',
+    };
+  }
+  if (!run.coherenceLint.allPassed) {
     const failed = run.coherenceLint.failedRules
       .map((f) => `Scene ${f.sceneNumber} ${f.rule}`)
       .join(', ');
@@ -172,6 +180,15 @@ export function canApproveReel(
     return {
       allowed: false,
       reason: 'Hook score (first 3 seconds) must be calculated and shown before approval.',
+    };
+  }
+  // Existence is not a pass: the deterministic first-3s check uses the same
+  // weak-hook definition as the retention read (<5.5, or hook absent from
+  // the first 3s). A generous LLM critique must not override it.
+  if (!run.hookScore.hookAppearsInFirst3Sec || run.hookScore.score < 5.5) {
+    return {
+      allowed: false,
+      reason: `Hook check failed (${run.hookScore.score}/10${run.hookScore.hookAppearsInFirst3Sec ? '' : ', hook not in the first 3 seconds'}) — fix the opening before approval.`,
     };
   }
   if (!run.selectedThumbnailId) {

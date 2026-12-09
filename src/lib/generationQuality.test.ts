@@ -133,6 +133,14 @@ describe('caption/voiceover guard (PR-A #3 / sell-ready #7)', () => {
     assert.equal(issues[0]?.kind, 'caption_copies_voiceover');
   });
 
+  it('detects a partial copy: caption is the voice line with words dropped', () => {
+    const issues = checkCaptionVoiceMismatch(
+      'treat index funds like casino',
+      'Most people treat index funds like a casino rather than a machine'
+    );
+    assert.equal(issues[0]?.kind, 'caption_copies_voiceover');
+  });
+
   it('allows authored short text that merely shares a keyword', () => {
     assert.deepEqual(
       checkCaptionVoiceMismatch('not a casino', 'Most people treat index funds like a casino'),
@@ -149,6 +157,16 @@ describe('caption/voiceover guard (PR-A #3 / sell-ready #7)', () => {
     assert.equal(spellOutDigitsInVoiceover('That is 12.5% a year').text, 'That is twelve point five percent a year');
     assert.equal(spellOutDigitsInVoiceover('the 1st rule').text, 'the first rule');
     assert.equal(spellOutDigitsInVoiceover('no digits here').changed, false);
+    // Ordinals beyond the old hardcoded table, Indian units, Rs, multipliers.
+    assert.equal(spellOutDigitsInVoiceover('the 22nd day').text, 'the twenty-second day');
+    assert.equal(spellOutDigitsInVoiceover('the 23rd rule').text, 'the twenty-third rule');
+    assert.equal(spellOutDigitsInVoiceover('the 100th day').text, 'the one hundredth day');
+    assert.equal(spellOutDigitsInVoiceover('a ₹5 lakh goal').text, 'a five lakh rupees goal');
+    assert.equal(spellOutDigitsInVoiceover('save Rs. 500 monthly').text, 'save five hundred rupees monthly');
+    assert.equal(spellOutDigitsInVoiceover('growth 10x faster').text, 'growth ten times faster');
+    for (const s of ['the 22nd day', 'a ₹5 lakh goal', 'growth 10x faster']) {
+      assert.equal(spellOutDigitsInVoiceover(s).unrepaired, false, s);
+    }
   });
 
   it('repairs copied captions from concrete nouns and flags the unrepairable', () => {

@@ -152,6 +152,67 @@ export function topicKeywords(topic: string): string[] {
   return result;
 }
 
+// ── Hook quality (Claude review #2: hooks capped at nine words, banned openers) ──
+
+/** A hook a stranger cannot read in ~2s is not a hook. Hard cap, prompt + guard. */
+export const HOOK_MAX_WORDS = 9;
+
+/**
+ * Generic openers that mark a hook as slop before the topic even lands.
+ * Matched at the start of the hook, case-insensitive. "Most people..." is
+ * the live 8 Dec failure ("Most people treat index funds like a casino
+ * rather than a machine." — 12 words on the blocked first reel).
+ */
+export const BANNED_HOOK_OPENERS = [
+  'most people',
+  'hey guys',
+  'welcome back',
+  "in today's video",
+  'in todays video',
+  'did you know',
+  'follow for more',
+  'watch till the end',
+  'watch until the end',
+  'wait till the end',
+  'unlock your',
+  'transform your',
+  'in this video',
+  'today we will',
+  "let's talk about",
+  'lets talk about',
+] as const;
+
+export function checkHookQuality(hook: string): string[] {
+  const issues: string[] = [];
+  const text = (hook ?? '').trim();
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return ['empty hook'];
+  if (words.length > HOOK_MAX_WORDS) {
+    issues.push(
+      `hook is ${words.length} words (max ${HOOK_MAX_WORDS}) — a stranger must read it in about 2 seconds`
+    );
+  }
+  const normalized = text.toLowerCase().replace(/^[^a-z0-9]+/, '');
+  for (const opener of BANNED_HOOK_OPENERS) {
+    if (
+      normalized === opener ||
+      normalized.startsWith(`${opener} `) ||
+      normalized.startsWith(`${opener},`)
+    ) {
+      issues.push(
+        `hook opens with the banned generic opener "${opener}" — start on the specific conflict`
+      );
+      break;
+    }
+  }
+  return issues;
+}
+
+export function assertHookQuality(hook: string): void {
+  const issues = checkHookQuality(hook);
+  if (issues.length > 0) throw new HookFreshnessError(issues.join('; '));
+}
+
 export function assertHookIsFresh(hook: string, exemplars: string[], topic: string): void {
   const hookTokens = hook.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   if (hookTokens.length === 0) {
@@ -180,11 +241,13 @@ export async function runWithHookGuard(
   try {
     hook = await generate();
     assertHookIsFresh(hook, exemplars, topic);
+    assertHookQuality(hook);
     return hook;
   } catch (err) {
     if (!(err instanceof HookFreshnessError)) throw err;
     const secondHook = await generate(hook!);
     assertHookIsFresh(secondHook, exemplars, topic);
+    assertHookQuality(secondHook);
     return secondHook;
   }
 }
@@ -192,7 +255,7 @@ export async function runWithHookGuard(
 export function buildTopicPromptSection(topic: string, exemplars: string[]): string {
   const lines = [
     `${DIRECTIVE_TOPIC_LABEL} ${topic}`,
-    'The hook MUST be written fresh for TOPIC in the theme\'s hook style. It must not copy or closely paraphrase any exemplar. Hook, on-screen captions and voiceover must be original to this topic.',
+    `The hook MUST be written fresh for TOPIC in the theme's hook style, at most ${HOOK_MAX_WORDS} words, and must not open with a generic opener (${BANNED_HOOK_OPENERS.slice(0, 6).join(' / ')}). It must not copy or closely paraphrase any exemplar. Hook, on-screen captions and voiceover must be original to this topic.`,
     DIRECTIVE_EXEMPLARS_LABEL
   ];
   for (const ex of exemplars) {

@@ -543,7 +543,7 @@ export function SetupHealthView({
         {capMsg && <p className="text-xs font-mono text-[#4F46E5]">[SAVED] {capMsg}</p>}
         {capErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
-            [ERROR] {capErr}
+            Something went wrong: {capErr}
           </div>
         )}
       </section>
@@ -650,7 +650,7 @@ export function SetupHealthView({
         {keyMsg && <p className="text-xs font-mono text-[#4F46E5]">[ACTIVE KEY] {keyMsg}</p>}
         {keyErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
-            [ERROR] {keyErr}
+            Something went wrong: {keyErr}
           </div>
         )}
       </section>
@@ -729,7 +729,7 @@ export function SetupHealthView({
 
         {ttsErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
-            [ERROR] {ttsErr}
+            Something went wrong: {ttsErr}
           </div>
         )}
 
@@ -783,7 +783,7 @@ export function SetupHealthView({
 
         {providerErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
-            [ERROR] {providerErr}
+            Something went wrong: {providerErr}
           </div>
         )}
 
@@ -944,7 +944,7 @@ export function SetupHealthView({
 
         {enginesErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
-            [ERROR] {enginesErr}
+            Something went wrong: {enginesErr}
           </div>
         )}
 
@@ -1088,7 +1088,7 @@ export function SetupHealthView({
 
         {testErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827]">
-            [ERROR] {testErr}
+            Something went wrong: {testErr}
           </div>
         )}
 
@@ -1219,7 +1219,7 @@ export function SetupHealthView({
             {healthMsg && <p className="font-mono text-[#4F46E5]">[SAVED] {healthMsg}</p>}
             {healthErr && (
               <p role="alert" className="font-mono text-[#111827] bg-[#F1F1F4] border border-[#4F46E5] p-2">
-                [ERROR] {healthErr}
+                Something went wrong: {healthErr}
               </p>
             )}
           </form>

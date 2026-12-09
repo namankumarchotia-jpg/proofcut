@@ -32,7 +32,7 @@ interface AgencyClientsViewProps {
 const inputCls =
   'w-full px-3 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] text-xs focus:outline-none focus:border-[#4F46E5]';
 const labelCls = 'block font-medium text-[#4B5563] mb-1 text-xs';
-const goldBtn =
+const primaryBtn =
   'inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer text-xs';
 const ghostBtn =
   'inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer text-xs';
@@ -362,7 +362,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           </div>
         )}
         <div className="flex gap-2">
-          <button type="button" className={goldBtn} disabled={busy} onClick={saveClient}>
+          <button type="button" className={primaryBtn} disabled={busy} onClick={saveClient}>
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
             {editing ? 'Save client' : 'Add client'}
           </button>
@@ -435,7 +435,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               <input className={inputCls} value={libTitle} onChange={(e) => setLibTitle(e.target.value)} placeholder="Video title" />
             </div>
             <div className="flex items-end">
-              <button type="button" className={goldBtn} disabled={busy} onClick={registerItem}>
+              <button type="button" className={primaryBtn} disabled={busy} onClick={registerItem}>
                 <Plus className="w-3.5 h-3.5" /> Add video
               </button>
             </div>
@@ -516,7 +516,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               {clipFile && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {clipFile.name} · {formatUploadMb(clipFile.sizeBytes)} ready — this moment will be trimmed and made vertical.</p>}
             </div>
           </div>
-          <button type="button" className={goldBtn} disabled={busy} onClick={buildClip}>
+          <button type="button" className={primaryBtn} disabled={busy} onClick={buildClip}>
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : clipFile ? <Upload className="w-3.5 h-3.5" /> : <Scissors className="w-3.5 h-3.5" />}
             {clipFile ? 'Build the clip draft' : 'Save clip plan (add the file later)'}
           </button>
@@ -563,7 +563,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                 </div>
                 {clip.status === 'pending_internal_approval' && (
                   <div className="flex gap-2">
-                    <button type="button" className={goldBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'approve')}>
+                    <button type="button" className={primaryBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'approve')}>
                       <Check className="w-3.5 h-3.5" /> Approve → send to client
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'internal', 'rework')}>
@@ -576,7 +576,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                 )}
                 {clip.status === 'pending_client_approval' && (
                   <div className="flex gap-2">
-                    <button type="button" className={goldBtn} disabled={busy} onClick={() => decide(clip, 'client', 'approve')}>
+                    <button type="button" className={primaryBtn} disabled={busy} onClick={() => decide(clip, 'client', 'approve')}>
                       <Check className="w-3.5 h-3.5" /> Record client approval
                     </button>
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => decide(clip, 'client', 'rework')}>

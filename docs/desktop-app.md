@@ -29,8 +29,19 @@ duration/resolution/codec, choose start/end seconds, and extract a
 (GPU/CPU) is reported; nothing is uploaded or posted.
 
 Security: the renderer can only probe/extract/reveal files chosen in the
-native dialog (`desktop/allowlist.ts`, entries expire after 8 hours).
-Arbitrary paths from web content are rejected in the main process.
+native dialog (`desktop/allowlist.ts`, entries expire after 8 hours,
+relative paths rejected, symlinks resolved before the check so a swapped
+link does not inherit a pick's permission). The window may only display
+the loopback app origin — navigation elsewhere is blocked, web links open
+in the OS browser, other URL schemes are denied, and every IPC handler
+verifies the sender frame is the loopback origin (`desktop/security.ts`),
+because the preload bridge follows the window. Camera/mic/location
+permissions are denied; one instance runs at a time; signing/publishing
+env secrets (GH_TOKEN, CSC_*, APPLE_*) are stripped from the server child.
+Segments are capped at 10 minutes and exports get unique names (never a
+silent overwrite). If FFmpeg is missing or has no H.264 encoder the app
+says so plainly instead of claiming a libx264 fallback, and re-checks on
+the next use so installing FFmpeg needs no restart.
 
 ## Build installers
 ```bash
@@ -80,9 +91,11 @@ npm run desktop:dist:win-arm64   # NSIS installer, Windows on ARM
 npm run desktop:dist:win-x64     # NSIS installer, Intel/AMD Windows
 ```
 Artifacts land in `release/` as `ProofCut-<version>-win-arm64-setup.exe`
-plus `latest.yml` update metadata. Cross-building from Linux works
-because signing/editing the exe is disabled (`signAndEditExecutable:
-false`, `forceCodeSigning: false`); no Wine needed.
+plus `latest.yml` update metadata. Signing/editing the exe is disabled
+(`signAndEditExecutable: false`, `forceCodeSigning: false`), but the NSIS
+installer step itself still needs Wine when cross-building from Linux
+(see "Building the NSIS installer" below) — build on Windows or via the
+GitHub Actions workflow.
 
 ### How updates work (like mainstream apps)
 - `electron-updater` checks GitHub Releases of the public repo
@@ -92,6 +105,10 @@ false`, `forceCodeSigning: false`); no Wine needed.
   shows progress, then **Restart to update** — or it installs
   automatically when the user quits (`autoInstallOnAppQuit`).
 - Dev builds show "updates off in development build" and never crash.
+  The same plain disabled state covers unsigned macOS (Squirrel.Mac
+  refuses unsigned apps) and non-AppImage Linux; Windows NSIS and Linux
+  AppImage builds update automatically. A manual **Check for updates**
+  click always checks immediately, including retrying after an error.
 - Integrity: the installer sha512 in `latest.yml` is verified before
   install. That works unsigned; a code-signing certificate (paid,
   optional, `CSC_LINK` + `CSC_KEY_PASSWORD` env) only removes the
