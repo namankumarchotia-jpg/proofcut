@@ -111,6 +111,7 @@ import {
   EXCERPT_WARN_SEC,
 } from './src/lib/mediaSources';
 import { KNOWLEDGE_BOOK_ENTRIES } from './src/data/knowledgeBook';
+import { DISTILLED_PROFILE_DATA } from './src/data/distilledProfiles';
 import { formatVerificationLine } from './src/lib/assetVerification';
 import {
   buildThumbnailOptionsBlueprint,
@@ -612,6 +613,15 @@ const app = express();
     }
     next();
   });
+  // Preview-proxy fallback (9 Dec 2026): if the AI Studio preview proxy
+  // blocks the make-reel POST as application/json, the client retries
+  // once as text/plain (CORS simple request, JSON body). Parse that
+  // shape ONLY on the make-reel route; the Origin/Sec-Fetch CSRF guard
+  // above still applies, so cross-site simple requests stay blocked.
+  app.use(
+    '/api/creators/:id/studio/make-reel',
+    express.json({ limit: '1mb', type: 'text/plain' })
+  );
   app.use(express.json({ limit: '16mb' }));
 
   // ── W4: desktop identity handshake (delimited) ──
@@ -1912,9 +1922,23 @@ const app = express();
           : undefined;
       // Learn from Video (Round 16): a learned editing style picked in the
       // Studio. Invalid values are ignored — the reel generates without it.
-      const learnedStyle = isLearnedEditingStyle(req.body?.learnedStyle)
-        ? (req.body.learnedStyle as LearnedEditingStyle)
-        : undefined;
+      // Slim payload (9 Dec 2026): distilled styles travel by id only and
+      // resolve server-side from the bundled profiles, instead of the
+      // full profile object (source URL + 13 pattern text fields) in
+      // every generation POST. Custom/user-analysed styles still send
+      // the full object via the legacy field.
+      const learnedStyleById =
+        typeof req.body?.learnedStyleId === 'string'
+          ? DISTILLED_PROFILE_DATA.find(
+              (p): p is LearnedEditingStyle =>
+                isLearnedEditingStyle(p) && p.id === req.body.learnedStyleId
+            )
+          : undefined;
+      const learnedStyle =
+        learnedStyleById ??
+        (isLearnedEditingStyle(req.body?.learnedStyle)
+          ? (req.body.learnedStyle as LearnedEditingStyle)
+          : undefined);
 
       const run = await generateFullReelRun({
         workspace: ws,

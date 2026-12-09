@@ -422,7 +422,11 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
             topic: runSettings?.sourceTopic,
-            learnedStyle: selectedLearnedStyle ?? undefined,
+            // Distilled styles travel by id (server resolves the bundled
+            // profile); custom styles still send the full object.
+            ...(selectedLearnedStyle && isDistilledStyleId(selectedLearnedStyle.id)
+              ? { learnedStyleId: selectedLearnedStyle.id }
+              : { learnedStyle: selectedLearnedStyle ?? undefined }),
             themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
             recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
             recipeOverrideReason: recipeTouched
@@ -473,7 +477,11 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             targetPacingSec: effectivePacing.seconds,
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
-            learnedStyle: selectedLearnedStyle ?? undefined,
+            // Distilled styles travel by id (server resolves the bundled
+            // profile); custom styles still send the full object.
+            ...(selectedLearnedStyle && isDistilledStyleId(selectedLearnedStyle.id)
+              ? { learnedStyleId: selectedLearnedStyle.id }
+              : { learnedStyle: selectedLearnedStyle ?? undefined }),
             themeId: selectedThemeId === 'custom' ? undefined : selectedThemeId,
             recipePresetId: recipeTouched ? recipePresetId ?? undefined : undefined,
             recipeOverrideReason: recipeTouched

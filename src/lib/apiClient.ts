@@ -134,8 +134,13 @@ export function formatApiErrorForUi(err: unknown): string {
     if (err.provider) parts.push(`Provider: ${err.provider}`);
     if (err.model) parts.push(`Model: ${err.model}`);
     const prefix = parts.length > 0 ? `[${parts.join(' · ')}] ` : '';
+    // PREVIEW_BLOCKED detail is the proxy's HTML snippet ("403 Forbidden
+    // 403 Forbidden") — diagnostics only, never shown (it duplicated the
+    // status in the banner, 9 Dec 2026 live retry).
     const detailSuffix =
-      err.detail && err.detail !== err.message ? ` — ${err.detail}` : '';
+      err.detail && err.detail !== err.message && err.code !== 'PREVIEW_BLOCKED'
+        ? ` — ${err.detail}`
+        : '';
     const retrySuffix =
       typeof err.retryAfterSec === 'number' && err.retryAfterSec > 0
         ? err.retryAfterSec >= 120
@@ -158,6 +163,11 @@ export async function apiFetchJson<T>(
     method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
     body?: unknown;
     timeoutMs?: number;
+    /** Override for the preview-proxy fallback: 'text/plain' makes the
+     *  POST a CORS "simple request" (no preflight). Body stays JSON text;
+     *  the server parses it only on the make-reel route, behind the same
+     *  Origin/Sec-Fetch CSRF guard. */
+    contentType?: string;
   } = {}
 ): Promise<T> {
   const timeoutMs = options.timeoutMs ?? 30_000;
@@ -167,7 +177,10 @@ export async function apiFetchJson<T>(
   try {
     const resp = await fetch(url, {
       method: options.method ?? 'GET',
-      headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      headers:
+        options.body !== undefined
+          ? { 'Content-Type': options.contentType ?? 'application/json' }
+          : undefined,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
@@ -236,10 +249,26 @@ export async function makeReelAndWait<T>(
   body: unknown,
   opts: { pollMs?: number; maxWaitMs?: number; sleep?: (ms: number) => Promise<void>; onProgress?: (job: MakeReelJobStatus) => void } = {}
 ): Promise<T> {
-  const started = await apiFetchJson<T & { jobId?: string; status?: string }>(
-    `/api/creators/${creatorId}/studio/make-reel`,
-    { method: 'POST', timeoutMs: 30_000, body }
-  );
+  let started: T & { jobId?: string; status?: string };
+  try {
+    started = await apiFetchJson<T & { jobId?: string; status?: string }>(
+      `/api/creators/${creatorId}/studio/make-reel`,
+      { method: 'POST', timeoutMs: 30_000, body }
+    );
+  } catch (err) {
+    // 9 Dec 2026: the AI Studio preview proxy answered this POST with an
+    // HTML 403 before it reached ProofCut (3 live attempts), while GETs
+    // and local reproduction were clean. One automatic retry as a CORS
+    // "simple request" (text/plain, no preflight, same JSON body, same
+    // endpoint) — if the proxy was rejecting the preflight/content-type,
+    // this reaches the server; the server's Origin/Sec-Fetch CSRF guard
+    // still applies. Any other error, or a second block, surfaces as-is.
+    if (!(err instanceof ApiRequestError) || err.code !== 'PREVIEW_BLOCKED') throw err;
+    started = await apiFetchJson<T & { jobId?: string; status?: string }>(
+      `/api/creators/${creatorId}/studio/make-reel`,
+      { method: 'POST', timeoutMs: 30_000, body, contentType: 'text/plain;charset=UTF-8' }
+    );
+  }
   if (!started.jobId) return started;
   const jobStartedAt = Date.now();
   const pollMs = opts.pollMs ?? 3_000;
