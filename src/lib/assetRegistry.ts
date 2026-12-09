@@ -1,7 +1,6 @@
 // Unified asset-registry view (Round 3, Worker 6 area): one honest list over
-// materials / media sources / scene assets, with licence + attestation flags.
-// Unknown licence is never commercial-allowed; credit is not permission.
-import { commercialAllowedForLicence } from './rightsAttestation';
+// materials / scene assets, with licence flags.
+// Unknown licence is never commercial-allowed.
 
 export interface RegistryEntry {
   id: string;
@@ -24,11 +23,9 @@ interface LooseAsset {
 export function toRegistryEntry(asset: LooseAsset): RegistryEntry {
   const licence = (asset.licence ?? '').trim() || 'licence unknown';
   const flags: string[] = [];
-  const allowedByLicence = commercialAllowedForLicence(licence);
+  const allowedByLicence = /cc0|cc[-\s]by(?![-\s](nc|nd))|pixabay|pexels/i.test(licence);
   if (licence.toLowerCase().includes('unknown')) flags.push('licence_unknown');
   if (asset.commercialAllowed === true && !allowedByLicence) flags.push('commercial_flag_overstates_licence');
-  if (!(asset.contentText ?? '').includes('Rights:') && (asset.tags ?? []).some((t) => t.startsWith('rights_')) === false
-      && ['licensed_stock'].includes(asset.origin ?? '')) flags.push('no_attestation_record');
   return {
     id: asset.id ?? 'unknown',
     title: asset.title ?? 'Untitled asset',

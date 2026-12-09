@@ -2,10 +2,10 @@
 
 ## Verified
 - 568 unit tests pass, TypeScript clean, Vite build succeeds (main chunk ~404 kB).
-- Approval gates fail closed: critique, lint, pacing, hook, rights attestation,
+- Approval gates fail closed: critique, lint, pacing, hook,
   agency two-stage + client token, fingerprint binding. Auto-publish OFF.
 - Server render: 1080x1920 H.264 MP4, probe QA, loudnorm target -14 LUFS,
-  credit overlay, edit-plan transitions/zoom/caption-style execution with
+  edit-plan transitions/zoom/caption-style execution with
   honest executed vs recorded-only report.
 - Upload: chunked, resumable, SHA-256 chunk verification, beat/shot/silence snap.
 - Desktop: loopback + per-launch token, DevTools off packaged, honest encoder.
@@ -26,3 +26,11 @@
 Sell-ready for a supervised demo/pilot with the caveats above stated plainly.
 Not ready for unattended public launch or paid distribution until owner
 decisions, signing/packaging, and live retest are done.
+
+## Update — 9 Dec 2026 (later)
+- Media/BGM sourcing infrastructure removed at Shiv's direction: Media
+  Sources hub, yt-dlp lane, BGM search/selection/attachment, credit
+  overlay/description, and rights-attestation gating are gone. Core
+  generation (incl. Pixabay/Openverse stock visuals), Upload to Reel,
+  Full Auto, agency workspaces/authorization/approval, distillation and
+  desktop remain. Generated reels carry voice/captions only.

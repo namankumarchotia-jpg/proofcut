@@ -3,9 +3,6 @@ import { PER_NICHE_KNOWLEDGE_BOOK_ENTRIES } from './perNicheKnowledgeBook';
 import { DATASET_KNOWLEDGE_BOOK_ENTRIES } from './datasetKnowledgeBook';
 
 export type KnowledgeEntryType =
-  | 'meme_template'
-  | 'bgm_music_sfx'
-  | 'video_clip_source'
   | 'editing_method'
   | 'repurposing_prompt';
 
@@ -48,30 +45,6 @@ export const LOOKUP_ORDER: Record<
     notes: string;
   }
 > = {
-  bgm_music_sfx: {
-    primary:
-      '1) Creator-selected workspace audio track -> 2) Live Openverse Audio API search by mood/tags (searchOpenverseTracks)',
-    fallback:
-      '3) Knowledge Book lookupMusicOrSfxByName(name) for curated named BGM tracks & SFX -> 4) Verified local workspace audio fallback',
-    notes:
-      'Audio tracks record source URL and licence (or "licence unknown") without gating fetches; external saved-post tracks record provenance and reference guidance.',
-  },
-  video_clip_source: {
-    primary:
-      '1) Verified creator-uploaded footage on disk -> 2) Live Pixabay Video/Photo + Openverse Image API search by scene keywords (sourceRealVisualsForScenes)',
-    fallback:
-      '3) Knowledge Book lookupClipSourceByName(name) curated clip-finding sites (Yarn.co, Clipcafe, Playphrase.me, archive.org) & clipping tools (yt-dlp, AutoClip, Postiz)',
-    notes:
-      'Clip-finding sites find exact movie/dialogue moments as fallback or manual/downloader URL targets; Pixabay & Openverse handle automated server-side scene caching.',
-  },
-  meme_template: {
-    primary:
-      '1) Knowledge Book lookupMemeTemplateByName(name) exact/alias template & slang match',
-    fallback:
-      '2) Translate template searchKeywords through Pixabay/Openverse stock visual fetcher + Stage 2 Hinglish/Gen-Z dialogue writer',
-    notes:
-      'Meme templates are cultural formats (e.g. Gen Z Anupama x Avengers Doomsday) best looked up by name first, then paired with grounded scene visuals.',
-  },
   editing_method: {
     primary:
       '1) Knowledge Book lookupEditingMethodByName(name) for named caption motions, transitions, pacing rules, script skills & motion repos',
@@ -106,9 +79,6 @@ function makeIgSavedSource(handle: string, postId: string): {
 
 const BEND_TEXT_SRC = makeIgSavedSource('@bendoescareer', 'DgoQJnxt4pA');
 const DENNIS_REPURPOSE_SRC = makeIgSavedSource('@dennisthinks_', 'DgnjnnnFM1F');
-const MANISH_MEME_SRC = makeIgSavedSource('@manish_d3mon', 'DgmXngdP84M');
-const NICK_STACK_SRC = makeIgSavedSource('@nick_saraev', 'Dgg4wPFhn8T');
-const CLIP_SITES_SRC = makeIgSavedSource('@__dead_deeds__ saved', 'DfWt_wpPQzN');
 const AANSH_SCRIPT_SRC = makeIgSavedSource('@aansh.ai', 'DgmvSkbk6K8');
 const SANSSER_MOTION_SRC = makeIgSavedSource('@sansser.ai', 'DgkQYUjOa5e');
 
@@ -359,246 +329,6 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
     whenToUseIt:
       'Use during Stranger Critique rework or when an existing topic scored well and needs fresh frame-0 openers for A/B testing.',
     keywords: ['repurpose', 'hook remix', '10 hooks', 'a/b test', 'rework'],
-  },
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 3. MEME TEMPLATES — Including @manish_d3mon (reel DgmXngdP84M)
-  // ═══════════════════════════════════════════════════════════════════════════
-  {
-    id: 'kb-meme-anupama-avengers',
-    name: 'Gen Z Anupama x Avengers Doomsday',
-    aliases: ['anupama avengers', 'aura farming meme', 'no cap bro', 'gen z anupama'],
-    entryType: 'meme_template',
-    category: 'Desi Pop Crossover Meme',
-    ...MANISH_MEME_SRC,
-    licence: 'Cultural / meme format reference (clear audio/footage attribution required per clip)',
-    whereItComesFrom: `${MANISH_MEME_SRC.sourceHandle} (Instagram reel ${MANISH_MEME_SRC.sourcePostId})`,
-    whatItDoes:
-      'Contrasts dramatic Indian TV serial melodrama (Anupama) with blockbuster superhero stakes (Avengers Doomsday) dubbed in playful Hindi-English Gen Z slang ("aura farming", "no cap bro").',
-    whenToUseIt:
-      'Use when turning everyday family/adulting struggles, corporate absurdity, or late-night finance stress into absurd high-stakes comedy for Indian 18–28 audiences.',
-    keywords: ['meme', 'anupama', 'avengers', 'doomsday', 'gen z', 'hinglish', 'aura farming', 'no cap bro'],
-    slangTerms: ['aura farming', 'no cap bro'],
-    searchKeywords: 'dramatic reaction cinema neon tension',
-  },
-  {
-    id: 'kb-meme-yarn-dialogue-punch',
-    name: 'Movie Dialogue Reaction Cut-In',
-    aliases: ['dialogue punch', 'movie quote cut', 'reaction cut'],
-    entryType: 'meme_template',
-    category: 'Movie Clip Punchline',
-    ...CLIP_SITES_SRC,
-    licence: 'Source clip licence varies by title — record exact Yarn.co/Clipcafe URL (licence unknown until cleared)',
-    whereItComesFrom: `Yarn.co / Clipcafe / Playphrase.me (from ${CLIP_SITES_SRC.sourceLabel})`,
-    whatItDoes:
-      'Cuts cleanly from a serious point into a 1.5s iconic movie line matching the exact word you just said.',
-    whenToUseIt:
-      'Use right after a setup sentence to inject comedic payoff or prove a relatable universal feeling fast.',
-    keywords: ['meme', 'movie clip', 'reaction', 'yarn.co', 'comedy', 'cutaway'],
-    searchKeywords: 'cinema actor surprised reaction close up',
-  },
-  {
-    id: 'kb-meme-expectation-vs-reality',
-    name: 'Split-Screen Reality Check',
-    aliases: ['expectation vs reality', 'pov contrast'],
-    entryType: 'meme_template',
-    category: 'Relatable POV Meme',
-    sourceHandle: 'ProofCut Curated Pattern',
-    sourcePostId: 'curated-meme-split',
-    sourceLabel: 'Curated Studio Meme Pattern (Proven Reel Trope)',
-    licence: 'Creative format pattern (pair with stock or original clips)',
-    whereItComesFrom: 'Short-form creator community POV trope',
-    whatItDoes:
-      'Opens on the idealized 2-second promise ("How you think savings grow") and hard-cuts immediately to the messy real screen ("Your bank balance vs inflation").',
-    whenToUseIt:
-      'Use for quick 12–18s relatable hooks where the contrast immediately triggers DM sends ("this is literally us").',
-    keywords: ['meme', 'pov', 'reality', 'contrast', 'dm send'],
-    searchKeywords: 'phone bill wallet dark desk coffee',
-  },
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 4. BGM TRACKS, MUSIC & SFX — With exact handles, reel IDs & licences
-  // ═══════════════════════════════════════════════════════════════════════════
-  {
-    id: 'kb-bgm-constitucion',
-    name: 'Constitución',
-    aliases: ['constitucion', 'las eras constitucion'],
-    entryType: 'bgm_music_sfx',
-    category: 'Saved Reel BGM Track',
-    artist: 'Las eras',
-    ...BEND_TEXT_SRC,
-    licence: 'licence unknown — Instagram saved audio reference (verify rights before commercial export)',
-    whereItComesFrom: `Instagram audio on ${BEND_TEXT_SRC.sourceHandle} (reel ${BEND_TEXT_SRC.sourcePostId}) — artist: Las eras`,
-    whatItDoes:
-      'Rhythmic groove bed behind rapid typography showcases that keeps visual cuts feeling structured rather than frantic.',
-    whenToUseIt:
-      'Use as reference mood for typography-led explainers, kinetic motion showcases, and clean rhythm edits (pair with Openverse equivalent for auto-audio export).',
-    keywords: ['music', 'bgm', 'las eras', 'constitucion', 'constitución', 'typography', 'rhythm'],
-  },
-  {
-    id: 'kb-bgm-hypnotized-instrumental',
-    name: 'Hypnotized (Instrumental)',
-    aliases: ['hypnotized', 'company money hypnotized'],
-    entryType: 'bgm_music_sfx',
-    category: 'Saved Reel BGM Track',
-    artist: 'Company Money',
-    ...DENNIS_REPURPOSE_SRC,
-    licence: 'licence unknown — Instagram saved audio reference (verify rights before commercial export)',
-    whereItComesFrom: `Instagram audio on ${DENNIS_REPURPOSE_SRC.sourceHandle} (reel ${DENNIS_REPURPOSE_SRC.sourcePostId}) — artist: Company Money`,
-    whatItDoes:
-      'Steady vocal-free instrumental pulse designed to sit 20–26 dB underneath creator teaching and workflow breakdowns.',
-    whenToUseIt:
-      'Use as reference mood for educational systems, repurposing walkthroughs, and step-by-step talking reels.',
-    keywords: ['music', 'bgm', 'instrumental', 'company money', 'hypnotized', 'workflow', 'educational'],
-  },
-  {
-    id: 'kb-bgm-freaked-out',
-    name: 'FREAKED OUT',
-    aliases: ['freaked out', 'fat papi freaked out', 'prodshushy'],
-    entryType: 'bgm_music_sfx',
-    category: 'Saved Reel BGM Track',
-    artist: 'Fat Papi, prodshushy',
-    ...AANSH_SCRIPT_SRC,
-    licence: 'licence unknown — Instagram saved audio reference (verify rights before commercial export)',
-    whereItComesFrom: `Instagram audio on ${AANSH_SCRIPT_SRC.sourceHandle} (post ${AANSH_SCRIPT_SRC.sourcePostId}) — artist: Fat Papi, prodshushy`,
-    whatItComesFromCatalog: undefined,
-    whatItDoes:
-      'High-energy punchy beat suited for bold fast-cut storytelling and 8–12s re-hook momentum.',
-    whenToUseIt:
-      'Use as reference energy for viral hook breakdowns, fast tech demos, and high-retention short scripts.',
-    keywords: ['music', 'bgm', 'freaked out', 'fat papi', 'prodshushy', 'viral', 'upbeat', 'phonk'],
-  } as KnowledgeBookEntry,
-  {
-    id: 'kb-sfx-whoosh-cut',
-    name: 'Soft Air Whoosh Transition SFX',
-    aliases: ['whoosh sfx', 'transition whoosh'],
-    entryType: 'bgm_music_sfx',
-    category: 'Sound Effect (Transition SFX)',
-    sourceHandle: 'Openverse Audio Public Catalog',
-    sourcePostId: 'openverse-sfx-whoosh',
-    sourceLabel: 'Openverse Public Audio Catalog',
-    sourceUrl: 'https://openverse.org/search/audio?q=whoosh',
-    licence: 'CC0 1.0 / CC-BY (check exact Openverse track page on fetch)',
-    whereItComesFrom: 'Openverse Audio API public catalog',
-    whatItDoes: 'Soft breathy air sweep (0.3s) bridging slide/scene changes without harsh clipping.',
-    whenToUseIt: 'Use underneath "mask rise", "marker highlight", or quick B-roll scene cuts.',
-    keywords: ['sfx', 'whoosh', 'transition', 'sound effect', 'cut'],
-  },
-  {
-    id: 'kb-sfx-typewriter-clicks',
-    name: 'Keyboard & Typewriter Tap SFX',
-    aliases: ['typewriter sfx', 'keyboard tap'],
-    entryType: 'bgm_music_sfx',
-    category: 'Sound Effect (Text Motion SFX)',
-    sourceHandle: 'Openverse Audio Public Catalog',
-    sourcePostId: 'openverse-sfx-keyboard',
-    sourceLabel: 'Openverse Public Audio Catalog',
-    sourceUrl: 'https://openverse.org/search/audio?q=typewriter',
-    licence: 'CC0 1.0 / CC-BY (verify Openverse track page on fetch)',
-    whereItComesFrom: 'Openverse Audio API public catalog',
-    whatItDoes: 'Crisp tactile key clicks layered lightly at -18 dB underneath typing captions.',
-    whenToUseIt: 'Pair with the "typewriter", "scramble decode", or "split flap" caption styles.',
-    keywords: ['sfx', 'typewriter', 'keyboard', 'clicks', 'typing'],
-  },
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 5. VIDEO-CLIP SOURCES & CLIP-FINDING SITES + OPEN-SOURCE CLIPPING STACK
-  // ═══════════════════════════════════════════════════════════════════════════
-  {
-    id: 'kb-site-yarn-co',
-    name: 'Yarn.co',
-    aliases: ['yarn', 'getyarn', 'yarn.co'],
-    entryType: 'video_clip_source',
-    category: 'Clip-Finding Site (Top Choice)',
-    ...CLIP_SITES_SRC,
-    sourceUrl: 'https://getyarn.io/',
-    licence: 'Third-party film/TV dialogue clips — record exact Yarn URL (licence unknown for commercial use unless cleared)',
-    whereItComesFrom: `Yarn.co (getyarn.io) · saved in ${CLIP_SITES_SRC.sourceLabel}`,
-    whatItDoes:
-      'Top choice for searching exact movie, TV, and music-video clips by spoken dialogue phrase within seconds.',
-    whenToUseIt:
-      'Use first when a script needs an exact famous movie/TV reaction clip or spoken dialogue punchline.',
-    keywords: ['clip finder', 'yarn.co', 'getyarn', 'movie clips', 'dialogue', 'memes', 'top choice'],
-  },
-  {
-    id: 'kb-site-clipcafe',
-    name: 'Clipcafe',
-    aliases: ['clip.cafe', 'clipcafe'],
-    entryType: 'video_clip_source',
-    category: 'Clip-Finding Site',
-    ...CLIP_SITES_SRC,
-    sourceUrl: 'https://clip.cafe/',
-    licence: 'Third-party movie dialogue clips — record exact Clipcafe URL (licence unknown unless cleared)',
-    whereItComesFrom: `Clipcafe (clip.cafe) · saved in ${CLIP_SITES_SRC.sourceLabel}`,
-    whatItDoes:
-      'Searches thousands of movie scenes by quote, actor, or mood and surfaces direct preview snippets.',
-    whenToUseIt:
-      'Use as second clip-finding lookup by dialogue when Yarn.co misses a film scene or cleaner framing is needed.',
-    keywords: ['clip finder', 'clipcafe', 'movie clips', 'dialogue', 'reaction'],
-  },
-  {
-    id: 'kb-site-playphrase',
-    name: 'Playphrase.me',
-    aliases: ['playphrase', 'playphrase.me'],
-    entryType: 'video_clip_source',
-    category: 'Clip-Finding Site',
-    ...CLIP_SITES_SRC,
-    sourceUrl: 'https://www.playphrase.me/',
-    licence: 'Third-party cinema dialogue search — record exact Playphrase URL (licence unknown)',
-    whereItComesFrom: `Playphrase.me · saved in ${CLIP_SITES_SRC.sourceLabel}`,
-    whatItDoes:
-      'Chains multiple movies back-to-back where actors say the exact phrase you typed.',
-    whenToUseIt:
-      'Use for rapid-fire 3-clip montage openings where 3 characters repeat the exact hook phrase.',
-    keywords: ['clip finder', 'playphrase', 'montage', 'movie quotes', 'dialogue'],
-  },
-  {
-    id: 'kb-stack-yt-dlp',
-    name: 'yt-dlp',
-    aliases: ['ytdlp', 'yt_dlp'],
-    entryType: 'video_clip_source',
-    category: 'Open-Source Clipping Stack (#1 Fetch)',
-    ...NICK_STACK_SRC,
-    sourceUrl: 'https://github.com/yt-dlp/yt-dlp',
-    licence: 'The Unlicense (tool) — record source URL & target media licence (or "licence unknown") per file',
-    whereItComesFrom: `github.com/yt-dlp/yt-dlp · ${NICK_STACK_SRC.sourceLabel}`,
-    whatItDoes:
-      'Pulls video, audio, and metadata from public web URLs and livestreams into local workspace storage.',
-    whenToUseIt:
-      'Use whenever pulling reference footage, long-form podcasts, or web clips for clipping with source URL + licence logging.',
-    keywords: ['yt-dlp', 'download', 'livestream', 'youtube', 'open source', 'clipping stack'],
-  },
-  {
-    id: 'kb-stack-autoclip',
-    name: 'AutoClip',
-    aliases: ['auto-clip', 'autoclip'],
-    entryType: 'video_clip_source',
-    category: 'Open-Source Clipping Stack (#2 Crop & Cut)',
-    ...NICK_STACK_SRC,
-    sourceUrl: 'https://github.com/topics/autoclip',
-    licence: 'Open-source tool — desktop/Python pipeline required',
-    whereItComesFrom: `@nick_saraev clipping stack (reel ${NICK_STACK_SRC.sourcePostId})`,
-    whatItDoes:
-      'Finds high-energy viral moments inside long videos, tracks and follows the active speaker, crops to 9:16 vertical, and burns subtitles.',
-    whenToUseIt:
-      'Use on desktop workstations for long talking-head podcasts/streams before importing finished 9:16 clips into ProofCut.',
-    keywords: ['autoclip', 'speaker tracking', 'crop vertical', 'subtitles', 'viral moments', 'clipping stack'],
-  },
-  {
-    id: 'kb-stack-postiz',
-    name: 'Postiz',
-    aliases: ['postiz app', 'postiz scheduler'],
-    entryType: 'video_clip_source',
-    category: 'Open-Source Clipping Stack (#3 Multi-Platform Queue)',
-    ...NICK_STACK_SRC,
-    sourceUrl: 'https://github.com/gitroomhq/postiz-app',
-    licence: 'Apache-2.0 open-source social scheduler (external server/Docker required)',
-    whereItComesFrom: `github.com/gitroomhq/postiz-app · ${NICK_STACK_SRC.sourceLabel}`,
-    whatItDoes:
-      'Schedules and publishes approved reels/shorts across TikTok, YouTube Shorts, and Instagram Reels from a unified dashboard.',
-    whenToUseIt:
-      'Optional external Stage 2 scheduler once manual handover proof passes; auto-publish stays OFF inside ProofCut preview.',
-    keywords: ['postiz', 'schedule', 'tiktok', 'shorts', 'reels', 'dashboard', 'clipping stack'],
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -855,18 +585,6 @@ export function lookupKnowledgeEntryByName(
   return undefined;
 }
 
-export function lookupMemeTemplateByName(name: string): KnowledgeBookEntry | undefined {
-  return lookupKnowledgeEntryByName(name, 'meme_template');
-}
-
-export function lookupMusicOrSfxByName(name: string): KnowledgeBookEntry | undefined {
-  return lookupKnowledgeEntryByName(name, 'bgm_music_sfx');
-}
-
-export function lookupClipSourceByName(name: string): KnowledgeBookEntry | undefined {
-  return lookupKnowledgeEntryByName(name, 'video_clip_source');
-}
-
 export function lookupEditingMethodByName(name: string): KnowledgeBookEntry | undefined {
   return lookupKnowledgeEntryByName(name, 'editing_method');
 }
@@ -940,8 +658,6 @@ export function resolveKnowledgeBookContextForRun(params: {
   musicMood?: string;
 }): {
   matchedEntries: KnowledgeBookEntry[];
-  matchedMeme?: KnowledgeBookEntry;
-  matchedMusic?: KnowledgeBookEntry;
   matchedRepurpose?: KnowledgeBookEntry;
   recommendedCaptionMotion: KnowledgeBookEntry;
   recommendedPacingRule: KnowledgeBookEntry;
@@ -960,14 +676,11 @@ export function resolveKnowledgeBookContextForRun(params: {
     }
   }
 
-  const matchedMeme = matchedEntries.find((e) => e.entryType === 'meme_template');
-  const matchedMusic = matchedEntries.find((e) => e.entryType === 'bgm_music_sfx');
   const matchedRepurpose = matchedEntries.find((e) => e.entryType === 'repurposing_prompt');
 
   // Lookup recommended caption animation by name based on style/prompt
   let defaultAnimName = 'mask rise';
-  if (matchedMeme) defaultAnimName = 'word stagger';
-  else if (params.karaokeStyle === 'bold_pop') defaultAnimName = 'word stagger';
+  if (params.karaokeStyle === 'bold_pop') defaultAnimName = 'word stagger';
   else if (params.karaokeStyle === 'quiet_11pm') defaultAnimName = 'typewriter';
   else if (/\b(\d+%|stats|money|inflation|number|crore|lakh)\b/i.test(promptNorm)) {
     defaultAnimName = 'number count-up';
@@ -987,18 +700,6 @@ export function resolveKnowledgeBookContextForRun(params: {
     `- Caption Motion Style: "${recommendedCaptionMotion.name}" (${recommendedCaptionMotion.sourceHandle}, reel ${recommendedCaptionMotion.sourcePostId}) — ${recommendedCaptionMotion.whatItDoes}`,
   ];
 
-  if (matchedMeme) {
-    lines.push(
-      `- Meme Voice Requested: "${matchedMeme.name}" (${matchedMeme.sourceHandle}, reel ${matchedMeme.sourcePostId}) — ${matchedMeme.whatItDoes}${
-        matchedMeme.slangTerms?.length ? ` Slang cues: ${matchedMeme.slangTerms.join(', ')}.` : ''
-      }`
-    );
-  }
-  if (matchedMusic) {
-    lines.push(
-      `- Music Reference Requested: "${matchedMusic.name}"${matchedMusic.artist ? ` by ${matchedMusic.artist}` : ''} (${matchedMusic.sourceLabel} · Licence: ${matchedMusic.licence}).`
-    );
-  }
   for (const entry of matchedEntries.filter((e) =>
     e.category.startsWith('Distilled Editing Patterns')
   )) {
@@ -1021,8 +722,6 @@ export function resolveKnowledgeBookContextForRun(params: {
 
   return {
     matchedEntries,
-    matchedMeme,
-    matchedMusic,
     matchedRepurpose,
     recommendedCaptionMotion,
     recommendedPacingRule,

@@ -5,7 +5,7 @@
  *  - snapping pacing-plan scene boundaries to detected shot cuts,
  *  - subject-centre estimation from tiny grayscale frames (motion +
  *    edge-energy centroid — a heuristic, NOT ML face tracking),
- *  - ASS subtitle generation for burned-in captions + credit,
+ *  - ASS subtitle generation for burned-in captions,
  *  - parsing ffmpeg scene-detect / loudnorm output.
  */
 import type { UploadSceneSegment } from './uploadReel';
@@ -199,13 +199,11 @@ export interface AssSceneCaption {
 
 /**
  * ASS subtitles for the 1080x1920 export: scene captions in the lower
- * safe zone (above the Instagram caption tray / action rail) and the
- * creator credit in small font at the very bottom. Font sizes are in
+ * safe zone (above the Instagram caption tray / action rail). Font sizes are in
  * PlayRes units (1080x1920), so they scale with the export.
  */
 export function buildAssCaptions(input: {
   scenes: AssSceneCaption[];
-  creditOverlayText?: string | null;
   totalDurationSec: number;
   playResX?: number;
   playResY?: number;
@@ -227,9 +225,6 @@ export function buildAssCaptions(input: {
     // it above the platform caption tray; MarginR 150 keeps wrapped text
     // clear of the right-hand action rail (like/comment/share column).
     'Style: Caption,DejaVu Sans,64,&H00FFFFFF,&H0000FFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,150,430,1',
-    // Credit: small font, bottom-centre but above the tray occlusion zone
-    // (MarginV 70 sat inside the platform caption tray and was hidden).
-    'Style: Credit,DejaVu Sans,30,&H00E8E8E8,&H0000FFFF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2,1,2,60,150,330,1',
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -240,12 +235,6 @@ export function buildAssCaptions(input: {
     const end = Math.max(scene.endSec, scene.startSec + 0.2);
     lines.push(
       `Dialogue: 0,${assTime(scene.startSec)},${assTime(end)},Caption,,0,0,0,,${text}`
-    );
-  }
-  const credit = escapeAssText(input.creditOverlayText || '');
-  if (credit) {
-    lines.push(
-      `Dialogue: 1,${assTime(0)},${assTime(Math.max(0.5, input.totalDurationSec))},Credit,,0,0,0,,${credit}`
     );
   }
   return lines.join('\n') + '\n';

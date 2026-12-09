@@ -1,4 +1,3 @@
-import { commercialAllowedForLicence } from '../src/lib/rightsAttestation';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
   AssetProvenance,
@@ -113,14 +112,11 @@ import {
 import { buildSceneEditPlan } from '../src/lib/editRecipeTechniques';
 import {
   computeMusicDuckingGain,
-  inferMusicMoodFromRun,
 } from '../src/lib/mediaSourcing';
 import {
-  lookupMusicOrSfxByName,
   resolveKnowledgeBookContextForRun,
 } from '../src/data/knowledgeBook';
 import { localAssetFileExists, sourceRealVisualsForScenes } from './stockMedia';
-import { downloadAndAnalyzeOpenverseTrack, searchOpenverseTracks } from './providers';
 
 export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
@@ -1834,129 +1830,8 @@ Return structured JSON matching the exact schema.`;
     reason: effectiveRecipe.reason,
   });
 
-  // Resolve selected music asset or automatically fetch a real Openverse audio bed
-  let musicAsset = licensedMusicAssetId
-    ? workspace.materials.find(
-        (m) =>
-          m.id === licensedMusicAssetId &&
-          m.kind === 'licensed_music_track' &&
-          localAssetFileExists(workspace.id, m.mediaUrl)
-      )
-    : undefined;
-
-  if (!musicAsset) {
-    const musicPref = inferMusicMoodFromRun({
-      focusPrompt,
-      workspaceMood: workspace.brandKit?.defaultMusicMood,
-    });
-    if (musicPref.shouldAttachMusic) {
-      // First downloadable track whose BPM is outside the recipe range — kept
-      // only if no later candidate fits the range (see the loop below).
-      let outOfRangeMusic: AssetProvenance | undefined;
-      // Try live Openverse Audio search + local cache download first
-      try {
-        let ovSearch = await searchOpenverseTracks({
-          mood: musicPref.mood,
-          query: musicPref.searchQuery,
-        });
-        if (ovSearch.tracks.length === 0) {
-          ovSearch = await searchOpenverseTracks({
-            mood: 'cinematic',
-            query: 'ambient instrumental',
-          });
-        }
-        for (const tr of ovSearch.tracks.slice(0, 4)) {
-          try {
-            const assetId = `mat-ov-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-            const analyzed = await downloadAndAnalyzeOpenverseTrack({
-              creatorId: workspace.id,
-              assetId,
-              audioUrl: tr.audioUrl,
-              fallbackDurationSec: tr.durationSec,
-            });
-            const newMusic: AssetProvenance = {
-              id: assetId,
-              title: tr.title,
-              kind: 'licensed_music_track',
-              origin: 'licensed_audio',
-              source: `Openverse Audio (${tr.mood})`,
-              creatorCredit: tr.creator,
-              licence: tr.licence || 'licence unknown',
-              commercialAllowed: commercialAllowedForLicence(tr.licence),
-              addedAt: new Date().toISOString(),
-              mediaUrl: analyzed.localMediaUrl,
-              mimeType: 'audio/mpeg',
-              mediaKind: 'audio',
-              sourcePageUrl: tr.sourcePageUrl,
-              durationSec: analyzed.durationSec,
-              bpm: analyzed.bpmResult.bpm,
-              bpmConfidence: analyzed.bpmResult.confidence,
-              bpmNote: analyzed.bpmResult.note,
-              beatTimestampsSec: analyzed.bpmResult.beatTimestampsSec,
-              moodTag: tr.mood,
-              contentText: `${analyzed.bpmResult.note} (${analyzed.durationSec}s · ${Math.round(
-                analyzed.fileSizeBytes / 1024
-              )} KB local audio)`,
-              tags: ['openverse', 'licensed_audio', tr.mood],
-            };
-            // Prefer a track inside the recipe's BPM range (lint L5 checks this at
-            // the end). An out-of-range track is kept only as a fallback if no
-            // later candidate fits the range.
-            const bpm = analyzed.bpmResult.bpm;
-            const inRange =
-              bpm == null ||
-              (bpm >= effectiveRecipe.music.bpmRange[0] && bpm <= effectiveRecipe.music.bpmRange[1]);
-            if (inRange) {
-              workspace.materials.unshift(newMusic);
-              musicAsset = newMusic;
-              logStage(runId, '2A. Openverse Music Bed', 'OK', {
-                title: newMusic.title,
-                licence: newMusic.licence,
-                bpm: newMusic.bpm,
-              });
-              break;
-            }
-            if (!outOfRangeMusic) outOfRangeMusic = newMusic;
-          } catch {
-            // Try next candidate track if remote host blocks download
-          }
-        }
-        // No candidate fit the recipe's BPM range — use the first downloadable
-        // track instead of going music-less. The coherence lint (L5) will flag it.
-        if (!musicAsset && outOfRangeMusic) {
-          workspace.materials.unshift(outOfRangeMusic);
-          musicAsset = outOfRangeMusic;
-          logStage(runId, '2A. Openverse Music Bed', 'OK', {
-            title: outOfRangeMusic.title,
-            licence: outOfRangeMusic.licence,
-            bpm: outOfRangeMusic.bpm,
-            note: `BPM ${outOfRangeMusic.bpm} is outside the recipe range ${effectiveRecipe.music.bpmRange[0]}–${effectiveRecipe.music.bpmRange[1]}; lint L5 will flag it.`,
-          });
-        }
-      } catch (ovErr) {
-        logStage(runId, '2A. Openverse Music Bed', 'FALLBACK', {
-          error: ovErr instanceof Error ? ovErr.message : 'Openverse fetch failed',
-        });
-      }
-
-      // Fallback to existing verified local music track in workspace if live download failed
-      if (!musicAsset) {
-        musicAsset = workspace.materials.find(
-          (m) => m.kind === 'licensed_music_track' && localAssetFileExists(workspace.id, m.mediaUrl)
-        );
-      }
-      // Document Knowledge Book named BGM fallback reference if specified in prompt
-      const kbMusicFallback =
-        kbContext.matchedMusic ?? lookupMusicOrSfxByName(safeFocus);
-      if (!musicAsset && kbMusicFallback) {
-        logStage(runId, '2A. Knowledge Book Music Lookup', 'FALLBACK', {
-          trackName: kbMusicFallback.name,
-          source: kbMusicFallback.sourceLabel,
-          licence: kbMusicFallback.licence,
-        });
-      }
-    }
-  }
+  // No BGM sourcing: generated reels carry voice/captions only.
+  const musicAsset = undefined as AssetProvenance | undefined;
 
   // Normalize draft scenes (preserving verified creator_original uploads if picked)
   const rawDraftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 12).map((sc, idx) => {

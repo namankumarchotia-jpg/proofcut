@@ -52,7 +52,6 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   const [styleId, setStyleId] = useState('');
   const [subjectX, setSubjectX] = useState(50);
   const [autoFocal, setAutoFocal] = useState(true);
-  const [creditName, setCreditName] = useState('');
   const [subjectY, setSubjectY] = useState(45);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +196,6 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
           subjectXNorm: subjectX / 100,
           subjectYNorm: subjectY / 100,
           focalMode: autoFocal ? 'auto' : 'manual',
-          creditName: creditName.trim() || undefined,
           title: title.trim(),
           topic: topic.trim(),
           styleLabel: style?.sourceLabel,
@@ -264,7 +262,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
           </h3>
           <p className="text-sm text-[#4B5563]">
             Add your own video or photo. ProofCut makes it vertical, cuts at the real shot
-            changes, and adds captions and your credit. Honest label: your media is{' '}
+            changes, and adds captions. Honest label: your media is{' '}
             <strong className="text-[#111827]">not AI-analysed (not vision-analysed)</strong> — the
             hook and captions come from your title/topic, written by AI when a provider is
             connected, otherwise clearly labelled templates.
@@ -405,18 +403,6 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
               />
               Find the subject automatically (a motion/detail estimate, not face tracking)
             </label>
-            <div>
-              <label htmlFor="upload-reel-credit" className="block font-medium text-[#111827] mb-1">
-                Creator / organisation credit (optional, small font in video + description)
-              </label>
-              <input
-                id="upload-reel-credit"
-                value={creditName}
-                onChange={(e) => setCreditName(e.target.value)}
-                placeholder="e.g. Your Channel Name"
-                className="w-full border border-[#D1D5DB] p-2 bg-[#F7F7F8] text-[#111827]"
-              />
-            </div>
             <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
               <summary className="min-h-11 cursor-pointer font-medium text-[#111827]">
                 Adjust framing (only if the subject looks off-centre)
@@ -516,7 +502,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
         <EmptyState
           title="No drafts yet"
           detail="Add a video or photo above and press “Make my reel draft”. You will see the vertical preview, captions and checks here, and nothing can be downloaded or posted until you approve it."
-          example="Example: a 25-second landscape clip becomes about 9 scenes with captions and your credit at the bottom."
+          example="Example: a 25-second landscape clip becomes about 9 scenes with captions."
         />
       )}
       {records.length > 0 && (
@@ -570,11 +556,6 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   <p className="absolute bottom-3 left-3 font-mono text-[11px] text-[#C7D2FE] bg-black/55 px-1.5 py-0.5">
                     Scene {activeScene.sceneNumber}/{selected.scenes.length} · {elapsed.toFixed(1)}s
                   </p>
-                  {selected.credit && (
-                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#FFFFFF]/90 bg-black/45 px-1.5 py-0.5">
-                      {selected.credit.overlayText}
-                    </p>
-                  )}
                 </div>
                 {selected.isImage && selected.clip.mimeType.startsWith('image/') && (
                   <button
@@ -707,14 +688,6 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   <pre className="whitespace-pre-wrap font-sans border border-[#E5E7EB] bg-[#F7F7F8] p-2">
                     {selected.postCaption.text}
                   </pre>
-                  {selected.credit && (
-                    <p className="text-[11px]">
-                      Bottom overlay (small font, recorded for export): “{selected.credit.overlayText}”.
-                      Credit is attribution, not permission — permission comes from client
-                      authorization, your own footage, a Creative Commons licence, or your own
-                      attested fair-use check.
-                    </p>
-                  )}
                   <p>{selected.licenceNote}</p>
                   <p>{selected.musicNote}</p>
                   {selected.honestyNotes.map((note) => (

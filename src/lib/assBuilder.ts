@@ -72,8 +72,6 @@ export function buildAssSubtitleForRun(params: {
   karaokeStyle?: KaraokeCaptionStyleId;
   captionAnimationOverride?: CaptionAnimationStyleId;
   brandKit?: BrandKit;
-  /** Small-font credit burned in above the platform tray (attribution, not permission). */
-  creditOverlayText?: string | null;
   totalDurationSec?: number;
 }): string {
   const { run } = params;
@@ -108,9 +106,6 @@ export function buildAssSubtitleForRun(params: {
     `Style: AccentBox,${fontName},${spec.fontSizePx * ASS_SCALE},${primaryCol},${accentCol},${darkBgCol},${darkBgCol},-1,0,0,0,100,100,0,0,3,${8 * ASS_SCALE},0,4,${marginX},${64 * ASS_SCALE},0,1`,
     `Style: SpokenSub,${fontName},${20 * ASS_SCALE},&H00E5E5E5&,&H00E5E5E5&,&H00000000&,&H80000000&,0,0,0,0,100,100,0,0,1,${1.6 * ASS_SCALE},${1.0 * ASS_SCALE},4,${marginX},${64 * ASS_SCALE},0,1`,
     `Style: VectorLayer,DejaVu Sans,${20 * ASS_SCALE},${accentCol},${accentCol},${accentCol},&HFF000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`,
-    // Credit: small font, bottom-centre lifted above the platform caption
-    // tray (MarginV 330/1920) and clear of the right action rail (MarginR 150).
-    `Style: Credit,${fontName},30,&H00E8E8E8,&H0000FFFF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2,1,2,60,150,330,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -284,14 +279,6 @@ export function buildAssSubtitleForRun(params: {
         `Dialogue: 3,${tStart},${tEnd},SpokenSub,,0,0,0,,{\\an4\\pos(${cx},${subY})\\fad(90,90)}${escapeAssText(sc.voiceoverLine.trim())}`
       );
     }
-  }
-
-  const credit = params.creditOverlayText?.trim();
-  if (credit) {
-    const total = params.totalDurationSec ?? cursor;
-    events.push(
-      `Dialogue: 4,0:00:00.00,${formatAssTimestamp(total)},Credit,,0,0,0,,${escapeAssText(credit.slice(0, 120))}`
-    );
   }
 
   return [...headerLines, ...events].join('\n') + '\n';

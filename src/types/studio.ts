@@ -581,7 +581,6 @@ export interface CreatorWorkspace {
   batchQueuePaused?: boolean;
   reframedClips?: ReframedClipRecord[];
   uploadReels?: UploadReelRecord[];
-  mediaSources?: MediaSourceRecord[];
   agencyClients?: AgencyClientRecord[];
   agencyLibrary?: AgencyLibraryItemRecord[];
   agencyClipDrafts?: AgencyClipDraftRecord[];
@@ -656,19 +655,6 @@ export interface BriefCrossCheckReport {
   partialCount: number;
   failedCount: number;
   items: BriefCrossCheckItem[];
-}
-
-export interface OpenverseTrackResult {
-  id: string;
-  title: string;
-  creator: string;
-  licence: string;
-  licenceUrl: string;
-  sourcePageUrl: string;
-  audioUrl: string;
-  durationSec: number;
-  tags: string[];
-  mood: string;
 }
 
 export type KaraokeCaptionStyleId = 'quiet_11pm' | 'bold_pop' | 'minimal' | 'hinglish';
@@ -816,16 +802,6 @@ export interface UploadReelCheck {
   detail: string;
 }
 
-/** Creator/organisation credit: small-font bottom overlay in preview,
- * recorded for export, and included in the description with the source
- * link. Credit is attribution, not permission. */
-export interface CreditLine {
-  creditName: string;
-  sourceUrl?: string;
-  overlayText: string;
-  descriptionText: string;
-}
-
 export type UploadReelStatus =
   | 'pending_approval'
   | 'approved'
@@ -856,7 +832,6 @@ export interface UploadReelRecord {
   licenceNote: string;
   musicNote: string;
   honestyNotes: string[];
-  credit?: CreditLine;
   copySource?: 'template' | 'provider';
   copyProviderNote?: string;
   aiCritique?: { score?: number; summary: string; provider: string } | null;
@@ -869,61 +844,6 @@ export interface UploadReelRecord {
   approvalTokenRecord?: { tokenHash: string; clientId: string; clipId: string; expiresAt: string; usedAt?: string };
   createdAt: string;
   decidedAt?: string;
-}
-
-export type MediaSourcePlatform = 'stock' | 'youtube' | 'instagram' | 'meme_template' | 'excerpt';
-
-export type RightsDeclaration =
-  | 'own'
-  | 'creative_commons'
-  | 'reference_only'
-  | 'licensed_stock'
-  | 'user_uploaded_template'
-  | 'third_party_excerpt';
-
-export type MediaAllowedUse =
-  | 'footage'
-  | 'footage_import_pending'
-  | 'upload_required'
-  | 'reference_only'
-  | 'excerpt_pending_attestation';
-
-/**
- * One Media Source Hub record. The rights lane is explicit: reference-only
- * sources (another creator's YouTube/Instagram video) can never become
- * footage; own/CC YouTube is import-pending until the user supplies the
- * file; stock is licensed footage with attribution recorded.
- */
-export interface MediaSourceRecord {
-  id: string;
-  platform: MediaSourcePlatform;
-  title: string;
-  sourceUrl: string;
-  sourcePageUrl?: string;
-  mediaUrl?: string;
-  mimeType?: string;
-  mediaKind?: 'image' | 'video';
-  creatorCredit: string;
-  licence: string;
-  licenceVerified: boolean;
-  attribution: string;
-  rightsDeclaration: RightsDeclaration;
-  allowedUse: MediaAllowedUse;
-  status: 'ready' | 'import_pending' | 'upload_required' | 'reference_only' | 'pending_attestation';
-  segmentStartSec?: number;
-  segmentEndSec?: number;
-  templateId?: string;
-  excerptPurpose?: 'meme' | 'commentary' | 'criticism';
-  creditName?: string;
-  descriptionText?: string;
-  commentary?: string;
-  attestedAt?: string;
-  topCaption?: string;
-  bottomCaption?: string;
-  materialId?: string;
-  uploadReelId?: string;
-  notes: string[];
-  createdAt: string;
 }
 
 // ── PR Agency Client Library ─────────────────────────────────────────────
@@ -1015,7 +935,6 @@ export interface AgencyClipDraftRecord {
   };
   licenceNote: string;
   honestyNotes: string[];
-  credit?: CreditLine;
   descriptionText: string;
   autoPublishEnabled: false;
   internalDecisionNote?: string;
@@ -1094,10 +1013,8 @@ export interface ProviderKeyPresence {
 
 export type EngineId =
   | 'ffmpeg'
-  | 'yt_dlp'
   | 'autoclip'
   | 'postiz'
-  | 'gallery_dl'
   | 'curl_fetch'
   | 'cardboard'
   | 'descript'

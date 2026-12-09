@@ -29,7 +29,6 @@ import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiCl
 import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { UploadToReelView } from './UploadToReelView';
 import { DesktopLocalVideo } from './DesktopLocalVideo';
-import { MediaSourcesView } from './MediaSourcesView';
 import { AgencyClientsView } from './AgencyClientsView';
 import {
   KARAOKE_STYLE_LIST,
@@ -64,18 +63,9 @@ export function ProductionQueueView({
   const reframedClips = workspace.reframedClips ?? [];
   const scheduledPosts = workspace.scheduledPosts ?? [];
 
-  const licensedTracks = useMemo(
-    () =>
-      workspace.materials.filter(
-        (m) => m.kind === 'licensed_music_track' && Boolean(m.mediaUrl)
-      ),
-    [workspace.materials]
-  );
-
   // ── Batch Queue state ──────────────────────────────────────────────────────
   const [batchTopicsText, setBatchTopicsText] = useState('');
   const [batchSourceType, setBatchSourceType] = useState<'topic_prompt' | 'long_video_transcript'>('topic_prompt');
-  const [batchMusicId, setBatchMusicId] = useState(licensedTracks[0]?.id ?? '');
   const [batchVoiceover, setBatchVoiceover] = useState(true);
   const [batchVoiceName, setBatchVoiceName] = useState(workspace.voiceProfile.ttsVoiceName || 'Charon');
   const [batchCaptionStyle, setBatchCaptionStyle] = useState<KaraokeCaptionStyleId>(
@@ -260,7 +250,6 @@ export function ProductionQueueView({
           body: {
             topicsText: batchTopicsText,
             sourceType: batchSourceType,
-            licensedMusicAssetId: batchMusicId || undefined,
             includeVoiceover: batchVoiceover,
             ttsVoiceName: batchVoiceName,
             captionStyle: batchCaptionStyle,
@@ -552,7 +541,6 @@ export function ProductionQueueView({
             const counts: Partial<Record<SubTabId, number>> = {
               batch: batchQueue.length,
               upload: (workspace.uploadReels ?? []).filter((r) => r.status === 'pending_approval').length,
-              sources: (workspace.mediaSources ?? []).length,
               agency: (workspace.agencyClipDrafts ?? []).filter(
                 (c) => c.status === 'pending_internal_approval' || c.status === 'pending_client_approval'
               ).length,
@@ -642,25 +630,6 @@ export function ProductionQueueView({
                   >
                     <option value="topic_prompt">Topic / Short Brief</option>
                     <option value="long_video_transcript">Long Video Transcript / Note</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="batch-music-select" className="block font-medium text-[#4B5563] mb-1">
-                    Openverse Music (Beat-Synced)
-                  </label>
-                  <select
-                    id="batch-music-select"
-                    value={batchMusicId}
-                    onChange={(e) => setBatchMusicId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
-                  >
-                    <option value="">None (voice-only / text-led)</option>
-                    {licensedTracks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title} ({t.bpm ? `${t.bpm} BPM` : 'timed'})
-                      </option>
-                    ))}
                   </select>
                 </div>
 
@@ -859,15 +828,6 @@ export function ProductionQueueView({
           <DesktopLocalVideo />
           <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
         </div>
-      )}
-
-      {/* ── SUB-TAB: MEDIA SOURCES ─────────────────────────────────────────── */}
-      {subTab === 'sources' && (
-        <MediaSourcesView
-          workspace={workspace}
-          onWorkspaceUpdated={onWorkspaceUpdated}
-          onOpenUploadToReel={() => setSubTab('upload')}
-        />
       )}
 
       {/* ── SUB-TAB: PR AGENCY CLIENT LIBRARY ─────────────────────────────── */}

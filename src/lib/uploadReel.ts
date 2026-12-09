@@ -299,7 +299,7 @@ export function buildUploadReelDraft(input: {
   detectedCutsSec?: number[] | null;
   silenceStartsSec?: number[] | null;
   beatTimestampsSec?: number[] | null;
-  /** Override post caption (e.g. excerpt lane must not claim own footage). */
+  /** Override post caption. */
   postCaptionText?: string;
   /** Topic used only for the hook, when topic drives other copy. */
   hookTopic?: string;

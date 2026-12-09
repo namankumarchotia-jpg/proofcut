@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  deriveRenderCreditOverlay,
   parseRenderProbeJson,
   planSeamlessLoop,
   renderRunToServerMp4,
@@ -57,20 +56,7 @@ describe('server render helpers (pure)', () => {
     });
   });
 
-  it('derives credit overlay from provenance, null when nothing to credit', () => {
-    const run = {
-      musicTrack: { creatorCredit: 'Synthetic Music Credit' },
-      scenes: [{ visualAssetId: 'a1' }, {}],
-    } as never;
-    const ws = { materials: [{ id: 'a1', creatorCredit: 'Synthetic Visual Credit' }] } as never;
-    assert.equal(
-      deriveRenderCreditOverlay(run, ws),
-      'Credit: Synthetic Music Credit; Synthetic Visual Credit'
-    );
-    assert.equal(deriveRenderCreditOverlay({ scenes: [] } as never, { materials: [] } as never), null);
-  });
-
-  it('ASS is authored at 1080x1920 with a small-font credit event', () => {
+  it('ASS is authored at 1080x1920 with caption events and no credit event', () => {
     const run = {
       title: 'Synthetic',
       scenes: [{
@@ -79,12 +65,12 @@ describe('server render helpers (pure)', () => {
       }],
     } as never;
     const ass = buildAssSubtitleForRun({
-      run, creditOverlayText: 'Credit: Synthetic Test', totalDurationSec: 2,
+      run, totalDurationSec: 2,
     });
     assert.match(ass, /PlayResX: 1080/);
     assert.match(ass, /PlayResY: 1920/);
-    assert.match(ass, /Style: Credit,.*30,/);
-    assert.match(ass, /Credit,,0,0,0,,Credit: Synthetic Test/);
+    assert.doesNotMatch(ass, /Style: Credit/);
+    assert.match(ass, /synthetic/);
   });
 });
 
@@ -108,7 +94,6 @@ describe('server render MP4 (synthetic media only)', () => {
       title: 'Synthetic render test',
       scenes: [scene(1, 'synthetic hook caption'), scene(2, 'synthetic second caption')],
       audioWavBase64: syntheticWavBase64(4),
-      musicTrack: { creatorCredit: 'Synthetic Test Credit' },
     } as never;
     const workspace = { id: creatorId, materials: [] } as never;
     try {
@@ -130,7 +115,6 @@ describe('server render MP4 (synthetic media only)', () => {
         Math.abs((rendered.qa.measuredLufs as number) - -14) <= 2.5,
         `synthetic measured LUFS ${rendered.qa.measuredLufs}`
       );
-      assert.equal(rendered.creditOverlayText, 'Credit: Synthetic Test Credit');
       assert.ok(rendered.sizeBytes > 0);
       console.log(
         `synthetic render QA: ${rendered.width}x${rendered.height} ${rendered.qa.videoCodec}/${rendered.qa.audioCodec} ` +

@@ -754,10 +754,10 @@ export function alignScenesToBeatGrid(
 }
 
 /**
- * SSRF guard for downloading real Openverse audio tracks on the server.
+ * SSRF guard for downloading remote stock media on the server.
  * Only permits public HTTPS URLs with no credentials or private/loopback hostnames.
  */
-export function isSafeOpenverseAudioUrl(rawUrl: string): boolean {
+export function isSafeRemoteMediaUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:') return false;

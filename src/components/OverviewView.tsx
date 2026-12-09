@@ -48,14 +48,10 @@ export function OverviewView({
   const [strictPassCheck, setStrictPassCheck] = useState(false);
   const [includeVoiceover, setIncludeVoiceover] = useState(true);
   const [ttsVoiceName, setTtsVoiceName] = useState(workspace.voiceProfile.ttsVoiceName || 'Charon');
-  const [licensedMusicAssetId, setLicensedMusicAssetId] = useState('');
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
   const draftsWaiting = countDraftsWaiting(workspace);
-  const licensedTracks = workspace.materials.filter(
-    (m) => m.kind === 'licensed_music_track' && m.mediaUrl
-  );
   const liveRuns = workspace.reelRuns.filter((r) => r.id !== 'run-calibration-fail');
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;
   const latestRun: ReelRun | undefined = liveRuns[0];
@@ -243,7 +239,6 @@ export function OverviewView({
             strictPassCheck,
             includeVoiceover,
             ttsVoiceName: includeVoiceover ? ttsVoiceName : undefined,
-            licensedMusicAssetId: licensedMusicAssetId || undefined,
         }
       );
       onWorkspaceUpdated(data.workspace);
@@ -267,7 +262,7 @@ export function OverviewView({
 
   return (
     <div className="space-y-8">
-      {/* Home: the four jobs, one click each */}
+      {/* Home: the jobs, one click each */}
       <section aria-label="What do you want to make?" className="space-y-3">
         <div>
           <h2 className="text-xl font-semibold text-[#111827]">What do you want to make?</h2>
@@ -382,37 +377,9 @@ export function OverviewView({
           </button>
         </form>
         <details className="border border-[#E5E7EB] bg-[#F7F7F8] px-3">
-          <summary className="text-sm font-medium text-[#111827]">More options (music, voice, quality)</summary>
+          <summary className="text-sm font-medium text-[#111827]">More options (voice, quality)</summary>
           <div className="pb-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
-          <div className="md:col-span-5">
-            <label htmlFor="overview-music" className="block text-xs font-medium text-[#4B5563] mb-1">
-              Music you have a licence for (optional)
-            </label>
-            <select
-              id="overview-music"
-              value={licensedMusicAssetId}
-              onChange={(e) => setLicensedMusicAssetId(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
-            >
-              <option value="">No music — add it in Instagram later</option>
-              {licensedTracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({t.bpm ? `${t.bpm} BPM` : 'timed'} · {t.licence.split(' ')[0]})
-                </option>
-              ))}
-            </select>
-            {licensedTracks.length === 0 && (
-              <button
-                type="button"
-                onClick={() => onNavigate('voice')}
-                className="text-[11px] font-mono underline text-[#4F46E5] hover:text-[#111827] mt-1"
-              >
-                Import free Openverse CC0 track →
-              </button>
-            )}
-          </div>
-
           <div className="md:col-span-2">
             <label htmlFor="overview-voice" className="block text-xs font-medium text-[#4B5563] mb-1">
               Voiceover voice

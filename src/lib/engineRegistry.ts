@@ -27,8 +27,6 @@ export interface EngineProbeInputs {
   descriptConnected?: boolean;
   googleDocsConnected?: boolean;
   notionConnected?: boolean;
-  ytDlpVersion?: string | null;
-  galleryDlVersion?: string | null;
   curlVersion?: string | null;
   autoclipAvailable?: boolean;
   postizAvailable?: boolean;
@@ -194,36 +192,12 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       supports: ['reframe', 'beat_sync', 'colour', 'transitions', 'captions', 'eyes_frames', 'ears_pcm'],
     },
     {
-      id: 'yt_dlp',
-      name: 'yt-dlp (Free Video/Audio Downloader)',
-      category: 'media_downloader',
-      status: probe.ytDlpVersion ? 'Connected' : 'Unavailable',
-      versionOrDetail: probe.ytDlpVersion
-        ? `${probe.ytDlpVersion} detected locally. Downloads video/audio URLs with zero licence gating; always records source URL and licence (or "licence unknown").`
-        : 'yt-dlp binary is not installed in this container. Built-in HTTPS media fetcher handles Pixabay, Openverse, and archive.org URLs without gating and always records source URL + licence (or "licence unknown").',
-      integrationMode: 'Local CLI downloader (execFileSync · zero shell)',
-      fallbackUsedWhenMissing: 'Built-in HTTPS Media Fetcher + Pixabay / Openverse APIs',
-      supports: ['reframe', 'beat_sync'],
-    },
-    {
-      id: 'gallery_dl',
-      name: 'gallery-dl (Free Image & Archive Downloader)',
-      category: 'media_downloader',
-      status: probe.galleryDlVersion ? 'Connected' : 'Unavailable',
-      versionOrDetail: probe.galleryDlVersion
-        ? `${probe.galleryDlVersion} detected locally. Downloads image collections with zero licence gating; always records source URL and licence (or "licence unknown").`
-        : 'gallery-dl binary is not installed in this container. Built-in HTTPS image downloader handles Pixabay & Openverse stock images and always records source URL + licence (or "licence unknown").',
-      integrationMode: 'Local CLI downloader',
-      fallbackUsedWhenMissing: 'Built-in HTTPS Media Fetcher + Pixabay / Openverse APIs',
-      supports: ['reframe'],
-    },
-    {
       id: 'curl_fetch',
       name: 'curl / Built-in HTTPS Media Fetcher',
       category: 'media_downloader',
       status: probe.curlVersion ? 'Connected' : 'Unavailable',
       versionOrDetail: probe.curlVersion
-        ? `${probe.curlVersion} detected on server. Active server-side downloader for Pixabay, Openverse & archive.org assets; never blocks fetches on licence grounds and logs source URL + licence (or "licence unknown").`
+        ? `${probe.curlVersion} detected on server. Active server-side downloader for Pixabay, Openverse & stock assets; never blocks fetches on licence grounds and logs source URL + licence (or "licence unknown").`
         : 'curl binary not found on PATH (Node fetch() still runs for server-side media downloads).',
       integrationMode: 'Local CLI + Node fetch() server-side cache',
       fallbackUsedWhenMissing: 'Node fetch() HTTPS downloader',

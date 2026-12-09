@@ -13,7 +13,6 @@ export type TabId = 'overview' | 'studio' | 'production' | 'voice' | 'runs' | 's
 export type ProductionSubTabId =
   | 'batch'
   | 'upload'
-  | 'sources'
   | 'agency'
   | 'reframe'
   | 'brand'
@@ -29,7 +28,7 @@ export interface NavTab {
 export const NAV_TABS: NavTab[] = [
   { id: 'overview', label: 'Home', subtitle: 'Start here — pick what you want to make' },
   { id: 'studio', label: 'Create from a topic', subtitle: 'Type a topic, ProofCut drafts the reel' },
-  { id: 'production', label: 'Your videos & drafts', subtitle: 'Uploads, client clips, media and approvals' },
+  { id: 'production', label: 'Your videos & drafts', subtitle: 'Uploads, client clips and approvals' },
   { id: 'voice', label: 'Voice & messages', subtitle: 'Your voice, material and inbox' },
   { id: 'runs', label: 'Results', subtitle: 'Past reels and how they did' },
   { id: 'setup', label: 'Settings & connections', subtitle: 'AI keys, limits and health checks' },
@@ -45,7 +44,6 @@ export interface ProductionSubTab {
 export const PRODUCTION_SUBTABS: ProductionSubTab[] = [
   { id: 'upload', label: 'Turn my video into a reel', subtitle: 'Upload a video or photo; get a vertical reel draft to approve' },
   { id: 'agency', label: 'Clip a client’s video', subtitle: 'Agency: clip an authorised client’s video for social media' },
-  { id: 'sources', label: 'Find media', subtitle: 'Stock clips, meme templates and reference links' },
   { id: 'batch', label: 'Make several at once', subtitle: 'Queue a list of topics; drafts are made one at a time' },
   { id: 'reframe', label: 'Make it vertical (9:16)', subtitle: 'Just crop a video/photo to vertical — no captions added' },
   { id: 'brand', label: 'Brand & saved styles', subtitle: 'Your colours, caption style and saved reference reels' },
@@ -57,7 +55,7 @@ export function productionSubTab(id: ProductionSubTabId): ProductionSubTab {
 }
 
 export interface HomeAction {
-  id: 'topic' | 'upload' | 'agency' | 'media';
+  id: 'topic' | 'upload' | 'agency';
   title: string;
   detail: string;
   example: string;
@@ -65,7 +63,7 @@ export interface HomeAction {
   subTab?: ProductionSubTabId;
 }
 
-/** The four jobs a new user actually comes to do, each one click from Home. */
+/** The jobs a new user actually comes to do, each one click from Home. */
 export const HOME_ACTIONS: HomeAction[] = [
   {
     id: 'topic',
@@ -77,7 +75,7 @@ export const HOME_ACTIONS: HomeAction[] = [
   {
     id: 'upload',
     title: 'Turn my video into a reel',
-    detail: 'Upload your own video or photo. It becomes a vertical reel with captions and credit.',
+    detail: 'Upload your own video or photo. It becomes a vertical reel with captions.',
     example: 'Example: a landscape clip from your phone',
     tab: 'production',
     subTab: 'upload',
@@ -89,14 +87,6 @@ export const HOME_ACTIONS: HomeAction[] = [
     example: 'Example: a 20-second moment from a client’s long video',
     tab: 'production',
     subTab: 'agency',
-  },
-  {
-    id: 'media',
-    title: 'Find media (stock / memes)',
-    detail: 'Search stock clips and meme templates you are allowed to use, with the licence recorded.',
-    example: 'Example: “morning run” stock clip',
-    tab: 'production',
-    subTab: 'sources',
   },
 ];
 

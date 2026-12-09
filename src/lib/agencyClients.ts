@@ -29,7 +29,6 @@ import type {
   AgencyLibraryItemRecord,
   AgencyPlatform,
 } from '../types/studio';
-import { validateSegment } from './mediaSources';
 
 const clean = (raw: unknown, max = 120): string =>
   String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -199,7 +198,12 @@ export function validateClipSegment(
   endSec: unknown,
   knownDurationSec?: number | null
 ): ClipSegmentValidation {
-  const base = validateSegment(startSec, endSec);
+  const start = Number(startSec);
+  const end = Number(endSec);
+  const base =
+    Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start
+      ? { ok: true, startSec: start, endSec: end, error: undefined as string | undefined }
+      : { ok: false, startSec: undefined, endSec: undefined, error: 'Segment needs a start before its end (both in seconds, start at or after 0).' };
   if (!base.ok || base.startSec == null || base.endSec == null) {
     return { ok: false, warnings: [], error: base.error ?? 'Segment needs a start and an end.' };
   }

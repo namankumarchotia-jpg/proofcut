@@ -7,7 +7,6 @@ import {
   computeMusicDuckingGain,
   extractVisualSearchKeywords,
   formatAssetSourceAndLicence,
-  inferMusicMoodFromRun,
   isVideoMediaUrl,
   normalizeLicenceLabel,
 } from './mediaSourcing';
@@ -36,30 +35,6 @@ test('normalizeLicenceLabel never gates or rejects and defaults unknown values t
   assert.equal(normalizeLicenceLabel('by', '4.0'), 'CC-BY 4.0');
   assert.equal(normalizeLicenceLabel('by-nc', '4.0'), 'CC-BY-NC 4.0');
   assert.equal(normalizeLicenceLabel('Pixabay Content Licence'), 'Pixabay Content Licence');
-});
-
-test('inferMusicMoodFromRun detects mood from prompt or workspace and honours voice-only opt-out', () => {
-  const financeRun = inferMusicMoodFromRun({
-    focusPrompt: 'Why 90% of savers lose to inflation',
-    workspaceMood: 'lo-fi',
-  });
-  assert.equal(financeRun.shouldAttachMusic, true);
-  assert.equal(financeRun.mood, 'cinematic');
-  assert.match(financeRun.searchQuery, /cinematic/i);
-
-  const lofiRun = inferMusicMoodFromRun({
-    focusPrompt: 'Quiet late-night journaling habit',
-    workspaceMood: 'cinematic',
-  });
-  assert.equal(lofiRun.shouldAttachMusic, true);
-  assert.equal(lofiRun.mood, 'lo-fi');
-
-  const silentRun = inferMusicMoodFromRun({
-    focusPrompt: 'Topic: saving tips. Music: none (voice-only)',
-    workspaceMood: 'upbeat',
-  });
-  assert.equal(silentRun.shouldAttachMusic, false);
-  assert.equal(silentRun.searchQuery, '');
 });
 
 test('computeMusicDuckingGain enforces 20-26 dB ducking (5-10% music vs 100% voice)', () => {
