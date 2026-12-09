@@ -1,0 +1,622 @@
+/**
+ * Full Auto mode — "auto means full auto" (Shiv, 9 Dec 2026).
+ *
+ * One click and ProofCut decides what to build: niche/topic, hook, learned
+ * style, pacing, format, effects/animation, captions and music direction.
+ * The user may give an optional broad goal ("grow saves", "something
+ * funny"); everything else is decided here, deterministically from a seed
+ * so a concept can be reproduced, tested and regenerated.
+ *
+ * Evidence honesty (same rules as the Knowledge Book):
+ * - Trend-following picks use ONLY repo evidence: the 47 Gemini-measured
+ *   distilled profiles, Knowledge Book pacing bands (with n), and the
+ *   44-technique editing taxonomy. There is no live trend feed wired in,
+ *   so nothing here claims "trending now" or any view/engagement metric.
+ *   Picks are labelled "internal measured data" with sample sizes.
+ * - Health-wellness has no profile in the repo (Huberman original
+ *   missing), so Auto never picks a health niche or claims health evidence.
+ * - Brain suggestions cite the taxonomy technique they add and whether
+ *   ProofCut can execute it today (implemented / partial / recorded-only).
+ * - Roughly 1 in 5 Auto concepts is a labelled Trendsetter experiment:
+ *   a novel format/technique combination with a stated hypothesis and
+ *   success criteria. It carries NO evidence claim.
+ * - Auto produces a DRAFT only. Human approval before publishing is
+ *   unchanged and auto-publish stays OFF.
+ */
+import { EDITING_FORMATS, EDITING_TECHNIQUES, TECHNIQUE_BY_ID, type EditingTechnique } from '../data/editingTaxonomy';
+import { DISTILLED_KNOWLEDGE_BOOK_ENTRIES } from '../data/distilledKnowledgeBook';
+import { listDistilledStyles } from './distilledStyles';
+import { THEME_PACKS, type ThemeId } from './themeSystem';
+import type { LearnedEditingStyle } from './videoLearning';
+import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
+
+export type FullAutoMode = 'trend-following' | 'trendsetter-experiment';
+export type BrainSuggestionKind = 'effect' | 'transition' | 'caption' | 'loop-ending' | 'niche-remix';
+
+export interface EvidenceLabel {
+  source: string;
+  sampleSize: number | null;
+  detail: string;
+}
+
+export interface BrainSuggestion {
+  kind: BrainSuggestionKind;
+  title: string;
+  rationale: string;
+  techniqueId: string | null;
+  /** implemented = renders today; partial = constrained path; recorded-only = in the plan/directive, not rendered yet. */
+  execution: 'implemented' | 'partial' | 'recorded-only';
+  executionNote: string;
+  evidence: EvidenceLabel;
+}
+
+export interface FullAutoConcept {
+  mode: FullAutoMode;
+  seed: string;
+  /** Optional broad goal the user typed, echoed back; empty = fully AI-decided. */
+  goal: string;
+  niche: string;
+  topic: string;
+  hook: string;
+  hookDirection: string;
+  themeId: ThemeId;
+  themeName: string;
+  learnedStyleId: string;
+  learnedStyleLabel: string;
+  pacingSecondsPerScene: number;
+  sceneCount: number;
+  targetDurationSec: number;
+  formatId: string;
+  formatName: string;
+  karaokeStyle: KaraokeCaptionStyleId;
+  captionAnimation: CaptionAnimationStyleId;
+  captionDirection: string;
+  musicDirection: string;
+  loopStrategy: 'seamless_loop' | 'clean_payoff_end';
+  effects: BrainSuggestion[];
+  brainSuggestion: BrainSuggestion;
+  /** Plain-language reasons, each tied to evidence below. */
+  why: string[];
+  evidence: EvidenceLabel[];
+  trendsetter: {
+    formatName: string;
+    hypothesis: string;
+    successCriteria: string[];
+  } | null;
+  approval: {
+    draftOnly: true;
+    humanApprovalRequired: true;
+    autoPublish: false;
+  };
+  /** Directive sent to generation as focusPrompt. */
+  directive: string;
+}
+
+export interface NicheSignal {
+  niche: string;
+  profiles: LearnedEditingStyle[];
+  n: number;
+  medianShotSec: number;
+  medianCutsPerMinute: number;
+  captionShare: number;
+  onBeatShare: number;
+  techniqueRichness: number;
+  /** Internal ranking score from measured signals only — NOT a trend metric. */
+  internalScore: number;
+}
+
+// ── Deterministic seeded RNG ────────────────────────────────────────────────
+
+function hashSeed(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function seededRng(seed: string): () => number {
+  // splitmix32: sequential numeric seeds must not produce correlated rolls
+  // (the Trendsetter slot is ~1 in 5, not clustered by seed parity).
+  let state = hashSeed(seed) || 1;
+  return () => {
+    state = (state + 0x9e3779b9) >>> 0;
+    let z = state;
+    z = Math.imul(z ^ (z >>> 16), 0x21f0aaad);
+    z = Math.imul(z ^ (z >>> 15), 0x735a2d97);
+    z ^= z >>> 15;
+    return (z >>> 0) / 4294967296;
+  };
+}
+
+function pick<T>(rng: () => number, items: readonly T[]): T {
+  return items[Math.min(items.length - 1, Math.floor(rng() * items.length))];
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+// ── Niche signals from the 47 measured profiles ─────────────────────────────
+
+export function nicheOfStyle(style: LearnedEditingStyle): string {
+  const parts = style.sourceLabel.split(' — ');
+  return (parts.length > 1 ? parts.slice(1).join(' — ') : style.sourceLabel).trim();
+}
+
+export function buildNicheSignals(styles: LearnedEditingStyle[] = listDistilledStyles()): NicheSignal[] {
+  const byNiche = new Map<string, LearnedEditingStyle[]>();
+  for (const style of styles) {
+    const niche = nicheOfStyle(style);
+    byNiche.set(niche, [...(byNiche.get(niche) ?? []), style]);
+  }
+  return [...byNiche.entries()].map(([niche, profiles]) => {
+    const medianShotSec = median(profiles.map((p) => p.patterns.avgShotLengthSec));
+    const techniques = new Set<string>();
+    for (const p of profiles) {
+      for (const t of [...p.patterns.transitions, ...p.patterns.effects]) techniques.add(t.toLowerCase());
+    }
+    const captionShare =
+      profiles.filter((p) => p.patterns.captionStyle.trim().length > 0).length / profiles.length;
+    const onBeatShare =
+      profiles.filter((p) => p.patterns.musicSync === 'on-beat').length / profiles.length;
+    // Internal ranking from measured signals only: evidence depth, short-form
+    // pacing suitability, caption presence, technique richness. This is not
+    // a popularity/trend metric and is never presented as one.
+    const internalScore =
+      profiles.length * 2 +
+      clamp(6 - medianShotSec, 0, 5) +
+      captionShare * 2 +
+      Math.min(techniques.size, 12) / 4;
+    return {
+      niche,
+      profiles,
+      n: profiles.length,
+      medianShotSec,
+      medianCutsPerMinute: median(profiles.map((p) => p.patterns.cutsPerMinute)),
+      captionShare,
+      onBeatShare,
+      techniqueRichness: techniques.size,
+      internalScore: round1(internalScore),
+    };
+  }).sort((a, b) => b.internalScore - a.internalScore);
+}
+
+// ── Niche → theme / format / topic angles ───────────────────────────────────
+// Topic angles are evergreen editorial starting points chosen by the engine,
+// not claims about what is trending today.
+
+const NICHE_THEME: Record<string, ThemeId> = {
+  'Personal Finance & Investing': 'finance',
+  'Business & Entrepreneurship': 'finance',
+  'Luxury & Wealth Display': 'finance',
+  'Real Estate': 'finance',
+  'Fitness & Gym': 'fitness',
+  'Sports & Athletics': 'fitness',
+  'Travel & Destinations': 'travel',
+  'Technology & AI Tools': 'tech_news',
+  'Gaming': 'tech_news',
+  'Comedy & Sketch': 'comedy',
+  'Dating & Relationships': 'comedy',
+  'Pets & Animals': 'comedy',
+  'Education & Learning': 'education',
+  'Books & Reading': 'education',
+  'Science & Fun Facts': 'education',
+  'History & Documentary': 'education',
+  'Psychology & Human Behaviour': 'education',
+  'Self-Improvement & Motivation': 'motivation',
+  'Spirituality & Faith': 'motivation',
+  'Career & Corporate Life': 'motivation',
+  'Parenting & Mom Life': 'motivation',
+  'Food & Quick Recipes': 'product_food',
+  'Beauty & Skincare': 'product_food',
+  'Fashion & Styling': 'product_food',
+  'Cars & Automotive': 'product_food',
+  'Home & Interior / DIY': 'product_food',
+  'Art & Design': 'cinematic',
+  'Music & Musicians': 'cinematic',
+  'Horror & True Crime': 'true_crime',
+};
+
+const NICHE_FORMAT: Record<string, string> = {
+  'Comedy & Sketch': 'comedy-short',
+  'Pets & Animals': 'meme',
+  'Personal Finance & Investing': 'captions-led',
+  'Dating & Relationships': 'captions-led',
+  'Travel & Destinations': 'montage',
+  'Home & Interior / DIY': 'product',
+  'Food & Quick Recipes': 'product',
+  'Beauty & Skincare': 'product',
+  'Cars & Automotive': 'product',
+  'Fashion & Styling': 'product',
+  'Luxury & Wealth Display': 'product',
+  'Fitness & Gym': 'fitness',
+  'Sports & Athletics': 'fitness',
+  'Education & Learning': 'talking-head',
+  'Technology & AI Tools': 'talking-head',
+  'Career & Corporate Life': 'talking-head',
+  'Psychology & Human Behaviour': 'talking-head',
+  'Self-Improvement & Motivation': 'talking-head',
+  'Business & Entrepreneurship': 'talking-head',
+  'Real Estate': 'talking-head',
+  'Books & Reading': 'talking-head',
+  'Science & Fun Facts': 'hook-led',
+  'Gaming': 'hook-led',
+  'Horror & True Crime': 'talking-head',
+  'History & Documentary': 'talking-head',
+  'Art & Design': 'montage',
+  'Music & Musicians': 'montage',
+  'Parenting & Mom Life': 'talking-head',
+  'Spirituality & Faith': 'talking-head',
+};
+
+const NICHE_TOPICS: Record<string, string[]> = {
+  'Personal Finance & Investing': ['the boring money habit that quietly wins', 'one fee quietly eating your returns', 'what your first emergency fund actually needs'],
+  'Food & Quick Recipes': ['a 60-second upgrade for a plain home meal', 'the one-pan trick nobody teaches', 'three ingredients, one restaurant-level finish'],
+  'Travel & Destinations': ['the first hour in a new city, done right', 'one street that tells the whole city story', 'pack lighter: the carry-on edit'],
+  'Home & Interior / DIY': ['one corner, three fixes, zero renovation', 'the lighting change that makes a room look expensive', 'small room, bigger feel: the layout swap'],
+  'Comedy & Sketch': ['the meeting that could have been a message', 'expectation vs reality: adulting edition', 'the group chat decides dinner'],
+  'Dating & Relationships': ['the texting habit that creates confusion', 'one question that changes a first conversation', 'green flags people overlook'],
+  'Pets & Animals': ['the exact moment the treat bag opens', 'a tiny routine your pet secretly loves', 'the look that ends every argument'],
+  'Education & Learning': ['learn anything faster with one recall trick', 'the note-taking mistake that wastes revision', 'a 20-minute focus sprint that works'],
+  'Beauty & Skincare': ['the order your skincare actually goes in', 'one product doing three jobs', 'the morning routine, simplified to four steps'],
+  'Fitness & Gym': ['form first: one cue for a stronger squat', 'the warm-up most people skip', 'progressive overload without the confusion'],
+  'Sports & Athletics': ['the drill behind impossible accuracy', 'reaction speed, trained in one minute', 'the setup pros repeat every time'],
+  'Technology & AI Tools': ['one AI workflow that saves an hour a week', 'the prompt structure that gets usable answers', 'automate the boring part of your day'],
+  'Career & Corporate Life': ['the meeting sentence that sounds senior', 'one email rewrite that gets replies', 'the weekly review that protects your time'],
+  'Fashion & Styling': ['one outfit, three occasions', 'the colour pairing that always works', 'fit checks before you buy'],
+  'Cars & Automotive': ['the feature owners never switch on', 'one check before a long drive', 'what the dashboard light really means'],
+  'Luxury & Wealth Display': ['quiet luxury details people actually notice', 'the craftsmanship behind one everyday object', 'timeless over trendy: the edit'],
+  'Self-Improvement & Motivation': ['the two-minute start that beats motivation', 'one rule for a calmer morning', 'consistency without the all-or-nothing trap'],
+  'Psychology & Human Behaviour': ['why your brain loves unfinished tasks', 'the bias behind snap judgements', 'one pause that changes a reaction'],
+  'Science & Fun Facts': ['a kitchen experiment with a surprising result', 'why the sky changes colour at sunset', 'the physics hiding in a spinning top'],
+  'Gaming': ['the setting that changes your aim', 'one movement trick every beginner misses', 'reading the map like a pro'],
+  'Books & Reading': ['one book for people who never finish books', 'the reading habit that sticks', 'a chapter that changes how you think'],
+  'History & Documentary': ['one object that rewrote a city', 'the letter that changed a decision', 'a forgotten invention ahead of its time'],
+  'Horror & True Crime': ['the detail investigators almost missed', 'one timeline that does not add up', 'the clue hiding in plain sight'],
+  'Art & Design': ['watch a blank page become a portrait', 'one colour rule artists actually use', 'composition tricks in thirty seconds'],
+  'Music & Musicians': ['how one chord changes the whole mood', 'building a beat from everyday sounds', 'the melody trick stuck in your head'],
+  'Parenting & Mom Life': ['one calm sentence for a hard moment', 'the morning routine that lowers chaos', 'connection before correction, in practice'],
+  'Spirituality & Faith': ['a one-minute reset for a noisy mind', 'gratitude without the clichés', 'the pause before you react'],
+  'Business & Entrepreneurship': ['the offer mistake that kills good products', 'one number every founder should know weekly', 'pricing with confidence, explained simply'],
+  'Real Estate': ['what to check in the first five minutes of a viewing', 'the layout detail that changes daily life', 'questions to ask before you sign'],
+};
+
+const HOOK_TEMPLATES = [
+  'Stop scrolling for this one',
+  'Nobody tells you this part',
+  'This changes everything you thought',
+  'Watch what happens next',
+  'One minute. One idea. Watch',
+  'You have been doing this wrong',
+];
+
+function hookFromTopic(rng: () => number, _topic: string): string {
+  // Short, mute-legible opener inside the generation hook guard's nine-word
+  // cap; the topic-specific angle travels in hookDirection/directive.
+  return pick(rng, HOOK_TEMPLATES);
+}
+
+// ── Brain suggestions ───────────────────────────────────────────────────────
+
+function suggestionFromTechnique(
+  kind: BrainSuggestionKind,
+  technique: EditingTechnique,
+  title: string,
+  rationale: string
+): BrainSuggestion {
+  const execution =
+    technique.execution.status === 'implemented'
+      ? 'implemented'
+      : technique.execution.status === 'partial'
+        ? 'partial'
+        : 'recorded-only';
+  return {
+    kind,
+    title,
+    rationale,
+    techniqueId: technique.id,
+    execution,
+    executionNote:
+      execution === 'recorded-only'
+        ? `Recorded in the plan/directive only — not rendered yet (${technique.execution.via}).`
+        : technique.execution.via,
+    evidence: {
+      source: `Editing taxonomy: ${technique.name}`,
+      sampleSize: technique.evidence.sampleSize ?? null,
+      detail: technique.evidence.detail,
+    },
+  };
+}
+
+function brainSuggestion(
+  rng: () => number,
+  signal: NicheSignal,
+  signals: NicheSignal[],
+  formatId: string
+): BrainSuggestion {
+  const kinds: BrainSuggestionKind[] = ['effect', 'transition', 'caption', 'loop-ending', 'niche-remix'];
+  const kind = pick(rng, kinds);
+  const byId = (id: string) => TECHNIQUE_BY_ID.get(id)!;
+
+  if (kind === 'loop-ending') {
+    return suggestionFromTechnique(
+      kind,
+      byId('seamless-loop'),
+      'Brain add: seamless loop ending',
+      'End on the opening frame/line so the reel replays invisibly and the hook lands twice.'
+    );
+  }
+  if (kind === 'niche-remix') {
+    const other = pick(rng, signals.filter((s) => s.niche !== signal.niche));
+    const otherStyle = pick(rng, other.profiles);
+    const technique = byId('zoom-transition');
+    return {
+      ...suggestionFromTechnique(
+        kind,
+        technique,
+        `Brain add: remix in ${other.niche} energy`,
+        `Borrow one measured move from ${otherStyle.sourceLabel} (${other.niche}, n=${other.n} in repo) — ${otherStyle.patterns.transitions[0] ?? 'hard cut'} / ${otherStyle.patterns.effects[0] ?? 'clean cut'} — inside this ${signal.niche} concept. Remix of editing craft only; no footage or text is copied.`
+      ),
+      evidence: {
+        source: `Distilled profiles: ${signal.niche} (n=${signal.n}) × ${other.niche} (n=${other.n})`,
+        sampleSize: signal.n + other.n,
+        detail: 'Internal measured data only — a craft remix suggestion, not a trend claim.',
+      },
+    };
+  }
+  const pool =
+    kind === 'effect'
+      ? ['ken-burns', 'keyframed-transform', 'speed-ramp', 'zoom-transition']
+      : kind === 'transition'
+        ? ['crossfade', 'whip-pan', 'zoom-transition', 'hard-cut']
+        : ['kinetic-captions', 'static-banner-text'];
+  const technique = byId(pick(rng, pool));
+  const titles: Record<string, string> = {
+    effect: `Brain add: ${technique.name.toLowerCase()} on the payoff scene`,
+    transition: `Brain add: ${technique.name.toLowerCase()} into the payoff`,
+    caption: `Brain add: ${technique.name.toLowerCase()} for muted viewers`,
+  };
+  return suggestionFromTechnique(
+    kind,
+    technique,
+    titles[kind],
+    `${technique.whenProsUseIt} Fits the ${formatId} format chosen for ${signal.niche}.`
+  );
+}
+
+function effectSet(rng: () => number, formatId: string): BrainSuggestion[] {
+  const candidates = EDITING_TECHNIQUES.filter(
+    (t) =>
+      t.formatIds.includes(formatId) &&
+      t.execution.status !== 'missing' &&
+      ['cuts', 'transitions', 'effects-animation', 'captions-typography', 'pacing'].includes(t.domain)
+  );
+  const shuffled = [...candidates].sort(() => rng() - 0.5);
+  const chosen: EditingTechnique[] = [];
+  for (const t of shuffled) {
+    if (!chosen.some((c) => c.domain === t.domain)) chosen.push(t);
+    if (chosen.length === 3) break;
+  }
+  return chosen.map((t) =>
+    suggestionFromTechnique(
+      t.domain === 'transitions' ? 'transition' : t.domain === 'captions-typography' ? 'caption' : 'effect',
+      t,
+      t.name,
+      t.whenProsUseIt
+    )
+  );
+}
+
+// ── Concept selection ───────────────────────────────────────────────────────
+
+export interface FullAutoInput {
+  seed: string | number;
+  /** Optional broad goal, e.g. "grow saves" or "something funny". */
+  goal?: string;
+  /** Force a mode (tests / "give me a trendsetter"); default is seeded ~1-in-5. */
+  forceMode?: FullAutoMode;
+  /** Niche to avoid when regenerating another concept. */
+  avoidNiche?: string;
+}
+
+function goalBoost(goal: string, signal: NicheSignal): number {
+  if (!goal) return 0;
+  const words = goal.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3);
+  const haystack = `${signal.niche} ${(NICHE_TOPICS[signal.niche] ?? []).join(' ')}`.toLowerCase();
+  return words.reduce((sum, w) => sum + (haystack.includes(w) ? 3 : 0), 0);
+}
+
+export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
+  const seed = String(input.seed);
+  const goal = (input.goal ?? '').trim();
+  const rng = seededRng(`full-auto:${seed}:${goal.toLowerCase()}`);
+  const signals = buildNicheSignals();
+  if (signals.length === 0) throw new Error('Full Auto needs distilled profiles in the repo; none loaded.');
+
+  // ~1 in 5 seeded concepts is the Trendsetter experiment slot.
+  const mode: FullAutoMode =
+    input.forceMode ?? (rng() < 0.2 ? 'trendsetter-experiment' : 'trend-following');
+
+  const ranked = signals
+    .filter((s) => s.niche !== input.avoidNiche)
+    .map((s) => ({ signal: s, score: s.internalScore + goalBoost(goal, s) }))
+    .sort((a, b) => b.score - a.score);
+  const topPool = ranked.slice(0, Math.min(8, ranked.length));
+  const totalWeight = topPool.reduce((sum, r) => sum + Math.max(r.score, 1), 0);
+  let roll = rng() * totalWeight;
+  let chosen = topPool[0];
+  for (const entry of topPool) {
+    roll -= Math.max(entry.score, 1);
+    if (roll <= 0) {
+      chosen = entry;
+      break;
+    }
+  }
+  const signal = chosen.signal;
+
+  // Learned style: prefer a short-form-suitable profile in the niche.
+  const stylePool = signal.profiles.filter((p) => p.patterns.avgShotLengthSec <= 10);
+  const style = pick(rng, stylePool.length ? stylePool : signal.profiles);
+
+  const topics = NICHE_TOPICS[signal.niche] ?? [`one useful idea from ${signal.niche.toLowerCase()}`];
+  const topic = pick(rng, topics);
+  const hook = hookFromTopic(rng, topic);
+  const themeId = NICHE_THEME[signal.niche] ?? 'education';
+  const theme = THEME_PACKS[themeId];
+  const formatId = NICHE_FORMAT[signal.niche] ?? 'reels-shorts';
+  const format = EDITING_FORMATS.find((f) => f.id === formatId);
+
+  // Pacing from measured median, clamped to a reel-usable band; the measured
+  // value itself is reported in evidence, never silently rewritten.
+  const pacingSecondsPerScene = round1(clamp(signal.medianShotSec, 1.4, 5));
+  const targetDurationSec = Math.round(clamp(pacingSecondsPerScene * 8, 18, 32));
+  const sceneCount = clamp(Math.round(targetDurationSec / pacingSecondsPerScene), 5, 14);
+
+  const karaokeStyle: KaraokeCaptionStyleId =
+    signal.captionShare >= 0.5 ? 'bold_pop' : themeId === 'cinematic' ? 'quiet_11pm' : 'minimal';
+  const captionAnimation: CaptionAnimationStyleId =
+    karaokeStyle === 'bold_pop' ? 'word_stagger' : 'mask_rise';
+  const loopStrategy = targetDurationSec <= 22 ? 'seamless_loop' : 'clean_payoff_end';
+  const musicDirection =
+    `${theme.musicMood}; cuts ${signal.onBeatShare >= 0.5 ? 'on the beat' : 'off-beat against the bed'} ` +
+    `(measured on-beat in ${Math.round(signal.onBeatShare * signal.n)}/${signal.n} ${signal.niche} profiles). ` +
+    'Use only licensed/own music; credit is attribution, not permission.';
+
+  const effects = effectSet(rng, formatId);
+  const brain = brainSuggestion(rng, signal, signals, formatId);
+
+  const pacingBand = DISTILLED_KNOWLEDGE_BOOK_ENTRIES.find((e) =>
+    pacingSecondsPerScene <= 2 ? e.id.includes('fast') : pacingSecondsPerScene <= 3.5 ? e.id.includes('medium-hardcut') : e.id.includes('slow-medium')
+  );
+
+  const evidence: EvidenceLabel[] = [
+    {
+      source: `Distilled profiles: ${signal.niche}`,
+      sampleSize: signal.n,
+      detail:
+        `Internal measured data (47 profiles in repo). Median shot ${round1(signal.medianShotSec)}s, ` +
+        `median ${round1(signal.medianCutsPerMinute)} cuts/min, captions in ${Math.round(signal.captionShare * signal.n)}/${signal.n}. ` +
+        'Not a live trend signal.',
+    },
+    {
+      source: `Learned style: ${style.sourceLabel}`,
+      sampleSize: 1,
+      detail: `Measured ${style.patterns.avgShotLengthSec}s/shot, ${style.patterns.cutsPerMinute} cuts/min, hook style: ${style.patterns.hookStyle}. Craft reference only — no footage/text copied.`,
+    },
+  ];
+  if (pacingBand) {
+    evidence.push({
+      source: `Knowledge Book: ${pacingBand.name}`,
+      sampleSize: null,
+      detail: pacingBand.whenToUseIt,
+    });
+  }
+
+  const why = [
+    goal
+      ? `Your goal "${goal}" steered the pick; everything else was decided by Auto.`
+      : 'No topic given — Auto decided the niche, topic and treatment itself.',
+    `${signal.niche} ranked in the top pool on internal measured signals (evidence depth n=${signal.n}, median shot ${round1(signal.medianShotSec)}s, technique richness ${signal.techniqueRichness}). Internal data only — no "trending now" claim.`,
+    `Pacing ${pacingSecondsPerScene}s/scene × ${sceneCount} scenes ≈ ${targetDurationSec}s follows the measured niche median, clamped to a reel-usable band.`,
+    `Brain suggestion added: ${brain.title} (${brain.execution}).`,
+  ];
+
+  let trendsetter: FullAutoConcept['trendsetter'] = null;
+  let formatName = format?.name ?? formatId;
+  if (mode === 'trendsetter-experiment') {
+    const other = pick(rng, signals.filter((s) => s.niche !== signal.niche));
+    const novelName = `${signal.niche.split(' & ')[0]} × ${other.niche.split(' & ')[0]} hybrid`;
+    formatName = novelName;
+    trendsetter = {
+      formatName: novelName,
+      hypothesis:
+        `Testing whether ${signal.niche} content edited with ${other.niche} pacing/caption energy ` +
+        `(${round1(other.medianShotSec)}s median shot, n=${other.n}) feels fresh enough that viewers rewatch and send it. ` +
+        'This is an experiment to set a trend, not a copy of one — no evidence claim is made.',
+      successCriteria: [
+        'You would send it to a friend without being asked (send test).',
+        'First 2 seconds read clearly on mute.',
+        'After posting: compare saves/sends against your last 3 reels; keep the format only if it beats your own median.',
+      ],
+    };
+    why.push('Trendsetter slot (~1 in 5 Auto runs): a labelled experiment with a hypothesis, not an evidence-backed pick.');
+  }
+
+  const directive = [
+    `FULL AUTO CONCEPT (${mode}): ${topic}`,
+    `Niche: ${signal.niche}. Format: ${formatName}. Hook direction: open on "${hook}" energy in frame 0, mute-legible.`,
+    `Pacing: ${pacingSecondsPerScene}s/scene, ${sceneCount} scenes, ~${targetDurationSec}s, ending: ${loopStrategy === 'seamless_loop' ? 'seamless loop (end = start)' : 'clean payoff ending'}.`,
+    `Captions: ${karaokeStyle} / ${captionAnimation}, safe-zone placed. Music: ${musicDirection}`,
+    `Effects to execute where supported: ${effects.map((e) => `${e.title} [${e.execution}]`).join('; ')}.`,
+    `Brain suggestion: ${brain.title} — ${brain.rationale} [${brain.execution}: ${brain.executionNote}]`,
+    trendsetter ? `Trendsetter hypothesis: ${trendsetter.hypothesis}` : '',
+    'Evidence labels (internal measured data, not live trends): ' +
+      evidence.map((e) => `${e.source}${e.sampleSize ? ` (n=${e.sampleSize})` : ''}`).join('; ') +
+      '.',
+    'Draft only: human approval required before publishing; auto-publish OFF. Credit is attribution, not permission.',
+  ].filter(Boolean).join('\n');
+
+  return {
+    mode,
+    seed,
+    goal,
+    niche: signal.niche,
+    topic,
+    hook,
+    hookDirection: `Frame 0: bold on-screen tension + the payoff promised in one line, readable on mute (${style.patterns.hookStyle}).`,
+    themeId,
+    themeName: theme.name,
+    learnedStyleId: style.id,
+    learnedStyleLabel: style.sourceLabel,
+    pacingSecondsPerScene,
+    sceneCount,
+    targetDurationSec,
+    formatId,
+    formatName,
+    karaokeStyle,
+    captionAnimation,
+    captionDirection:
+      signal.captionShare >= 0.5
+        ? `Kinetic captions (${karaokeStyle}), 3 words/screen, safe-zone placed — captions measured in ${Math.round(signal.captionShare * signal.n)}/${signal.n} ${signal.niche} profiles.`
+        : `Minimal captions (${karaokeStyle}) — measured ${signal.niche} profiles are mostly caption-light (${Math.round(signal.captionShare * signal.n)}/${signal.n} with caption style).`,
+    musicDirection,
+    loopStrategy,
+    effects,
+    brainSuggestion: brain,
+    why,
+    evidence,
+    trendsetter,
+    approval: { draftOnly: true, humanApprovalRequired: true, autoPublish: false },
+    directive,
+  };
+}
+
+/** Regenerate another concept: next seed, avoiding the previous niche. */
+export function nextFullAutoConcept(previous: FullAutoConcept, goal?: string): FullAutoConcept {
+  const numeric = Number(previous.seed);
+  const nextSeed = Number.isFinite(numeric) ? String(numeric + 1) : `${previous.seed}-next`;
+  return chooseFullAutoConcept({ seed: nextSeed, goal: goal ?? previous.goal, avoidNiche: previous.niche });
+}
+
+/** Payload for the existing make-reel endpoint; draft only, approval unchanged. */
+export function fullAutoMakeReelPayload(concept: FullAutoConcept) {
+  return {
+    focusPrompt: concept.directive,
+    topic: concept.topic,
+    strictPassCheck: false,
+    includeVoiceover: true,
+    karaokeStyle: concept.karaokeStyle,
+    targetPacingSec: concept.pacingSecondsPerScene,
+    loopStrategy: concept.loopStrategy,
+    captionAnimationOverride: concept.captionAnimation,
+    learnedStyleId: concept.learnedStyleId,
+    themeId: concept.themeId,
+  };
+}

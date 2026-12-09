@@ -13,6 +13,8 @@ import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiCl
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { ScriptSourcesPanel } from './ScriptSourcesPanel';
 import { DemoModePanel } from './DemoModePanel';
+import { FullAutoPanel } from './FullAutoPanel';
+import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 
 interface OverviewViewProps {
@@ -254,6 +256,15 @@ export function OverviewView({
     }
   }
 
+  async function handleFullAutoBuild(concept: FullAutoConcept) {
+    const data = await makeReelAndWait<{ run: ReelRun; workspace: CreatorWorkspace }>(
+      workspace.id,
+      fullAutoMakeReelPayload(concept)
+    );
+    onWorkspaceUpdated(data.workspace);
+    onNavigate('studio', data.run?.id);
+  }
+
   return (
     <div className="space-y-8">
       {/* Home: the four jobs, one click each */}
@@ -301,6 +312,12 @@ export function OverviewView({
           ))}
         </div>
       </section>
+
+      <FullAutoPanel
+        onBuild={handleFullAutoBuild}
+        disabled={workspace.systemPaused}
+        disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
+      />
 
       {(workspace.systemPaused || safetyAlertsCount > 0 || blockedRun || pendingVoiceProps > 0) && (
       <section className="border border-[#4F46E5]/60 p-5 bg-[#FFFFFF]">
