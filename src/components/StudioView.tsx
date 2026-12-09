@@ -48,6 +48,8 @@ import { ReelCanvasPlayer } from './ReelCanvasPlayer';
 import { TimelineWaveformTrack } from './TimelineWaveformTrack';
 import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
+import { FullAutoPanel } from './FullAutoPanel';
+import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
 import { CollapsiblePanel } from './UxHelpers';
 import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
@@ -508,6 +510,38 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     }
   }
 
+  async function handleFullAutoGenerate(concept: FullAutoConcept) {
+    if (workspace.systemPaused) throw new Error('System is paused — resume to build.');
+    setStudioGenerating(true);
+    setGenerationElapsedSec(0);
+    setGenerationStage(null);
+    setErrorMsg(null);
+    setStatusNotice(`Full Auto decided: ${concept.niche} — ${concept.topic}. Building draft…`);
+    try {
+      const data = await makeReelAndWait<{ run: ReelRun; workspace: CreatorWorkspace }>(
+        workspace.id,
+        fullAutoMakeReelPayload(concept),
+        {
+          onProgress: (job) => {
+            setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
+            if (job.stage) setGenerationStage(job.stage);
+            setStatusNotice(
+              `Full Auto generating… ${job.stage ?? 'Working'} (${job.progress ?? 0}% · ${Math.round((job.elapsedMs ?? 0) / 1000)}s${job.lastProvider ? ` · ${job.lastProvider}` : ''})`
+            );
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setSelectedRunId(data.run.id);
+      setStatusNotice(`Full Auto draft "${data.run.title}" is ready for your approval. Nothing posts automatically.`);
+    } catch (err) {
+      setErrorMsg(formatApiErrorForUi(err));
+      throw err;
+    } finally {
+      setStudioGenerating(false);
+    }
+  }
+
   function handleAcceptAutoTheme(suggestion: AutoThemeSuggestion) {
     const nextState = applyAutoThemeAcceptance(themeWorkflow, suggestion);
     setThemeWorkflow(nextState);
@@ -818,6 +852,13 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           {statusNotice}
         </div>
       )}
+
+      {/* FULL AUTO: AI decides what to build; draft waits for approval */}
+      <FullAutoPanel
+        onBuild={handleFullAutoGenerate}
+        disabled={workspace.systemPaused || studioGenerating}
+        disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
+      />
 
       {/* AUTO THEME PLANNER (Research-backed 15-rule step wired into ThemePicker + Run Settings) */}
       <AutoThemePanel
