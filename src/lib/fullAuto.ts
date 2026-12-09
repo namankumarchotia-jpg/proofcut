@@ -8,13 +8,15 @@
  * so a concept can be reproduced, tested and regenerated.
  *
  * Evidence honesty (same rules as the Knowledge Book):
- * - Trend-following picks use ONLY repo evidence: the 47 Gemini-measured
+ * - Trend-following picks use ONLY repo evidence: the 62 Gemini-measured
  *   distilled profiles, Knowledge Book pacing bands (with n), and the
  *   44-technique editing taxonomy. There is no live trend feed wired in,
  *   so nothing here claims "trending now" or any view/engagement metric.
  *   Picks are labelled "internal measured data" with sample sizes.
- * - Health-wellness has no profile in the repo (Huberman original
- *   missing), so Auto never picks a health niche or claims health evidence.
+ * - Health-wellness is n=1 in the repo (one 35s Huberman short, 9 Dec
+ *   2026; the Huberman original is still missing). If Auto picks it, the
+ *   evidence label says n=1 thin/standalone — no health niche rule or
+ *   health-strength claim is made.
  * - Brain suggestions cite the taxonomy technique they add and whether
  *   ProofCut can execute it today (implemented / partial / recorded-only).
  * - Roughly 1 in 5 Auto concepts is a labelled Trendsetter experiment:
@@ -146,7 +148,7 @@ function median(values: number[]): number {
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-// ── Niche signals from the 47 measured profiles ─────────────────────────────
+// ── Niche signals from the 62 measured profiles ─────────────────────────────
 
 export function nicheOfStyle(style: LearnedEditingStyle): string {
   const parts = style.sourceLabel.split(' — ');
@@ -229,6 +231,7 @@ const NICHE_THEME: Record<string, ThemeId> = {
   'Art & Design': 'cinematic',
   'Music & Musicians': 'cinematic',
   'Horror & True Crime': 'true_crime',
+  'Health & Wellness': 'education',
 };
 
 const NICHE_FORMAT: Record<string, string> = {
@@ -261,6 +264,7 @@ const NICHE_FORMAT: Record<string, string> = {
   'Music & Musicians': 'montage',
   'Parenting & Mom Life': 'talking-head',
   'Spirituality & Faith': 'talking-head',
+  'Health & Wellness': 'talking-head',
 };
 
 const NICHE_TOPICS: Record<string, string[]> = {
@@ -293,6 +297,9 @@ const NICHE_TOPICS: Record<string, string[]> = {
   'Spirituality & Faith': ['a one-minute reset for a noisy mind', 'gratitude without the clichés', 'the pause before you react'],
   'Business & Entrepreneurship': ['the offer mistake that kills good products', 'one number every founder should know weekly', 'pricing with confidence, explained simply'],
   'Real Estate': ['what to check in the first five minutes of a viewing', 'the layout detail that changes daily life', 'questions to ask before you sign'],
+  // n=1 evidence only (one 35s Huberman short): topics stay about reading
+  // claims critically, never medical advice or efficacy claims.
+  'Health & Wellness': ['how to read a health headline without panic', 'one question to ask about any wellness claim', 'what a single study can and cannot prove'],
 };
 
 const HOOK_STOPWORDS = new Set([
@@ -561,10 +568,11 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
       source: `Distilled profiles: ${signal.niche}`,
       sampleSize: signal.n,
       detail:
-        `Internal measured data (47 profiles in repo). Median shot ${round1(signal.medianShotSec)}s, ` +
+        `Internal measured data (62 profiles in repo). Median shot ${round1(signal.medianShotSec)}s, ` +
         `median ${round1(signal.medianCutsPerMinute)} cuts/min, caption style recorded in ${signal.captionCount}/${signal.n}, ` +
         `music sync on-beat ${signal.onBeatCount}/${signal.n} / off-beat ${signal.offBeatCount}/${signal.n}. ` +
-        'Not a live trend signal.',
+        'Not a live trend signal.' +
+        (signal.n === 1 ? ' Thin standalone evidence (n=1): one measured video, no niche rule claimed.' : ''),
     },
     {
       source: `Learned style: ${style.sourceLabel}`,

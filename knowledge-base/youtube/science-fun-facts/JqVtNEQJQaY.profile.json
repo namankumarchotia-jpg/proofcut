@@ -1,0 +1,43 @@
+{
+  "id": "learned-science-fun-facts-JqVtNEQJQaY",
+  "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+  "sourceUrl": "https://www.youtube.com/watch?v=JqVtNEQJQaY",
+  "analyzedAt": "2026-12-09T08:13:42.024514Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.25,
+    "cutsPerMinute": 48,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "Emoji scoreboard with large bold numbers in red/blue boxes",
+    "captionAnimation": "static overlay with pop-in effect",
+    "effects": [
+      "red tracking arrow",
+      "on-screen score graphics",
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "vibrant, high contrast, saturated blues and yellows",
+    "hookStyle": "Immediate action shot of a great white shark biting a yellow dry bag",
+    "structure": [
+      "action hook",
+      "verbal setup",
+      "initial loss/score update",
+      "high-intensity battle montage",
+      "payoff and final score"
+    ],
+    "strengths": [
+      "dynamic perspective switching between handheld and drone",
+      "rapid editing maintains high energy",
+      "clear gamification through scoreboard overlays"
+    ],
+    "replicate": [
+      "start with an extreme close-up of the main action",
+      "maintain an average shot length of under 1.5 seconds",
+      "use drone overheads to provide spatial context during action"
+    ]
+  }
+}

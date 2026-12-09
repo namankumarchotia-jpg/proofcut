@@ -1,25 +1,28 @@
 # Distillation aggregation runbook — remaining batches, 9/10/11 Dec 2026
 
-State validated 9 Dec 2026 (Worker 7, Round 1). No Gemini analysis was run
-for this document; dry-run/read-only checks only.
+State validated 9 Dec 2026 (Worker 7, Round 1), updated 9 Dec 2026
+evening after the quota-day-2 batch landed in the repo (62 profiles).
+No Gemini analysis was run for this document.
 
-## Validated state (8 Dec 2026 profiles)
+## Validated state (62 profiles, 8-9 Dec 2026)
 
-- `knowledge-base/youtube/<niche>/*.profile.json`: **47 profiles**
-  (29 original + 18 additional). Health-wellness **n=0** — Andrew Huberman's
-  original video is missing (timeout, HTTP 429, HTTP 503); no metrics are
-  claimed for him. Original set stays 29/30.
-- Per niche: **5 niches at n=3** (comedy-sketch, dating-relationships,
-  home-interior-diy, pets-animals, travel-destinations), **8 at n=2**,
-  **16 at n=1**, health-wellness n=0. 29 niches have profiles.
+- `knowledge-base/youtube/<niche>/*.profile.json`: **62 profiles**
+  (29 original + 33 additional). Health-wellness **n=1** — one 35s
+  Huberman short (ZXWTTacxvJc, 3.8s/shot, 14.1 cuts/min, 9 Dec 2026);
+  Andrew Huberman's original video is still missing (timeout, HTTP 429,
+  HTTP 503 on 8 Dec) and no metrics are claimed for it. Original set
+  stays 29/30.
+- Per niche: **13 niches at n=3**, **6 at n=2**, **11 at n=1** (incl.
+  health-wellness), none at n=0. All 30 niches have profiles.
 - App copy `src/data/distilledProfiles.ts` matches the knowledge-base
-  exactly: same 47 ids, zero content differences (checked field-for-field).
-  Every `manifest.json` videoCount matches its profile files.
-- Models: gemini-3-flash-preview x44, gemini-3.1-flash-lite x3.
-  Caption-less profiles (empty `captionStyle`): 14/47.
-- **42 of the additional 60 remain queued** (60 input minus 18 in the
-  knowledge-base), across 25 niches, including 2 health-wellness videos.
-  Batches run 9/10/11 Dec 13:45 IST, max 20/day, stop on HTTP 429.
+  exactly: same 62 ids. Every `manifest.json` videoCount matches its
+  profile files.
+- Models: gemini-3-flash-preview x58, gemini-3.1-flash-lite x3,
+  gemini-3.8-flash x1. Caption-less profiles (empty `captionStyle`):
+  18/62.
+- **27 of the additional 60 remain queued**, batches 10/11 Dec 13:45 IST,
+  max 20/day, stop on HTTP 429. Long videos (>=140s) run first; the
+  Huberman original is attempted first each day if still missing.
 - Data-quality flags (reported, never silently corrected): 6 profiles have
   `cutsPerMinute` disagreeing with `60/avgShotLengthSec` by >25%
   (HQUTcgbICpM, O-vccak2uzQ, VtepSb_2fCY — a single take measured as
@@ -35,8 +38,8 @@ for this document; dry-run/read-only checks only.
 - 6 cross-niche pacing-band entries (`src/data/distilledKnowledgeBook.ts`,
   from the original 29) + 7 AVE/SHOT dataset entries, licence unknown,
   labelled movie-derived / general short-form.
-- 5 per-niche entries (`src/data/perNicheKnowledgeBook.ts`, added 9 Dec
-  2026) for the n=3 niches only. **Each n=3 set is one master creator x3**,
+- 13 per-niche entries (`src/data/perNicheKnowledgeBook.ts`) for the
+  n=3 niches only. Health-wellness (n=1) has no entry. **Each n=3 set is one master creator x3**,
   so every entry is named "(n=3, one creator)" and its second patternRule
   (the Stage 2 prompt only carries the first two) says it is NOT a
   niche-wide rule. Median + range are reported; means at n=3 are
@@ -59,7 +62,7 @@ measured counts.
    `knowledge-base/youtube/<niche>/` and update that niche's
    `manifest.json` (videoCount, videos, failures).
 3. Regenerate `src/data/distilledProfiles.ts` from the knowledge-base
-   (header explains how); verify app copy == knowledge-base (47 -> new
+   (header explains how); verify app copy == knowledge-base (62 -> new
    total, zero diffs) before anything else.
 4. Run `bun test src/lib/knowledgeBookAggregation.test.ts
    src/lib/distilledStyles.test.ts src/lib/knowledgeBook.test.ts`.
@@ -70,8 +73,8 @@ measured counts.
    per-video source URL/duration/model, long-form labelled, licence
    unknown. If a niche reaches n=3 across multiple creators, say so —
    that is stronger evidence than one creator x3.
-6. Health-wellness: an entry exists only after a Huberman (or other
-   health) profile is actually measured. Until then n=0, no entry.
+6. Health-wellness: n=1 (Huberman short) is thin standalone evidence —
+   no per-niche entry and no niche rule until n>=3 is actually measured.
 7. Full check before merging: `bun test`, `bunx tsc --noEmit`,
    `bun run build`. Human approval stays required; auto-publish stays off.
 

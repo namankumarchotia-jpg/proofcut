@@ -2,11 +2,12 @@
   "version": 1,
   "source": "youtube",
   "category": "career-corporate-life",
-  "videoCount": 2,
+  "videoCount": 3,
   "models": [
-    "gemini-3-flash-preview"
+    "gemini-3-flash-preview",
+    "gemini-3.8-flash"
   ],
-  "updatedAt": "2026-12-08T08:25:22.860091Z",
+  "updatedAt": "2026-12-09T08:22:47.903153Z",
   "videos": [
     {
       "id": "learned-career-corporate-life-vp6GQXPpQyI",
@@ -27,6 +28,16 @@
       "profilePath": "youtube/career-corporate-life/NRI4OsU9g7s.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T08:25:22.859334Z"
+    },
+    {
+      "id": "learned-career-corporate-life-dUwq6TmD8LY",
+      "sourceLabel": "Corporate Natalie \u2014 Career & Corporate Life",
+      "sourceUrl": "https://www.youtube.com/watch?v=dUwq6TmD8LY",
+      "category": "career-corporate-life",
+      "source": "youtube",
+      "profilePath": "youtube/career-corporate-life/dUwq6TmD8LY.profile.json",
+      "model": "gemini-3.8-flash",
+      "analyzedAt": "2026-12-09T08:22:47.902311Z"
     }
   ],
   "failures": []

@@ -1,0 +1,44 @@
+{
+  "id": "learned-beauty-skincare-i564Y8UnSbE",
+  "sourceLabel": "Huda Kattan \u2014 Beauty & Skincare",
+  "sourceUrl": "https://www.youtube.com/watch?v=i564Y8UnSbE",
+  "analyzedAt": "2026-12-09T08:26:35.350544Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 4.2,
+    "cutsPerMinute": 14.2,
+    "pacing": "slow",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in",
+      "extreme close-up",
+      "studio ring lighting"
+    ],
+    "musicSync": "off-beat",
+    "colorLook": "warm, high-saturation, vibrant, studio-glam",
+    "hookStyle": "immediate product reveal with high-energy verbal announcement",
+    "structure": [
+      "product hook",
+      "application tutorial",
+      "results demonstration",
+      "before and after comparison",
+      "final product benefits",
+      "high-energy reaction"
+    ],
+    "strengths": [
+      "extreme close-ups prove product efficacy clearly",
+      "high-energy delivery keeps engagement",
+      "consistent lighting supports the no-filter claim"
+    ],
+    "replicate": [
+      "use hard cuts to jump between medium and extreme close-up shots",
+      "show the product label clearly in the first 2 seconds",
+      "film in 4K with studio lighting to highlight skin texture"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "learned-fashion-styling-jFkbmxgqvak",
+  "sourceLabel": "Chiara Ferragni \u2014 Fashion & Styling",
+  "sourceUrl": "https://www.youtube.com/watch?v=jFkbmxgqvak",
+  "analyzedAt": "2026-12-09T08:27:34.136064Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 2.6,
+    "cutsPerMinute": 23.1,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut",
+      "whip pan"
+    ],
+    "captionStyle": "white sans-serif, centered bottom, static",
+    "captionAnimation": "none",
+    "effects": [
+      "handheld camera movement",
+      "zoom punch-in"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, clean, bright",
+    "hookStyle": "close-up shot of cookies baking in the oven",
+    "structure": [
+      "hook",
+      "reaction",
+      "preparation",
+      "assembly",
+      "final presentation"
+    ],
+    "strengths": [
+      "consistent caption presence provides context throughout",
+      "rhythmic cuts align with the musical beat"
+    ],
+    "replicate": [
+      "keep a fixed caption at the bottom of the screen for the entire duration",
+      "use a mix of medium and close-up shots for food prep"
+    ]
+  }
+}

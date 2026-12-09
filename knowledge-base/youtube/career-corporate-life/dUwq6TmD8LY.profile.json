@@ -1,0 +1,37 @@
+{
+  "id": "learned-career-corporate-life-dUwq6TmD8LY",
+  "sourceLabel": "Corporate Natalie \u2014 Career & Corporate Life",
+  "sourceUrl": "https://www.youtube.com/watch?v=dUwq6TmD8LY",
+  "analyzedAt": "2026-12-09T08:22:47.902311Z",
+  "model": "gemini-3.8-flash",
+  "patterns": {
+    "avgShotLengthSec": 3.94,
+    "cutsPerMinute": 13.5,
+    "pacing": "medium",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "top contextual header in white with dark outline, bottom dialogue subtitles in clean white sans-serif with black shadow",
+    "captionAnimation": "sentence-by-sentence pop",
+    "effects": [],
+    "musicSync": "off-beat",
+    "colorLook": "natural indoor airplane cabin lighting, neutral contrast",
+    "hookStyle": "relatable POV premise text anchored on top with in media res dialogue",
+    "structure": [
+      "premise setup hook",
+      "escalating passenger interactions",
+      "exaggerated role adoption",
+      "awkward confrontation payoff"
+    ],
+    "strengths": [
+      "variety of seat angles keeps a single location visually dynamic",
+      "comedic timing preserved through concise cuts between dialogue beats",
+      "persistent relatable header anchors context throughout the sketch"
+    ],
+    "replicate": [
+      "place a persistent context hook at top center for the entire duration",
+      "change camera position every 2 to 4 seconds to vary comedic delivery",
+      "use hard cuts timed precisely to punchlines and reaction shots"
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "learned-real-estate-n8RmLhV1zIc",
+  "sourceLabel": "Ryan Serhant \u2014 Real Estate",
+  "sourceUrl": "https://www.youtube.com/watch?v=n8RmLhV1zIc",
+  "analyzedAt": "2026-12-09T08:27:04.792619Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.85,
+    "cutsPerMinute": 32,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "hand over lens",
+      "whip pan"
+    ],
+    "captionStyle": "bold white all-caps stacked top-centered",
+    "captionAnimation": "none",
+    "effects": [
+      "speed ramping",
+      "smooth tracking shots",
+      "camera following subject"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, airy, high-end luxury, clean whites",
+    "hookStyle": "scenic rooftop view with large static text overlay",
+    "structure": [
+      "exterior rooftop hook",
+      "descending entry",
+      "living space montage",
+      "kitchen sequence",
+      "bedroom reveal",
+      "closing hero shot"
+    ],
+    "strengths": [
+      "seamless transitions between rooms",
+      "energetic camera work matching subject pace",
+      "consistent branding through static header"
+    ],
+    "replicate": [
+      "average shot length under 2 seconds",
+      "use a hand-cover-lens transition to change locations",
+      "keep property specs visible at the top of the frame for the entire duration"
+    ]
+  }
+}

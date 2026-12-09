@@ -1,0 +1,43 @@
+{
+  "id": "learned-food-quick-recipes-mJEv9rk5Uqw",
+  "sourceLabel": "Nick DiGiovanni \u2014 Food & Quick Recipes",
+  "sourceUrl": "https://www.youtube.com/watch?v=mJEv9rk5Uqw",
+  "analyzedAt": "2026-12-09T08:25:58.615738Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.4,
+    "cutsPerMinute": 42.2,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "zoom punch-in",
+      "flag progress bar overlay",
+      "sound effect synchronization"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "warm, vibrant, and high contrast",
+    "hookStyle": "Novelty food visual combined with immediate consumption",
+    "structure": [
+      "hook",
+      "vietnamese street food",
+      "japanese street food",
+      "italian street food",
+      "turkish street food",
+      "indian street food"
+    ],
+    "strengths": [
+      "highly dynamic pacing",
+      "seamless transitions between varied global locations",
+      "strong audio-visual cohesion"
+    ],
+    "replicate": [
+      "maintain average shot length under 1.5 seconds",
+      "use flag overlays to track video progress",
+      "cut on-beat to an upbeat background track"
+    ]
+  }
+}

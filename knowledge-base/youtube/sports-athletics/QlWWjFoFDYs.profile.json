@@ -1,0 +1,42 @@
+{
+  "id": "learned-sports-athletics-QlWWjFoFDYs",
+  "sourceLabel": "Dude Perfect \u2014 Sports & Athletics",
+  "sourceUrl": "https://www.youtube.com/watch?v=QlWWjFoFDYs",
+  "analyzedAt": "2026-12-09T08:24:51.865155Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.7,
+    "cutsPerMinute": 34,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut"
+    ],
+    "captionStyle": "white sans-serif font, main hook centered at the top, score counters and names appear in the lower center",
+    "captionAnimation": "static pop-in",
+    "effects": [
+      "score counter overlays"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, high saturation, clean gym lighting with teal accents",
+    "hookStyle": "immediate visual hook with the rule 'Most Makes Wins' centered at the top",
+    "structure": [
+      "hook",
+      "player 1 sequence",
+      "player 2 sequence",
+      "player 3 sequence",
+      "player 4 sequence",
+      "final player payoff",
+      "conclusion"
+    ],
+    "strengths": [
+      "rapid sequence editing maintains high engagement",
+      "clear on-screen tracking of the game state",
+      "cuts land perfectly with the rhythmic sound of the basketball"
+    ],
+    "replicate": [
+      "cut to the next player immediately after a miss",
+      "maintain the header caption throughout the entire duration",
+      "use a fast-paced shot-per-second ratio for competition videos"
+    ]
+  }
+}

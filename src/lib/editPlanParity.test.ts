@@ -87,17 +87,17 @@ describe('demo sample data pack', () => {
   });
 });
 
-describe('optimiser leave-one-out evaluation (47 measured profiles)', () => {
+describe('optimiser leave-one-out evaluation (62 measured profiles)', () => {
   it('reports honest pacing errors: niche median does not beat global', () => {
     const result = leaveOneOutPacingEvaluation();
-    assert.equal(result.profiles, 47);
-    assert.equal(result.nicheMedian.n, 31); // n=1 niches have no same-niche peers
-    assert.equal(result.globalMedian.n, 47);
+    assert.equal(result.profiles, 62);
+    assert.equal(result.nicheMedian.n, 51); // n=1 niches have no same-niche peers
+    assert.equal(result.globalMedian.n, 62);
     // Exact measured values (9 Dec 2026, deterministic):
-    assert.ok(Math.abs(result.nicheMedian.maeSec - 4.137) < 0.01);
-    assert.ok(Math.abs(result.globalMedian.maeSec - 3.76) < 0.01);
-    assert.ok(Math.abs(result.optimiserMean.maeSec - 3.705) < 0.01);
+    assert.ok(Math.abs(result.nicheMedian.maeSec - 3.154) < 0.01);
+    assert.ok(Math.abs(result.globalMedian.maeSec - 3.024) < 0.01);
+    assert.ok(Math.abs(result.optimiserMean.maeSec - 3.197) < 0.01);
     assert.ok(result.nicheMedian.maeSec > result.globalMedian.maeSec);
-    assert.equal(result.optimiserMean.hookSatisfied, 47);
+    assert.equal(result.optimiserMean.hookSatisfied, 62);
   });
 });

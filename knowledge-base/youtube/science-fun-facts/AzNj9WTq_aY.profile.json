@@ -1,0 +1,45 @@
+{
+  "id": "learned-science-fun-facts-AzNj9WTq_aY",
+  "sourceLabel": "Mark Rober \u2014 Science & Fun Facts",
+  "sourceUrl": "https://www.youtube.com/watch?v=AzNj9WTq_aY",
+  "analyzedAt": "2026-12-09T08:28:43.248245Z",
+  "model": "gemini-3-flash-preview",
+  "patterns": {
+    "avgShotLengthSec": 1.2,
+    "cutsPerMinute": 50.0,
+    "pacing": "fast",
+    "transitions": [
+      "hard cut",
+      "zoom cut"
+    ],
+    "captionStyle": "",
+    "captionAnimation": "",
+    "effects": [
+      "digital overlays (X and O markers)",
+      "color-coded frame highlights",
+      "zoom punch-ins",
+      "audio-synced impact graphics"
+    ],
+    "musicSync": "on-beat",
+    "colorLook": "bright, studio-lit, high vibrance",
+    "hookStyle": "immediate verbal setup of rules and stakes within 3 seconds",
+    "structure": [
+      "hook and rules",
+      "alternating gameplay shots",
+      "high-tension climax",
+      "winning payoff",
+      "punishment payoff"
+    ],
+    "strengths": [
+      "extremely tight editing during the game montage",
+      "clear visual feedback for game progress using graphics",
+      "excellent use of reaction shots to heighten competition"
+    ],
+    "replicate": [
+      "use 1-second cut rhythms during competitive sequences",
+      "sync impact sound effects to digital visual markers",
+      "film close-ups of the goal and wide shots of players for variety",
+      "keep the hook under 4 seconds"
+    ]
+  }
+}

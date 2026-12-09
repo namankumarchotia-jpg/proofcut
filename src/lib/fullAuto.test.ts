@@ -24,14 +24,20 @@ describe('Full Auto concept engine', () => {
     assert.ok(a.effects.length >= 1);
   });
 
-  it('uses only repo evidence: 47 profiles, no health niche invented', () => {
+  it('uses only repo evidence: 62 profiles, health n=1 thin only', () => {
     const signals = buildNicheSignals();
-    assert.equal(signals.reduce((sum, s) => sum + s.n, 0), 47);
-    assert.equal(listDistilledStyles().length, 47);
-    assert.ok(!signals.some((s) => /health|huberman/i.test(s.niche)));
+    assert.equal(signals.reduce((sum, s) => sum + s.n, 0), 62);
+    assert.equal(listDistilledStyles().length, 62);
+    const health = signals.find((s) => /health/i.test(s.niche));
+    assert.equal(health?.n, 1); // one 35s Huberman short; original missing
     for (let seed = 1; seed <= 60; seed++) {
       const concept = chooseFullAutoConcept({ seed });
-      assert.ok(!/health|huberman/i.test(concept.niche));
+      if (/health/i.test(concept.niche)) {
+        // n=1 thin evidence must be labelled; no health-strength claim.
+        assert.equal(concept.evidence[0].sampleSize, 1);
+        assert.match(concept.evidence[0].detail, /Thin standalone evidence \(n=1\)/);
+        assert.doesNotMatch(concept.directive, /clinically|proven to|boosts|cures/i);
+      }
       assert.ok(concept.evidence.length >= 2);
       assert.ok(concept.evidence[0].sampleSize !== null && concept.evidence[0].sampleSize >= 1);
       assert.match(concept.evidence[0].detail, /Internal measured data/);
@@ -116,9 +122,9 @@ describe('Full Auto concept engine', () => {
       const hits = keywords.filter((w) => concept.hook.toLowerCase().includes(w));
       assert.ok(hits.length >= 2, `seed ${seed}: hook "${concept.hook}" vs topic "${concept.topic}"`);
     }
-    // Live defect regression: seed 37 was Dating / green flags with a
+    // Live defect regression: Dating / green flags once shipped with a
     // generic hook that never mentioned the topic.
-    const dating = chooseFullAutoConcept({ seed: 37 });
+    const dating = chooseFullAutoConcept({ seed: 11, goal: 'dating relationships green flags' });
     assert.equal(dating.topic, 'green flags people overlook');
     assert.match(dating.hook.toLowerCase(), /green flags/);
   });
@@ -149,7 +155,7 @@ describe('Full Auto concept engine', () => {
     }
     // Live defect regression: Dating is off-beat 2/3, on-beat 1/3 — the
     // direction must say so, not cite only the minority count.
-    const dating = chooseFullAutoConcept({ seed: 37 });
+    const dating = chooseFullAutoConcept({ seed: 11, goal: 'dating relationships green flags' });
     assert.match(dating.musicDirection, /cuts off-beat/);
     assert.match(dating.musicDirection, /off-beat 2\/3, on-beat 1\/3/);
     assert.match(dating.musicDirection, /following the measured majority/);

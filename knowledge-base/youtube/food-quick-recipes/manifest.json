@@ -2,11 +2,11 @@
   "version": 1,
   "source": "youtube",
   "category": "food-quick-recipes",
-  "videoCount": 2,
+  "videoCount": 3,
   "models": [
     "gemini-3-flash-preview"
   ],
-  "updatedAt": "2026-12-08T08:26:53.227136Z",
+  "updatedAt": "2026-12-09T08:25:58.616448Z",
   "videos": [
     {
       "id": "learned-food-quick-recipes-wfTISOEGVqQ",
@@ -27,6 +27,16 @@
       "profilePath": "youtube/food-quick-recipes/8nlWfe0Ja7k.profile.json",
       "model": "gemini-3-flash-preview",
       "analyzedAt": "2026-12-08T08:26:53.226465Z"
+    },
+    {
+      "id": "learned-food-quick-recipes-mJEv9rk5Uqw",
+      "sourceLabel": "Nick DiGiovanni \u2014 Food & Quick Recipes",
+      "sourceUrl": "https://www.youtube.com/watch?v=mJEv9rk5Uqw",
+      "category": "food-quick-recipes",
+      "source": "youtube",
+      "profilePath": "youtube/food-quick-recipes/mJEv9rk5Uqw.profile.json",
+      "model": "gemini-3-flash-preview",
+      "analyzedAt": "2026-12-09T08:25:58.615738Z"
     }
   ],
   "failures": []
