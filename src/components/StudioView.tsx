@@ -690,7 +690,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   const isPassedToday = selectedRun ? selectedRun.decision === 'nothing_worth_making' : false;
-  const isFailedCritique = selectedRun ? selectedRun.approvalStatus === 'blocked_failed_critique' : false;
+  const isFailedCritique = selectedRun ? ['blocked_failed_critique','blocked_failed_lint','blocked_failed_pacing'].includes(selectedRun.approvalStatus) : false;
   const isApproved = selectedRun
     ? selectedRun.approvalStatus === 'approved_ready_to_post' ||
       selectedRun.approvalStatus === 'posted_manually'

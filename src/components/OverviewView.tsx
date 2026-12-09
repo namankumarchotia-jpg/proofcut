@@ -58,7 +58,7 @@ export function OverviewView({
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;
   const latestRun: ReelRun | undefined = liveRuns[0];
   const pendingApprovalRun = liveRuns.find((r) => r.approvalStatus === 'pending_creator_approval');
-  const blockedRun = liveRuns.find((r) => r.approvalStatus === 'blocked_failed_critique');
+  const blockedRun = liveRuns.find((r) => r.approvalStatus === 'blocked_failed_critique' || r.approvalStatus === 'blocked_failed_lint' || r.approvalStatus === 'blocked_failed_pacing');
   const safetyAlertsCount = workspace.inbox.filter(
     (i) => i.category === 'safety_flag' && i.status === 'needs_human_only'
   ).length;

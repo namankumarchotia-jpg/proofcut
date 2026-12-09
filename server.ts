@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import { createHash } from 'crypto';
 import { execSync } from 'child_process';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -3404,6 +3405,8 @@ const app = express();
       return;
     }
     const expected = Math.min(UPLOAD_CHUNK_BYTES, meta.sizeBytes - index * UPLOAD_CHUNK_BYTES);
+    const expectedSha256 = String(req.headers['x-chunk-sha256'] ?? '').trim().toLowerCase();
+    const chunkHash = expectedSha256 ? createHash('sha256') : null;
     const dest = path.join(sessionPartsDir(dir, meta.uploadId), `part-${index}`);
     const tmp = `${dest}.tmp-${Math.random().toString(36).slice(2, 6)}`;
     const out = fs.createWriteStream(tmp);
@@ -3411,6 +3414,7 @@ const app = express();
     let rejected = false;
     req.on('data', (chunk: Buffer) => {
       received += chunk.length;
+      chunkHash?.update(chunk);
       if (received > expected && !rejected) {
         rejected = true;
         out.destroy();
@@ -3425,6 +3429,11 @@ const app = express();
       if (received !== expected) {
         fs.rmSync(tmp, { force: true });
         res.status(400).json({ error: `Upload part ${index + 1} arrived incomplete (${received} of ${expected} bytes). It will be retried.` });
+        return;
+      }
+      if (chunkHash && chunkHash.digest('hex') !== expectedSha256) {
+        fs.rmSync(tmp, { force: true });
+        res.status(400).json({ error: `Upload part ${index + 1} failed its checksum and was discarded. It will be re-sent.`, index, checksumMismatch: true });
         return;
       }
       fs.renameSync(tmp, dest);
@@ -3591,6 +3600,8 @@ const app = express();
         isImage,
         durationSec: clip.durationSec,
         detectedCutsSec: clip.detectedCutsSec,
+        silenceStartsSec: clip.silenceStartsSec,
+        beatTimestampsSec: clip.beatTimestampsSec,
         framingRetainedPct: clip.framingRetainedPct,
         outputWidth: clip.outputWidth,
         outputHeight: clip.outputHeight,
@@ -3953,6 +3964,8 @@ const app = express();
           isImage: mediaType === 'image',
           durationSec: clip.durationSec,
           detectedCutsSec: clip.detectedCutsSec,
+        silenceStartsSec: clip.silenceStartsSec,
+        beatTimestampsSec: clip.beatTimestampsSec,
           framingRetainedPct: clip.framingRetainedPct,
           outputWidth: clip.outputWidth,
           outputHeight: clip.outputHeight,
@@ -4312,6 +4325,8 @@ const app = express();
         isImage,
         durationSec: clip.durationSec,
         detectedCutsSec: clip.detectedCutsSec,
+        silenceStartsSec: clip.silenceStartsSec,
+        beatTimestampsSec: clip.beatTimestampsSec,
         framingRetainedPct: clip.framingRetainedPct,
         outputWidth: clip.outputWidth,
         outputHeight: clip.outputHeight,
@@ -4694,6 +4709,8 @@ const app = express();
           isImage: validation.kind === 'image',
           durationSec: clip.durationSec,
           detectedCutsSec: clip.detectedCutsSec,
+        silenceStartsSec: clip.silenceStartsSec,
+        beatTimestampsSec: clip.beatTimestampsSec,
           framingRetainedPct: clip.framingRetainedPct,
           outputWidth: clip.outputWidth,
           outputHeight: clip.outputHeight,
