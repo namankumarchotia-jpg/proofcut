@@ -5,7 +5,9 @@ import {
   chooseFullAutoConcept,
   fullAutoMakeReelPayload,
   nextFullAutoConcept,
+  topicKeywords,
 } from './fullAuto';
+import { TECHNIQUE_BY_ID } from '../data/editingTaxonomy';
 import { listDistilledStyles } from './distilledStyles';
 
 describe('Full Auto concept engine', () => {
@@ -96,5 +98,108 @@ describe('Full Auto concept engine', () => {
     const next = nextFullAutoConcept(first);
     assert.notEqual(next.niche, first.niche);
     assert.notEqual(next.seed, first.seed);
+  });
+
+  it('hooks name the topic, stay within nine words, never generic filler', () => {
+    const banned = [
+      'this changes everything you thought',
+      'stop scrolling for this one',
+      'nobody tells you this part',
+      'watch what happens next',
+      'you have been doing this wrong',
+    ];
+    for (let seed = 1; seed <= 200; seed++) {
+      const concept = chooseFullAutoConcept({ seed });
+      assert.ok(concept.hook.split(/\s+/).length <= 9, `seed ${seed}: ${concept.hook}`);
+      assert.ok(!banned.includes(concept.hook.toLowerCase()), `seed ${seed}: ${concept.hook}`);
+      const keywords = topicKeywords(concept.topic);
+      const hits = keywords.filter((w) => concept.hook.toLowerCase().includes(w));
+      assert.ok(hits.length >= 2, `seed ${seed}: hook "${concept.hook}" vs topic "${concept.topic}"`);
+    }
+    // Live defect regression: seed 37 was Dating / green flags with a
+    // generic hook that never mentioned the topic.
+    const dating = chooseFullAutoConcept({ seed: 37 });
+    assert.equal(dating.topic, 'green flags people overlook');
+    assert.match(dating.hook.toLowerCase(), /green flags/);
+  });
+
+  it('music direction follows the measured majority and cites both counts', () => {
+    const signals = new Map(buildNicheSignals().map((s) => [s.niche, s]));
+    for (let seed = 1; seed <= 200; seed++) {
+      const concept = chooseFullAutoConcept({ seed });
+      const signal = signals.get(concept.niche)!;
+      assert.equal(signal.onBeatCount + signal.offBeatCount, signal.n);
+      assert.ok(
+        concept.musicDirection.includes(`on-beat ${signal.onBeatCount}/${signal.n}`),
+        `seed ${seed}: ${concept.musicDirection}`
+      );
+      assert.ok(
+        concept.musicDirection.includes(`off-beat ${signal.offBeatCount}/${signal.n}`),
+        `seed ${seed}: ${concept.musicDirection}`
+      );
+      if (signal.onBeatCount > signal.offBeatCount) {
+        assert.match(concept.musicDirection, /cuts on the beat/);
+        assert.doesNotMatch(concept.musicDirection, /cuts off-beat/);
+      } else if (signal.offBeatCount > signal.onBeatCount) {
+        assert.match(concept.musicDirection, /cuts off-beat/);
+        assert.doesNotMatch(concept.musicDirection, /cuts on the beat/);
+      } else {
+        assert.match(concept.musicDirection, /no majority to copy/);
+      }
+    }
+    // Live defect regression: Dating is off-beat 2/3, on-beat 1/3 — the
+    // direction must say so, not cite only the minority count.
+    const dating = chooseFullAutoConcept({ seed: 37 });
+    assert.match(dating.musicDirection, /cuts off-beat/);
+    assert.match(dating.musicDirection, /off-beat 2\/3, on-beat 1\/3/);
+    assert.match(dating.musicDirection, /following the measured majority/);
+  });
+
+  it('concept surface is internally consistent (duration, captions, brain, evidence)', () => {
+    const signals = new Map(buildNicheSignals().map((s) => [s.niche, s]));
+    for (let seed = 1; seed <= 200; seed++) {
+      const concept = chooseFullAutoConcept({ seed });
+      const signal = signals.get(concept.niche)!;
+      // Duration is the exact pacing × scenes product (rounded).
+      assert.equal(
+        concept.targetDurationSec,
+        Math.round(concept.pacingSecondsPerScene * concept.sceneCount),
+        `seed ${seed}`
+      );
+      // Caption counts match the measured signal; no kinetic claim as measured.
+      assert.ok(concept.captionDirection.includes(`${signal.captionCount}/${signal.n}`), `seed ${seed}`);
+      assert.doesNotMatch(concept.captionDirection, /captions measured in/);
+      // Brain loop add never contradicts a clean-payoff ending.
+      if (concept.loopStrategy === 'clean_payoff_end') {
+        assert.notEqual(concept.brainSuggestion.kind, 'loop-ending', `seed ${seed}`);
+      }
+      // A claimed format fit must exist in the taxonomy.
+      const brain = concept.brainSuggestion;
+      if (/Fits the .* format/.test(brain.rationale) && brain.techniqueId) {
+        assert.ok(
+          TECHNIQUE_BY_ID.get(brain.techniqueId)!.formatIds.includes(concept.formatId),
+          `seed ${seed}: ${brain.title} vs ${concept.formatId}`
+        );
+      }
+      // Effects execution labels match taxonomy status.
+      for (const effect of concept.effects) {
+        const technique = TECHNIQUE_BY_ID.get(effect.techniqueId!)!;
+        const expected =
+          technique.execution.status === 'implemented'
+            ? 'implemented'
+            : technique.execution.status === 'partial'
+              ? 'partial'
+              : 'recorded-only';
+        assert.equal(effect.execution, expected, `seed ${seed}: ${effect.title}`);
+        assert.ok(technique.formatIds.includes(concept.formatId), `seed ${seed}: ${effect.title}`);
+      }
+      // Pacing-band evidence carries its n and only inside its measured range.
+      const band = concept.evidence.find((e) => e.source.startsWith('Knowledge Book:'));
+      if (band) {
+        assert.ok(band.sampleSize !== null && band.sampleSize >= 1, `seed ${seed}: ${band.source}`);
+        const p = concept.pacingSecondsPerScene;
+        assert.ok(p < 2 || (p >= 2.5 && p <= 3.6) || (p >= 4.4 && p <= 5.9), `seed ${seed}: pacing ${p}`);
+      }
+    }
   });
 });

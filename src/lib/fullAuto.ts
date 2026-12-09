@@ -100,6 +100,9 @@ export interface NicheSignal {
   medianCutsPerMinute: number;
   captionShare: number;
   onBeatShare: number;
+  onBeatCount: number;
+  offBeatCount: number;
+  captionCount: number;
   techniqueRichness: number;
   /** Internal ranking score from measured signals only — NOT a trend metric. */
   internalScore: number;
@@ -162,10 +165,11 @@ export function buildNicheSignals(styles: LearnedEditingStyle[] = listDistilledS
     for (const p of profiles) {
       for (const t of [...p.patterns.transitions, ...p.patterns.effects]) techniques.add(t.toLowerCase());
     }
-    const captionShare =
-      profiles.filter((p) => p.patterns.captionStyle.trim().length > 0).length / profiles.length;
-    const onBeatShare =
-      profiles.filter((p) => p.patterns.musicSync === 'on-beat').length / profiles.length;
+    const captionCount = profiles.filter((p) => p.patterns.captionStyle.trim().length > 0).length;
+    const captionShare = captionCount / profiles.length;
+    const onBeatCount = profiles.filter((p) => p.patterns.musicSync === 'on-beat').length;
+    const offBeatCount = profiles.filter((p) => p.patterns.musicSync === 'off-beat').length;
+    const onBeatShare = onBeatCount / profiles.length;
     // Internal ranking from measured signals only: evidence depth, short-form
     // pacing suitability, caption presence, technique richness. This is not
     // a popularity/trend metric and is never presented as one.
@@ -182,6 +186,9 @@ export function buildNicheSignals(styles: LearnedEditingStyle[] = listDistilledS
       medianCutsPerMinute: median(profiles.map((p) => p.patterns.cutsPerMinute)),
       captionShare,
       onBeatShare,
+      onBeatCount,
+      offBeatCount,
+      captionCount,
       techniqueRichness: techniques.size,
       internalScore: round1(internalScore),
     };
@@ -288,19 +295,41 @@ const NICHE_TOPICS: Record<string, string[]> = {
   'Real Estate': ['what to check in the first five minutes of a viewing', 'the layout detail that changes daily life', 'questions to ask before you sign'],
 };
 
-const HOOK_TEMPLATES = [
-  'Stop scrolling for this one',
-  'Nobody tells you this part',
-  'This changes everything you thought',
-  'Watch what happens next',
-  'One minute. One idea. Watch',
-  'You have been doing this wrong',
-];
+const HOOK_STOPWORDS = new Set([
+  'a', 'an', 'the', 'one', 'that', 'this', 'your', 'you', 'for', 'with', 'without',
+  'in', 'on', 'of', 'to', 'and', 'or', 'is', 'are', 'what', 'why', 'how', 'when',
+  'into', 'before', 'after', 'most', 'actually', 'really',
+]);
 
-function hookFromTopic(rng: () => number, _topic: string): string {
-  // Short, mute-legible opener inside the generation hook guard's nine-word
-  // cap; the topic-specific angle travels in hookDirection/directive.
-  return pick(rng, HOOK_TEMPLATES);
+/** Salient topic words, in topic order — the hook must name the topic. */
+export function topicKeywords(topic: string): string[] {
+  return topic
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !HOOK_STOPWORDS.has(w));
+}
+
+function hookFromTopic(rng: () => number, topic: string): string {
+  // Topic-specific, mute-legible opener inside the nine-word hook cap.
+  // Generic filler ("This changes everything you thought") is banned: a
+  // viewer on mute must know what the reel is about from frame 0.
+  const words = topicKeywords(topic);
+  const phrase = (count: number) => words.slice(0, count).join(' ');
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const templates = [
+    () => `${cap(phrase(5))} — watch closely`,
+    () => `Watch: ${phrase(6)}`,
+    () => `${cap(phrase(5))}, explained in seconds`,
+    () => `The ${phrase(5)} nobody notices`,
+    () => `${cap(phrase(6))} — start here`,
+    () => `Stop ignoring ${phrase(5)}`,
+  ];
+  const hook = pick(rng, templates)().replace(/\s+/g, ' ').trim();
+  // Hard guarantee: <=9 words, and at least two topic keywords survive.
+  const trimmed = hook.split(/\s+/).slice(0, 9).join(' ');
+  const hits = words.filter((w) => trimmed.toLowerCase().includes(w)).length;
+  return hits >= 2 ? trimmed : cap(phrase(6));
 }
 
 // ── Brain suggestions ───────────────────────────────────────────────────────
@@ -339,9 +368,15 @@ function brainSuggestion(
   rng: () => number,
   signal: NicheSignal,
   signals: NicheSignal[],
-  formatId: string
+  formatId: string,
+  loopStrategy: FullAutoConcept['loopStrategy']
 ): BrainSuggestion {
-  const kinds: BrainSuggestionKind[] = ['effect', 'transition', 'caption', 'loop-ending', 'niche-remix'];
+  // A loop-ending brain add would contradict a clean-payoff ending, so it
+  // is only offered when the concept itself loops.
+  const kinds: BrainSuggestionKind[] =
+    loopStrategy === 'seamless_loop'
+      ? ['effect', 'transition', 'caption', 'loop-ending', 'niche-remix']
+      : ['effect', 'transition', 'caption', 'niche-remix'];
   const kind = pick(rng, kinds);
   const byId = (id: string) => TECHNIQUE_BY_ID.get(id)!;
 
@@ -371,13 +406,18 @@ function brainSuggestion(
       },
     };
   }
-  const pool =
+  const poolIds =
     kind === 'effect'
       ? ['ken-burns', 'keyframed-transform', 'speed-ramp', 'zoom-transition']
       : kind === 'transition'
         ? ['crossfade', 'whip-pan', 'zoom-transition', 'hard-cut']
         : ['kinetic-captions', 'static-banner-text'];
-  const technique = byId(pick(rng, pool));
+  // Only claim a format fit the taxonomy actually records for this format;
+  // fall back to a technique that does fit rather than asserting a false fit.
+  const fitting = poolIds.filter((id) => byId(id).formatIds.includes(formatId));
+  const fallback = kind === 'caption' ? 'kinetic-captions' : kind === 'transition' ? 'hard-cut' : 'keyframed-transform';
+  const technique = byId(pick(rng, fitting.length ? fitting : [fallback]));
+  const fitsFormat = technique.formatIds.includes(formatId);
   const titles: Record<string, string> = {
     effect: `Brain add: ${technique.name.toLowerCase()} on the payoff scene`,
     transition: `Brain add: ${technique.name.toLowerCase()} into the payoff`,
@@ -387,7 +427,9 @@ function brainSuggestion(
     kind,
     technique,
     titles[kind],
-    `${technique.whenProsUseIt} Fits the ${formatId} format chosen for ${signal.niche}.`
+    fitsFormat
+      ? `${technique.whenProsUseIt} Fits the ${formatId} format chosen for ${signal.niche}.`
+      : `${technique.whenProsUseIt} Applied here as a craft add for ${signal.niche}; the taxonomy does not list ${formatId} among its measured formats, so no format-fit claim is made.`
   );
 }
 
@@ -476,25 +518,43 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
   // Pacing from measured median, clamped to a reel-usable band; the measured
   // value itself is reported in evidence, never silently rewritten.
   const pacingSecondsPerScene = round1(clamp(signal.medianShotSec, 1.4, 5));
-  const targetDurationSec = Math.round(clamp(pacingSecondsPerScene * 8, 18, 32));
-  const sceneCount = clamp(Math.round(targetDurationSec / pacingSecondsPerScene), 5, 14);
+  const roughDurationSec = clamp(pacingSecondsPerScene * 8, 18, 32);
+  const sceneCount = clamp(Math.round(roughDurationSec / pacingSecondsPerScene), 5, 14);
+  // Exact product, so "5s/scene × 6 scenes ≈ 32s" can never be displayed.
+  const targetDurationSec = Math.round(pacingSecondsPerScene * sceneCount);
 
   const karaokeStyle: KaraokeCaptionStyleId =
     signal.captionShare >= 0.5 ? 'bold_pop' : themeId === 'cinematic' ? 'quiet_11pm' : 'minimal';
   const captionAnimation: CaptionAnimationStyleId =
     karaokeStyle === 'bold_pop' ? 'word_stagger' : 'mask_rise';
   const loopStrategy = targetDurationSec <= 22 ? 'seamless_loop' : 'clean_payoff_end';
+  // Cut timing follows the measured majority and cites BOTH counts, so the
+  // direction can never read as contradicting its own evidence. A split
+  // sample makes no majority claim.
+  const beatDirection =
+    signal.onBeatCount > signal.offBeatCount
+      ? `cuts on the beat (measured on-beat ${signal.onBeatCount}/${signal.n}, off-beat ${signal.offBeatCount}/${signal.n} ${signal.niche} profiles — following the measured majority)`
+      : signal.offBeatCount > signal.onBeatCount
+        ? `cuts off-beat against the bed (measured off-beat ${signal.offBeatCount}/${signal.n}, on-beat ${signal.onBeatCount}/${signal.n} ${signal.niche} profiles — following the measured majority)`
+        : `cuts follow speech, not a beat rule (measured evidence split: on-beat ${signal.onBeatCount}/${signal.n}, off-beat ${signal.offBeatCount}/${signal.n} ${signal.niche} profiles — no majority to copy)`;
   const musicDirection =
-    `${theme.musicMood}; cuts ${signal.onBeatShare >= 0.5 ? 'on the beat' : 'off-beat against the bed'} ` +
-    `(measured on-beat in ${Math.round(signal.onBeatShare * signal.n)}/${signal.n} ${signal.niche} profiles). ` +
+    `${theme.musicMood}; ${beatDirection}. ` +
     'Use only licensed/own music; credit is attribution, not permission.';
 
   const effects = effectSet(rng, formatId);
-  const brain = brainSuggestion(rng, signal, signals, formatId);
+  const brain = brainSuggestion(rng, signal, signals, formatId, loopStrategy);
 
-  const pacingBand = DISTILLED_KNOWLEDGE_BOOK_ENTRIES.find((e) =>
-    pacingSecondsPerScene <= 2 ? e.id.includes('fast') : pacingSecondsPerScene <= 3.5 ? e.id.includes('medium-hardcut') : e.id.includes('slow-medium')
-  );
+  // Cite a pacing band only when the chosen pacing is inside the band's
+  // measured shot range; between bands, cite none rather than stretching.
+  const pacingBand =
+    pacingSecondsPerScene < 2
+      ? DISTILLED_KNOWLEDGE_BOOK_ENTRIES.find((e) => e.id.includes('fast'))
+      : pacingSecondsPerScene >= 2.5 && pacingSecondsPerScene <= 3.6
+        ? DISTILLED_KNOWLEDGE_BOOK_ENTRIES.find((e) => e.id.includes('medium-hardcut'))
+        : pacingSecondsPerScene >= 4.4 && pacingSecondsPerScene <= 5.9
+          ? DISTILLED_KNOWLEDGE_BOOK_ENTRIES.find((e) => e.id.includes('slow-medium'))
+          : undefined;
+  const pacingBandN = pacingBand ? Number(pacingBand.name.match(/\(n=(\d+)\)/)?.[1] ?? NaN) : NaN;
 
   const evidence: EvidenceLabel[] = [
     {
@@ -502,7 +562,8 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
       sampleSize: signal.n,
       detail:
         `Internal measured data (47 profiles in repo). Median shot ${round1(signal.medianShotSec)}s, ` +
-        `median ${round1(signal.medianCutsPerMinute)} cuts/min, captions in ${Math.round(signal.captionShare * signal.n)}/${signal.n}. ` +
+        `median ${round1(signal.medianCutsPerMinute)} cuts/min, caption style recorded in ${signal.captionCount}/${signal.n}, ` +
+        `music sync on-beat ${signal.onBeatCount}/${signal.n} / off-beat ${signal.offBeatCount}/${signal.n}. ` +
         'Not a live trend signal.',
     },
     {
@@ -514,7 +575,7 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
   if (pacingBand) {
     evidence.push({
       source: `Knowledge Book: ${pacingBand.name}`,
-      sampleSize: null,
+      sampleSize: Number.isFinite(pacingBandN) ? pacingBandN : null,
       detail: pacingBand.whenToUseIt,
     });
   }
@@ -537,8 +598,9 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
     trendsetter = {
       formatName: novelName,
       hypothesis:
-        `Testing whether ${signal.niche} content edited with ${other.niche} pacing/caption energy ` +
-        `(${round1(other.medianShotSec)}s median shot, n=${other.n}) feels fresh enough that viewers rewatch and send it. ` +
+        `Testing whether a ${signal.niche} topic framed as a ${other.niche} hybrid ` +
+        `(other niche median shot ${round1(other.medianShotSec)}s, n=${other.n}; this concept keeps its measured ` +
+        `${pacingSecondsPerScene}s/scene pacing) feels fresh enough that viewers rewatch and send it. ` +
         'This is an experiment to set a trend, not a copy of one — no evidence claim is made.',
       successCriteria: [
         'You would send it to a friend without being asked (send test).',
@@ -570,7 +632,7 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
     niche: signal.niche,
     topic,
     hook,
-    hookDirection: `Frame 0: bold on-screen tension + the payoff promised in one line, readable on mute (${style.patterns.hookStyle}).`,
+    hookDirection: `Frame 0: name the topic ("${topic}") in bold on-screen text, payoff promised in one line, readable on mute (${style.patterns.hookStyle}).`,
     themeId,
     themeName: theme.name,
     learnedStyleId: style.id,
@@ -584,8 +646,8 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
     captionAnimation,
     captionDirection:
       signal.captionShare >= 0.5
-        ? `Kinetic captions (${karaokeStyle}), 3 words/screen, safe-zone placed — captions measured in ${Math.round(signal.captionShare * signal.n)}/${signal.n} ${signal.niche} profiles.`
-        : `Minimal captions (${karaokeStyle}) — measured ${signal.niche} profiles are mostly caption-light (${Math.round(signal.captionShare * signal.n)}/${signal.n} with caption style).`,
+        ? `Kinetic captions (${karaokeStyle}), 3 words/screen, safe-zone placed — a caption style was recorded in ${signal.captionCount}/${signal.n} ${signal.niche} profiles (styles vary; kinetic treatment is ProofCut's choice, not a measured claim).`
+        : `Minimal captions (${karaokeStyle}) — a caption style was recorded in only ${signal.captionCount}/${signal.n} ${signal.niche} profiles, so captions stay light.`,
     musicDirection,
     loopStrategy,
     effects,
