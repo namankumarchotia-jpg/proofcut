@@ -179,3 +179,29 @@ describe('seamless loop rendering (synthetic media only)', () => {
     }
   });
 });
+
+describe('fast learned pacing survives render (synthetic media only)', () => {
+  it('renders 1.4s scenes at 1.4s, not floored to 1.8s', { timeout: 120_000 }, () => {
+    const creatorId = `synthetic-fast-test-${process.pid}`;
+    const scene = (n: number) => ({
+      sceneNumber: n, durationSec: 1.4, visualSourceType: 'text_card',
+      visualDescription: 'synthetic text card', onScreenCaption: `fast caption ${n}`,
+      voiceoverLine: 'Synthetic voice line.', soundCue: 'none', safeZoneNote: 'center',
+      transitionIn: 'crossfade', captionAnimation: 'word_stagger',
+    });
+    const run = {
+      id: 'synthetic-fast-run', title: 'Synthetic fast pacing test',
+      scenes: [scene(1), scene(2), scene(3), scene(4), scene(5)],
+      audioWavBase64: syntheticWavBase64(7),
+    } as never;
+    const workspace = { id: creatorId, materials: [] } as never;
+    try {
+      const rendered = renderRunToServerMp4({ workspace, run });
+      assert.equal(rendered.totalDurationSec, 7);
+      assert.ok(rendered.qa.durationSec != null && Math.abs(rendered.qa.durationSec - 7) <= 0.75,
+        `fast render duration ${rendered.qa.durationSec} (1.8s floor would give 9s)`);
+    } finally {
+      fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
+    }
+  });
+});
