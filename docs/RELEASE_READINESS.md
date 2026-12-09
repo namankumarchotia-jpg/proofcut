@@ -1,0 +1,28 @@
+# Release readiness — autonomous programme, 9 Dec 2026
+
+## Verified
+- 568 unit tests pass, TypeScript clean, Vite build succeeds (main chunk ~404 kB).
+- Approval gates fail closed: critique, lint, pacing, hook, rights attestation,
+  agency two-stage + client token, fingerprint binding. Auto-publish OFF.
+- Server render: 1080x1920 H.264 MP4, probe QA, loudnorm target -14 LUFS,
+  credit overlay, edit-plan transitions/zoom/caption-style execution with
+  honest executed vs recorded-only report.
+- Upload: chunked, resumable, SHA-256 chunk verification, beat/shot/silence snap.
+- Desktop: loopback + per-launch token, DevTools off packaged, honest encoder.
+- ML: 47 measured profiles, taxonomy 44 techniques (15 implemented /
+  21 partial / 8 missing), LOO evidence documented without predictive claims.
+
+## Not yet / owner-gated
+- Live end-to-end generation retest by Shiv (pull main first).
+- Visual pass (44px floor, Studio density, demo nav, taxonomy panel).
+- Electron 33 EOL bump + Windows ARM64 verification; unsigned, no Release,
+  workflow file owner-added. FFmpeg bundling/LGPL decision.
+- Licence/README/internal-docs decisions (docs/OWNER_DECISIONS.md).
+- Cloudflare seat confirmation; secrets rotation.
+- Distillation queue: 42 profiles quota-paced 9/10/11 Dec 13:45 IST batches;
+  health-wellness n=0 until Huberman analyses land. No metrics invented.
+
+## Demo/pilot verdict basis
+Sell-ready for a supervised demo/pilot with the caveats above stated plainly.
+Not ready for unattended public launch or paid distribution until owner
+decisions, signing/packaging, and live retest are done.
