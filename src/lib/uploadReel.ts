@@ -136,6 +136,9 @@ export interface UploadScenePlan {
   segments: UploadSceneSegment[];
   detectedCutCount: number;
   snappedBoundaryCount: number;
+  /** Boundaries snapped to silence starts (only when no shot cuts). */
+  silenceSnappedCount: number;
+  silenceCount: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -152,7 +155,10 @@ export function planUploadScenes(input: {
   isImage: boolean;
   durationSec?: number | null;
   avgShotLengthSec?: number | null;
+  /** FFmpeg scene-detect shot cuts only. */
   detectedCutsSec?: number[] | null;
+  /** Silence starts: secondary snap candidates, labelled as silence. */
+  silenceStartsSec?: number[] | null;
 }): UploadScenePlan {
   const pacing = planLearnedPacing(input.avgShotLengthSec);
   const perSceneSec = pacing?.perSceneSec ?? UPLOAD_REEL_DEFAULT_PER_SCENE_SEC;
@@ -183,11 +189,17 @@ export function planUploadScenes(input: {
   const shotPlan = input.isImage
     ? null
     : buildShotSegments(totalSec, perSceneSec, input.detectedCutsSec ?? []);
+  // Silence only snaps pacing boundaries when there are no usable shot
+  // cuts, and is counted/labelled separately — never as shot cuts.
+  const silenceSnap =
+    !shotPlan && !input.isImage && (input.silenceStartsSec?.length ?? 0) > 0
+      ? snapSegmentBoundaries(segments, input.silenceStartsSec ?? [])
+      : null;
   const snap = shotPlan
     ? { segments: shotPlan.segments, snappedCount: shotPlan.cutsUsed }
-    : input.isImage
-      ? { segments, snappedCount: 0 }
-      : snapSegmentBoundaries(segments, input.detectedCutsSec ?? []);
+    : silenceSnap
+      ? { segments: silenceSnap.segments, snappedCount: 0 }
+      : { segments, snappedCount: 0 };
   return {
     perSceneSec,
     totalSec,
@@ -197,6 +209,8 @@ export function planUploadScenes(input: {
     segments: snap.segments,
     detectedCutCount: input.detectedCutsSec?.length ?? 0,
     snappedBoundaryCount: snap.snappedCount,
+    silenceSnappedCount: silenceSnap?.snappedCount ?? 0,
+    silenceCount: input.silenceStartsSec?.length ?? 0,
   };
 }
 
@@ -268,6 +282,7 @@ export function buildUploadReelDraft(input: {
   styleLabel?: string;
   avgShotLengthSec?: number | null;
   detectedCutsSec?: number[] | null;
+  silenceStartsSec?: number[] | null;
   /** Override post caption (e.g. excerpt lane must not claim own footage). */
   postCaptionText?: string;
   /** Topic used only for the hook, when topic drives other copy. */
@@ -388,13 +403,15 @@ export function buildUploadReelDraft(input: {
     {
       id: 'scene_cuts',
       label: 'Scene cuts',
-      status: plan.snappedBoundaryCount > 0 ? 'pass' : 'warn',
+      status: plan.snappedBoundaryCount > 0 || plan.silenceSnappedCount > 0 ? 'pass' : 'warn',
       detail:
         plan.snappedBoundaryCount > 0
-          ? `${plan.snappedBoundaryCount} of ${Math.max(0, plan.sceneCount - 1)} boundaries snapped to FFmpeg-detected shot cuts (${plan.detectedCutCount} cuts detected).`
-          : plan.detectedCutCount > 0
-            ? `${plan.detectedCutCount} shot cuts detected, none within snap tolerance of the pacing grid — pacing segments kept.`
-            : 'No shot cuts detected; pacing-grid segments kept and labelled as such.',
+          ? `${plan.snappedBoundaryCount} of ${Math.max(0, plan.sceneCount - 1)} boundaries snapped to FFmpeg-detected shot cuts (${plan.detectedCutCount} shot cuts detected).`
+          : plan.silenceSnappedCount > 0
+            ? `No usable shot cuts; ${plan.silenceSnappedCount} boundaries snapped to silence starts (${plan.silenceCount} detected) — silence, not shot cuts.`
+            : plan.detectedCutCount > 0
+              ? `${plan.detectedCutCount} shot cuts detected, none usable within the scene cap/tolerance — pacing segments kept.`
+              : 'No shot cuts detected; pacing-grid segments kept and labelled as such.',
     },
     {
       id: 'framing',

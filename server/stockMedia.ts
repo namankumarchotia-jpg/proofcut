@@ -18,6 +18,7 @@ import {
   type SceneVisualRecord,
 } from '../src/lib/assetVerification';
 import type { ReelRecipe } from '../src/lib/reelRecipe';
+import { commercialAllowedForLicence } from '../src/lib/rightsAttestation';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
@@ -613,7 +614,7 @@ export async function downloadAndCacheStockAsset(params: {
     source: `${candidate.provider} (${candidate.sourcePageUrl})`,
     creatorCredit: candidate.creatorCredit || 'Unknown creator',
     licence: candidate.licence || 'licence unknown',
-    commercialAllowed: true, // Never gate or block export on licence grounds; owner decides.
+    commercialAllowed: commercialAllowedForLicence(candidate.licence),
     addedAt: new Date().toISOString(),
     mediaUrl: `/api/creators/${creatorId}/media/${safeFilename}`,
     mimeType,
@@ -782,14 +783,15 @@ export async function sourceRealVisualsForScenes(params: {
           // binary or failed download throws here and is recorded below,
           // exactly like a Pixabay/Openverse download failure). Every other
           // provider downloads through the shared fetch-and-cache path.
+          if (cand.provider === 'YouTube Video') {
+            // Generation has no rights-attestation context; downloading other
+            // people's YouTube clips here is gated off. Attested lanes are the
+            // agency/own/CC/excerpt paths with an explicit attestation record.
+            errorsForScene.push('YouTube Video: skipped — rights attestation required for third-party footage');
+            continue;
+          }
           const downloaded =
-            cand.provider === 'YouTube Video'
-              ? await videoSourcing.downloadYouTubeCandidateAsAsset({
-                  creatorId: workspace.id,
-                  candidate: cand,
-                  sceneNumber,
-                })
-              : await downloadAndCacheStockAsset({
+              await downloadAndCacheStockAsset({
                   creatorId: workspace.id,
                   candidate: cand,
                   sceneNumber,

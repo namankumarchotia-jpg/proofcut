@@ -150,3 +150,83 @@ Note: the workflow file could not be pushed by the Muse GitHub App
 (content in the PR description / local tree), or grants the app
 workflows permission. Until then, build installers on a Windows
 machine with `npm run desktop:dist:win-arm64`.
+
+## Local server security (bind, token, headers)
+- **Bind:** desktop mode binds `127.0.0.1` by default. `HOST` is honoured,
+  but a non-loopback desktop bind also requires the explicit opt-in
+  `PROOFCUT_DESKTOP_ALLOW_LAN=1` (otherwise it is ignored with a warning).
+  Hosted/web deployments keep the `0.0.0.0` default container previews
+  need, unless `HOST` is set. (`desktop/security.ts: resolveBindHost`,
+  wired in the delimited bind section of `server.ts`.)
+- **Per-launch token:** Electron main generates a random token each
+  launch, passes it to the server child via `PROOFCUT_DESKTOP_TOKEN`
+  env, and sets it as an HttpOnly `SameSite=Strict` cookie on the
+  loopback origin before loading the page. Mutating `/api` requests in
+  desktop mode require that cookie (or `x-proofcut-desktop-token`
+  header); no renderer/UI plumbing is needed and the token never enters
+  JS, logs, or disk. Desktop mode with no token fails closed. Reads
+  (`GET /api`) remain open on loopback — a known residual; tightening
+  is a one-line change in `checkDesktopApiToken` if media/download
+  URLs are audited first.
+- **Identity handshake:** before loading the window, main probes
+  `GET /api/desktop/handshake?nonce=…` and verifies
+  `HMAC(token, nonce)`. A squatter process on the fixed port cannot
+  forge the proof, so the window (and its preload bridge) never loads
+  a foreign page; the user gets a plain "another app is using the
+  port" error instead.
+- **Headers:** `X-Frame-Options: DENY`, `nosniff`, `no-referrer`,
+  COOP `same-origin`, restrictive `Permissions-Policy` always;
+  strict CSP in production only (Vite dev needs inline/HMR). CSP
+  allows Google Fonts and https media/connect for stock previews.
+
+## Electron version: bump plan (33 → 45, not yet applied)
+Installed: electron 33.4.11 (`^33.2.0`), electron-builder 25.1.8,
+electron-updater 6.8.11. Registry check 9 Dec 2026: electron latest
+45.6.2, electron-builder 26.18.0, electron-updater 6.8.11 (already
+latest — updater needs no bump). Electron 33 is EOL; this is a
+12-major jump, so it was **not** applied blind. Evidence gathered in
+an isolated `/tmp` install (shared `node_modules` untouched):
+electron@45.6.2 + builder@26.18.0 + updater@6.8.11 install cleanly,
+the Electron 45 binary runs (`--version` → v45.6.2), and
+`desktop/main.ts`+`preload.ts` type-check against Electron 45 types
+with zero errors. Exact bump when the coordinator schedules it:
+1. `package.json`: `"electron": "^45.6.2"`, `"electron-builder":
+   "^26.18.0"` (updater unchanged); regenerate `bun.lock`.
+2. Re-run `bun test`, `tsc --noEmit`, `desktop:pack` on Linux and
+   launch the packaged app headless; check preload bridge, cookie
+   token flow, single-instance, and permission denial still work.
+3. On a Windows ARM64 machine (or the owner-added Actions workflow):
+   build NSIS arm64+x64, install, confirm SmartScreen flow, local
+   file open/probe/extract, and an update from a test Release.
+   Do not ship the bump until step 3 passes — builder 26 changed
+   NSIS/signing defaults vs 25, and that is exactly the path that
+   cannot be verified from Linux without Wine.
+Until then the app stays on 33 knowingly: loopback-only, navigation-
+locked, and permission-denied, which bounds the EOL-Chromium risk,
+but the bump should land before any public Release.
+
+## Desktop execution capacity: FFmpeg effects/animation (honest labels)
+What runs where in the desktop app:
+- **Desktop extract** (`desktop/main.ts`): scale/crop to 1080×1920 +
+  one H.264 encode. Encoder order — Windows: NVENC → Quick Sync →
+  **Media Foundation (`h264_mf`)** → libx264; macOS: VideoToolbox →
+  libx264; Linux: NVENC → QSV → libx264. `h264_mf` is the only
+  hardware path on Windows-on-ARM/AMD (driver-backed, bitrate-targeted
+  12 Mb/s, quality varies by device — labelled "Windows Media
+  Foundation (GPU/driver)", never claimed equal to NVENC). Any
+  hardware failure retries libx264 when listed; if neither exists the
+  app says so plainly instead of faking a fallback.
+- **Full reel render** (server child, same FFmpeg): xfade transitions,
+  zoompan Ken Burns/zoom-punch, libass caption burn-in, loudnorm —
+  all **CPU filters**; there is no GPU filter chain (no
+  `scale_cuda`/`hwupload`), so a GPU only accelerates the final
+  encode step, not effects/animation. Verified locally 9 Dec 2026:
+  system FFmpeg lists `xfade`, `zoompan`, `ass`, `loudnorm` filters.
+  A bundled LGPL FFmpeg must include libass + those filters or
+  captions/transitions degrade to preview-only — check before
+  bundling, and note libx264 is GPL (see FFmpeg bundling above).
+- **Preview animation** is renderer Canvas (18 Knowledge Book
+  animations); it is a preview, not the export render.
+Capacity verdict: desktop can execute the full effects/animation
+pipeline locally today via CPU FFmpeg; GPU acceleration is
+encode-only. Claims beyond that would be dishonest.

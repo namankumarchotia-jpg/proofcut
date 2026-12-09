@@ -13,6 +13,7 @@
  */
 import { app, BrowserWindow, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -20,11 +21,13 @@ import { DesktopPathAllowlist, validateSegment } from './allowlist';
 import { encoderArgs, parseFfmpegEncoders, selectEncoder, type EncoderStatus } from './encoder';
 import { autoUpdater } from 'electron-updater';
 import {
+  DESKTOP_TOKEN_COOKIE,
   filterChildEnv,
   isTrustedAppUrl,
   navigationDecision,
   parseDesktopPort,
   sanitizeExportBase,
+  verifyDesktopHandshake,
 } from './security';
 import {
   UPDATE_CHECK_INTERVAL_MS,
@@ -38,6 +41,10 @@ import {
 } from './updater';
 
 const PORT = parseDesktopPort(process.env.PROOFCUT_DESKTOP_PORT);
+// Per-launch token: proves to the server that mutating /api calls come
+// from this app window, and proves to us (HMAC handshake) that the
+// process on PORT is our server, not a squatter. Never logged/persisted.
+const DESKTOP_TOKEN = randomBytes(32).toString('base64url');
 const allowlist = new DesktopPathAllowlist();
 let serverChild: ChildProcess | null = null;
 let encoderCache: EncoderStatus | null = null;
@@ -78,6 +85,7 @@ function startServer(): ChildProcess {
     ...filterChildEnv(process.env),
     PORT: String(PORT),
     PROOFCUT_DESKTOP: '1',
+    PROOFCUT_DESKTOP_TOKEN: DESKTOP_TOKEN,
     NODE_ENV: app.isPackaged ? 'production' : (process.env.NODE_ENV ?? 'development'),
   };
   // Packaged: esbuild-bundled server (desktop/dist/server.cjs, asar-unpacked)
@@ -149,11 +157,39 @@ function waitForServer(child: ChildProcess, timeoutMs = 60_000): Promise<void> {
     );
     const attempt = () => {
       if (settled) return;
-      const req = http.get(`http://127.0.0.1:${PORT}/`, (res) => {
-        res.resume();
-        if (res.statusCode !== undefined && res.statusCode < 500) finish(resolve);
-        else retry();
-      });
+      // Identity handshake, not just "something answered": the server
+      // must prove it holds this launch's token (HMAC of a fresh
+      // nonce). A squatter on the fixed port fails here and the
+      // window — with its preload bridge — never loads its page.
+      const nonce = randomBytes(16).toString('hex');
+      const req = http.get(
+        `http://127.0.0.1:${PORT}/api/desktop/handshake?nonce=${nonce}`,
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => {
+            if (res.statusCode !== 200) return retry();
+            let proof = '';
+            try {
+              proof = String(JSON.parse(Buffer.concat(chunks).toString('utf8')).proof ?? '');
+            } catch {
+              /* fall through to mismatch */
+            }
+            if (verifyDesktopHandshake(DESKTOP_TOKEN, nonce, proof)) {
+              finish(resolve);
+            } else {
+              finish(() =>
+                reject(
+                  new Error(
+                    `Another app is already using ProofCut's local port (${PORT}), ` +
+                      'so ProofCut will not open it. Close that app and try again.',
+                  ),
+                ),
+              );
+            }
+          });
+        },
+      );
       req.setTimeout(2_000, () => req.destroy(new Error('server probe timed out')));
       req.on('error', retry);
     };
@@ -542,6 +578,17 @@ async function createWindow(): Promise<void> {
   mainWindow = win;
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
+  });
+  // Hand the token to the renderer as an HttpOnly, SameSite=Strict
+  // cookie: every same-origin fetch carries it automatically (no UI
+  // plumbing, no token in JS), cross-site pages never see it sent.
+  await session.defaultSession.cookies.set({
+    url: `http://127.0.0.1:${PORT}`,
+    name: DESKTOP_TOKEN_COOKIE,
+    value: DESKTOP_TOKEN,
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
   });
   await win.loadURL(`http://127.0.0.1:${PORT}/`);
   win.webContents.send('proofcut:updateState', updateState);

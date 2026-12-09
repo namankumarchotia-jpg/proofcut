@@ -369,7 +369,7 @@ export function summarizeProviders(providers: ProviderProbeResult[]): ProviderSu
   summary.detail =
     workingTextModels > 0
       ? `Generation has ${workingTextModels} working text model${workingTextModels === 1 ? '' : 's'} to use. Everything under "Optional" is a fallback or extra — a long not-connected list does not block making reels.`
-      : 'No text model is confirmed working yet, so generation may fail. Add or test a free text-model key first (Groq, Cloudflare, OpenRouter or SambaNova), then re-check here.';
+      : 'No text model is confirmed working yet, so generation may fail. Add or test a free text-model key first (Groq, Cloudflare or OpenRouter), then re-check here.';
   return summary;
 }
 
@@ -608,12 +608,6 @@ const FREE_SETUP: Record<string, ProviderSetupHint> = {
     signupLabel: 'Create an OpenRouter key',
     secretNames: ['OPENROUTER_API_KEY'],
     note: 'Free-model router seat. Add the secret, then Test.',
-  },
-  sambanova: {
-    signupUrl: 'https://cloud.sambanova.ai',
-    signupLabel: 'Create a free SambaNova key',
-    secretNames: ['SAMBANOVA_API_KEY'],
-    note: 'Free tier while no payment method is linked; last-resort spillover.',
   },
   'gemini-tts': {
     signupUrl: 'https://aistudio.google.com',

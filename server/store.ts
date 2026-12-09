@@ -11,10 +11,35 @@ import { normalizeAndLintCaption } from '../src/lib/captionRules';
 import { buildTechnicalChecks } from '../src/lib/critiqueRules';
 import {
   DEFAULT_COST_LIMITS,
-  computeSpendTotals,
   getKeySourceDisplayLabel,
 } from '../src/lib/costCalculator';
 import { createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
+import {
+  isCostLedger,
+  ledgerSpend,
+  recordCost,
+  seedCostLedgerFromAudit,
+  type CostLedger,
+  type CostProvenance,
+} from './costLedger';
+
+export type { CostLedger, CostProvenance };
+
+/**
+ * The ledger rides on the workspace JSON as `costLedger`. It is not yet in
+ * the CreatorWorkspace type (src/types/studio.ts — coordinator to add
+ * `costLedger?: CostLedger`); access goes through these helpers so the
+ * shape stays validated in one place.
+ */
+type WorkspaceWithLedger = CreatorWorkspace & { costLedger?: CostLedger };
+
+export function getCostLedger(ws: CreatorWorkspace): CostLedger {
+  const holder = ws as WorkspaceWithLedger;
+  if (!isCostLedger(holder.costLedger)) {
+    holder.costLedger = seedCostLedgerFromAudit(ws.auditLog ?? []);
+  }
+  return holder.costLedger;
+}
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const SAFE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,39}$/;
@@ -681,6 +706,7 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   ws.agencyLibrary = Array.isArray(ws.agencyLibrary) ? ws.agencyLibrary : [];
   ws.agencyClipDrafts = Array.isArray(ws.agencyClipDrafts) ? ws.agencyClipDrafts : [];
   ws.scheduledPosts = Array.isArray(ws.scheduledPosts) ? ws.scheduledPosts : [];
+  getCostLedger(ws); // seed persistent cost ledger if absent/invalid
 
   return ws;
 }
@@ -839,7 +865,7 @@ export function listCreatorSummaries(): CreatorSummary[] {
       continue;
     }
     if (!ws) continue;
-    const totalSpentUsd = ws.auditLog.reduce((sum, ev) => sum + (ev.costUsd || 0), 0);
+    const totalSpentUsd = ledgerSpend(getCostLedger(ws)).totalUsd;
     const approvedRunsCount = ws.reelRuns.filter(
       (r) => r.approvalStatus === 'approved_ready_to_post' || r.approvalStatus === 'posted_manually'
     ).length;
@@ -866,22 +892,44 @@ export function listCreatorSummaries(): CreatorSummary[] {
 
 export function appendAuditEvent(
   ws: CreatorWorkspace,
-  event: Omit<AuditEvent, 'id' | 'timestamp'>
+  event: Omit<AuditEvent, 'id' | 'timestamp'>,
+  opts: { costUnknown?: boolean; jobId?: string; runId?: string } & CostProvenance = {}
 ): void {
+  const timestamp = new Date().toISOString();
+  const ledger = getCostLedger(ws); // before unshift: seeding must not see the new event
   ws.auditLog.unshift({
     id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    timestamp: new Date().toISOString(),
+    timestamp,
     ...event,
   });
   if (ws.auditLog.length > 250) {
     ws.auditLog = ws.auditLog.slice(0, 250);
   }
+  // Aggregates live in the ledger, which is never truncated — caps keep
+  // counting after the 250-event audit view rolls over.
+  recordCost(ledger, {
+    at: timestamp,
+    stage: event.stage,
+    costUsd: event.costUsd,
+    costUnknown: opts.costUnknown,
+    jobId: opts.jobId,
+    runId: opts.runId,
+    editPlanVersion: opts.editPlanVersion,
+    recipeId: opts.recipeId,
+    recipeVersion: opts.recipeVersion,
+    techniqueIds: opts.techniqueIds,
+  });
 }
 
 export function computeWorkspaceDaySpendUsd(ws: CreatorWorkspace): number {
-  return computeSpendTotals(ws.auditLog).todaySpentUsd;
+  return ledgerSpend(getCostLedger(ws)).todayUsd;
 }
 
 export function computeWorkspaceMonthSpendUsd(ws: CreatorWorkspace): number {
-  return computeSpendTotals(ws.auditLog).monthSpentUsd;
+  return ledgerSpend(getCostLedger(ws)).monthUsd;
+}
+
+/** Known spend + how many events had unknown cost (never folded into $). */
+export function computeWorkspaceSpendSummary(ws: CreatorWorkspace) {
+  return ledgerSpend(getCostLedger(ws));
 }

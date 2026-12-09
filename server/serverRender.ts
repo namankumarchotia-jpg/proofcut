@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import type {
   BrandKit,
   CaptionAnimationStyleId,
@@ -15,6 +15,122 @@ import { buildAssSubtitleForRun } from '../src/lib/assBuilder';
 import { createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
 import { getTransitionDurationSec } from '../src/lib/editingEffects';
 import { computeMusicDuckingGain } from '../src/lib/mediaSourcing';
+import { parseLoudnormJson } from '../src/lib/qualityPipeline';
+
+export const SERVER_RENDER_WIDTH = 1080;
+export const SERVER_RENDER_HEIGHT = 1920;
+/** Integrated-loudness target for the voice+music mix (same as upload export). */
+export const SERVER_RENDER_TARGET_LUFS = -14;
+
+/** Render timeout scales with reel length: fixed base + per-second budget,
+ * capped, so a 30s 1080x1920 x264 render is not killed by a 45s cap sized
+ * for 540x960 WebM. Pure so it is unit-testable. */
+export function serverRenderTimeoutMs(totalDurationSec: number): number {
+  const total = Number.isFinite(totalDurationSec) && totalDurationSec > 0 ? totalDurationSec : 24;
+  return Math.min(600_000, Math.round(45_000 + total * 6_000));
+}
+
+export interface ServerRenderQa {
+  width: number;
+  height: number;
+  durationSec: number | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  hasAudio: boolean;
+  /** Measured integrated loudness of the rendered file; null = no audio or unmeasurable. Never invented. */
+  measuredLufs: number | null;
+  measuredTruePeakDb: number | null;
+  loudnessWithinTolerance: boolean | null;
+  passed: boolean;
+  notes: string[];
+}
+
+/** Parse ffprobe JSON (streams+format) into QA fields. Pure. */
+export function parseRenderProbeJson(raw: string): Omit<ServerRenderQa, 'measuredLufs'|'measuredTruePeakDb'|'loudnessWithinTolerance'|'passed'|'notes'> {
+  const parsed = JSON.parse(raw) as {
+    streams?: Array<{ codec_type?: string; codec_name?: string; width?: number; height?: number }>;
+    format?: { duration?: string };
+  };
+  const video = parsed.streams?.find((st) => st.codec_type === 'video');
+  const audio = parsed.streams?.find((st) => st.codec_type === 'audio');
+  const dur = Number(parsed.format?.duration);
+  return {
+    width: Number(video?.width || 0),
+    height: Number(video?.height || 0),
+    durationSec: Number.isFinite(dur) && dur > 0 ? Math.round(dur * 100) / 100 : null,
+    videoCodec: video?.codec_name ?? null,
+    audioCodec: audio?.codec_name ?? null,
+    hasAudio: Boolean(audio),
+  };
+}
+
+/** Post-render QA: probe what was actually written (dims/codec/duration/
+ * audio) and measure integrated LUFS with loudnorm analysis. Throws on
+ * wrong dims/codec/duration or lost audio; LUFS is reported measured. */
+export function probeServerRenderOutput(
+  filePath: string,
+  expected: { totalDurationSec: number; expectAudio: boolean }
+): ServerRenderQa {
+  const raw = execFileSync('ffprobe', [
+    '-v', 'error',
+    '-show_entries', 'stream=codec_type,codec_name,width,height:format=duration',
+    '-of', 'json', filePath,
+  ], { encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const probe = parseRenderProbeJson(raw);
+  const notes: string[] = [];
+  if (probe.width !== SERVER_RENDER_WIDTH || probe.height !== SERVER_RENDER_HEIGHT) {
+    throw new Error(`Server render QA failed: rendered ${probe.width}x${probe.height}, expected ${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}.`);
+  }
+  if (probe.videoCodec !== 'h264') {
+    throw new Error(`Server render QA failed: video codec ${probe.videoCodec ?? 'none'}, expected h264.`);
+  }
+  if (probe.durationSec == null || Math.abs(probe.durationSec - expected.totalDurationSec) > 0.75) {
+    throw new Error(`Server render QA failed: rendered duration ${probe.durationSec ?? 'unknown'}s, expected about ${expected.totalDurationSec}s.`);
+  }
+  if (expected.expectAudio && !probe.hasAudio) {
+    throw new Error('Server render QA failed: audio track was lost in the render.');
+  }
+  let measuredLufs: number | null = null;
+  let measuredTruePeakDb: number | null = null;
+  if (probe.hasAudio) {
+    const res = spawnSync('ffmpeg', [
+      '-hide_banner', '-i', filePath, '-vn',
+      '-af', `loudnorm=I=${SERVER_RENDER_TARGET_LUFS}:TP=-1:LRA=11:print_format=json`,
+      '-f', 'null', '-',
+    ], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+    const m = parseLoudnormJson(`${res.stdout?.toString() ?? ''}\n${res.stderr?.toString() ?? ''}`);
+    if (m && m.inputI > -60) {
+      measuredLufs = Math.round(m.inputI * 10) / 10;
+      measuredTruePeakDb = Math.round(m.inputTp * 10) / 10;
+    } else {
+      notes.push('Rendered audio present but loudness unmeasurable (near-silence); no LUFS claimed.');
+    }
+  } else {
+    notes.push('No audio track (text-led / no music); no LUFS claimed.');
+  }
+  const loudnessWithinTolerance =
+    measuredLufs == null ? null : Math.abs(measuredLufs - SERVER_RENDER_TARGET_LUFS) <= 2.5;
+  if (loudnessWithinTolerance === false) {
+    notes.push(`Measured ${measuredLufs} LUFS is outside ±2.5 LU of the ${SERVER_RENDER_TARGET_LUFS} LUFS target.`);
+  }
+  return {
+    ...probe, measuredLufs, measuredTruePeakDb, loudnessWithinTolerance,
+    passed: loudnessWithinTolerance !== false, notes,
+  };
+}
+
+/** Credit overlay text from the run's own provenance (music + scene assets).
+ * Attribution only — never a permission claim. Null when nothing to credit. */
+export function deriveRenderCreditOverlay(run: ReelRun, workspace: CreatorWorkspace): string | null {
+  const names = new Set<string>();
+  const add = (v?: string | null) => { const t = v?.trim(); if (t) names.add(t); };
+  add(run.musicTrack?.creatorCredit);
+  for (const sc of run.scenes ?? []) {
+    if (sc.visualAssetId) add(workspace.materials.find((m) => m.id === sc.visualAssetId)?.creatorCredit);
+  }
+  if (names.size === 0) return null;
+  return `Credit: ${[...names].join('; ')}`.slice(0, 120);
+}
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const FPS = 25;
@@ -137,7 +253,7 @@ function buildZoompanFilterForImage(params: {
       break;
   }
 
-  return `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=540x960:fps=${FPS},format=yuv420p,setsar=1`;
+  return `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}:fps=${FPS},format=yuv420p,setsar=1`;
 }
 
 function buildMotionCropForVideo(params: {
@@ -186,7 +302,7 @@ function buildMotionCropForVideo(params: {
   const xExpr = `(iw-(${wExpr}))*${xFrac}`;
   const yExpr = `(ih-(${hExpr}))*${yFrac}`;
 
-  return `fps=${FPS},scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,crop=w='${wExpr}':h='${hExpr}':x='${xExpr}':y='${yExpr}',scale=540:960:flags=bilinear,format=yuv420p,setsar=1`;
+  return `fps=${FPS},scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT}:force_original_aspect_ratio=increase,crop=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT},setsar=1,crop=w='${wExpr}':h='${hExpr}':x='${xExpr}':y='${yExpr}',scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT}:flags=bilinear,format=yuv420p,setsar=1`;
 }
 
 function escapePathForAssFilter(filePath: string): string {
@@ -197,20 +313,25 @@ function escapePathForAssFilter(filePath: string): string {
 }
 
 /**
- * Renders a complete 9:16 `.webm` reel on the server using FFmpeg:
+ * Renders a complete 1080x1920 H.264 MP4 reel on the server using FFmpeg:
  * - Real verified visuals per scene (refuses black screens loudly)
  * - Ken Burns zoompan/crop motion + Zoom Punch-In on key lines
  * - Scene transitions via xfade (`fade`, `slideleft`, `smoothleft`)
- * - All 18 Knowledge Book caption animations via libass (`ass=`)
- * - Voiceover (100%) + Ducked Openverse Music (-22 dB / 8%) via amix
+ * - All 18 Knowledge Book caption animations via libass (`ass=`), over a
+ *   caption-band backing only (no full-frame black scrim)
+ * - Voiceover + ducked music via amix, loudnorm to -14 LUFS / -1 dBTP
+ * - Small-font credit overlay from run provenance when present
+ * - Post-render probe QA (dims/codec/duration/audio/measured LUFS)
  */
-export function renderRunToServerWebm(params: {
+export function renderRunToServerMp4(params: {
   workspace: CreatorWorkspace;
   run: ReelRun;
   includeMusic?: boolean;
   karaokeStyle?: KaraokeCaptionStyleId;
   captionAnimationOverride?: CaptionAnimationStyleId;
   transitionOverride?: SceneTransitionType;
+  /** Explicit credit overlay; default derives from run provenance. */
+  creditOverlayText?: string | null;
 }): {
   mediaUrl: string;
   filename: string;
@@ -218,10 +339,15 @@ export function renderRunToServerWebm(params: {
   totalDurationSec: number;
   transitionsUsed: SceneTransitionType[];
   captionAnimationDefault: CaptionAnimationStyleId;
+  format: 'mp4';
+  width: number;
+  height: number;
+  creditOverlayText: string | null;
+  qa: ServerRenderQa;
 } {
   const { workspace, run } = params;
   if (!run.scenes || run.scenes.length === 0) {
-    throw new Error('Cannot render .webm: this run has 0 scenes.');
+    throw new Error('Cannot render MP4: this run has 0 scenes.');
   }
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `proofcut-${run.id}-`));
@@ -280,11 +406,17 @@ export function renderRunToServerWebm(params: {
       run.brandKitSnapshot ?? workspace.brandKit,
       createDefaultBrandKit()
     );
+    const creditOverlayText =
+      params.creditOverlayText !== undefined
+        ? params.creditOverlayText
+        : deriveRenderCreditOverlay(run, workspace);
     const assContent = buildAssSubtitleForRun({
       run,
       karaokeStyle: params.karaokeStyle,
       captionAnimationOverride: params.captionAnimationOverride,
       brandKit,
+      creditOverlayText,
+      totalDurationSec,
     });
     const assPath = path.join(tempDir, 'captions.ass');
     fs.writeFileSync(assPath, assContent, 'utf8');
@@ -319,7 +451,7 @@ export function renderRunToServerWebm(params: {
       const clipDur = clipPaddedDurations[i];
       if (sc.isTextCard) {
         // Plain matte for the text card — the ASS captions carry the motion.
-        ffmpegArgs.push('-f', 'lavfi', '-t', String(clipDur), '-i', 'color=c=0x0a0a0a:s=720x1280:r=25');
+        ffmpegArgs.push('-f', 'lavfi', '-t', String(clipDur), '-i', `color=c=0x0a0a0a:s=${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}:r=${FPS}`);
       } else if (sc.isVideo) {
         ffmpegArgs.push('-stream_loop', '-1', '-t', String(clipDur), '-i', sc.filePath);
       } else {
@@ -342,7 +474,7 @@ export function renderRunToServerWebm(params: {
     resolvedScenes.forEach((sc, i) => {
       const clipDur = clipPaddedDurations[i];
       const vFilter = sc.isTextCard
-        ? `fps=${FPS},scale=540:960,format=yuv420p,setsar=1`
+        ? `fps=${FPS},scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT},format=yuv420p,setsar=1`
         : sc.isVideo
         ? buildMotionCropForVideo({
             preset: sc.kenBurnsPreset,
@@ -374,11 +506,14 @@ export function renderRunToServerWebm(params: {
       offsetCursor += resolvedScenes[i].durationSec;
     }
 
-    // Apply Brand Kit night scrim + libass 18-style animated captions
-    const scrimAlpha = Math.max(0.25, Math.min(0.85, brandKit.scrimOpacity)).toFixed(2);
+    // Caption backing only — a translucent band behind the caption/spoken
+    // zone (x 4%..86% clear of the right action rail, y 34%..76%), NOT a
+    // full-frame black scrim darkening the whole picture. Alpha capped so
+    // footage stays visible through it.
+    const backingAlpha = Math.max(0.2, Math.min(0.45, brandKit.scrimOpacity)).toFixed(2);
     const escapedAss = escapePathForAssFilter(assPath);
     filterParts.push(
-      `${currentVLabel}drawbox=x=0:y=0:w=iw:h=ih:color=black@${scrimAlpha}:t=fill,ass='${escapedAss}'[vout]`
+      `${currentVLabel}drawbox=x=iw*0.04:y=ih*0.34:w=iw*0.82:h=ih*0.42:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
     );
 
     // Audio mix: voiceover 100%, music ducked 20-26 dB under voice (8%) or solo 38%
@@ -387,20 +522,20 @@ export function renderRunToServerWebm(params: {
       const musicGain = computeMusicDuckingGain(true);
       filterParts.push(`[${voiceInputIdx}:a]aresample=48000,volume=1.0[av]`);
       filterParts.push(`[${musicInputIdx}:a]aresample=48000,volume=${musicGain}[am]`);
-      filterParts.push(`[av][am]amix=inputs=2:duration=first:dropout_transition=1[aout]`);
+      filterParts.push(`[av][am]amix=inputs=2:duration=longest:dropout_transition=1,apad,atrim=end=${totalDurationSec},loudnorm=I=${SERVER_RENDER_TARGET_LUFS}:TP=-1:LRA=11,aresample=48000[aout]`);
       audioOutLabel = '[aout]';
     } else if (voiceInputIdx >= 0) {
-      filterParts.push(`[${voiceInputIdx}:a]aresample=48000,volume=1.0[aout]`);
+      filterParts.push(`[${voiceInputIdx}:a]aresample=48000,volume=1.0,apad,atrim=end=${totalDurationSec},loudnorm=I=${SERVER_RENDER_TARGET_LUFS}:TP=-1:LRA=11,aresample=48000[aout]`);
       audioOutLabel = '[aout]';
     } else if (musicInputIdx >= 0) {
       const musicGain = computeMusicDuckingGain(false);
-      filterParts.push(`[${musicInputIdx}:a]aresample=48000,volume=${musicGain},atrim=duration=${totalDurationSec}[aout]`);
+      filterParts.push(`[${musicInputIdx}:a]aresample=48000,volume=${musicGain},apad,atrim=end=${totalDurationSec},loudnorm=I=${SERVER_RENDER_TARGET_LUFS}:TP=-1:LRA=11,aresample=48000[aout]`);
       audioOutLabel = '[aout]';
     }
 
     const videosDir = path.join(DATA_ROOT, workspace.id, 'videos');
     fs.mkdirSync(videosDir, { recursive: true });
-    const filename = `${run.id}-ffmpeg.webm`.replace(/[^a-zA-Z0-9._-]/g, '');
+    const filename = `${run.id}-ffmpeg.mp4`.replace(/[^a-zA-Z0-9._-]/g, '');
     const outPath = path.join(videosDir, filename);
 
     ffmpegArgs.push(
@@ -410,30 +545,35 @@ export function renderRunToServerWebm(params: {
       '[vout]'
     );
     if (audioOutLabel) {
-      ffmpegArgs.push('-map', audioOutLabel, '-c:a', 'libopus', '-b:a', '128k');
+      ffmpegArgs.push('-map', audioOutLabel, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
     } else {
       ffmpegArgs.push('-an');
     }
     ffmpegArgs.push(
-      '-c:v',
-      'libvpx',
-      '-b:v',
-      '950k',
-      '-deadline',
-      'realtime',
-      '-cpu-used',
-      '5',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '20',
+      '-profile:v', 'high',
+      '-pix_fmt', 'yuv420p',
+      '-r', String(FPS),
+      '-movflags', '+faststart',
       '-t',
       String(totalDurationSec),
       outPath
     );
 
     execFileSync('ffmpeg', ffmpegArgs, {
-      timeout: 45_000,
+      timeout: serverRenderTimeoutMs(totalDurationSec),
       maxBuffer: 8 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+    // Probe QA on the written file; throws loudly on wrong dims/codec/
+    // duration or lost audio instead of handing back a broken export.
+    const qa = probeServerRenderOutput(outPath, {
+      totalDurationSec,
+      expectAudio: Boolean(audioOutLabel),
+    });
     const stat = fs.statSync(outPath);
     const mediaUrl = `/api/creators/${workspace.id}/videos/${filename}`;
     const captionAnimationDefault =
@@ -449,6 +589,11 @@ export function renderRunToServerWebm(params: {
       totalDurationSec,
       transitionsUsed,
       captionAnimationDefault,
+      format: 'mp4',
+      width: qa.width,
+      height: qa.height,
+      creditOverlayText,
+      qa,
     };
   } finally {
     try {
@@ -458,3 +603,8 @@ export function renderRunToServerWebm(params: {
     }
   }
 }
+
+/** Back-compat alias: route/type callers still using the WebM name now
+ * receive the 1080x1920 H.264 MP4 (mediaUrl ends .mp4). Rename callers to
+ * renderRunToServerMp4 when convenient; behaviour is identical. */
+export const renderRunToServerWebm = renderRunToServerMp4;

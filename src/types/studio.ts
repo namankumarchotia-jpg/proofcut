@@ -769,8 +769,12 @@ export interface ReframedClipRecord {
   /** Original uploaded duration before 30s reel trim. */
   sourceDurationSec?: number;
   sourceTrimNote?: string;
-  /** Quality pipeline (8 Dec 2026): detected shot cuts in output timeline. */
+  /** Quality pipeline: FFmpeg scene-detect shot cuts ONLY (output timeline).
+   * Silence starts are separate below — silence is not a shot cut. */
   detectedCutsSec?: number[];
+  /** FFmpeg silencedetect starts (output timeline), for boundary snapping
+   * labelled as silence, never reported as shot cuts. */
+  silenceStartsSec?: number[];
   sceneDetectMode?: 'ffmpeg_scene_detect' | 'pacing_grid_fallback' | 'still_image';
   focalConfidence?: number;
   /** % of motion/edge energy retained inside the 9:16 crop (heuristic QA). */
