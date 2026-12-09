@@ -21,6 +21,17 @@
  */
 import { TECHNIQUE_BY_ID, FORMAT_BY_ID } from '../data/editingTaxonomy';
 import { contentFingerprint, stableStringify } from './approvalIntegrity';
+import {
+  buildBlurFillReframe,
+  buildFocalCropScale,
+  buildKeyframedOverlay,
+  buildKeyframedZoom,
+  buildLumaKeyMask,
+  buildSafeZoneGuides,
+  buildSpeedRamp,
+  buildXfadeStep,
+  type Easing,
+} from './ffmpegFilters';
 
 export interface TechniqueNode {
   techniqueId: string;
@@ -154,24 +165,121 @@ export interface ExecutionStep {
   params: Record<string, number | string | boolean>;
 }
 
-const FFMPEG_FRAGMENTS: Record<string, (p: Record<string, number | string | boolean>) => string> = {
-  'hard-cut': () => 'concat (no transition frames)',
-  'crossfade': (p) => `xfade=transition=fade:duration=${p.durationSec ?? 0.4}`,
-  'whip-pan': (p) => `xfade=transition=smoothleft:duration=${p.durationSec ?? 0.3} (approximation, no motion blur)`,
-  'zoom-transition': (p) => `zoompan/crop scale to ${p.scaleTo ?? 1.25}x over ${p.durationSec ?? 0.3}s`,
-  'ken-burns': (p) => `zoompan preset=${p.preset ?? 'zoom_in_center'} scale ${p.scaleFrom ?? 1}->${p.scaleTo ?? 1.15} easing=${p.easing ?? 'ease-in-out'}`,
-  'subject-centre-reframe': (p) => `crop=1080:1920 focal=(${p.focalX ?? 0.5},${p.focalY ?? 0.5})`,
-  'loudness-normalise': (p) => `loudnorm=I=${p.targetLufs ?? -14}:TP=-1:LRA=11 (two-pass)`,
-  'export-vertical-master': (p) => `scale=${p.width ?? 1080}:${p.height ?? 1920},format=yuv420p`,
+type Params = Record<string, number | string | boolean>;
+const num = (p: Params, name: string, fallback: number): number =>
+  typeof p[name] === 'number' ? (p[name] as number) : fallback;
+const easing = (p: Params): Easing => {
+  const raw = String(p.easing ?? 'ease-in-out').replace(/-/g, '_');
+  return (['linear', 'ease_in', 'ease_out', 'ease_in_out'].includes(raw)
+    ? raw
+    : 'ease_in_out') as Easing;
 };
-const GRAPHICS_OPS = new Set(['kinetic-captions', 'static-banner-text', 'credit-line', 'lower-third', 'animated-chart', 'overlay-graphic-card', 'caption-safe-placement', 'platform-safe-zones']);
+
+/**
+ * Compiler fragments delegate to W5's ffmpegFilters builders (pure,
+ * clamped string builders) so a compiled step is a real filter string,
+ * not a description. Scene context supplies timing the builders need.
+ */
+const FFMPEG_FRAGMENTS: Record<
+  string,
+  (p: Params, scene?: EditScene) => string
+> = {
+  'hard-cut': () => 'concat (no transition frames)',
+  'crossfade': (p, scene) =>
+    buildXfadeStep({
+      transition: 'fade',
+      accumulatedSec: scene ? scene.startSec + scene.durationSec : 4,
+      nextClipSec: scene?.durationSec ?? 4,
+      durationSec: num(p, 'durationSec', 0.4),
+    }).filter,
+  'whip-pan': (p, scene) =>
+    buildXfadeStep({
+      transition: 'smoothleft',
+      accumulatedSec: scene ? scene.startSec + scene.durationSec : 4,
+      nextClipSec: scene?.durationSec ?? 4,
+      durationSec: num(p, 'durationSec', 0.3),
+    }).filter + ' (approximation, no motion blur)',
+  'fade-to-black': (p, scene) =>
+    buildXfadeStep({
+      transition: 'fadeblack',
+      accumulatedSec: scene ? scene.startSec + scene.durationSec : 4,
+      nextClipSec: scene?.durationSec ?? 4,
+      durationSec: num(p, 'durationSec', 0.6),
+    }).filter,
+  'zoom-transition': (p, scene) =>
+    buildKeyframedZoom({
+      keyframes: [
+        { tSec: 0, value: 1 },
+        { tSec: num(p, 'durationSec', 0.3), value: num(p, 'scaleTo', 1.25) },
+      ],
+      durationSec: scene?.durationSec ?? num(p, 'durationSec', 0.3),
+      easing: easing(p),
+    }),
+  'ken-burns': (p, scene) =>
+    buildKeyframedZoom({
+      keyframes: [
+        { tSec: 0, value: num(p, 'scaleFrom', 1) },
+        { tSec: scene?.durationSec ?? 3, value: num(p, 'scaleTo', 1.15) },
+      ],
+      durationSec: scene?.durationSec ?? 3,
+      easing: easing(p),
+    }) + ` (preset ${String(p.preset ?? 'zoom_in_center')})`,
+  'keyframed-transform': (p, scene) =>
+    buildKeyframedZoom({
+      keyframes: [
+        { tSec: 0, value: num(p, 'scaleFrom', 1) },
+        { tSec: scene?.durationSec ?? 3, value: num(p, 'scaleTo', 1.1) },
+      ],
+      durationSec: scene?.durationSec ?? 3,
+      easing: easing(p),
+    }) +
+    ` (anchor ${String(p.anchor ?? 'centre')}; opacity ${num(p, 'opacityFrom', 1)}->${num(p, 'opacityTo', 1)} via buildOpacityFilter when <1)`,
+  'speed-ramp': (p, scene) => {
+    const dur = scene?.durationSec ?? 3;
+    const rampAt = String(p.rampAt ?? 'middle');
+    const split = rampAt === 'start' ? dur * 0.33 : rampAt === 'end' ? dur * 0.67 : dur / 2;
+    return buildSpeedRamp({
+      segments: [
+        { startSec: 0, endSec: split, speed: num(p, 'speedFrom', 1) },
+        { startSec: split, endSec: dur, speed: num(p, 'speedTo', 0.5) },
+      ],
+      hasAudio: true,
+    }).filterComplex;
+  },
+  'picture-in-picture': (p) => {
+    const sizePct = num(p, 'sizePct', 28);
+    const w = Math.round((1080 * sizePct) / 100);
+    const corner = String(p.corner ?? 'bottom-right');
+    const x = corner.includes('right') ? 1080 - w - 24 : 24;
+    const y = corner.includes('bottom') ? 1920 - Math.round(w * 1.4) - 360 : 220;
+    return buildKeyframedOverlay({
+      xKeyframes: [{ tSec: 0, value: x }],
+      yKeyframes: [{ tSec: 0, value: y }],
+      overlayWidth: w,
+      overlayHeight: Math.round(w * 1.4),
+    });
+  },
+  'mask-reveal': () => buildLumaKeyMask({}) + ' (brightness key only; not rotoscoping)',
+  'subject-centre-reframe': (p) =>
+    buildFocalCropScale({
+      srcWidth: 1920, srcHeight: 1080,
+      focalXNorm: num(p, 'focalX', 0.5), focalYNorm: num(p, 'focalY', 0.5),
+    }),
+  'blur-fill-reframe': (p) => buildBlurFillReframe({ blurSigma: num(p, 'blurSigma', 40) }),
+  'platform-safe-zones': () => buildSafeZoneGuides({}) + ' (preview/QA guides only, never final export)',
+  'audio-crossfade': (p) => `acrossfade=d=${num(p, 'durationSec', 0.5)}:c1=tri:c2=tri`,
+  'loudness-normalise': (p) => `loudnorm=I=${num(p, 'targetLufs', -14)}:TP=-1:LRA=11 (two-pass)`,
+  'export-vertical-master': (p) => `scale=${num(p, 'width', 1080)}:${num(p, 'height', 1920)},format=yuv420p`,
+};
+const GRAPHICS_OPS = new Set(['kinetic-captions', 'static-banner-text', 'credit-line', 'lower-third', 'animated-chart', 'overlay-graphic-card', 'caption-safe-placement']);
 const AUDIO_OPS = new Set(['music-ducking', 'silence-trim', 'beat-snapped-cuts']);
 
 export function compileEditPlan(plan: EditPlan): { steps: ExecutionStep[]; issues: EditPlanIssue[] } {
   const issues = validateEditPlan(plan);
   const steps: ExecutionStep[] = [];
   let order = 0;
-  const emit = (node: TechniqueNode, sceneId?: string) => {
+  const emit = (node: TechniqueNode, scene?: EditScene) => {
+    const sceneId = scene?.id;
     const tech = TECHNIQUE_BY_ID.get(node.techniqueId);
     order += 1;
     if (!tech || tech.execution.status === 'missing') {
@@ -180,7 +288,7 @@ export function compileEditPlan(plan: EditPlan): { steps: ExecutionStep[]; issue
     }
     const fragment = FFMPEG_FRAGMENTS[node.techniqueId];
     if (fragment) {
-      steps.push({ order, kind: node.techniqueId === 'loudness-normalise' ? 'audio-op' : 'ffmpeg-filter', techniqueId: node.techniqueId, sceneId, instruction: fragment(node.params), params: node.params });
+      steps.push({ order, kind: ['loudness-normalise', 'audio-crossfade'].includes(node.techniqueId) ? 'audio-op' : 'ffmpeg-filter', techniqueId: node.techniqueId, sceneId, instruction: fragment(node.params, scene), params: node.params });
     } else if (GRAPHICS_OPS.has(node.techniqueId)) {
       steps.push({ order, kind: 'graphics-op', techniqueId: node.techniqueId, sceneId, instruction: `${node.techniqueId} via ASS/canvas (${tech.execution.via})`, params: node.params });
     } else if (AUDIO_OPS.has(node.techniqueId)) {
@@ -192,7 +300,7 @@ export function compileEditPlan(plan: EditPlan): { steps: ExecutionStep[]; issue
     }
   };
   for (const scene of [...plan.scenes].sort((a, b) => a.startSec - b.startSec)) {
-    for (const node of scene.techniques) emit(node, scene.id);
+    for (const node of scene.techniques) emit(node, scene);
   }
   for (const node of plan.globalTechniques) emit(node);
   return { steps, issues };

@@ -56,3 +56,32 @@ describe('declarative edit-recipe techniques', () => {
     );
   });
 });
+
+import { buildSceneEditPlan } from './editRecipeTechniques';
+import { validateEditPlan } from './editPlan';
+
+describe('scene edit-plan emission (W7 DSL)', () => {
+  it('emits valid recipe nodes per scene plus global export/approval nodes', () => {
+    const scene = (n: number, over: Record<string, unknown> = {}) => ({
+      sceneNumber: n, durationSec: 2.84, visualSourceType: 'licensed_stock',
+      visualDescription: 'synthetic', onScreenCaption: `caption ${n}`,
+      voiceoverLine: 'Synthetic line.', soundCue: 'none', safeZoneNote: 'center',
+      transitionIn: 'crossfade', captionAnimation: 'word_stagger', ...over,
+    }) as never;
+    const plan = buildSceneEditPlan({
+      title: 'Synthetic',
+      scenes: [scene(1), scene(2, { transitionIn: 'whip_pan', captionAnimation: 'rgb_glitch' })],
+      perSceneSec: 2.84,
+      creditEnabled: true,
+    });
+    assert.equal(plan.formatId, 'reels-shorts');
+    assert.equal(plan.scenes[0].role, 'hook');
+    assert.ok(plan.scenes[0].techniques.some((t) => t.techniqueId === 'hook-first-frame'));
+    assert.ok(plan.scenes[1].techniques.some((t) => t.techniqueId === 'whip-pan'));
+    // rgb_glitch is not in the kinetic-captions enum: safe-placement instead.
+    assert.ok(plan.scenes[1].techniques.some((t) => t.techniqueId === 'caption-safe-placement'));
+    assert.ok(plan.globalTechniques.some((t) => t.techniqueId === 'export-approval-gate'));
+    const errors = validateEditPlan(plan).filter((i) => i.severity === 'error');
+    assert.deepEqual(errors, []);
+  });
+});

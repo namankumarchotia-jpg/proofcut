@@ -194,3 +194,85 @@ export const EDIT_TECHNIQUE_IDS: readonly EditTechniqueId[] = [
   'caption.karaoke_style',
   'caption.voice_separation',
 ] as const;
+
+import type { ReelScene } from '../types/studio';
+import type { EditPlan, TechniqueNode } from './editPlan';
+import { getTransitionDurationSec } from './editingEffects';
+
+const KINETIC_CAPTION_STYLES = new Set([
+  'word_stagger', 'typewriter', 'mask_rise', 'marker_highlight', 'split_flap',
+]);
+
+/**
+ * Emit W7 edit-plan recipe nodes for a generated run's scenes: one timed
+ * EditScene per reel scene (pacing-band target, transition into it,
+ * kinetic captions when the animation is in the taxonomy enum, hook node
+ * on scene 1) plus global loudness/export/approval-gate nodes. Only
+ * taxonomy ids/params that validate are emitted; anything unmapped is
+ * omitted, never invented.
+ */
+export function buildSceneEditPlan(params: {
+  title: string;
+  scenes: ReelScene[];
+  perSceneSec: number;
+  creditEnabled?: boolean;
+}): EditPlan {
+  let cursor = 0;
+  const scenes = params.scenes.map((sc, i) => {
+    const startSec = Math.round(cursor * 100) / 100;
+    cursor += sc.durationSec;
+    const techniques: TechniqueNode[] = [
+      { techniqueId: 'pacing-band', params: { targetShotSec: params.perSceneSec } },
+    ];
+    if (i === 0) {
+      techniques.push({ techniqueId: 'hook-first-frame', params: { hookMaxSec: 2 } });
+    } else if (sc.transitionIn === 'crossfade') {
+      techniques.push({
+        techniqueId: 'crossfade',
+        params: { durationSec: getTransitionDurationSec(sc.transitionIn) },
+      });
+    } else if (sc.transitionIn === 'whip_pan') {
+      techniques.push({
+        techniqueId: 'whip-pan',
+        params: { durationSec: Math.min(0.8, getTransitionDurationSec(sc.transitionIn)) },
+      });
+    } else if (sc.transitionIn === 'zoom_cut') {
+      techniques.push({
+        techniqueId: 'zoom-transition',
+        params: { durationSec: Math.min(1, getTransitionDurationSec(sc.transitionIn)) },
+      });
+    } else {
+      techniques.push({ techniqueId: 'hard-cut', params: {} });
+    }
+    if (sc.captionAnimation && KINETIC_CAPTION_STYLES.has(sc.captionAnimation)) {
+      techniques.push({
+        techniqueId: 'kinetic-captions',
+        params: { style: sc.captionAnimation },
+      });
+    } else {
+      techniques.push({ techniqueId: 'caption-safe-placement', params: {} });
+    }
+    return {
+      id: `scene-${sc.sceneNumber}`,
+      startSec,
+      durationSec: sc.durationSec,
+      role: i === 0 ? 'hook' : i === params.scenes.length - 1 ? 'payoff' : 'setup',
+      techniques,
+    };
+  });
+  const globalTechniques: TechniqueNode[] = [
+    { techniqueId: 'loudness-normalise', params: { targetLufs: -14 } },
+    { techniqueId: 'export-vertical-master', params: { width: 1080, height: 1920 } },
+    { techniqueId: 'export-approval-gate', params: {} },
+  ];
+  if (params.creditEnabled) {
+    globalTechniques.push({ techniqueId: 'credit-line', params: { enabled: true } });
+  }
+  return {
+    version: 1,
+    formatId: 'reels-shorts',
+    title: params.title,
+    scenes,
+    globalTechniques,
+  };
+}

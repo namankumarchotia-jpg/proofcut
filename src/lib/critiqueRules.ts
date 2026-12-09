@@ -137,7 +137,7 @@ export function shouldPassToday(council: CouncilArgument[], strictMode: boolean)
 }
 
 export function canApproveReel(
-  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint'>
+  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint' | 'pacingAcceptance'>
 ): {
   allowed: boolean;
   reason?: string;
@@ -174,6 +174,14 @@ export function canApproveReel(
     return {
       allowed: false,
       reason: `Coherence check failed (${failed}). Fix the caption/picture mismatch before approval — a run with a failed lint cannot pass as ready.`,
+    };
+  }
+  // Pacing acceptance FAIL blocks: the learned/default style did not drive
+  // scene length on this run, so it must not pass as ready.
+  if (run.pacingAcceptance && !run.pacingAcceptance.passed) {
+    return {
+      allowed: false,
+      reason: `Pacing check failed: scenes average ${run.pacingAcceptance.avgSceneSec}s vs the plan's ${run.pacingAcceptance.toleranceSec[0]}–${run.pacingAcceptance.toleranceSec[1]}s band. Rework the reel so the pacing plan drives scene length.`,
     };
   }
   if (!run.hookScore) {

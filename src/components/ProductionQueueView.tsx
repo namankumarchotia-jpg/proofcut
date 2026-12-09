@@ -1239,14 +1239,14 @@ export function ProductionQueueView({
             <form onSubmit={handleAddSavedReel} className="space-y-2 text-xs border border-[#E5E7EB] p-3 bg-[#F7F7F8]">
               <p className="font-semibold text-[#111827]">Add Manual Saved-Reel Reference</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
+                <input aria-label="Reference title"
                   type="text"
                   placeholder="Reference title (e.g., 2s pause hostel reel)"
                   value={refTitle}
                   onChange={(e) => setRefTitle(e.target.value)}
                   className="px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
                 />
-                <input
+                <input aria-label="Creator handle (optional)"
                   type="text"
                   placeholder="Creator handle (optional)"
                   value={refHandle}
@@ -1254,7 +1254,7 @@ export function ProductionQueueView({
                   className="px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
                 />
               </div>
-              <input
+              <input aria-label="Hook / opening rhythm note (required)"
                 type="text"
                 placeholder="Hook / opening rhythm note (required)"
                 value={refHookNote}
@@ -1262,14 +1262,14 @@ export function ProductionQueueView({
                 className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
+                <input aria-label="Pacing note (e.g., 4 cuts in 15s)"
                   type="text"
                   placeholder="Pacing note (e.g., 4 cuts in 15s)"
                   value={refPacingNote}
                   onChange={(e) => setRefPacingNote(e.target.value)}
                   className="px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
                 />
-                <input
+                <input aria-label="Reel URL (optional, manual only)"
                   type="url"
                   placeholder="Reel URL (optional, manual only)"
                   value={refUrl}
@@ -1413,7 +1413,7 @@ export function ProductionQueueView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <input
+                <input aria-label="Optional note (e.g., test 10:30 PM IST slot A)"
                   type="text"
                   placeholder="Optional note (e.g., test 10:30 PM IST slot A)"
                   value={schedNotes}

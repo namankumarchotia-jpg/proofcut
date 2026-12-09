@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { PauseCircle, PlayCircle, Plus, X } from 'lucide-react';
 import type {
@@ -9,13 +9,14 @@ import type {
 } from './types/studio';
 import { initChatAuth } from './lib/googleChatAuth';
 import { OverviewView } from './components/OverviewView';
-import { StudioView } from './components/StudioView';
-import { ProductionQueueView } from './components/ProductionQueueView';
-import { VoiceMaterialInboxView } from './components/VoiceMaterialInboxView';
-import { RunsResultsView } from './components/RunsResultsView';
-import { SetupHealthView } from './components/SetupHealthView';
-import { BriefMistakesView } from './components/BriefMistakesView';
+const StudioView = lazy(() => import('./components/StudioView').then((m) => ({ default: m.StudioView })));
+const ProductionQueueView = lazy(() => import('./components/ProductionQueueView').then((m) => ({ default: m.ProductionQueueView })));
+const VoiceMaterialInboxView = lazy(() => import('./components/VoiceMaterialInboxView').then((m) => ({ default: m.VoiceMaterialInboxView })));
+const RunsResultsView = lazy(() => import('./components/RunsResultsView').then((m) => ({ default: m.RunsResultsView })));
+const SetupHealthView = lazy(() => import('./components/SetupHealthView').then((m) => ({ default: m.SetupHealthView })));
+const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').then((m) => ({ default: m.BriefMistakesView })));
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
+import { DemoModePanel } from './components/DemoModePanel';
 
 import {
   NAV_TABS,
@@ -41,6 +42,13 @@ export default function App() {
 
   // New isolated creator dialog
   const [showNewModal, setShowNewModal] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const modalOpenerRef = useRef<HTMLElement | null>(null);
+  const closeModal = useCallback(() => {
+    setShowNewModal(false);
+    modalOpenerRef.current?.focus();
+  }, []);
   const [newId, setNewId] = useState('');
   const [newHandle, setNewHandle] = useState('');
   const [newName, setNewName] = useState('');
@@ -136,7 +144,7 @@ export default function App() {
       if (!resp.ok) throw new Error(data.error || 'Could not create workspace.');
       await refreshCreators();
       setActiveCreatorId(data.workspace.id);
-      setShowNewModal(false);
+      closeModal();
       setNewId('');
       setNewHandle('');
       setNewName('');
@@ -206,7 +214,7 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setShowNewModal(true)}
+                onClick={(e) => { modalOpenerRef.current = e.currentTarget; setShowNewModal(true); }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-[#4F46E5]" /> Add creator
@@ -259,7 +267,7 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   title={tab.subtitle}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => { setShowDemo(false); setActiveTab(tab.id); }}
                   className={`min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${
                     active
                       ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]'
@@ -283,13 +291,46 @@ export default function App() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              aria-current={showDemo ? 'page' : undefined}
+              onClick={() => setShowDemo(true)}
+              className={`min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${
+                showDemo
+                  ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]'
+                  : 'border-transparent text-[#4B5563] hover:bg-[#F7F7F8] hover:text-[#111827]'
+              }`}
+            >
+              <span className={`block whitespace-nowrap text-[13px] ${showDemo ? 'font-semibold' : ''}`}>See the demo</span>
+              <span className="hidden text-[11px] leading-snug text-[#6B7280] lg:block">
+                Recorded samples — no keys, nothing saved
+              </span>
+            </button>
           </nav>
         </div>
       </header>
 
       <div className="min-w-0 flex-1">
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-        {loading ? (
+        {showDemo ? (
+          <section aria-label="Demo" className="space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold text-[#111827]">Demo — recorded samples</h2>
+              <p className="text-sm text-[#4B5563]">
+                See a finished reel, a blocked draft and the approval gate without any AI keys.
+                Nothing here is generated live, saved, or posted.
+              </p>
+            </div>
+            <DemoModePanel defaultOpen />
+            <button
+              type="button"
+              onClick={() => setShowDemo(false)}
+              className="min-h-11 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#111827] hover:border-[#4F46E5]"
+            >
+              Back to {NAV_TABS.find((t) => t.id === activeTab)?.label ?? 'Home'}
+            </button>
+          </section>
+        ) : loading ? (
           <p role="status" className="py-8 text-sm text-[#4B5563]">Loading your workspace…</p>
         ) : loadError || !workspace ? (
           <div role="alert" className="border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-2">
@@ -303,7 +344,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <>
+          <Suspense fallback={<p role="status" className="py-8 text-sm text-[#4B5563]">Loading this screen…</p>}>
             {activeTab === 'overview' && (
               <OverviewView
                 key={workspace.id}
@@ -397,7 +438,7 @@ export default function App() {
                 onWorkspaceUpdated={setWorkspace}
               />
             )}
-          </>
+          </Suspense>
         )}
       </main>
 
@@ -416,8 +457,24 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="new-creator-title"
+          ref={modalRef}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setShowNewModal(false);
+            if (e.key === 'Escape') closeModal();
+            if (e.key === 'Tab' && modalRef.current) {
+              const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+                'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+              );
+              if (focusables.length === 0) return;
+              const first = focusables[0];
+              const last = focusables[focusables.length - 1];
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
+            }
           }}
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
         >

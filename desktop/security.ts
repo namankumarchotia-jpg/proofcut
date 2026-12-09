@@ -260,3 +260,9 @@ export function securityHeaders(production: boolean): Record<string, string> {
   }
   return headers;
 }
+
+/** DevTools are a dev aid; in packaged builds they only widen the
+ *  surface (bridge inspection, token-adjacent debugging), so block. */
+export function shouldBlockDevTools(isPackaged: boolean): boolean {
+  return isPackaged;
+}

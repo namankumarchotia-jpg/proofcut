@@ -274,6 +274,18 @@ export function decideReelRunDecision(
       error: 'This reel failed Stranger Critique and is blocked. A failed video can never be approved.',
     };
   }
+  if (status === 'blocked_failed_pacing') {
+    return {
+      ok: false,
+      error: 'This reel failed the pacing check and is blocked. Rework it so scene lengths match the pacing plan.',
+    };
+  }
+  if (status === 'blocked_failed_lint') {
+    return {
+      ok: false,
+      error: 'This reel failed the coherence lint and is blocked. Fix the flagged scenes before approval.',
+    };
+  }
   if (status === 'passed_no_reel') {
     return { ok: false, error: 'No reel was produced on this run, so there is nothing to decide.' };
   }

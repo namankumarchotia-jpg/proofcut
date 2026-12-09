@@ -170,10 +170,11 @@ export function computeHookScore(input: {
       'No on-screen caption found in the first 3 seconds (muted viewers have nothing to read).';
   } else {
     const captionWords = countWords(combinedScreenText);
+    // Specific detail must be visible to the viewer: a number on screen or
+    // a real sampled frame. A long visual *description* (metadata the
+    // viewer never sees) no longer earns the bonus.
     const hasSpecificDetail =
-      /\d/.test(combinedScreenText) ||
-      visualDescriptions.some((v) => countWords(v) >= 4) ||
-      realFramesFirst3.length > 0;
+      /[\d₹%]/.test(combinedScreenText) || realFramesFirst3.length > 0;
     const isSlop = GENERIC_SLOP_OPENERS.some((phrase) =>
       normalizeText(combinedScreenText).includes(phrase)
     );
@@ -182,7 +183,7 @@ export function computeHookScore(input: {
       onScreenPoints = 0.6;
       onScreenEvidence = `On-screen caption ("${combinedScreenText.slice(0, 72)}") uses a generic filler opener.`;
     } else {
-      let pts = captionWords >= 3 && captionWords <= 14 ? 1.8 : captionWords <= 20 ? 1.3 : 0.8;
+      let pts = captionWords >= 3 && captionWords <= 11 ? 1.8 : captionWords <= 16 ? 1.3 : 0.8;
       if (hasSpecificDetail) pts += 0.7;
       onScreenPoints = Math.min(2.5, round1(pts));
       onScreenEvidence = `Screen shows "${combinedScreenText}" (${captionWords} words)${
@@ -213,14 +214,19 @@ export function computeHookScore(input: {
     } else if (spokenWords < 3) {
       audioPoints = 1.2;
       audioEvidence = `Short spoken opening ("${combinedSpokenText}", ${spokenWords} words).`;
-    } else if (spokenWords <= 24) {
+    } else if (spokenWords <= 9) {
+      // Realistic speech: ~2.4 words/sec planning rate => ~7 words in 3s.
+      // 24 words in 3s (8 wps) is not speakable and no longer earns full points.
       audioPoints = 2.5;
       audioEvidence = `Spoken in first 3s (${
         transcriptLinesFirst3.length > 0 ? 'STT transcript' : 'script voiceover'
       }): "${combinedSpokenText.slice(0, 96)}${combinedSpokenText.length > 96 ? '...' : ''}".`;
-    } else {
+    } else if (spokenWords <= 14) {
       audioPoints = 1.7;
-      audioEvidence = `Spoken opening is dense (${spokenWords} words in Scene 1) — may feel rushed: "${combinedSpokenText.slice(0, 72)}...".`;
+      audioEvidence = `Spoken opening is dense (${spokenWords} words in the first 3s, ~${(spokenWords / 3).toFixed(1)} words/sec) — may feel rushed: "${combinedSpokenText.slice(0, 72)}...".`;
+    } else {
+      audioPoints = 1.0;
+      audioEvidence = `Spoken opening is far too dense (${spokenWords} words in the first 3s, ~${(spokenWords / 3).toFixed(1)} words/sec — not speakable at a natural pace): "${combinedSpokenText.slice(0, 72)}...".`;
     }
   }
 

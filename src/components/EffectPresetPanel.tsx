@@ -1,251 +1,254 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { EDITING_TECHNIQUES, TECHNIQUE_BY_ID, type TechniqueDomain } from '../data/editingTaxonomy';
+import {
+  manualControlsToTechniqueNode,
+  techniqueNodeToManualControls,
+  type ManualControl,
+} from '../lib/editPlanConversion';
+import type { TechniqueNode } from '../lib/editPlan';
 
 /**
- * Manual effect/technique controls — the human-editor mirror of the
- * declarative recipe the code/ML method produces.
+ * Manual technique controls, generated from the editing taxonomy.
  *
- * Data shape is the contract: a technique is `{ techniqueId, params }`, so a
- * preset a person dials in here and a technique the code method emits are
- * the same object and convert losslessly (see presetToRecipe /
- * recipeToPresetState). This panel only edits that shape locally; wiring it
- * into generation/export is a coordinator step, and the panel says so —
- * it never pretends an effect was applied.
+ * Every one of the 44 taxonomy techniques is selectable; its sliders /
+ * selects / toggles come from `techniqueNodeToManualControls` (param specs
+ * in src/data/editingTaxonomy.ts) and convert back losslessly via
+ * `manualControlsToTechniqueNode` — the same {techniqueId, params} node the
+ * code method emits in the edit-plan DSL. Evidence (with sample size) and
+ * execution status are shown per technique: a "missing" technique is
+ * labelled as not yet executable, never presented as applied. Wiring the
+ * chosen node into serverRender is the remaining integration step; this
+ * panel records the choice and shows the exact recipe node.
  */
 
-export type TechniqueId = 'zoom_keyframes' | 'caption_style' | 'transition' | 'speed_ramp';
+export type { TechniqueNode };
+// Preset contract lives in lib (parity bridge imports it); re-exported for compatibility.
+export { EFFECT_PRESETS, presetToRecipe, recipeToPresetState } from '../lib/effectPresets';
+export type { CaptionParams, EffectPreset, SpeedRampParams, TechniqueId, TechniqueParams, TechniqueRecipeStep, TransitionParams, ZoomParams } from '../lib/effectPresets';
 
-export interface ZoomParams {
-  fromScale: number; // 1 = no zoom
-  toScale: number;
-  easing: 'linear' | 'ease_in' | 'ease_out' | 'ease_in_out';
-  anchor: 'centre' | 'subject';
-}
-export interface CaptionParams {
-  style: 'karaoke_word' | 'line_by_line' | 'static';
-  wordsPerLine: number;
-  position: 'bottom_safe' | 'centre';
-  highlightColour: 'indigo' | 'white';
-}
-export interface TransitionParams {
-  kind: 'cut' | 'crossfade' | 'whip' | 'zoom_through';
-  durationMs: number;
-  onBeat: boolean;
-}
-export interface SpeedRampParams {
-  startSpeed: number; // 1 = normal
-  endSpeed: number;
-  rampAt: 'start' | 'middle' | 'end';
-}
-
-export type TechniqueParams = ZoomParams | CaptionParams | TransitionParams | SpeedRampParams;
-
-/** Declarative recipe step — identical shape for manual and code methods. */
-export interface TechniqueRecipeStep {
-  techniqueId: TechniqueId;
-  params: TechniqueParams;
-  source: 'manual' | 'code';
-}
-
-export interface EffectPreset {
-  id: string;
-  label: string;
-  detail: string;
-  step: Omit<TechniqueRecipeStep, 'source'>;
-}
-
-export const EFFECT_PRESETS: EffectPreset[] = [
-  {
-    id: 'slow-push-in',
-    label: 'Slow push-in',
-    detail: 'Gentle zoom toward the subject across the scene.',
-    step: { techniqueId: 'zoom_keyframes', params: { fromScale: 1, toScale: 1.15, easing: 'ease_in_out', anchor: 'subject' } },
-  },
-  {
-    id: 'punch-in',
-    label: 'Punch-in on the hook',
-    detail: 'Quick zoom for emphasis on a key line.',
-    step: { techniqueId: 'zoom_keyframes', params: { fromScale: 1, toScale: 1.35, easing: 'ease_out', anchor: 'centre' } },
-  },
-  {
-    id: 'karaoke-captions',
-    label: 'Karaoke captions',
-    detail: 'Words highlight as they are spoken. Captions stay separate from voiceover.',
-    step: { techniqueId: 'caption_style', params: { style: 'karaoke_word', wordsPerLine: 4, position: 'bottom_safe', highlightColour: 'indigo' } },
-  },
-  {
-    id: 'beat-cut',
-    label: 'Cut on the beat',
-    detail: 'Hard cut timed to the music beat. No fade.',
-    step: { techniqueId: 'transition', params: { kind: 'cut', durationMs: 0, onBeat: true } },
-  },
-  {
-    id: 'soft-crossfade',
-    label: 'Soft crossfade',
-    detail: 'Short fade between calmer scenes.',
-    step: { techniqueId: 'transition', params: { kind: 'crossfade', durationMs: 250, onBeat: false } },
-  },
-  {
-    id: 'speed-ramp-in',
-    label: 'Speed ramp in',
-    detail: 'Start fast, settle to normal speed.',
-    step: { techniqueId: 'speed_ramp', params: { startSpeed: 1.8, endSpeed: 1, rampAt: 'start' } },
-  },
-];
-
-export function presetToRecipe(preset: EffectPreset, params: TechniqueParams): TechniqueRecipeStep {
-  return { techniqueId: preset.step.techniqueId, params, source: 'manual' };
-}
-
-/** Code-method step -> manual panel state (preset match if one fits exactly). */
-export function recipeToPresetState(step: TechniqueRecipeStep): { presetId: string | null; params: TechniqueParams } {
-  const match = EFFECT_PRESETS.find(
-    (p) => p.step.techniqueId === step.techniqueId && JSON.stringify(p.step.params) === JSON.stringify(step.params),
-  );
-  return { presetId: match?.id ?? null, params: step.params };
-}
-
-const TECHNIQUE_LABELS: Record<TechniqueId, string> = {
-  zoom_keyframes: 'Zoom',
-  caption_style: 'Captions',
-  transition: 'Transition between scenes',
-  speed_ramp: 'Speed ramp',
+const DOMAIN_LABELS: Record<TechniqueDomain, string> = {
+  cuts: 'Cuts',
+  transitions: 'Transitions',
+  pacing: 'Pacing',
+  framing: 'Framing',
+  'captions-typography': 'Captions & typography',
+  'motion-graphics': 'Motion graphics',
+  'effects-animation': 'Effects & animation',
+  colour: 'Colour',
+  'audio-music-sfx': 'Audio, music & sound effects',
+  'overlays-broll': 'Overlays & B-roll',
+  'safe-zones': 'Safe zones',
+  export: 'Export',
 };
 
-function NumberControl(props: {
-  id: string; label: string; value: number; min: number; max: number; step: number;
-  format: (v: number) => string; onChange: (v: number) => void;
+const EXECUTION_LABELS = {
+  implemented: 'Works in ProofCut today',
+  partial: 'Partly works today — see note',
+  missing: 'Not yet executable — choice is recorded only',
+} as const;
+
+function evidenceLabel(id: string): string {
+  const t = TECHNIQUE_BY_ID.get(id);
+  if (!t) return '';
+  if (t.evidence.kind === 'distilled47') return `Measured in the 47 analysed profiles. ${t.evidence.detail}`;
+  if (t.evidence.kind === 'ave-shot') return `Dataset evidence (licence unknown). ${t.evidence.detail}`;
+  return `General editing practice — no metric claimed. ${t.evidence.detail}`;
+}
+
+export function techniqueSummary(node: TechniqueNode): string {
+  const t = TECHNIQUE_BY_ID.get(node.techniqueId);
+  const name = t?.name ?? node.techniqueId;
+  const params = Object.entries(node.params)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(' · ');
+  return params ? `${name} (${params})` : `${name} (default settings)`;
+}
+
+function ControlRow({
+  control,
+  onChange,
+}: {
+  control: ManualControl;
+  onChange: (value: number | string | boolean) => void;
 }) {
+  const id = `fx-${control.techniqueId}-${control.param}`;
+  const label = `${control.param}${control.unit ? ` (${control.unit})` : ''}${control.isDefault ? ' — default' : ''}`;
+  if (control.widget === 'toggle') {
+    return (
+      <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-sm font-medium text-[#111827]">
+        <input
+          id={id}
+          type="checkbox"
+          checked={Boolean(control.value)}
+          onChange={(e) => onChange(e.target.checked)}
+          className="h-5 w-5"
+        />
+        {label}
+      </label>
+    );
+  }
+  if (control.widget === 'select') {
+    return (
+      <div className="space-y-1">
+        <label htmlFor={id} className="block text-sm font-medium text-[#111827]">{label}</label>
+        <select
+          id={id}
+          value={String(control.value)}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827]"
+        >
+          {(control.options ?? []).map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  const min = control.min ?? 0;
+  const max = control.max ?? 1;
+  const step = max - min <= 2 ? 0.05 : max - min <= 20 ? 0.1 : 1;
   return (
     <div className="space-y-1">
-      <label htmlFor={props.id} className="block text-sm font-medium text-[#111827]">
-        {props.label}: <span className="tabular-nums text-[#4F46E5]">{props.format(props.value)}</span>
+      <label htmlFor={id} className="block text-sm font-medium text-[#111827]">
+        {label}:{' '}
+        <span className="tabular-nums text-[#4F46E5]">
+          {control.value}
+          {control.unit && control.unit !== '0-1' ? control.unit : ''}
+        </span>
       </label>
       <input
-        id={props.id} type="range" min={props.min} max={props.max} step={props.step} value={props.value}
-        onChange={(e) => props.onChange(Number(e.target.value))}
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={Number(control.value)}
+        onChange={(e) => onChange(Number(e.target.value))}
         className="min-h-11 w-full"
       />
     </div>
   );
 }
 
-function SelectControl(props: {
-  id: string; label: string; value: string;
-  options: { value: string; label: string }[]; onChange: (v: string) => void;
-}) {
-  return (
-    <div className="space-y-1">
-      <label htmlFor={props.id} className="block text-sm font-medium text-[#111827]">{props.label}</label>
-      <select
-        id={props.id} value={props.value} onChange={(e) => props.onChange(e.target.value)}
-        className="min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827]"
-      >
-        {props.options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
 export function EffectPresetPanel({
+  initialNode,
   onRecipeChange,
 }: {
-  onRecipeChange?: (step: TechniqueRecipeStep) => void;
+  initialNode?: TechniqueNode | null;
+  onRecipeChange?: (node: TechniqueNode) => void;
 }) {
-  const [presetId, setPresetId] = useState(EFFECT_PRESETS[0].id);
-  const [params, setParams] = useState<TechniqueParams>(EFFECT_PRESETS[0].step.params);
-  const preset = EFFECT_PRESETS.find((p) => p.id === presetId) ?? EFFECT_PRESETS[0];
+  const [techniqueId, setTechniqueId] = useState(
+    initialNode && TECHNIQUE_BY_ID.has(initialNode.techniqueId) ? initialNode.techniqueId : 'zoom-transition',
+  );
+  const [controls, setControls] = useState<ManualControl[]>(() =>
+    techniqueNodeToManualControls(
+      initialNode && TECHNIQUE_BY_ID.has(initialNode.techniqueId)
+        ? initialNode
+        : { techniqueId: 'zoom-transition', params: {} },
+    ),
+  );
+  const technique = TECHNIQUE_BY_ID.get(techniqueId)!;
+  const node = useMemo(
+    () => manualControlsToTechniqueNode(techniqueId, controls),
+    [techniqueId, controls],
+  );
 
-  function update(next: TechniqueParams) {
-    setParams(next);
-    onRecipeChange?.(presetToRecipe(preset, next));
+  function pickTechnique(id: string) {
+    setTechniqueId(id);
+    const next = techniqueNodeToManualControls({ techniqueId: id, params: {} });
+    setControls(next);
+    onRecipeChange?.(manualControlsToTechniqueNode(id, next));
   }
-  function pickPreset(id: string) {
-    const next = EFFECT_PRESETS.find((p) => p.id === id) ?? EFFECT_PRESETS[0];
-    setPresetId(next.id);
-    setParams(next.step.params);
-    onRecipeChange?.(presetToRecipe(next, next.step.params));
+  function updateControl(param: string, value: number | string | boolean) {
+    const next = controls.map((c) =>
+      c.param === param ? { ...c, value, isDefault: false } : c,
+    );
+    setControls(next);
+    onRecipeChange?.(manualControlsToTechniqueNode(techniqueId, next));
   }
 
-  const recipe = presetToRecipe(preset, params);
+  const domains = useMemo(() => {
+    const grouped = new Map<TechniqueDomain, typeof EDITING_TECHNIQUES>();
+    for (const t of EDITING_TECHNIQUES) {
+      grouped.set(t.domain, [...(grouped.get(t.domain) ?? []), t]);
+    }
+    return [...grouped.entries()];
+  }, []);
 
   return (
     <div className="space-y-4">
+      <h3 className="text-base font-semibold text-[#111827]">Technique you control by hand</h3>
       <p className="text-sm text-[#4B5563]">
-        Adjust one effect by hand, the way you would in a video editor. Your choice is kept as a
-        recipe step (technique + settings) so it can be applied the same way code-chosen effects
-        are. <strong className="text-[#111827]">Not yet applied to generation</strong> — this
-        panel records the choice; it does not change your reel today.
+        Pick any of the {EDITING_TECHNIQUES.length} editing techniques and adjust it the way you
+        would in a video editor. Your settings become the exact recipe node the code method uses
+        ({'{'}techniqueId, params{'}'}), shown below. Techniques marked “not yet executable” are
+        recorded only — ProofCut cannot render them yet, and it will not pretend otherwise.
       </p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Effect presets">
-        {EFFECT_PRESETS.map((p) => (
-          <button
-            key={p.id} type="button" aria-pressed={p.id === presetId} onClick={() => pickPreset(p.id)}
-            className={`min-h-11 border px-3 py-2 text-sm font-medium ${
-              p.id === presetId
-                ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]'
-                : 'border-[#D1D5DB] bg-[#FFFFFF] text-[#111827] hover:border-[#4F46E5]'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
+      <div className="space-y-1">
+        <label htmlFor="fx-technique" className="block text-sm font-medium text-[#111827]">
+          Technique
+        </label>
+        <select
+          id="fx-technique"
+          value={techniqueId}
+          onChange={(e) => pickTechnique(e.target.value)}
+          className="min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827]"
+        >
+          {domains.map(([domain, techniques]) => (
+            <optgroup key={domain} label={DOMAIN_LABELS[domain]}>
+              {techniques.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.execution.status === 'missing' ? ' (not yet executable)' : ''}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
-      <p className="text-sm text-[#4B5563]">
-        <strong className="text-[#111827]">{TECHNIQUE_LABELS[preset.step.techniqueId]}:</strong> {preset.detail}
-      </p>
 
-      {preset.step.techniqueId === 'zoom_keyframes' && (
+      <div className="space-y-1 border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-sm text-[#4B5563]">
+        <p>
+          <strong className="text-[#111827]">{technique.name}.</strong> {technique.what}{' '}
+          {technique.whenProsUseIt}
+        </p>
+        <p>
+          <strong className="text-[#111827]">Evidence:</strong> {evidenceLabel(techniqueId)}
+        </p>
+        <p>
+          <strong className="text-[#111827]">{EXECUTION_LABELS[technique.execution.status]}:</strong>{' '}
+          {technique.execution.via}
+        </p>
+      </div>
+
+      {controls.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <NumberControl id="fx-zoom-from" label="Zoom at scene start" value={(params as ZoomParams).fromScale} min={1} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => update({ ...(params as ZoomParams), fromScale: v })} />
-          <NumberControl id="fx-zoom-to" label="Zoom at scene end" value={(params as ZoomParams).toScale} min={1} max={2} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => update({ ...(params as ZoomParams), toScale: v })} />
-          <SelectControl id="fx-zoom-easing" label="Zoom movement" value={(params as ZoomParams).easing} onChange={(v) => update({ ...(params as ZoomParams), easing: v as ZoomParams['easing'] })}
-            options={[{ value: 'linear', label: 'Steady' }, { value: 'ease_in', label: 'Starts slow' }, { value: 'ease_out', label: 'Ends slow' }, { value: 'ease_in_out', label: 'Slow at both ends' }]} />
-          <SelectControl id="fx-zoom-anchor" label="Zoom toward" value={(params as ZoomParams).anchor} onChange={(v) => update({ ...(params as ZoomParams), anchor: v as ZoomParams['anchor'] })}
-            options={[{ value: 'subject', label: 'The subject' }, { value: 'centre', label: 'Centre of frame' }]} />
+          {controls.map((c) => (
+            <ControlRow key={c.param} control={c} onChange={(v) => updateControl(c.param, v)} />
+          ))}
         </div>
-      )}
-      {preset.step.techniqueId === 'caption_style' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <SelectControl id="fx-cap-style" label="Caption style" value={(params as CaptionParams).style} onChange={(v) => update({ ...(params as CaptionParams), style: v as CaptionParams['style'] })}
-            options={[{ value: 'karaoke_word', label: 'Highlight each word' }, { value: 'line_by_line', label: 'One line at a time' }, { value: 'static', label: 'Static text' }]} />
-          <NumberControl id="fx-cap-words" label="Words per line" value={(params as CaptionParams).wordsPerLine} min={2} max={8} step={1} format={(v) => `${v}`} onChange={(v) => update({ ...(params as CaptionParams), wordsPerLine: v })} />
-          <SelectControl id="fx-cap-pos" label="Caption position" value={(params as CaptionParams).position} onChange={(v) => update({ ...(params as CaptionParams), position: v as CaptionParams['position'] })}
-            options={[{ value: 'bottom_safe', label: 'Bottom, clear of app buttons' }, { value: 'centre', label: 'Centre' }]} />
-          <SelectControl id="fx-cap-colour" label="Highlight colour" value={(params as CaptionParams).highlightColour} onChange={(v) => update({ ...(params as CaptionParams), highlightColour: v as CaptionParams['highlightColour'] })}
-            options={[{ value: 'indigo', label: 'Indigo' }, { value: 'white', label: 'White' }]} />
-        </div>
-      )}
-      {preset.step.techniqueId === 'transition' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <SelectControl id="fx-trans-kind" label="Transition" value={(params as TransitionParams).kind} onChange={(v) => update({ ...(params as TransitionParams), kind: v as TransitionParams['kind'] })}
-            options={[{ value: 'cut', label: 'Hard cut' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'whip', label: 'Whip pan' }, { value: 'zoom_through', label: 'Zoom through' }]} />
-          <NumberControl id="fx-trans-ms" label="Transition length" value={(params as TransitionParams).durationMs} min={0} max={1000} step={50} format={(v) => `${v} ms`} onChange={(v) => update({ ...(params as TransitionParams), durationMs: v })} />
-          <label htmlFor="fx-trans-beat" className="flex min-h-11 items-center gap-2 text-sm font-medium text-[#111827]">
-            <input id="fx-trans-beat" type="checkbox" checked={(params as TransitionParams).onBeat}
-              onChange={(e) => update({ ...(params as TransitionParams), onBeat: e.target.checked })} className="h-5 w-5" />
-            Land the cut on a music beat
-          </label>
-        </div>
-      )}
-      {preset.step.techniqueId === 'speed_ramp' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <NumberControl id="fx-speed-start" label="Speed at start" value={(params as SpeedRampParams).startSpeed} min={0.25} max={3} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => update({ ...(params as SpeedRampParams), startSpeed: v })} />
-          <NumberControl id="fx-speed-end" label="Speed at end" value={(params as SpeedRampParams).endSpeed} min={0.25} max={3} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => update({ ...(params as SpeedRampParams), endSpeed: v })} />
-          <SelectControl id="fx-speed-at" label="Speed changes at" value={(params as SpeedRampParams).rampAt} onChange={(v) => update({ ...(params as SpeedRampParams), rampAt: v as SpeedRampParams['rampAt'] })}
-            options={[{ value: 'start', label: 'Start of scene' }, { value: 'middle', label: 'Middle' }, { value: 'end', label: 'End of scene' }]} />
-        </div>
+      ) : (
+        <p className="text-sm text-[#4B5563]">
+          This technique has no settings — choosing it is the whole control.
+        </p>
       )}
 
-      <details className="border border-[#E5E7EB] bg-[#F7F7F8] px-3 py-2">
-        <summary className="min-h-11 cursor-pointer text-sm font-medium text-[#111827]">
-          Recipe step this creates (for checking)
-        </summary>
-        <pre className="overflow-x-auto pb-2 text-xs text-[#4B5563]">{JSON.stringify(recipe, null, 2)}</pre>
-      </details>
+      <div className="border border-[#E5E7EB] bg-[#F7F7F8] px-3 py-2">
+        <p className="text-sm font-medium text-[#111827]">
+          Your recipe step: <span className="text-[#4F46E5]">{techniqueSummary(node)}</span>
+        </p>
+        <details>
+          <summary className="min-h-11 cursor-pointer text-sm font-medium text-[#111827]">
+            Exact recipe node (for checking)
+          </summary>
+          <pre className="overflow-x-auto pb-2 text-xs text-[#4B5563]">
+            {JSON.stringify(node, null, 2)}
+          </pre>
+        </details>
+      </div>
       <p className="text-xs text-[#4B5563]">
-        Effects never change approval: you still approve every reel, and nothing posts automatically.
+        Techniques never change approval: you still approve every reel, captions stay separate
+        from voiceover, and nothing posts automatically.
       </p>
     </div>
   );

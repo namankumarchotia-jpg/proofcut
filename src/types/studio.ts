@@ -275,6 +275,8 @@ export type ReelApprovalStatus =
   | 'posted_manually'
   | 'rejected_by_creator'
   | 'blocked_failed_critique'
+  | 'blocked_failed_pacing'
+  | 'blocked_failed_lint'
   | 'passed_no_reel'
   | 'stopped_cost_limit';
 
@@ -415,6 +417,10 @@ export interface ReelRun {
   batchJobId?: string;
   /** Deterministic generation-quality repairs applied once (pacing, caption/voice, lint) — plain-language audit trail, no LLM call. */
   generationRepairs?: string[];
+  /** Measured pacing acceptance vs the plan (±25%); FAIL blocks approval. */
+  pacingAcceptance?: import('../lib/generationQuality').PacingAcceptance;
+  /** Declarative edit-plan recipe nodes for this run's scenes (W7 DSL). */
+  editPlan?: import('../lib/editPlan').EditPlan;
 }
 
 export type InboxCategory =
@@ -775,6 +781,12 @@ export interface ReframedClipRecord {
   /** FFmpeg silencedetect starts (output timeline), for boundary snapping
    * labelled as silence, never reported as shot cuts. */
   silenceStartsSec?: number[];
+  /** Detected beat timestamps (energy onset-flux, output timeline) for
+   * beat-snapped boundaries, labelled as beats. Empty/absent = no pulse. */
+  beatTimestampsSec?: number[];
+  detectedBpm?: number;
+  /** Measured export-QA warnings (black/freeze), human-readable. */
+  exportQaNote?: string;
   sceneDetectMode?: 'ffmpeg_scene_detect' | 'pacing_grid_fallback' | 'still_image';
   focalConfidence?: number;
   /** % of motion/edge energy retained inside the 9:16 crop (heuristic QA). */

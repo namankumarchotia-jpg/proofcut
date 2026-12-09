@@ -9,6 +9,8 @@ import {
   isVisionSkipped,
   pacingAcceptance,
   planLearnedPacing,
+  resolvePacingPlan,
+  DEFAULT_PACING_BAND,
   repairCaptionVoiceScenes,
   repairLintFailuresOnce,
   spellOutDigitsInVoiceover,
@@ -382,5 +384,22 @@ describe('vision graceful degradation (PR-A #4 / sell-ready #11)', () => {
     };
     assert.equal(visionStatusLabel(report), 'vision: gemini/gemini-3.1-flash-lite');
     assert.equal(isVisionSkipped(report), false);
+  });
+});
+
+describe('pacing plan resolution (unstyled default)', () => {
+  it('unstyled runs get the cited cross-niche medium band (n=9), not 4 hardcoded scenes', () => {
+    const { plan, source, citation } = resolvePacingPlan({});
+    assert.equal(source, 'default_medium_band');
+    assert.equal(plan.perSceneSec, DEFAULT_PACING_BAND.avgShotLengthSec);
+    assert.equal(DEFAULT_PACING_BAND.sampleSize, 9);
+    assert.match(citation, /n=9/);
+    assert.ok(plan.targetSceneCount >= 8, `${plan.targetSceneCount} scenes`);
+    assert.ok(plan.targetTotalSec >= 20 && plan.targetTotalSec <= 30);
+  });
+  it('learned style and explicit target still win over the default', () => {
+    assert.equal(resolvePacingPlan({ learnedAvgShotLengthSec: 4.96 }).source, 'learned_style');
+    assert.equal(resolvePacingPlan({ targetPacingSec: 3.5 }).source, 'explicit_target');
+    assert.equal(resolvePacingPlan({ learnedAvgShotLengthSec: 0 }).source, 'default_medium_band');
   });
 });

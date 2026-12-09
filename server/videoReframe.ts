@@ -11,11 +11,16 @@ import { promisify } from 'util';
 // Promises (server.ts wiring documented in the Round 2 report).
 const execFileAsync = promisify(execFile);
 import { computeReframeCropBox } from '../src/lib/desktopFeatures';
+import { detectBpmFromPcm16 } from '../src/lib/audioProcessing';
 import {
+  assessBlackFreeze,
   buildAssCaptions,
   buildSinglePassLoudnormFilter,
   buildTwoPassLoudnormFilter,
   estimateFocalFromGrayFrames,
+  isLoudnormFailure,
+  parseBlackDetectOutput,
+  parseFreezeDetectOutput,
   parseLoudnormJson,
   parseSceneDetectOutput,
   type AssSceneCaption,
@@ -201,6 +206,39 @@ export async function measureLoudness(
   return m && m.inputI > -60 ? m : null;
 }
 
+/** Beat detection on the trimmed audio: decode mono 22.05kHz PCM16 with
+ * ffmpeg, run the existing energy onset-flux detector. Returns empty
+ * beats (never invented) when there is no rhythmic pulse / <4s audio. */
+export async function detectBeats(
+  filePath: string,
+  trimStartSec: number,
+  trimLenSec: number
+): Promise<{ beatTimestampsSec: number[]; bpm: number | null }> {
+  try {
+    const { stdout } = await execFileAsync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
+        '-i', filePath,
+        '-t', String(Math.min(trimLenSec, 30)),
+        '-vn', '-ac', '1', '-ar', '22050', '-f', 's16le', '-',
+      ],
+      { timeout: 60_000, encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 }
+    );
+    const samples = new Int16Array(
+      stdout.buffer, stdout.byteOffset, Math.floor(stdout.length / 2)
+    );
+    const res = detectBpmFromPcm16(samples, 22050);
+    return {
+      beatTimestampsSec: (res.beatTimestampsSec ?? []).filter((t) => t < trimLenSec - 0.2),
+      bpm: res.detected ? res.bpm : null,
+    };
+  } catch {
+    return { beatTimestampsSec: [], bpm: null };
+  }
+}
+
 const FOCAL_W = 64;
 const FOCAL_H = 36;
 
@@ -380,7 +418,7 @@ async function processReframedMedia(
     // kept separate — silence is not a shot cut and must not be labelled
     // as one downstream.
     const focalMode = params.focalMode ?? 'auto';
-    const [estimate, detectedCuts, silenceStarts, measured] = await Promise.all([
+    const [estimate, detectedCuts, silenceStarts, measured, beats] = await Promise.all([
       estimateSubjectFocal(safeInputPath, isImage, trimStart, trimLen),
       isImage ? Promise.resolve<number[]>([]) : detectShotCuts(safeInputPath, trimStart, trimLen),
       !isImage && probed.hasAudio
@@ -389,6 +427,9 @@ async function processReframedMedia(
       !isImage && probed.hasAudio
         ? measureLoudness(safeInputPath, trimStart, trimLen)
         : Promise.resolve<LoudnormMeasurement | null>(null),
+      !isImage && probed.hasAudio
+        ? detectBeats(safeInputPath, trimStart, trimLen)
+        : Promise.resolve({ beatTimestampsSec: [] as number[], bpm: null as number | null }),
     ]);
     let cx = Math.max(0, Math.min(1, Number.isFinite(params.subjectXNorm) ? params.subjectXNorm : 0.5));
     let cy = Math.max(0, Math.min(1, Number.isFinite(params.subjectYNorm) ? params.subjectYNorm : 0.5));
@@ -456,8 +497,15 @@ async function processReframedMedia(
           : measured
             ? `Audio measured at ${measured.inputI.toFixed(1)} LUFS / ${measured.inputTp.toFixed(1)} dBTP, two-pass loudnorm to -14 LUFS / -1 dBTP at 48 kHz.`
             : 'Audio loudness-normalised toward -14 LUFS, true peak -1 dBTP (ffmpeg loudnorm, single pass — source was not measurable, e.g. near-silence).';
-      } catch {
-        // loudnorm unavailable on this ffmpeg build: keep original audio.
+      } catch (err) {
+        // Fall back to unlevelled audio ONLY for a loudnorm-specific
+        // failure (missing filter / init error). Crop/codec/timeout
+        // errors must surface, not be masked by a second full encode.
+        if (!isLoudnormFailure(err)) {
+          throw new Error(
+            `ProofCut could not render "${filename}". The file may use a codec FFmpeg cannot decode. Export it as MP4 (H.264) and upload again.`
+          );
+        }
         await runFfmpegEncode(
           ['-y',
            ...(trimStart > 0 ? ['-ss', String(trimStart)] : []),
@@ -473,6 +521,7 @@ async function processReframedMedia(
       }
     }
 
+    let exportQaNote: string | undefined;
     // Measured export QA: probe what was actually written instead of
     // trusting the filtergraph. A wrong-size or truncated export fails
     // loudly here rather than reaching approval/download.
@@ -500,6 +549,23 @@ async function processReframedMedia(
             loudnessNote += ` Export measured at ${outLoud.inputI.toFixed(1)} LUFS / ${outLoud.inputTp.toFixed(1)} dBTP.`;
           }
         }
+        // Black/freeze QA (warnings, not hard failures — both can be
+        // intentional). One decode pass, both detectors chained.
+        const bfOut = await runFfmpeg(
+          [
+            '-hide_banner', '-i', safeOutputPath,
+            '-vf', 'blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2',
+            '-an', '-f', 'null', '-',
+          ],
+          60_000
+        );
+        const bf = assessBlackFreeze({
+          black: parseBlackDetectOutput(bfOut),
+          freeze: parseFreezeDetectOutput(bfOut),
+          totalDurationSec: expected,
+          expectFreeze: animateStill,
+        });
+        if (bf.warnings.length > 0) exportQaNote = bf.warnings.join(' ');
       }
     }
 
@@ -532,6 +598,9 @@ async function processReframedMedia(
           : undefined,
       detectedCutsSec: detectedCuts,
       silenceStartsSec: silenceStarts,
+      beatTimestampsSec: beats.beatTimestampsSec,
+      detectedBpm: beats.bpm ?? undefined,
+      exportQaNote,
       sceneDetectMode: isImage
         ? 'still_image'
         : detectedCuts.length > 0

@@ -313,20 +313,20 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
         <h3 className={headingCls}>{editing ? 'Edit client + permission' : '1. Add the client + their permission'}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className={labelCls}>Creator / client name</label>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Creator name" />
+            <label htmlFor="agencyclientsview-name" className={labelCls}>Creator / client name</label>
+            <input id="agencyclientsview-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Creator name" />
           </div>
           <div>
-            <label className={labelCls}>Campaign</label>
-            <input className={inputCls} value={campaignName} onChange={(e) => setCampaignName(e.target.value)} placeholder="e.g. December push" />
+            <label htmlFor="agencyclientsview-campaignname" className={labelCls}>Campaign</label>
+            <input id="agencyclientsview-campaignname" className={inputCls} value={campaignName} onChange={(e) => setCampaignName(e.target.value)} placeholder="e.g. December push" />
           </div>
           <div>
-            <label className={labelCls}>YouTube channel (URL or @handle)</label>
-            <input className={inputCls} value={youtubeChannel} onChange={(e) => setYoutubeChannel(e.target.value)} placeholder="@creator" />
+            <label htmlFor="agencyclientsview-youtubechannel" className={labelCls}>YouTube channel (URL or @handle)</label>
+            <input id="agencyclientsview-youtubechannel" className={inputCls} value={youtubeChannel} onChange={(e) => setYoutubeChannel(e.target.value)} placeholder="@creator" />
           </div>
           <div>
-            <label className={labelCls}>Instagram handle</label>
-            <input className={inputCls} value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} placeholder="creator.handle" />
+            <label htmlFor="agencyclientsview-instagramhandle" className={labelCls}>Instagram handle</label>
+            <input id="agencyclientsview-instagramhandle" className={inputCls} value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} placeholder="creator.handle" />
           </div>
         </div>
         <label className="flex items-center gap-2 text-xs text-[#111827]">
@@ -336,8 +336,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
         {withAuth && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className={labelCls}>Permission given by</label>
-              <input className={inputCls} value={authorisedBy} onChange={(e) => setAuthorisedBy(e.target.value)} placeholder="Creator / representative" />
+              <label htmlFor="agencyclientsview-authorisedby" className={labelCls}>Permission given by</label>
+              <input id="agencyclientsview-authorisedby" className={inputCls} value={authorisedBy} onChange={(e) => setAuthorisedBy(e.target.value)} placeholder="Creator / representative" />
             </div>
             <div>
               <label className={labelCls}>Permission covers</label>
@@ -356,8 +356,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </div>
             </div>
             <div>
-              <label className={labelCls}>Permission ends on</label>
-              <input type="date" className={inputCls} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+              <label htmlFor="agencyclientsview-expiresat" className={labelCls}>Permission ends on</label>
+              <input id="agencyclientsview-expiresat" type="date" className={inputCls} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
             </div>
           </div>
         )}
@@ -415,24 +415,24 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           </p>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className={labelCls}>Platform</label>
-              <select className={inputCls} value={libPlatform} onChange={(e) => setLibPlatform(e.target.value as AgencyPlatform | 'upload')}>
+              <label htmlFor="agencyclientsview-libplatform" className={labelCls}>Platform</label>
+              <select id="agencyclientsview-libplatform" className={inputCls} value={libPlatform} onChange={(e) => setLibPlatform(e.target.value as AgencyPlatform | 'upload')}>
                 <option value="youtube">YouTube</option>
                 <option value="instagram">Instagram</option>
                 <option value="upload">Upload (agency-held file)</option>
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Video / reel URL</label>
-              <input className={inputCls} value={libUrl} onChange={(e) => setLibUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
+              <label htmlFor="agencyclientsview-liburl" className={labelCls}>Video / reel URL</label>
+              <input id="agencyclientsview-liburl" className={inputCls} value={libUrl} onChange={(e) => setLibUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
             </div>
             <div>
-              <label className={labelCls}>Duration (sec, optional)</label>
-              <input className={inputCls} value={libDuration} onChange={(e) => setLibDuration(e.target.value)} placeholder="600" />
+              <label htmlFor="agencyclientsview-libduration" className={labelCls}>Duration (sec, optional)</label>
+              <input id="agencyclientsview-libduration" className={inputCls} value={libDuration} onChange={(e) => setLibDuration(e.target.value)} placeholder="600" />
             </div>
             <div className="md:col-span-3">
-              <label className={labelCls}>Title</label>
-              <input className={inputCls} value={libTitle} onChange={(e) => setLibTitle(e.target.value)} placeholder="Video title" />
+              <label htmlFor="agencyclientsview-libtitle" className={labelCls}>Title</label>
+              <input id="agencyclientsview-libtitle" className={inputCls} value={libTitle} onChange={(e) => setLibTitle(e.target.value)} placeholder="Video title" />
             </div>
             <div className="flex items-end">
               <button type="button" className={primaryBtn} disabled={busy} onClick={registerItem}>
@@ -475,24 +475,24 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           <h3 className={headingCls}>Pick the moment — {clipItem.title}</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className={labelCls}>Clip starts at (seconds)</label>
-              <input className={inputCls} value={segStart} onChange={(e) => setSegStart(e.target.value)} placeholder="65" />
+              <label htmlFor="agencyclientsview-segstart" className={labelCls}>Clip starts at (seconds)</label>
+              <input id="agencyclientsview-segstart" className={inputCls} value={segStart} onChange={(e) => setSegStart(e.target.value)} placeholder="65" />
             </div>
             <div>
-              <label className={labelCls}>Clip ends at (seconds)</label>
-              <input className={inputCls} value={segEnd} onChange={(e) => setSegEnd(e.target.value)} placeholder="90" />
+              <label htmlFor="agencyclientsview-segend" className={labelCls}>Clip ends at (seconds)</label>
+              <input id="agencyclientsview-segend" className={inputCls} value={segEnd} onChange={(e) => setSegEnd(e.target.value)} placeholder="90" />
             </div>
             <div>
-              <label className={labelCls}>What is this moment about?</label>
-              <input className={inputCls} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="the big reveal" />
+              <label htmlFor="agencyclientsview-topic" className={labelCls}>What is this moment about?</label>
+              <input id="agencyclientsview-topic" className={inputCls} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="the big reveal" />
             </div>
             <div>
-              <label className={labelCls}>Post caption draft</label>
-              <input className={inputCls} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Post caption draft" />
+              <label htmlFor="agencyclientsview-caption" className={labelCls}>Post caption draft</label>
+              <input id="agencyclientsview-caption" className={inputCls} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Post caption draft" />
             </div>
             <div>
-              <label className={labelCls}>Credit (creator / organisation, small font at bottom)</label>
-              <input className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={selectedClient.name} />
+              <label htmlFor="agencyclientsview-creditname" className={labelCls}>Credit (creator / organisation, small font at bottom)</label>
+              <input id="agencyclientsview-creditname" className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={selectedClient.name} />
               <p className="text-[11px] text-[#6B7280] mt-1">
                 Shown as a small-font bottom overlay and in the description with the source link.
                 Credit is attribution, not permission — permission comes from the client
@@ -500,8 +500,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </p>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Cut speed style (optional, measured from 1 video each — n=1)</label>
-              <select className={inputCls} value={styleId} onChange={(e) => setStyleId(e.target.value)}>
+              <label htmlFor="agencyclientsview-styleid" className={labelCls}>Cut speed style (optional, measured from 1 video each — n=1)</label>
+              <select id="agencyclientsview-styleid" className={inputCls} value={styleId} onChange={(e) => setStyleId(e.target.value)}>
                 <option value="">Default cuts</option>
                 {styles.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -511,8 +511,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={labelCls}>Client's video file (optional, max 3 GB incl. MKV/AVI — without it, this saves a plan only)</label>
-              <input type="file" accept={UPLOAD_ACCEPT} onChange={onClipFile} className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]" />
+              <label htmlFor="agencyclientsview-client-s-video-file-optional-max-3-gb-incl-mkv-avi-without-it-this-saves-a-plan-only" className={labelCls}>Client's video file (optional, max 3 GB incl. MKV/AVI — without it, this saves a plan only)</label>
+              <input id="agencyclientsview-client-s-video-file-optional-max-3-gb-incl-mkv-avi-without-it-this-saves-a-plan-only" type="file" accept={UPLOAD_ACCEPT} onChange={onClipFile} className="w-full text-xs border border-[#D1D5DB] p-1.5 bg-[#F7F7F8] text-[#111827]" />
               {clipFile && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {clipFile.name} · {formatUploadMb(clipFile.sizeBytes)} ready — this moment will be trimmed and made vertical.</p>}
             </div>
           </div>

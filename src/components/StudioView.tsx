@@ -50,7 +50,7 @@ import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
 import { CollapsiblePanel } from './UxHelpers';
-import { EffectPresetPanel } from './EffectPresetPanel';
+import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
 import { VoiceRecorder } from './VoiceRecorder';
 import {
   type HumanVoiceTake,
@@ -202,6 +202,25 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     [runSettings?.pacingSecondsPerScene, selectedLearnedStyle]
   );
   const [recipePresetId, setRecipePresetId] = useState<ReelRecipePresetId | null>(null);
+  // Manual technique choice (taxonomy recipe node), kept per workspace in
+  // this browser until the DSL -> render wiring lands; shown in the panel
+  // summary so the chosen params are visible without opening it.
+  const [manualTechnique, setManualTechnique] = useState<TechniqueNode | null>(() => {
+    try {
+      const raw = localStorage.getItem(`proofcut-manual-technique-${workspace.id}`);
+      return raw ? (JSON.parse(raw) as TechniqueNode) : null;
+    } catch {
+      return null;
+    }
+  });
+  const handleManualTechnique = (node: TechniqueNode) => {
+    setManualTechnique(node);
+    try {
+      localStorage.setItem(`proofcut-manual-technique-${workspace.id}`, JSON.stringify(node));
+    } catch {
+      // storage unavailable — choice still applies for this session
+    }
+  };
   const [recipeTouched, setRecipeTouched] = useState(false);
   const suggestedRecipe = useMemo(
     () =>
@@ -702,6 +721,13 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
 
   return (
     <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold text-[#111827]">Create from a topic</h2>
+        <p className="text-sm text-[#4B5563]">
+          Pick a theme, check the settings, make a draft — it waits for your approval and nothing
+          posts automatically.
+        </p>
+      </div>
       {/* Run Selector Strip */}
       {selectedRun && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
@@ -715,7 +741,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               {summarizeRunModels(selectedRun.costBreakdown)}
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <h2 className="text-lg font-semibold text-[#111827]">{selectedRun.title}</h2>
+              <h3 className="text-lg font-semibold text-[#111827]">{selectedRun.title}</h3>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 border border-[#4F46E5] text-[#4F46E5] bg-[#FFFBEB]">
                 {voiceSelection.displayVoiceLabel}
               </span>
@@ -1106,10 +1132,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       </CollapsiblePanel>
 
       <CollapsiblePanel
-        title="Effects you can adjust by hand (optional)"
-        summary="Zoom, captions, transitions and speed — recorded as a recipe step, not yet applied to generation."
+        title="Technique you control by hand (optional)"
+        summary={
+          manualTechnique
+            ? `Chosen: ${techniqueSummary(manualTechnique)} — saved in this browser, not yet applied to rendering.`
+            : 'All 41 editing techniques with manual controls — recorded as a recipe node, not yet applied to rendering.'
+        }
       >
-        <EffectPresetPanel />
+        <EffectPresetPanel initialNode={manualTechnique} onRecipeChange={handleManualTechnique} />
       </CollapsiblePanel>
 
       {!selectedRun ? (
@@ -1184,14 +1214,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 that editing style so your next reel can copy it.
               </p>
               <div className="space-y-2">
-                <input
+                <input aria-label="YouTube link to learn from"
                   type="text"
                   value={learnVideoUrl}
                   onChange={(e) => setLearnVideoUrl(e.target.value)}
                   placeholder="YouTube URL, e.g. https://www.youtube.com/watch?v=..."
                   className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
                 />
-                <input
+                <input aria-label="Name for this learned style"
                   type="text"
                   value={learnVideoLabel}
                   onChange={(e) => setLearnVideoLabel(e.target.value)}
@@ -1633,7 +1663,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                         After you post manually, paste back the link:
                       </p>
                       <div className="flex gap-2">
-                        <input
+                        <input aria-label="Live post URL"
                           type="url"
                           value={postedUrl}
                           onChange={(e) => setPostedUrl(e.target.value)}
@@ -1862,7 +1892,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   <option value="captions">3 Captions only</option>
                   <option value="scenes">Scene lines only</option>
                 </select>
-                <input
+                <input aria-label="One-sentence edit request"
                   type="text"
                   value={editSentence}
                   onChange={(e) => setEditSentence(e.target.value)}

@@ -22,7 +22,17 @@ import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
 import { downloadInstagramUrlAsAsset } from './server/videoSourcing';
 import { isInstagramUrl } from './src/lib/videoSourcing';
 import { validateRightsAttestation, commercialAllowedForLicence } from './src/lib/rightsAttestation';
-import { getMakeReelJob, serializeMakeReelJob, startMakeReelJob } from './server/makeReelJobs';
+import {
+  MakeReelJobBusyError,
+  cancelMakeReelJob,
+  configureMakeReelJobStore,
+  getMakeReelJob,
+  serializeMakeReelJob,
+  startMakeReelJob,
+} from './server/makeReelJobs';
+import { checkApiToken } from './server/apiAuth';
+import { RateLimiter } from './server/rateLimit';
+import { sendPlainError } from './server/plainError';
 import { providerHealth } from './server/providerHealth';
 import { checkApiRequest } from './server/apiGuard';
 // ── W4 desktop bind/auth/headers (Round 2, delimited) ──
@@ -404,6 +414,27 @@ function parseNullableNumber(val: unknown): number | null {
 
 async function startServer() {
   initCreatorStorage();
+  // Persistent make-reel jobs (Round 2 store, wired Round 3): records
+  // survive restart; interrupted jobs report honestly on poll.
+  configureMakeReelJobStore({ dir: path.resolve(process.cwd(), 'data', 'jobs') });
+  // Bind host resolved once so the API-token gate and listen() agree.
+  const bind = resolveBindHost({
+    desktopMode: process.env.PROOFCUT_DESKTOP === '1',
+    hostEnv: process.env.HOST,
+    allowLan: process.env.PROOFCUT_DESKTOP_ALLOW_LAN === '1',
+  });
+  if (bind.warning) console.warn(`[desktop] ${bind.warning}`);
+  const bootTokenVerdict = checkApiToken({
+    bindHost: bind.host,
+    desktopMode: process.env.PROOFCUT_DESKTOP === '1',
+    apiToken: process.env.PROOFCUT_API_TOKEN,
+    requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
+    method: 'GET',
+    path: '/api/creators',
+  });
+  if (bootTokenVerdict.allowed && bootTokenVerdict.warning) {
+    console.warn(`[security] ${bootTokenVerdict.warning}`);
+  }
   
 /** Burn captions+credit into the export and refresh the draft check. */
 async function finalizeDraftBurn(
@@ -513,6 +544,7 @@ async function reframeResolvedUpload(
 }
 
 const app = express();
+  const rateLimiter = new RateLimiter();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     // ── W4: security headers + desktop token (delimited) ──
@@ -546,6 +578,33 @@ const app = express();
     });
     if (!tokenVerdict.allowed) {
       res.status(403).json({ error: tokenVerdict.reason, code: 'DESKTOP_TOKEN_REQUIRED' });
+      return;
+    }
+    // Non-loopback API token (PROOFCUT_API_TOKEN); desktop token flow
+    // above is unaffected. Token value is never logged or returned.
+    const apiTokenVerdict = checkApiToken({
+      bindHost: bind.host,
+      desktopMode: process.env.PROOFCUT_DESKTOP === '1',
+      apiToken: process.env.PROOFCUT_API_TOKEN,
+      requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
+      method: req.method,
+      path: req.path,
+      authorization: req.headers.authorization,
+      headerToken: req.headers['x-proofcut-api-token'] as string | undefined,
+    });
+    if (!apiTokenVerdict.allowed) {
+      res.status(apiTokenVerdict.status).json({ error: apiTokenVerdict.reason, code: apiTokenVerdict.code });
+      return;
+    }
+    // Rate-limit expensive/abusable endpoints per client.
+    const limited = rateLimiter.check(req.method, req.path, req.ip || req.socket.remoteAddress || 'unknown');
+    if (limited) {
+      res.setHeader('Retry-After', String(limited.retryAfterSec));
+      res.status(429).json({
+        error: `Too many requests — wait ${limited.retryAfterSec}s and try again.`,
+        code: 'RATE_LIMITED',
+        retryAfterSec: limited.retryAfterSec,
+      });
       return;
     }
     next();
@@ -639,7 +698,7 @@ const app = express();
         category: 'media',
         status: 'Failed',
         checkedAt,
-        detail: `Network/timeout error: ${err instanceof Error ? err.message : 'unreachable'}. Never faked.`,
+        detail: 'Network/timeout error reaching Openverse. Never faked.',
       };
     }
 
@@ -741,7 +800,7 @@ const app = express();
       const snapshot = getLiveEngineRegistry(forceRefresh);
       res.json(snapshot);
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to inspect engine registry.' });
+      sendPlainError(res, 500, err, 'Failed to inspect engine registry.');
     }
   });
 
@@ -820,7 +879,7 @@ const app = express();
         providers: getAllProvidersStatus(keySource),
       });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Provider probe failed' });
+      sendPlainError(res, 400, err, 'Provider probe failed');
     }
   });
 
@@ -858,11 +917,10 @@ const app = express();
           model: err.model,
           statusCode: status,
           code: err.code,
-          detail: err.detail ?? err.message,
         });
         return;
       }
-      res.status(500).json({ error: err instanceof Error ? err.message : 'TTS preview failed' });
+      sendPlainError(res, 500, err, 'TTS preview failed');
     }
   });
 
@@ -888,9 +946,7 @@ const app = express();
       });
       res.json(result);
     } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Openverse audio search failed.',
-      });
+      sendPlainError(res, 502, err, 'Openverse audio search failed.');
     }
   });
 
@@ -920,7 +976,7 @@ const app = express();
       res.setHeader('Cache-Control', 'private, max-age=3600');
       res.sendFile(fullPath);
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to stream audio file' });
+      sendPlainError(res, 500, err, 'Failed to stream audio file');
     }
   });
 
@@ -953,7 +1009,7 @@ const app = express();
       res.setHeader('Cache-Control', 'private, max-age=3600');
       res.sendFile(fullPath);
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to serve media file' });
+      sendPlainError(res, 500, err, 'Failed to serve media file');
     }
   });
 
@@ -1027,9 +1083,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ material: asset, bpmResult: analyzed.bpmResult, workspace: ws });
     } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Failed to import Openverse track.',
-      });
+      sendPlainError(res, 502, err, 'Failed to import Openverse track.');
     }
   });
 
@@ -1038,7 +1092,7 @@ const app = express();
     try {
       res.json({ creators: listCreatorSummaries() });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list creators' });
+      sendPlainError(res, 500, err, 'Failed to list creators');
     }
   });
 
@@ -1137,7 +1191,7 @@ const app = express();
       saveCreatorWorkspace(newWs);
       res.status(201).json({ workspace: newWs });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to create workspace' });
+      sendPlainError(res, 500, err, 'Failed to create workspace');
     }
   });
 
@@ -1151,7 +1205,7 @@ const app = express();
       ws.inbox = sortInboxQueue(ws.inbox);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid workspace request' });
+      sendPlainError(res, 400, err, 'Invalid workspace request');
     }
   });
 
@@ -1165,7 +1219,7 @@ const app = express();
       res.setHeader('Content-Disposition', `attachment; filename="${ws.id}-agent-team-export.json"`);
       res.json({ exportedAt: new Date().toISOString(), notice: 'Full creator-owned local data export.', workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Export failed' });
+      sendPlainError(res, 400, err, 'Export failed');
     }
   });
 
@@ -1178,7 +1232,7 @@ const app = express();
       }
       res.json({ deleted: true, id: req.params.id });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Delete failed' });
+      sendPlainError(res, 400, err, 'Delete failed');
     }
   });
 
@@ -1204,7 +1258,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to toggle pause' });
+      sendPlainError(res, 500, err, 'Failed to toggle pause');
     }
   });
 
@@ -1240,7 +1294,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update cost limits' });
+      sendPlainError(res, 500, err, 'Failed to update cost limits');
     }
   });
 
@@ -1272,7 +1326,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws, keySources });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update Gemini key source' });
+      sendPlainError(res, 500, err, 'Failed to update Gemini key source');
     }
   });
 
@@ -1310,7 +1364,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save publishing policy' });
+      sendPlainError(res, 500, err, 'Failed to save publishing policy');
     }
   });
 
@@ -1381,7 +1435,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update account health' });
+      sendPlainError(res, 500, err, 'Failed to update account health');
     }
   });
 
@@ -1450,7 +1504,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ material: asset, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save material' });
+      sendPlainError(res, 500, err, 'Failed to save material');
     }
   });
 
@@ -1503,7 +1557,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ material: mat, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update material' });
+      sendPlainError(res, 500, err, 'Failed to update material');
     }
   });
 
@@ -1531,7 +1585,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ deleted: true, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete material' });
+      sendPlainError(res, 500, err, 'Failed to delete material');
     }
   });
 
@@ -1591,7 +1645,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update voice profile' });
+      sendPlainError(res, 500, err, 'Failed to update voice profile');
     }
   });
 
@@ -1641,7 +1695,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to decide voice proposal' });
+      sendPlainError(res, 500, err, 'Failed to decide voice proposal');
     }
   });
 
@@ -1673,7 +1727,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Rollback failed' });
+      sendPlainError(res, 500, err, 'Rollback failed');
     }
   });
 
@@ -1721,10 +1775,7 @@ const app = express();
         return;
       }
       console.error('video-learning analyze error:', err);
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Video analysis failed.',
-        stage: 'Video Learning',
-      });
+      sendPlainError(res, 502, err, 'Video analysis failed.', { stage: 'Video Learning' });
     }
   });
 
@@ -1762,8 +1813,7 @@ const app = express();
     } catch (err) {
       const code = (err as { code?: string })?.code;
       console.error('instagram video-sourcing error:', err);
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Instagram download failed.',
+      sendPlainError(res, 502, err, 'Instagram download failed.', {
         stage: 'Video Sourcing',
         ...(code ? { code } : {}),
       });
@@ -1785,7 +1835,16 @@ const app = express();
       // Async job: return 202 now, client polls. Holding this request open
       // for the whole pipeline is what the preview proxy dropped as
       // "Failed to fetch" (8 Dec 2026).
-      const job = startMakeReelJob(req.params.id, async (report) => {
+      const idempotencyKey =
+        (typeof req.headers['x-idempotency-key'] === 'string' && req.headers['x-idempotency-key']) ||
+        (typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey : undefined);
+      const jobProvenance = {
+        editPlanVersion: typeof req.body?.editPlanVersion === 'string' ? req.body.editPlanVersion : undefined,
+        recipeId: typeof req.body?.recipePresetId === 'string' ? req.body.recipePresetId : undefined,
+        recipeVersion: typeof req.body?.recipeVersion === 'string' ? req.body.recipeVersion : undefined,
+        techniqueIds: Array.isArray(req.body?.techniqueIds) ? req.body.techniqueIds : undefined,
+      };
+      const job = startMakeReelJob(req.params.id, async (report, signal) => {
         try {
 
       const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
@@ -1885,6 +1944,9 @@ const app = express();
           stage: 'Make Reel Job', code: 'WORKSPACE_DELETED',
         } };
       }
+      if (signal.aborted) {
+        return { statusCode: 499, body: { error: 'Generation cancelled.', stage: 'Make Reel Job', code: 'JOB_CANCELLED' } };
+      }
       const mergedWs = mergeGeneratedRun(freshWs, ws, run);
 
       appendAuditEvent(mergedWs, {
@@ -1903,6 +1965,11 @@ const app = express();
         model: run.costBreakdown.map((c) => c.model).filter((v, i, a) => a.indexOf(v) === i).join(' + '),
         costUsd: run.totalCostUsd,
         costInr: run.totalCostInr,
+      }, {
+        // Ledger provenance + honest unknown-cost counting (Round 2 ledger).
+        runId: run.id,
+        costUnknown: run.costBreakdown.some((c) => (c.errorMessage ?? '').includes('Cost unknown')),
+        ...jobProvenance,
       });
 
       saveCreatorWorkspace(mergedWs);
@@ -1935,7 +2002,6 @@ const app = express();
           statusCode: status,
           code: err.code,
           retryAfterSec: err.retryAfterSec,
-          detail: err.detail ?? err.message,
         } };
       }
 
@@ -1947,15 +2013,21 @@ const app = express();
         statusCode: parsed.httpStatus || 500,
         code: parsed.code,
         retryAfterSec: parsed.retryAfterSec,
-        detail: parsed.detail,
       } };
         }
-      });
+      }, { idempotencyKey, provenance: jobProvenance });
       res.status(202).json(serializeMakeReelJob(job));
     } catch (err) {
-      console.error('make-reel start error:', err);
-      res.status(500).json({
-        error: err instanceof Error ? err.message : 'Could not start reel generation.',
+      if (err instanceof MakeReelJobBusyError) {
+        res.status(429).json({
+          error: err.message,
+          stage: 'Make Reel Job',
+          code: err.code,
+          existingJobId: err.existingJobId,
+        });
+        return;
+      }
+      sendPlainError(res, 500, err, 'Could not start reel generation.', {
         stage: 'Server Handler',
         code: 'JOB_START_FAILED',
       });
@@ -1977,6 +2049,20 @@ const app = express();
     res.json(serializeMakeReelJob(job));
   });
 
+  app.post('/api/creators/:id/studio/make-reel/:jobId/cancel', (req, res) => {
+    const job = cancelMakeReelJob(req.params.id, req.params.jobId);
+    if (!job) {
+      res.status(404).json({
+        error: 'Generation job not found.',
+        stage: 'Make Reel Job',
+        code: 'JOB_NOT_FOUND',
+        status: 'error',
+        statusCode: 404,
+      });
+      return;
+    }
+    res.json(serializeMakeReelJob(job));
+  });
 
   app.post('/api/creators/:id/reels/:runId/targeted-edit', async (req, res) => {
     try {
@@ -2053,11 +2139,10 @@ const app = express();
           statusCode: status,
           code: err.code,
           retryAfterSec: err.retryAfterSec,
-          detail: err.detail ?? err.message,
         });
         return;
       }
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Targeted edit failed' });
+      sendPlainError(res, 500, err, 'Targeted edit failed');
     }
   });
 
@@ -2130,7 +2215,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Restore failed' });
+      sendPlainError(res, 500, err, 'Restore failed');
     }
   });
 
@@ -2230,7 +2315,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision update failed' });
+      sendPlainError(res, 500, err, 'Decision update failed');
     }
   });
 
@@ -2299,7 +2384,7 @@ const app = express();
         scenes,
       });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Visual verification failed' });
+      sendPlainError(res, 500, err, 'Visual verification failed');
     }
   });
 
@@ -2377,7 +2462,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log posted link' });
+      sendPlainError(res, 500, err, 'Failed to log posted link');
     }
   });
 
@@ -2472,7 +2557,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ item, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Inbox triage failed' });
+      sendPlainError(res, 500, err, 'Inbox triage failed');
     }
   });
 
@@ -2558,7 +2643,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ item, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Inbox action failed' });
+      sendPlainError(res, 500, err, 'Inbox action failed');
     }
   });
 
@@ -2586,7 +2671,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ deleted: true, id: removed.id, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete inbox message' });
+      sendPlainError(res, 500, err, 'Failed to delete inbox message');
     }
   });
 
@@ -2641,7 +2726,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ outcome, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log outcome' });
+      sendPlainError(res, 500, err, 'Failed to log outcome');
     }
   });
 
@@ -2674,7 +2759,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ outcome, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update outcome' });
+      sendPlainError(res, 500, err, 'Failed to update outcome');
     }
   });
 
@@ -2699,7 +2784,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ result, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Yardstick failed' });
+      sendPlainError(res, 500, err, 'Yardstick failed');
     }
   });
 
@@ -2770,7 +2855,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ report, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Cross-check failed' });
+      sendPlainError(res, 500, err, 'Cross-check failed');
     }
   });
 
@@ -2803,7 +2888,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ record, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to log mistake' });
+      sendPlainError(res, 500, err, 'Failed to log mistake');
     }
   });
 
@@ -2829,7 +2914,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ brandKit: nextKit, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save brand kit' });
+      sendPlainError(res, 500, err, 'Failed to save brand kit');
     }
   });
 
@@ -2854,7 +2939,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ savedReelsEnabled: ws.savedReelsEnabled, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to toggle saved reels' });
+      sendPlainError(res, 500, err, 'Failed to toggle saved reels');
     }
   });
 
@@ -2887,7 +2972,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ item, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save reel reference' });
+      sendPlainError(res, 500, err, 'Failed to save reel reference');
     }
   });
 
@@ -2902,7 +2987,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete saved reel reference' });
+      sendPlainError(res, 500, err, 'Failed to delete saved reel reference');
     }
   });
 
@@ -2972,7 +3057,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ addedJobs, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to enqueue batch jobs' });
+      sendPlainError(res, 500, err, 'Failed to enqueue batch jobs');
     }
   });
 
@@ -2987,7 +3072,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ batchQueuePaused: ws.batchQueuePaused, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update batch queue pause state' });
+      sendPlainError(res, 500, err, 'Failed to update batch queue pause state');
     }
   });
 
@@ -3011,7 +3096,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ job, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to retry batch job' });
+      sendPlainError(res, 500, err, 'Failed to retry batch job');
     }
   });
 
@@ -3026,7 +3111,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to remove batch job' });
+      sendPlainError(res, 500, err, 'Failed to remove batch job');
     }
   });
 
@@ -3142,7 +3227,7 @@ const app = express();
         });
       }
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Batch processor failed' });
+      sendPlainError(res, 500, err, 'Batch processor failed');
     }
   });
 
@@ -3162,7 +3247,7 @@ const app = express();
       }
       res.sendFile(filePath);
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to serve reframed clip' });
+      sendPlainError(res, 500, err, 'Failed to serve reframed clip');
     }
   });
 
@@ -3460,7 +3545,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ clip, workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'FFmpeg 9:16 reframe failed' });
+      sendPlainError(res, 400, err, 'FFmpeg 9:16 reframe failed');
     }
   });
 
@@ -3655,7 +3740,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ uploadReel: record, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Copy edit failed' });
+      sendPlainError(res, 500, err, 'Copy edit failed');
     }
   });
 
@@ -3707,7 +3792,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ uploadReel: record, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision failed' });
+      sendPlainError(res, 500, err, 'Decision failed');
     }
   });
 
@@ -4009,9 +4094,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ mediaSource: record, nextStep: lane.nextStep, workspace: ws });
     } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? err.message : 'Could not record that source.',
-      });
+      sendPlainError(res, 400, err, 'Could not record that source.');
     }
   });
 
@@ -4034,7 +4117,7 @@ const app = express();
       }
       res.json({ ok: true, mediaSource: record, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Footage check failed' });
+      sendPlainError(res, 500, err, 'Footage check failed');
     }
   });
 
@@ -4377,7 +4460,7 @@ const app = express();
       }
       res.json({ oauth: oauthConfigStatus(process.env) });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'OAuth status failed' });
+      sendPlainError(res, 500, err, 'OAuth status failed');
     }
   });
 
@@ -4412,7 +4495,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ client, workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not add client.' });
+      sendPlainError(res, 400, err, 'Could not add client.');
     }
   });
 
@@ -4446,7 +4529,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ client: existing, workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not update client.' });
+      sendPlainError(res, 400, err, 'Could not update client.');
     }
   });
 
@@ -4521,7 +4604,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ item, workspace: ws });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Could not register library item.' });
+      sendPlainError(res, 400, err, 'Could not register library item.');
     }
   });
 
@@ -4815,7 +4898,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ clip: record, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Decision failed' });
+      sendPlainError(res, 500, err, 'Decision failed');
     }
   });
 
@@ -4935,7 +5018,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Beat-sync update failed' });
+      sendPlainError(res, 500, err, 'Beat-sync update failed');
     }
   });
 
@@ -4991,9 +5074,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ ...rendered, run, workspace: ws });
     } catch (err) {
-      res.status(422).json({
-        error: err instanceof Error ? err.message : 'Server FFmpeg .webm render failed.',
-      });
+      sendPlainError(res, 422, err, 'Server FFmpeg .webm render failed.');
     }
   });
 
@@ -5026,7 +5107,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update karaoke style' });
+      sendPlainError(res, 500, err, 'Failed to update karaoke style');
     }
   });
 
@@ -5108,7 +5189,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save thumbnails' });
+      sendPlainError(res, 500, err, 'Failed to save thumbnails');
     }
   });
 
@@ -5163,7 +5244,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to select thumbnail' });
+      sendPlainError(res, 500, err, 'Failed to select thumbnail');
     }
   });
 
@@ -5236,7 +5317,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ run, eyesAndEars: report, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Eyes & Ears inspection failed' });
+      sendPlainError(res, 500, err, 'Eyes & Ears inspection failed');
     }
   });
 
@@ -5319,7 +5400,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.status(201).json({ item, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to schedule item' });
+      sendPlainError(res, 500, err, 'Failed to schedule item');
     }
   });
 
@@ -5377,7 +5458,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ item, workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update schedule item' });
+      sendPlainError(res, 500, err, 'Failed to update schedule item');
     }
   });
 
@@ -5392,7 +5473,7 @@ const app = express();
       saveCreatorWorkspace(ws);
       res.json({ workspace: ws });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete schedule item' });
+      sendPlainError(res, 500, err, 'Failed to delete schedule item');
     }
   });
 
@@ -5413,14 +5494,6 @@ const app = express();
   }
 
   const port = Number(process.env.PORT) || 3000;
-  // ── W4: bind host (delimited) ── Desktop = loopback by default,
-  // HOST honoured, non-loopback desktop bind needs explicit LAN opt-in.
-  const bind = resolveBindHost({
-    desktopMode: process.env.PROOFCUT_DESKTOP === '1',
-    hostEnv: process.env.HOST,
-    allowLan: process.env.PROOFCUT_DESKTOP_ALLOW_LAN === '1',
-  });
-  if (bind.warning) console.warn(`[desktop] ${bind.warning}`);
   app.listen(port, bind.host, () => {
     console.log(`AI Native Social Media Agent Team running at http://${bind.host}:${port}`);
   });

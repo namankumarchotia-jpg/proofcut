@@ -86,8 +86,10 @@ export function parseSceneDetectOutput(stderr: string): number[] {
 export interface FocalEstimate {
   xNorm: number;
   yNorm: number;
-  /** 0..1 — how concentrated the motion/edge energy was. Low = guess. */
+  /** 0..1 — energy x concentration of motion/edge energy. Low = guess. */
   confidence: number;
+  /** 0..1 — spatial concentration alone (1 = tight cluster). */
+  concentration?: number;
   framesUsed: number;
 }
 
@@ -110,6 +112,8 @@ export function estimateFocalFromGrayFrames(
   let sumW = 0;
   let sumX = 0;
   let sumY = 0;
+  let sumX2 = 0;
+  let sumY2 = 0;
   let framesUsed = 0;
   for (let f = 0; f < frames.length; f++) {
     const frame = frames[f];
@@ -131,9 +135,13 @@ export function estimateFocalFromGrayFrames(
         const motion = prev ? Math.abs(frame[i] - prev[i]) * 2 : 0;
         const w = edge + motion;
         if (w < 24) continue; // ignore near-flat pixels
+        const xn = x / (width - 1);
+        const yn = y / (height - 1);
         sumW += w;
-        sumX += w * (x / (width - 1));
-        sumY += w * (y / (height - 1));
+        sumX += w * xn;
+        sumY += w * yn;
+        sumX2 += w * xn * xn;
+        sumY2 += w * yn * yn;
         frameW += w;
       }
     }
@@ -142,12 +150,24 @@ export function estimateFocalFromGrayFrames(
   if (sumW <= 0 || framesUsed === 0) return null;
   const xNorm = sumX / sumW;
   const yNorm = sumY / sumW;
-  // Confidence: energy per used frame relative to a fully busy frame.
-  const confidence = Math.min(1, sumW / (framesUsed * size * 40));
+  // Confidence = energy x concentration. Energy alone (the old formula)
+  // scored a busy uniform background as "confident" even though its
+  // centroid is meaningless centre. Concentration comes from the
+  // weighted spread around the centroid: uniform energy over [0,1]^2
+  // has spread sqrt(1/12+1/12) ~= 0.408; a tight subject cluster is
+  // near 0. Confidence is scaled so diffuse energy cannot pass the
+  // caller's auto-focal threshold on energy alone.
+  const varX = Math.max(0, sumX2 / sumW - xNorm * xNorm);
+  const varY = Math.max(0, sumY2 / sumW - yNorm * yNorm);
+  const spread = Math.sqrt(varX + varY);
+  const concentration = Math.min(1, Math.max(0, 1 - spread / 0.408));
+  const energy = Math.min(1, sumW / (framesUsed * size * 40));
+  const confidence = energy * (0.15 + 0.85 * concentration);
   return {
     xNorm: Math.round(xNorm * 1000) / 1000,
     yNorm: Math.round(yNorm * 1000) / 1000,
     confidence: Math.round(confidence * 100) / 100,
+    concentration: Math.round(concentration * 100) / 100,
     framesUsed,
   };
 }
@@ -373,4 +393,101 @@ export function buildTwoPassLoudnormFilter(
 
 export function buildSinglePassLoudnormFilter(trimLenSec: number): string {
   return `loudnorm=I=-14:TP=-1:LRA=11,aresample=48000,apad,atrim=end=${trimLenSec.toFixed(3)},asetpts=N/SR/TB`;
+}
+
+// ── Black / freeze-frame export QA ───────────────────────────────────
+
+export interface TimedSegment { startSec: number; endSec: number; durationSec: number }
+
+/** Parse ffmpeg blackdetect stderr: black_start/black_end/black_duration. */
+export function parseBlackDetectOutput(stderr: string): TimedSegment[] {
+  const out: TimedSegment[] = [];
+  const re = /black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(stderr || '')) !== null) {
+    out.push({ startSec: round2(Number(m[1])), endSec: round2(Number(m[2])), durationSec: round2(Number(m[3])) });
+  }
+  return out;
+}
+
+/** Parse ffmpeg freezedetect stderr (lavfi.freezedetect.freeze_start/end/duration). */
+export function parseFreezeDetectOutput(stderr: string): TimedSegment[] {
+  const starts: number[] = [];
+  const out: TimedSegment[] = [];
+  const re = /freeze_(start|end|duration):\s*([0-9.]+)/g;
+  let m: RegExpExecArray | null;
+  let pendingStart: number | null = null;
+  let pendingDur: number | null = null;
+  while ((m = re.exec(stderr || '')) !== null) {
+    const v = Number(m[2]);
+    if (m[1] === 'start') pendingStart = v;
+    else if (m[1] === 'duration') pendingDur = v;
+    else if (m[1] === 'end' && pendingStart != null) {
+      out.push({
+        startSec: round2(pendingStart),
+        endSec: round2(v),
+        durationSec: round2(pendingDur ?? v - pendingStart),
+      });
+      pendingStart = null;
+      pendingDur = null;
+    }
+  }
+  void starts;
+  return out;
+}
+
+export interface BlackFreezeAssessment {
+  blackSec: number;
+  longestFreezeSec: number;
+  warnings: string[];
+}
+
+/**
+ * Assess black/freeze segments. Warnings, not hard failures: black or
+ * frozen frames can be intentional (text cards, held stills, fades).
+ * The QA note surfaces them so a human approves knowingly.
+ */
+export function assessBlackFreeze(input: {
+  black: TimedSegment[];
+  freeze: TimedSegment[];
+  totalDurationSec: number;
+  /** Animated stills freeze by design; skip freeze warnings for them. */
+  expectFreeze?: boolean;
+}): BlackFreezeAssessment {
+  const blackSec = round2(input.black.reduce((a, s) => a + s.durationSec, 0));
+  const longestFreezeSec = input.freeze.reduce((a, s) => Math.max(a, s.durationSec), 0);
+  const warnings: string[] = [];
+  const total = Math.max(0.1, input.totalDurationSec);
+  if (blackSec >= 1 || blackSec / total > 0.25) {
+    warnings.push(
+      `Export QA: ${blackSec}s of near-black frames detected (${Math.round((blackSec / total) * 100)}% of the reel) — check the source/crop if that was not intentional.`
+    );
+  }
+  if (!input.expectFreeze && longestFreezeSec >= 3) {
+    warnings.push(
+      `Export QA: picture freezes for ${round2(longestFreezeSec)}s (longest still segment) — check for a stalled source clip if that was not intentional.`
+    );
+  }
+  return { blackSec, longestFreezeSec: round2(longestFreezeSec), warnings };
+}
+
+/**
+ * True only when an ffmpeg failure is specifically the loudnorm filter
+ * (missing filter / init failure / bad measured values). The encode
+ * fallback to unlevelled audio must fire ONLY for these — retrying on
+ * any failure masks crop/codec/timeout errors and doubles render time.
+ */
+export function isLoudnormFailure(err: unknown): boolean {
+  const e = err as { message?: string; stderr?: string; stdout?: string; killed?: boolean; signal?: string };
+  if (!e || e.killed || e.signal) return false; // timeout/kill is not loudnorm
+  const text = `${e.message ?? ''}\n${e.stderr ?? ''}\n${e.stdout ?? ''}`.toLowerCase();
+  if (!text.includes('loudnorm')) return false;
+  return (
+    text.includes('no such filter') ||
+    text.includes('error initializing') ||
+    text.includes('error reinitializing') ||
+    text.includes('invalid argument') ||
+    text.includes('failed to configure') ||
+    text.includes('measured_')
+  );
 }

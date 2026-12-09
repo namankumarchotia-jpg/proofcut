@@ -51,15 +51,15 @@ const samplePlan: EditPlan = {
 };
 
 describe('editing taxonomy', () => {
-  it('covers 8 long-form + 12 short-form formats and 41 techniques in 12 domains', () => {
+  it('covers 8 long-form + 12 short-form formats and 44 techniques in 12 domains', () => {
     const cov = taxonomyCoverage();
     assert.equal(cov.formats, 20);
     assert.equal(cov.longForm, 8);
     assert.equal(cov.shortForm, 12);
-    assert.equal(cov.techniques, 41);
+    assert.equal(cov.techniques, 44);
     assert.equal(Object.keys(cov.byDomain).length, 12);
-    assert.deepEqual(cov.byExecution, { implemented: 14, partial: 17, missing: 10 });
-    assert.deepEqual(cov.byEvidence, { distilled47: 25, 'ave-shot': 1, general: 15 });
+    assert.deepEqual(cov.byExecution, { implemented: 15, partial: 21, missing: 8 });
+    assert.deepEqual(cov.byEvidence, { distilled47: 25, 'ave-shot': 1, general: 18 });
   });
 
   it('every technique cites evidence honestly and maps to real formats', () => {

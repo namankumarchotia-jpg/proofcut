@@ -408,7 +408,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
               onSubmit={handleAddMistake}
               className="grid grid-cols-1 md:grid-cols-12 gap-2 border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs"
             >
-              <select
+              <select aria-label="Mistake area"
                 value={area}
                 onChange={(e) => setArea(e.target.value as MistakeRecord['area'])}
                 className="md:col-span-2 px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
@@ -418,21 +418,21 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                 <option value="inbox">Inbox</option>
                 <option value="operations">Operations</option>
               </select>
-              <input
+              <input aria-label="What went wrong"
                 type="text"
                 value={mistake}
                 onChange={(e) => setMistake(e.target.value)}
                 placeholder="What went wrong?"
                 className="md:col-span-3 px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
               />
-              <input
+              <input aria-label="Root cause"
                 type="text"
                 value={rootCause}
                 onChange={(e) => setRootCause(e.target.value)}
                 placeholder="Root cause"
                 className="md:col-span-3 px-2 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
               />
-              <input
+              <input aria-label="Fix applied"
                 type="text"
                 value={fixApplied}
                 onChange={(e) => setFixApplied(e.target.value)}

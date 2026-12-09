@@ -79,7 +79,7 @@ function SampleCard({ sample }: { sample: DemoSample }) {
           <p className="text-[10px] text-[#FFFFFF]/80">{sample.creditLine}</p>
         </div>
       </div>
-      <h4 className="text-base font-semibold text-[#111827]">{sample.title}</h4>
+      <h3 className="text-base font-semibold text-[#111827]">{sample.title}</h3>
       <p className="text-xs font-semibold text-[#4B5563]">{sample.label}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-[#4B5563]">
         {sample.facts.map((f) => (
@@ -130,9 +130,9 @@ function SampleCard({ sample }: { sample: DemoSample }) {
   );
 }
 
-export function DemoModePanel() {
+export function DemoModePanel({ defaultOpen = false }: { defaultOpen?: boolean }) {
   return (
-    <details className="border border-[#D1D5DB] bg-[#FFFFFF]">
+    <details open={defaultOpen} className="border border-[#D1D5DB] bg-[#FFFFFF]">
       <summary className="min-h-11 cursor-pointer px-4 py-3 text-base font-semibold text-[#111827]">
         See a demo first — recorded samples, no keys needed
         <span className="block text-sm font-normal text-[#4B5563]">
@@ -151,7 +151,7 @@ export function DemoModePanel() {
         </div>
         <article className="space-y-1 border border-[#D1D5DB] bg-[#F7F7F8] p-4">
           <p className="text-xs font-semibold text-[#4F46E5]">{DEMO_STYLE_CARD.label}</p>
-          <h4 className="text-base font-semibold text-[#111827]">{DEMO_STYLE_CARD.title}</h4>
+          <h3 className="text-base font-semibold text-[#111827]">{DEMO_STYLE_CARD.title}</h3>
           <p className="text-sm text-[#4B5563]">{DEMO_STYLE_CARD.detail}</p>
         </article>
       </div>

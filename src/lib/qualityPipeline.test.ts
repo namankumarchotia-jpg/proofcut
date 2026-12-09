@@ -178,3 +178,66 @@ describe('loudnorm filter builders', () => {
     assert.match(ass, /Style: Credit,[^\n]*,2,60,150,330,1/);
   });
 });
+
+describe('focal confidence concentration (Round 3)', () => {
+  it('busy uniform energy scores lower than a concentrated subject', async () => {
+    const { estimateFocalFromGrayFrames } = await import('./qualityPipeline');
+    const w = 64, h = 36;
+    // Uniform checkerboard everywhere: lots of edge energy, no subject.
+    const uniform = Array.from({ length: 4 }, () => {
+      const f = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) f[y * w + x] = ((x * 37 + y * 91) % 200) + 30; // deterministic busy noise everywhere
+      return f;
+    });
+    // Concentrated moving block.
+    const block = Array.from({ length: 6 }, (_, i) => {
+      const f = new Uint8Array(w * h).fill(20);
+      for (let y = 8; y < 18; y++) for (let x = 44 + i; x < 52 + i; x++) f[y * w + x] = 230;
+      return f;
+    });
+    const u = estimateFocalFromGrayFrames(uniform, w, h);
+    const b = estimateFocalFromGrayFrames(block, w, h);
+    assert.ok(u && b);
+    assert.ok((b.concentration ?? 0) > (u.concentration ?? 0), `block ${b.concentration} vs uniform ${u.concentration}`);
+    assert.ok(b.confidence > u.confidence, `block ${b.confidence} vs uniform ${u.confidence}`);
+  });
+});
+
+describe('black/freeze QA (Round 3)', () => {
+  it('parses blackdetect and freezedetect output', async () => {
+    const { parseBlackDetectOutput, parseFreezeDetectOutput, assessBlackFreeze } = await import('./qualityPipeline');
+    const stderr = [
+      '[blackdetect @ 0x1] black_start:2 black_end:4.5 black_duration:2.5',
+      '[Parsed_freezedetect_1 @ 0x2] lavfi.freezedetect.freeze_start: 5',
+      '[Parsed_freezedetect_1 @ 0x2] lavfi.freezedetect.freeze_duration: 4',
+      '[Parsed_freezedetect_1 @ 0x2] lavfi.freezedetect.freeze_end: 9',
+    ].join('\n');
+    assert.deepEqual(parseBlackDetectOutput(stderr), [{ startSec: 2, endSec: 4.5, durationSec: 2.5 }]);
+    assert.deepEqual(parseFreezeDetectOutput(stderr), [{ startSec: 5, endSec: 9, durationSec: 4 }]);
+    const a = assessBlackFreeze({
+      black: parseBlackDetectOutput(stderr), freeze: parseFreezeDetectOutput(stderr), totalDurationSec: 12,
+    });
+    assert.equal(a.warnings.length, 2);
+    // Animated still: freeze expected, black still warned.
+    const still = assessBlackFreeze({
+      black: [], freeze: parseFreezeDetectOutput(stderr), totalDurationSec: 12, expectFreeze: true,
+    });
+    assert.equal(still.warnings.length, 0);
+  });
+  it('clean export produces no warnings', async () => {
+    const { assessBlackFreeze } = await import('./qualityPipeline');
+    assert.equal(assessBlackFreeze({ black: [], freeze: [], totalDurationSec: 24 }).warnings.length, 0);
+  });
+});
+
+describe('isLoudnormFailure (Round 3)', () => {
+  it('only loudnorm-specific failures qualify for fallback', async () => {
+    const { isLoudnormFailure } = await import('./qualityPipeline');
+    assert.equal(isLoudnormFailure({ stderr: "No such filter: 'loudnorm'" }), true);
+    assert.equal(isLoudnormFailure({ stderr: '[loudnorm] Error initializing filter' }), true);
+    assert.equal(isLoudnormFailure({ stderr: 'Invalid data found when processing input' }), false);
+    assert.equal(isLoudnormFailure({ stderr: 'loudnorm', killed: true }), false);
+    assert.equal(isLoudnormFailure(new Error('crop area outside frame')), false);
+    assert.equal(isLoudnormFailure(null), false);
+  });
+});
