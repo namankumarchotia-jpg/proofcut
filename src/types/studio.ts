@@ -865,6 +865,8 @@ export interface UploadReelRecord {
   decisionNote?: string;
   /** Fingerprint of the exact content approved (see lib/approvalIntegrity). */
   approvedContentFingerprint?: string;
+  /** Hash-only client approval token record (raw token never stored). */
+  approvalTokenRecord?: { tokenHash: string; clientId: string; clipId: string; expiresAt: string; usedAt?: string };
   createdAt: string;
   decidedAt?: string;
 }
@@ -1023,6 +1025,8 @@ export interface AgencyClipDraftRecord {
   internalApprovedFingerprint?: string;
   /** Content fingerprint bound at final client approval. */
   approvedContentFingerprint?: string;
+  /** Hash-only client approval token record (raw token never stored). */
+  approvalTokenRecord?: { tokenHash: string; clientId: string; clipId: string; expiresAt: string; usedAt?: string };
   createdAt: string;
   decidedAt?: string;
 }
