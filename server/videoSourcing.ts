@@ -17,9 +17,10 @@
  * - Memes: Imgflip's free get_memes list (no key) for template images, plus
  *   Giphy search ONLY when GIPHY_API_KEY is set, otherwise skipped silently.
  *
- * Licence rule (Naman, 7 Dec 2026): record source and licence, NEVER block
- * or reject on licence grounds. YouTube/Instagram/meme assets are recorded
- * as "licence unknown" unless the source supplies a licence.
+ * Licence rule (Round 2 hardening): YouTube/Instagram download lanes require
+ * a rights attestation (own / client-authorized / Creative Commons /
+ * attested excerpt). Credit is attribution, not permission. Licence-unknown
+ * assets are never commercial-allowed.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -48,6 +49,7 @@ import {
 } from '../src/lib/videoSourcing';
 import { lookupMemeTemplateByName } from '../src/data/knowledgeBook';
 import type { AssetProvenance } from '../src/types/studio';
+import { validateRightsAttestation, attestationSummary, type RightsAttestation } from '../src/lib/rightsAttestation';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const IMGFLIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -281,6 +283,7 @@ function buildDownloadedVideoAsset(input: {
   creatorCredit: string;
   tags: string[];
   durationSec?: number;
+  attestation: RightsAttestation;
 }): AssetProvenance {
   const filePath = path.join(DATA_ROOT, input.creatorId, 'media', input.fileName);
   const verification = verifyAssetOnDisk(filePath, 'video');
@@ -301,8 +304,9 @@ function buildDownloadedVideoAsset(input: {
     origin: 'licensed_stock',
     source: `${input.sourceLabel} (${input.sourcePageUrl})`,
     creatorCredit: input.creatorCredit || 'Unknown creator',
-    licence: videoSourceLicence(),
-    commercialAllowed: true, // Never gate or block export on licence grounds; owner decides.
+    licence: input.attestation.licenceEvidence ?? videoSourceLicence(),
+    commercialAllowed: input.attestation.basis !== 'attested_excerpt',
+    contentText: attestationSummary(input.attestation),
     addedAt: new Date().toISOString(),
     mediaUrl: `/api/creators/${input.creatorId}/media/${input.fileName}`,
     mimeType: 'video/mp4',
@@ -326,6 +330,7 @@ async function downloadAndRecordVideo(input: {
   tags: string[];
   durationSec?: number;
   runner?: YtDlpRunner;
+  attestation: RightsAttestation;
 }): Promise<AssetProvenance> {
   const assetId = newAssetId(input.assetIdPrefix);
   const fileName = `${assetId}.mp4`;
@@ -350,8 +355,9 @@ async function downloadAndRecordVideo(input: {
     sourceLabel: input.sourceLabel,
     sourcePageUrl: input.url,
     creatorCredit: input.creatorCredit,
-    tags: input.tags,
+    tags: [...input.tags, `rights_${input.attestation.basis}`],
     durationSec: input.durationSec,
+    attestation: input.attestation,
   });
 }
 
@@ -367,8 +373,15 @@ export async function downloadYouTubeCandidateAsAsset(params: {
   candidate: StockCandidate;
   sceneNumber: number;
   runner?: YtDlpRunner;
+  rightsAttestation?: unknown;
 }): Promise<AssetProvenance> {
   const { creatorId, candidate } = params;
+  const gate = validateRightsAttestation(params.rightsAttestation);
+  if (!gate.ok) {
+    const err = new Error(gate.reason);
+    (err as Error & { code?: string }).code = 'rights_attestation_required';
+    throw err;
+  }
   if (candidate.provider !== 'YouTube Video' || !isYouTubeWatchUrl(candidate.mediaUrl)) {
     throw new Error('YouTube download expects a YouTube Video candidate with a watch URL.');
   }
@@ -381,6 +394,7 @@ export async function downloadYouTubeCandidateAsAsset(params: {
     creatorCredit: candidate.creatorCredit,
     tags: candidate.tags,
     runner: params.runner,
+    attestation: gate.attestation,
   });
 }
 
@@ -395,8 +409,15 @@ export async function downloadInstagramUrlAsAsset(params: {
   creatorId: string;
   url: string;
   runner?: YtDlpRunner;
+  rightsAttestation?: unknown;
 }): Promise<AssetProvenance> {
   const { creatorId, url } = params;
+  const gate = validateRightsAttestation(params.rightsAttestation);
+  if (!gate.ok) {
+    const err = new Error(gate.reason);
+    (err as Error & { code?: string }).code = 'rights_attestation_required';
+    throw err;
+  }
   const shortcode = extractInstagramShortcode(url);
   if (!isInstagramUrl(url) || !shortcode) {
     throw new Error('That does not look like an Instagram reel or post URL.');
@@ -410,5 +431,6 @@ export async function downloadInstagramUrlAsAsset(params: {
     creatorCredit: 'Instagram',
     tags: ['instagram_video', shortcode.toLowerCase()],
     runner: params.runner,
+    attestation: gate.attestation,
   });
 }

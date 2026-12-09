@@ -49,6 +49,8 @@ import { TimelineWaveformTrack } from './TimelineWaveformTrack';
 import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
+import { CollapsiblePanel } from './UxHelpers';
+import { EffectPresetPanel } from './EffectPresetPanel';
 import { VoiceRecorder } from './VoiceRecorder';
 import {
   type HumanVoiceTake,
@@ -704,12 +706,12 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       {selectedRun && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
           <div>
-            <p className="text-xs font-mono text-[#6B7280]">
-              Selected Run · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
+            <p className="text-sm text-[#4B5563]">
+              Selected draft · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
               {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
             </p>
-            <p className="text-[11px] font-mono text-[#4B5563]">
-              Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
+            <p className="text-xs text-[#4B5563]">
+              Key source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
               {summarizeRunModels(selectedRun.costBreakdown)}
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -722,19 +724,54 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               </span>
             </div>
           </div>
-          <select
-            aria-label="Select reel run"
-            value={selectedRun.id}
-            onChange={(e) => setSelectedRunId(e.target.value)}
-            className="text-xs font-mono border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] px-2.5 py-2 max-w-full sm:max-w-xs focus:outline-none focus:border-[#4F46E5]"
-          >
-            {workspace.reelRuns.map((r) => (
-              <option key={r.id} value={r.id}>
-                [{r.approvalStatus.replace(/_/g, ' ')}] {r.title}
-              </option>
-            ))}
-          </select>
         </div>
+      )}
+
+      {/* Preview-first draft cards: pick a reel by looking at it, not by id */}
+      {workspace.reelRuns.length > 1 && (
+        <section aria-label="Your reel drafts" className="space-y-2">
+          <h3 className="text-sm font-semibold text-[#111827]">Your drafts ({workspace.reelRuns.length})</h3>
+          <ul className="flex gap-3 overflow-x-auto pb-2">
+            {workspace.reelRuns.map((r) => {
+              const thumb = r.thumbnailOptions?.find((t) => t.imageDataUrl)?.imageDataUrl;
+              const active = selectedRun?.id === r.id;
+              const status =
+                r.approvalStatus === 'pending_creator_approval'
+                  ? 'Waiting for your approval'
+                  : r.approvalStatus === 'approved_ready_to_post'
+                    ? 'Approved — ready for you to post'
+                    : r.approvalStatus.replace(/_/g, ' ');
+              return (
+                <li key={r.id} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`Open draft: ${r.title}. ${status}`}
+                    onClick={() => setSelectedRunId(r.id)}
+                    className={`block w-36 border bg-[#FFFFFF] p-2 text-left ${
+                      active ? 'border-[#4F46E5] ring-2 ring-[#4F46E5]' : 'border-[#D1D5DB] hover:border-[#4F46E5]'
+                    }`}
+                  >
+                    <span className="relative block aspect-[9/16] overflow-hidden bg-[#111827]">
+                      {thumb ? (
+                        <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center p-2 text-center text-xs font-semibold leading-snug text-[#FFFFFF]">
+                          {r.hook}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-2 block line-clamp-2 text-sm font-medium text-[#111827]">{r.title}</span>
+                    <span className="block text-xs text-[#4B5563]">
+                      {status}
+                      {r.critique ? ` · quality ${r.critique.overallScore}/10` : ''}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {errorMsg && (
@@ -784,7 +821,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       {runSettings && (
         <section
           aria-label="Active Run Settings"
-          className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-3 text-xs text-[#111827]"
+          className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-3 text-sm text-[#111827]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
             <div>
@@ -794,7 +831,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   ({runSettings.acceptedFromAutoTheme ? 'From Auto Theme — Editable' : 'Manual Pack Defaults — Editable'})
                 </span>
               </h3>
-              <p className="text-[11px] text-[#4B5563]">
+              <p className="text-sm text-[#4B5563]">
                 Check the topic, cut speed, captions and music, then make the draft. It waits for your approval.
               </p>
             </div>
@@ -809,7 +846,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 {generateState.label}
               </button>
-              <p id="generate-hint" role="status" className="text-[11px] text-[#4B5563] mt-1.5 max-w-xs">
+              <p id="generate-hint" role="status" className="text-sm text-[#4B5563] mt-1.5 max-w-xs">
                 {generateState.hint}
               </p>
             </div>
@@ -817,7 +854,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label htmlFor="run-setting-topic" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+              <label htmlFor="run-setting-topic" className="block text-sm font-medium text-[#374151] mb-1">
                 Topic (required — the opening line is written for this)
               </label>
               <input
@@ -831,7 +868,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
 
             <div>
-              <label htmlFor="run-setting-hook" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+              <label htmlFor="run-setting-hook" className="block text-sm font-medium text-[#374151] mb-1">
                 Hook Style
               </label>
               <input
@@ -844,7 +881,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
 
             <div>
-              <label htmlFor="run-setting-pacing" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+              <label htmlFor="run-setting-pacing" className="block text-sm font-medium text-[#374151] mb-1">
                 Cut speed (seconds per scene) —{' '}
                 <span className="text-[#4F46E5]">{effectivePacing.sourceLabel}</span> &amp; Length
               </label>
@@ -879,7 +916,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
 
             <div>
-              <label htmlFor="run-setting-caption" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+              <label htmlFor="run-setting-caption" className="block text-sm font-medium text-[#374151] mb-1">
                 Caption Style &amp; Density
               </label>
               <select
@@ -913,7 +950,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
 
             <div>
-              <label htmlFor="run-setting-music" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+              <label htmlFor="run-setting-music" className="block text-sm font-medium text-[#374151] mb-1">
                 Music Mood &amp; Ending
               </label>
               <div className="flex gap-1.5">
@@ -1024,7 +1061,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
               Auto Theme suggests a preset; the creator can override it before
               generation (the override is logged with the run). */}
           <div className="border-t border-[#E5E7EB] pt-3">
-            <label htmlFor="run-setting-recipe" className="block text-[11px] font-mono text-[#4B5563] mb-1">
+            <label htmlFor="run-setting-recipe" className="block text-sm font-medium text-[#374151] mb-1">
               Reel Recipe — caption, transitions, effects, music &amp; mood, chosen once
             </label>
             <select
@@ -1061,7 +1098,19 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       )}
 
       {/* SEARCHABLE KNOWLEDGE BOOK (Curated animations, memes, BGM/SFX, clip sites & workflow skills) */}
-      <KnowledgeBookPanel />
+      <CollapsiblePanel
+        title="Knowledge book"
+        summary="Saved editing patterns, animations and sources — open when you need them."
+      >
+        <KnowledgeBookPanel />
+      </CollapsiblePanel>
+
+      <CollapsiblePanel
+        title="Effects you can adjust by hand (optional)"
+        summary="Zoom, captions, transitions and speed — recorded as a recipe step, not yet applied to generation."
+      >
+        <EffectPresetPanel />
+      </CollapsiblePanel>
 
       {!selectedRun ? (
         <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-6 text-sm text-[#111827] space-y-3">
@@ -1390,7 +1439,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             {/* Creator Approval Gate */}
             <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
               <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-                <h3 className="text-sm font-semibold text-[#111827]">Approval Centre</h3>
+                <h3 className="text-sm font-semibold text-[#111827]">Your approval</h3>
                 <span className="text-xs font-mono font-semibold text-[#4F46E5]">Auto-publish: OFF — you approve &amp; post</span>
               </div>
 
@@ -1660,7 +1709,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
               <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
                 <h3 className="text-sm font-semibold text-[#111827]">
-                  Three Captions in Different Styles (11 PM Friend Voice · Max 1 Hashtag)
+                  Caption choices (pick one, or edit)
                 </h3>
                 <span className="text-xs font-mono text-[#6B7280]">Pick one or edit below</span>
               </div>
@@ -1752,7 +1801,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 <div className="flex items-center gap-1.5 text-[#111827]">
                   <Music className="w-4 h-4 text-[#4F46E5]" />
                   <h3 className="text-sm font-semibold text-[#111827]">
-                    Beat-Sync Editing & Cut Timeline
+                    Cuts, music beat & timeline
                   </h3>
                 </div>
                 <span className="text-xs font-mono text-[#4F46E5]">
@@ -1997,10 +2046,20 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             {/* Reel Recipe & Coherence Lint L1–L6 (Round 12 §2.3) — deterministic pass/fail, not a score.
                 Any failed rule blocks approval; the run must not pass as ready. */}
             {selectedRun.recipe && (
-              <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+              <CollapsiblePanel
+                title="Caption–picture check"
+                summary={
+                  selectedRun.coherenceLint
+                    ? selectedRun.coherenceLint.allPassed
+                      ? 'Passed — captions and pictures line up.'
+                      : 'FAILED — blocks approval. Open to see which rule failed.'
+                    : 'No check stored for this draft.'
+                }
+              >
+              <section className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
                   <h3 className="text-sm font-semibold text-[#111827]">
-                    Reel Recipe &amp; Caption–Picture Coherence (L1–L6)
+                    Caption–picture check
                   </h3>
                   <span
                     className={`text-xs font-mono ${
@@ -2078,14 +2137,23 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   </p>
                 )}
               </section>
+              </CollapsiblePanel>
             )}
 
             {/* Measurable Technical Checks + Screen-vs-Voice Moments (Section 10) */}
             {selectedRun.technicalChecks && (
-              <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+              <CollapsiblePanel
+                title="Measured checks (picture vs sound)"
+                summary={
+                  selectedRun.technicalChecks.overallPassed
+                    ? 'All measured checks passed.'
+                    : 'A measured check needs attention — open for details before approving.'
+                }
+              >
+              <section className="space-y-3">
                 <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
                   <h3 className="text-sm font-semibold text-[#111827]">
-                    Measurable Technical Checks & Screen-vs-Sound Alignment
+                    Measured checks (picture vs sound)
                   </h3>
                   <span className={`text-xs font-mono ${selectedRun.technicalChecks.overallPassed ? 'text-[#4F46E5]' : 'text-[#4B5563]'}`}>
                     [{selectedRun.technicalChecks.overallPassed ? 'MEASURED OK' : 'CHECK NEEDED'}]
@@ -2140,14 +2208,19 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   </div>
                 </div>
               </section>
+              </CollapsiblePanel>
             )}
 
             {/* Eyes & Ears Real Seen/Heard Inspection (Item 5B) */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+            <CollapsiblePanel
+              title="What was actually seen and heard"
+              summary="Sampled frames, transcript, beat and loudness — only what was measured, nothing invented."
+            >
+            <section className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
                 <div>
                   <h3 className="text-sm font-semibold text-[#111827]">
-                    Eyes & Ears Inspection (Real Sampled Frames, Transcript, BPM & Loudness)
+                    What was actually seen and heard
                   </h3>
                   <p className="text-[11px] font-mono text-[#6B7280]">
                     Every score cites observed pixels, spoken lines, BPM, or loudness DSP — unavailable checks never invent numbers.
@@ -2295,11 +2368,16 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 );
               })()}
             </section>
+            </CollapsiblePanel>
 
             {/* 3-Viewpoint Council & Provenance */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+            <CollapsiblePanel
+              title="Second opinions, trends & where assets came from"
+              summary="Extra viewpoints and source/licence details — open when you want the reasoning."
+            >
+            <section className="space-y-3">
               <h3 className="text-sm font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
-                Multi-Viewpoint Council, US Trends & Asset Provenance
+                Second opinions, trends & where assets came from
               </h3>
 
               <p className="text-xs font-mono text-[#4B5563]">{selectedRun.trendFreshnessNote}</p>
@@ -2380,16 +2458,21 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 );
               })()}
             </section>
+            </CollapsiblePanel>
           </div>
         </div>
       )}
 
       {/* Full-Width Measured Per-Stage Cost & Token Accounting */}
       {selectedRun && (
-        <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+        <CollapsiblePanel
+          title="Cost by step (estimate)"
+          summary="What each step cost and which model ran — open for the breakdown."
+        >
+        <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
             <h3 className="text-sm font-semibold text-[#111827]">
-              Measured Cost & Stage Breakdown (Token Estimate)
+              Cost by step (estimate)
             </h3>
             <span className="text-xs font-mono font-semibold text-[#4F46E5] tabular-nums">
               Total: {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
@@ -2443,6 +2526,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             </div>
           )}
         </section>
+        </CollapsiblePanel>
       )}
     </div>
   );

@@ -9,7 +9,8 @@ export interface ProviderAttemptSummary {
 
 export interface MakeReelJobStatus {
   jobId: string;
-  status: 'running' | 'done' | 'error';
+  status: 'running' | 'done' | 'error' | 'cancelled';
+  provenance?: { editPlanVersion?: string; recipeId?: string; recipeVersion?: string; techniqueIds?: string[] };
   stage?: string;
   progress?: number;
   progressMessage?: string;

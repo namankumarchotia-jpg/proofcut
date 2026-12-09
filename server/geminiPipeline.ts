@@ -1,3 +1,4 @@
+import { commercialAllowedForLicence } from '../src/lib/rightsAttestation';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
   AssetProvenance,
@@ -1864,7 +1865,7 @@ Return structured JSON matching the exact schema.`;
               source: `Openverse Audio (${tr.mood})`,
               creatorCredit: tr.creator,
               licence: tr.licence || 'licence unknown',
-              commercialAllowed: true,
+              commercialAllowed: commercialAllowedForLicence(tr.licence),
               addedAt: new Date().toISOString(),
               mediaUrl: analyzed.localMediaUrl,
               mimeType: 'audio/mpeg',

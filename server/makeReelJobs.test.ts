@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getMakeReelJob, serializeMakeReelJob, startMakeReelJob } from './makeReelJobs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  MakeReelJobBusyError,
+  MakeReelJobStore,
+  getMakeReelJob,
+  serializeMakeReelJob,
+  startMakeReelJob,
+} from './makeReelJobs';
 
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
@@ -19,13 +28,13 @@ describe('makeReelJobs', () => {
       statusCode: 429,
       body: { error: 'quota', stage: 'Script', statusCode: 429 },
     }));
-    const b = startMakeReelJob('creator-a', async () => {
+    const b = startMakeReelJob('creator-b', async () => {
       throw new Error('boom');
     });
     await tick();
     assert.equal(getMakeReelJob('creator-a', a.id)?.status, 'error');
-    assert.equal(getMakeReelJob('creator-a', b.id)?.status, 'error');
-    assert.equal(getMakeReelJob('creator-a', b.id)?.result?.body.error, 'boom');
+    assert.equal(getMakeReelJob('creator-b', b.id)?.status, 'error');
+    assert.equal(getMakeReelJob('creator-b', b.id)?.result?.body.error, 'boom');
   });
 
   it('unknown or other-creator job is null (poll returns JSON 404)', () => {
@@ -117,5 +126,102 @@ describe('makeReelJobs stage reporting', () => {
     await tick();
     assert.equal(getMakeReelJob('creator-a', job.id)?.status, 'done');
     assert.equal(getMakeReelJob('creator-a', job.id)?.stage, '4. Independent Stranger Critique');
+  });
+});
+
+describe('persistent jobs: restart, cap, cancel, idempotency (Round 2)', () => {
+  const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-jobs-'));
+  const gated = () => {
+    let release!: (v: { statusCode: number; body: Record<string, unknown> }) => void;
+    const gate = new Promise<{ statusCode: number; body: Record<string, unknown> }>((r) => { release = r; });
+    return { gate, release };
+  };
+
+  it('finished job survives restart; running job is honestly interrupted', async () => {
+    const dir = tmpDir();
+    const store1 = new MakeReelJobStore({ dir });
+    const done = store1.start('creator-a', async () => ({ statusCode: 201, body: { run: { id: 'r9' } } }));
+    await tick();
+    const { gate } = gated();
+    const running = store1.start('creator-b', async (report) => {
+      report({ stage: '2. Script', progress: 25 });
+      return gate;
+    });
+    await tick();
+    // Simulate restart: a brand-new store over the same directory.
+    const store2 = new MakeReelJobStore({ dir });
+    assert.equal(store2.get('creator-a', done.id)?.status, 'done');
+    assert.deepEqual(store2.get('creator-a', done.id)?.result?.body, { run: { id: 'r9' } });
+    const interrupted = store2.get('creator-b', running.id);
+    assert.equal(interrupted?.status, 'error');
+    assert.equal(interrupted?.result?.body.code, 'JOB_INTERRUPTED_RESTART');
+    assert.equal(interrupted?.progress.stage, '2. Script');
+  });
+
+  it('per-creator cap: second concurrent start throws busy, other creator fine', async () => {
+    const store = new MakeReelJobStore();
+    const { gate, release } = gated();
+    const first = store.start('creator-a', async () => gate);
+    assert.throws(
+      () => store.start('creator-a', async () => ({ statusCode: 201, body: {} })),
+      (err: unknown) => err instanceof MakeReelJobBusyError && err.existingJobId === first.id && err.statusCode === 429
+    );
+    const other = store.start('creator-b', async () => ({ statusCode: 201, body: {} }));
+    release({ statusCode: 201, body: {} });
+    await tick();
+    assert.equal(store.get('creator-a', first.id)?.status, 'done');
+    assert.equal(store.get('creator-b', other.id)?.status, 'done');
+    // Cap frees up after finish.
+    const again = store.start('creator-a', async () => ({ statusCode: 201, body: {} }));
+    await tick();
+    assert.equal(store.get('creator-a', again.id)?.status, 'done');
+  });
+
+  it('idempotency key dedupes: executor runs once, same job returned', async () => {
+    const store = new MakeReelJobStore();
+    let runs = 0;
+    const exec = async () => { runs += 1; return { statusCode: 201, body: { run: { id: 'r1' } } }; };
+    const a = store.start('creator-a', exec, { idempotencyKey: 'click-123' });
+    const b = store.start('creator-a', exec, { idempotencyKey: 'click-123' });
+    assert.equal(a.id, b.id);
+    await tick();
+    const c = store.start('creator-a', exec, { idempotencyKey: 'click-123' });
+    assert.equal(c.id, a.id);
+    assert.equal(runs, 1);
+  });
+
+  it('cancel aborts signal, stays cancelled even if executor later resolves', async () => {
+    const dir = tmpDir();
+    const store = new MakeReelJobStore({ dir });
+    const { gate, release } = gated();
+    let seenSignal: AbortSignal | undefined;
+    const job = store.start('creator-a', async (_report, signal) => { seenSignal = signal; return gate; });
+    await tick();
+    const cancelled = store.cancel('creator-a', job.id);
+    assert.equal(cancelled?.status, 'cancelled');
+    assert.equal(seenSignal?.aborted, true);
+    release({ statusCode: 201, body: { run: { id: 'should-be-discarded' } } });
+    await tick();
+    assert.equal(store.get('creator-a', job.id)?.status, 'cancelled');
+    assert.equal(serializeMakeReelJob(store.get('creator-a', job.id)!).code, 'JOB_CANCELLED');
+    // Cancelled state persists across restart; other creator cannot cancel.
+    assert.equal(store.cancel('creator-b', job.id), null);
+    assert.equal(new MakeReelJobStore({ dir }).get('creator-a', job.id)?.status, 'cancelled');
+  });
+
+  it('provenance (edit-plan/recipe/techniques) is sanitised, persisted, serialised', async () => {
+    const dir = tmpDir();
+    const store = new MakeReelJobStore({ dir });
+    const job = store.start('creator-a', async (report) => {
+      report({ provenance: { techniqueIds: ['hook-contrast', 'hook-contrast', 'beat-cut'] } });
+      return { statusCode: 201, body: {} };
+    }, { provenance: { editPlanVersion: 'dsl-v1', recipeId: 'fast-cut', recipeVersion: '3' } });
+    await tick();
+    const out = serializeMakeReelJob(job);
+    assert.deepEqual(out.provenance, {
+      editPlanVersion: 'dsl-v1', recipeId: 'fast-cut', recipeVersion: '3',
+      techniqueIds: ['hook-contrast', 'beat-cut'],
+    });
+    assert.deepEqual(new MakeReelJobStore({ dir }).get('creator-a', job.id)?.provenance, out.provenance);
   });
 });

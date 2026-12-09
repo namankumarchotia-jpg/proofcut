@@ -21,9 +21,17 @@ import {
 import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
 import { downloadInstagramUrlAsAsset } from './server/videoSourcing';
 import { isInstagramUrl } from './src/lib/videoSourcing';
+import { validateRightsAttestation, commercialAllowedForLicence } from './src/lib/rightsAttestation';
 import { getMakeReelJob, serializeMakeReelJob, startMakeReelJob } from './server/makeReelJobs';
 import { providerHealth } from './server/providerHealth';
 import { checkApiRequest } from './server/apiGuard';
+// ── W4 desktop bind/auth/headers (Round 2, delimited) ──
+import {
+  checkDesktopApiToken,
+  desktopHandshakeResponse,
+  resolveBindHost,
+  securityHeaders,
+} from './desktop/security';
 import {
   isLearnedEditingStyle,
   type LearnedEditingStyle,
@@ -398,13 +406,13 @@ async function startServer() {
   initCreatorStorage();
   
 /** Burn captions+credit into the export and refresh the draft check. */
-function finalizeDraftBurn(
+async function finalizeDraftBurn(
   creatorId: string,
   clip: import('./src/types/studio').ReframedClipRecord,
   draft: { scenes: Array<{ startSec: number; endSec: number; onScreenCaption: string }>; checks: Array<{ id: string; status: string; detail: string }> },
   creditOverlayText?: string | null
-): void {
-  burnCaptionsIntoClip(creatorId, clip, draft.scenes, creditOverlayText);
+): Promise<void> {
+  await burnCaptionsIntoClip(creatorId, clip, draft.scenes, creditOverlayText);
   const check = draft.checks.find((c) => c.id === 'captions_burned');
   if (check) {
     check.status = clip.captionsBurned ? 'pass' : 'warn';
@@ -489,7 +497,7 @@ function resolveMediaUpload(
   if (!validation.ok || !validation.kind) return { error: validation.errors.join(' '), status: 400 };
   return { filename, mimeType, sizeBytes, kind: validation.kind, base64Data };
 }
-function reframeResolvedUpload(
+async function reframeResolvedUpload(
   creatorId: string,
   up: ResolvedMediaUpload,
   params: {
@@ -507,8 +515,12 @@ function reframeResolvedUpload(
 const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'no-referrer');
+    // ── W4: security headers + desktop token (delimited) ──
+    for (const [name, value] of Object.entries(
+      securityHeaders(process.env.NODE_ENV === 'production'),
+    )) {
+      res.setHeader(name, value);
+    }
     // CSRF guard: cross-site mutations to this local API are blocked
     // (server/apiGuard.ts). Not a substitute for auth on a public host.
     const verdict = checkApiRequest({
@@ -522,9 +534,36 @@ const app = express();
       res.status(403).json({ error: verdict.reason, code: 'CROSS_SITE_BLOCKED' });
       return;
     }
+    // Desktop mode: mutating /api needs the per-launch token the
+    // Electron main process set as an HttpOnly cookie (or header).
+    const tokenVerdict = checkDesktopApiToken({
+      desktopMode: process.env.PROOFCUT_DESKTOP === '1',
+      expectedToken: process.env.PROOFCUT_DESKTOP_TOKEN ?? '',
+      method: req.method,
+      path: req.path,
+      cookieHeader: req.headers.cookie,
+      headerToken: req.headers['x-proofcut-desktop-token'] as string | undefined,
+    });
+    if (!tokenVerdict.allowed) {
+      res.status(403).json({ error: tokenVerdict.reason, code: 'DESKTOP_TOKEN_REQUIRED' });
+      return;
+    }
     next();
   });
   app.use(express.json({ limit: '16mb' }));
+
+  // ── W4: desktop identity handshake (delimited) ──
+  // Proves to Electron main that this process holds the per-launch
+  // token, without revealing it. Desktop mode only.
+  app.get('/api/desktop/handshake', (req, res) => {
+    const token = process.env.PROOFCUT_DESKTOP_TOKEN ?? '';
+    const nonce = typeof req.query.nonce === 'string' ? req.query.nonce : '';
+    if (process.env.PROOFCUT_DESKTOP !== '1' || !token || !/^[a-f0-9]{16,64}$/.test(nonce)) {
+      res.status(404).json({ error: 'Not available.' });
+      return;
+    }
+    res.json({ proof: desktopHandshakeResponse(token, nonce) });
+  });
 
   // ── Setup & Real Connection Testing Routes (Section 2 & 27) ────────────────
   app.get('/api/setup/status', (_req, res) => {
@@ -956,7 +995,7 @@ const app = express();
         source: `Openverse Audio (${mood})`,
         creatorCredit: creator,
         licence,
-        commercialAllowed: true,
+        commercialAllowed: commercialAllowedForLicence(licence),
         addedAt: new Date().toISOString(),
         mediaUrl: analyzed.localMediaUrl,
         mimeType: 'audio/mpeg',
@@ -1711,7 +1750,12 @@ const app = express();
         res.status(400).json({ error: 'That does not look like an Instagram reel or post URL.' });
         return;
       }
-      const asset = await downloadInstagramUrlAsAsset({ creatorId: ws.id, url });
+      const gate = validateRightsAttestation(req.body?.rightsAttestation);
+      if (!gate.ok) {
+        res.status(403).json({ error: gate.reason, code: 'rights_attestation_required' });
+        return;
+      }
+      const asset = await downloadInstagramUrlAsAsset({ creatorId: ws.id, url, rightsAttestation: gate.attestation });
       ws.materials.unshift(asset);
       saveCreatorWorkspace(ws);
       res.status(200).json({ asset });
@@ -3369,7 +3413,7 @@ const app = express();
     res.json({ cancelled: true });
   });
 
-  app.post('/api/creators/:id/reframe-video', (req, res) => {
+  app.post('/api/creators/:id/reframe-video', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -3384,7 +3428,7 @@ const app = express();
         res.status(up.status).json({ error: up.error || 'Upload a video or image file to reframe to 9:16.' });
         return;
       }
-      const clip = reframeResolvedUpload(ws.id, up, { subjectXNorm, subjectYNorm });
+      const clip = await reframeResolvedUpload(ws.id, up, { subjectXNorm, subjectYNorm });
 
       ws.reframedClips = [clip, ...(ws.reframedClips ?? [])].slice(0, 20);
 
@@ -3449,7 +3493,7 @@ const app = express();
       const styleLabel = String(req.body?.styleLabel ?? '').trim().slice(0, 120) || undefined;
 
       const trimStartRaw = Number(req.body?.trimStartSec ?? 0);
-      const clip = reframeResolvedUpload(ws.id, up, {
+      const clip = await reframeResolvedUpload(ws.id, up, {
         subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
         subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
         focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',
@@ -3509,7 +3553,7 @@ const app = express();
         sourceUrl: String(req.body?.sourceUrl ?? '').trim(),
         context: 'uploaded media',
       });
-      finalizeDraftBurn(ws.id, clip, draft, uploadCredit?.overlayText);
+      await finalizeDraftBurn(ws.id, clip, draft, uploadCredit?.overlayText);
       const record: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -3561,7 +3605,7 @@ const app = express();
   // Editable hook/captions: template/provider copy is a starting point.
   // Saving re-burns captions from the clean master and returns the
   // draft to pending approval (edits invalidate prior approval).
-  app.post('/api/creators/:id/upload-reels/:reelId/copy', (req, res) => {
+  app.post('/api/creators/:id/upload-reels/:reelId/copy', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
@@ -3588,7 +3632,7 @@ const app = express();
       }));
       record.copySource = 'template';
       record.copyProviderNote = 'Hook/captions edited by the creator.';
-      finalizeDraftBurn(ws.id, record.clip, record, record.credit?.overlayText);
+      await finalizeDraftBurn(ws.id, record.clip, record, record.credit?.overlayText);
       record.status = 'pending_approval';
       record.decidedAt = undefined;
       record.approvedContentFingerprint = undefined;
@@ -3809,7 +3853,7 @@ const app = express();
         const filename = path.basename(asset.mediaUrl ?? '');
         const localPath = path.resolve(process.cwd(), 'data', 'creators', ws.id, 'media', filename);
         const buf = fs.readFileSync(localPath);
-        const clip = reframeUploadedMediaTo916({
+        const clip = await reframeUploadedMediaTo916({
           creatorId: ws.id,
           filename,
           mimeType: asset.mimeType || (mediaType === 'image' ? 'image/jpeg' : 'video/mp4'),
@@ -3830,13 +3874,13 @@ const app = express();
           title: candidate.title,
           topic: String(req.body?.topic ?? '').trim() || candidate.title,
         });
-        finalizeDraftBurn(
+        await finalizeDraftBurn(
           ws.id,
           clip,
           draft,
           candidate.creatorCredit ? `Credit: ${candidate.creatorCredit}` : null
         );
-        finalizeDraftBurn(
+        await finalizeDraftBurn(
           ws.id,
           clip,
           draft,
@@ -3971,7 +4015,7 @@ const app = express();
     }
   });
 
-  app.post('/api/creators/:id/media-sources/:sourceId/use-as-footage', (req, res) => {
+  app.post('/api/creators/:id/media-sources/:sourceId/use-as-footage', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -3994,7 +4038,7 @@ const app = express();
     }
   });
 
-  app.post('/api/creators/:id/media-sources/meme-draft', (req, res) => {
+  app.post('/api/creators/:id/media-sources/meme-draft', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -4050,7 +4094,7 @@ const app = express();
           });
           return;
         }
-        const clip = reframeResolvedUpload(ws.id, up, {
+        const clip = await reframeResolvedUpload(ws.id, up, {
           subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
         });
         const draft = buildUploadReelDraft({
@@ -4073,7 +4117,7 @@ const app = express();
                 : scene.onScreenCaption,
           voiceoverLine: i === 0 ? captions.voiceoverLine : scene.voiceoverLine,
         }));
-        finalizeDraftBurn(ws.id, clip, { scenes, checks: draft.checks }, null);
+        await finalizeDraftBurn(ws.id, clip, { scenes, checks: draft.checks }, null);
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
@@ -4137,7 +4181,7 @@ const app = express();
   // bundled clip library. Source + link, purpose, transformative
   // commentary and explicit user attestation are required; licence is
   // recorded as rights-not-verified. Approval gate, auto-publish OFF.
-  app.post('/api/creators/:id/media-sources/excerpt', (req, res) => {
+  app.post('/api/creators/:id/media-sources/excerpt', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -4168,7 +4212,7 @@ const app = express();
         res.status(400).json({ error: preCheck.errors.join(' ') });
         return;
       }
-      const clip = reframeResolvedUpload(ws.id, up, {
+      const clip = await reframeResolvedUpload(ws.id, up, {
         subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
       });
       const checked = validateExcerpt({
@@ -4199,7 +4243,7 @@ const app = express();
         context: `meme/commentary excerpt (${purpose})`,
       });
       const descriptionText = appendCreditToDescription(commentary, credit);
-      finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
+      await finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
       const uploadReel: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -4481,7 +4525,7 @@ const app = express();
     }
   });
 
-  app.post('/api/creators/:id/agency/clients/:clientId/clips', (req, res) => {
+  app.post('/api/creators/:id/agency/clients/:clientId/clips', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -4554,7 +4598,7 @@ const app = express();
           return;
         }
         const validation = { ok: true, kind: up.kind };
-        const clip = reframeResolvedUpload(ws.id, up, {
+        const clip = await reframeResolvedUpload(ws.id, up, {
           subjectXNorm: Number(req.body?.subjectXNorm ?? 0.5),
           subjectYNorm: Number(req.body?.subjectYNorm ?? 0.5),
           focalMode: req.body?.focalMode === 'manual' ? 'manual' : 'auto',
@@ -4576,7 +4620,7 @@ const app = express();
           avgShotLengthSec,
         });
         pacingLabel = draft.pacingLabel;
-        finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
+        await finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
@@ -5369,8 +5413,16 @@ const app = express();
   }
 
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`AI Native Social Media Agent Team running at http://localhost:${port}`);
+  // ── W4: bind host (delimited) ── Desktop = loopback by default,
+  // HOST honoured, non-loopback desktop bind needs explicit LAN opt-in.
+  const bind = resolveBindHost({
+    desktopMode: process.env.PROOFCUT_DESKTOP === '1',
+    hostEnv: process.env.HOST,
+    allowLan: process.env.PROOFCUT_DESKTOP_ALLOW_LAN === '1',
+  });
+  if (bind.warning) console.warn(`[desktop] ${bind.warning}`);
+  app.listen(port, bind.host, () => {
+    console.log(`AI Native Social Media Agent Team running at http://${bind.host}:${port}`);
   });
 }
 

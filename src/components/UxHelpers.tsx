@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 
 /** Visible 1-2-3 progress for a guided flow. Current step is indigo. */
@@ -74,5 +75,32 @@ export function EmptyState({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Secondary panel behind a native expander. The summary line must carry any
+ * blocking status (e.g. "check failed — blocks approval") so collapsing a
+ * panel never hides a reason a reel cannot be approved.
+ */
+export function CollapsiblePanel({
+  title,
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  summary: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} className="border border-[#D1D5DB] bg-[#FFFFFF]">
+      <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-[#111827]">
+        {title}
+        <span className="block text-sm font-normal text-[#4B5563]">{summary}</span>
+      </summary>
+      <div className="border-t border-[#E5E7EB] p-4">{children}</div>
+    </details>
   );
 }

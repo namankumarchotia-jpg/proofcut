@@ -235,3 +235,31 @@ describe('quality fixes 8 Dec 2026', () => {
     assert.equal(draft.checks.find((c) => c.id === 'captions_burned')?.status, 'pass');
   });
 });
+
+describe('silence vs shot cuts (Round 2)', () => {
+  it('silence snaps are counted and labelled as silence, never shot cuts', async () => {
+    const { planUploadScenes, buildUploadReelDraft } = await import('./uploadReel');
+    const plan = planUploadScenes({
+      isImage: false, durationSec: 12, avgShotLengthSec: 3,
+      detectedCutsSec: [], silenceStartsSec: [3.1, 6.2],
+    });
+    assert.equal(plan.snappedBoundaryCount, 0);
+    assert.ok(plan.silenceSnappedCount >= 1, JSON.stringify(plan));
+    const draft = buildUploadReelDraft({
+      filename: 'clip.mp4', isImage: false, durationSec: 12,
+      detectedCutsSec: [], silenceStartsSec: [3.1, 6.2],
+    });
+    const check = draft.checks.find((c) => c.id === 'scene_cuts');
+    assert.match(check?.detail ?? '', /silence starts/);
+    assert.doesNotMatch(check?.detail ?? '', /snapped to FFmpeg-detected shot cuts/);
+  });
+  it('shot cuts take precedence over silence', async () => {
+    const { planUploadScenes } = await import('./uploadReel');
+    const plan = planUploadScenes({
+      isImage: false, durationSec: 12, avgShotLengthSec: 3,
+      detectedCutsSec: [4, 8], silenceStartsSec: [3.1, 6.2],
+    });
+    assert.ok(plan.snappedBoundaryCount >= 1);
+    assert.equal(plan.silenceSnappedCount, 0);
+  });
+});

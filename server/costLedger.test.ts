@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { emptyCostLedger, ledgerSpend, recordCost, seedCostLedgerFromAudit } from './costLedger';
+import { appendAuditEvent, computeWorkspaceDaySpendUsd, computeWorkspaceSpendSummary, getCostLedger } from './store';
+import type { CreatorWorkspace } from '../src/types/studio';
+
+describe('cost ledger (separate from 250-event audit truncation)', () => {
+  it('day/month/total buckets accumulate and survive audit rollover', () => {
+    const ws = { auditLog: [] } as unknown as CreatorWorkspace;
+    // 300 events: audit view keeps 250, ledger must keep all spend.
+    for (let i = 0; i < 300; i++) {
+      appendAuditEvent(ws, { stage: 'Gen', action: 'a', why: 'w', evidence: 'e', costUsd: 0.01, costInr: 0.85 });
+    }
+    assert.equal(ws.auditLog.length, 250);
+    const summary = computeWorkspaceSpendSummary(ws);
+    assert.equal(summary.totalUsd, 3);
+    assert.equal(summary.todayUsd, 3);
+    assert.equal(summary.monthUsd, 3);
+    assert.equal(computeWorkspaceDaySpendUsd(ws), 3);
+  });
+
+  it('unknown cost adds $0 but is counted, never hidden', () => {
+    const ledger = emptyCostLedger();
+    recordCost(ledger, { stage: 'Critique', costUsd: 0, costUnknown: true, at: '2026-12-09T10:00:00.000Z' });
+    recordCost(ledger, { stage: 'Script', costUsd: 0.02, at: '2026-12-09T11:00:00.000Z' });
+    const spend = ledgerSpend(ledger, '2026-12-09T12:00:00.000Z');
+    assert.equal(spend.todayUsd, 0.02);
+    assert.equal(spend.unknownCostEvents, 1);
+  });
+
+  it('seeding from audit counts only retained events and says so', () => {
+    const ledger = seedCostLedgerFromAudit([
+      { timestamp: '2026-12-09T09:00:00.000Z', stage: 'Gen', costUsd: 0.05 },
+      { timestamp: '2026-11-30T09:00:00.000Z', stage: 'Gen', costUsd: 0.07 },
+    ], '2026-12-09T10:00:00.000Z');
+    assert.equal(ledger.seededFromAuditEvents, 2);
+    assert.equal(ledger.totalUsd, 0.12);
+    assert.equal(ledgerSpend(ledger, '2026-12-09T10:00:00.000Z').monthUsd, 0.05);
+  });
+
+  it('entries carry edit-plan/recipe/technique provenance, sanitised', () => {
+    const ws = { auditLog: [] } as unknown as CreatorWorkspace;
+    appendAuditEvent(
+      ws,
+      { stage: 'Gen', action: 'a', why: 'w', evidence: 'e', costUsd: 0, costInr: 0 },
+      { jobId: 'job-1', editPlanVersion: 'dsl-v1', recipeId: 'fast-cut', techniqueIds: ['beat-cut', 'beat-cut', ''] }
+    );
+    const entry = getCostLedger(ws).recentEntries[0];
+    assert.equal(entry.jobId, 'job-1');
+    assert.equal(entry.editPlanVersion, 'dsl-v1');
+    assert.deepEqual(entry.techniqueIds, ['beat-cut']);
+  });
+});

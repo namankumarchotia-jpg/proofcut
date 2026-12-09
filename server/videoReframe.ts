@@ -1,6 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { execFileSync, spawnSync } from 'child_process';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+
+// Async FFmpeg (Round 2): every subprocess is promisified execFile, so a
+// 30s reframe no longer blocks the Node event loop for the whole server.
+// Independent analysis passes (focal / shot / silence / loudness) run in
+// parallel. Callers must await: reframeUploadedMediaTo916,
+// reframeUploadedMediaFileTo916 and burnCaptionsIntoClip now return
+// Promises (server.ts wiring documented in the Round 2 report).
+const execFileAsync = promisify(execFile);
 import { computeReframeCropBox } from '../src/lib/desktopFeatures';
 import {
   buildAssCaptions,
@@ -31,14 +40,14 @@ function ensureSafeVideosDir(creatorId: string): string {
   return dir;
 }
 
-function probeMedia(filePath: string): {
+async function probeMedia(filePath: string): Promise<{
   width: number;
   height: number;
   durationSec?: number;
   hasAudio: boolean;
   rotationDeg: number;
-} {
-  const raw = execFileSync(
+}> {
+  const { stdout: raw } = await execFileAsync(
     'ffprobe',
     [
       '-v', 'error',
@@ -47,7 +56,7 @@ function probeMedia(filePath: string): {
       '-of', 'json',
       filePath,
     ],
-    { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }
+    { encoding: 'utf8', timeout: 10_000, maxBuffer: 4 * 1024 * 1024 }
   );
   const parsed = JSON.parse(raw) as {
     streams?: Array<{
@@ -87,13 +96,32 @@ function detectExtension(mimeType: string, filename: string): { ext: string; isI
   return uploadExtensionFor(filename, mimeType) ?? { ext: '.mp4', isImage: false };
 }
 
-function runFfmpeg(args: string[], timeoutMs: number): string {
-  // Analysis passes write findings to stderr even on success.
-  const res = spawnSync('ffmpeg', args, {
+async function runFfmpeg(args: string[], timeoutMs: number): Promise<string> {
+  // Analysis passes write findings to stderr even on success, and a
+  // non-zero exit still carries usable findings — never throw here.
+  try {
+    const { stdout, stderr } = await execFileAsync('ffmpeg', args, {
+      timeout: timeoutMs,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return `${stdout ?? ''}\n${stderr ?? ''}`;
+  } catch (err) {
+    const e = err as { stdout?: string; stderr?: string };
+    return `${e.stdout ?? ''}\n${e.stderr ?? ''}`;
+  }
+}
+
+/** Encode pass: rejects on non-zero exit / timeout like execFileSync did. */
+async function runFfmpegEncode(
+  args: string[],
+  timeoutMs: number,
+  cwd?: string
+): Promise<void> {
+  await execFileAsync('ffmpeg', args, {
     timeout: timeoutMs,
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 16 * 1024 * 1024,
+    ...(cwd ? { cwd } : {}),
   });
-  return `${res.stdout?.toString() ?? ''}\n${res.stderr?.toString() ?? ''}`;
 }
 
 /**
@@ -101,12 +129,12 @@ function runFfmpeg(args: string[], timeoutMs: number): string {
  * local ffmpeg. Returns cut times relative to the trimmed output.
  * Failure is non-fatal: empty list -> pacing-grid fallback, labelled.
  */
-export function detectShotCuts(
+export async function detectShotCuts(
   filePath: string,
   trimStartSec: number,
   trimLenSec: number
-): number[] {
-  const out = runFfmpeg(
+): Promise<number[]> {
+  const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
@@ -120,12 +148,12 @@ export function detectShotCuts(
   return parseSceneDetectOutput(out).filter((t) => t < trimLenSec - 0.2);
 }
 
-export function detectSilenceStarts(
+export async function detectSilenceStarts(
   filePath: string,
   trimStartSec: number,
   trimLenSec: number
-): number[] {
-  const out = runFfmpeg(
+): Promise<number[]> {
+  const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
@@ -151,12 +179,12 @@ export function detectSilenceStarts(
 /** First loudnorm pass: measure integrated loudness of the trimmed
  * audio. Null on silence/failure — caller falls back to single-pass
  * and labels it. Never invents a measurement. */
-export function measureLoudness(
+export async function measureLoudness(
   filePath: string,
   trimStartSec: number,
   trimLenSec: number
-): LoudnormMeasurement | null {
-  const out = runFfmpeg(
+): Promise<LoudnormMeasurement | null> {
+  const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
@@ -177,12 +205,12 @@ const FOCAL_W = 64;
 const FOCAL_H = 36;
 
 /** Extract tiny grayscale frames and estimate subject centre + framing. */
-export function estimateSubjectFocal(
+export async function estimateSubjectFocal(
   filePath: string,
   isImage: boolean,
   trimStartSec: number,
   trimLenSec: number
-): { xNorm: number; yNorm: number; confidence: number; frames: Uint8Array[] } | null {
+): Promise<{ xNorm: number; yNorm: number; confidence: number; frames: Uint8Array[] } | null> {
   try {
     const args = isImage
       ? ['-hide_banner', '-i', filePath, '-vf', `scale=${FOCAL_W}:${FOCAL_H},format=gray`,
@@ -192,9 +220,9 @@ export function estimateSubjectFocal(
          '-i', filePath, '-t', String(Math.min(trimLenSec, 30)),
          '-vf', `fps=2,scale=${FOCAL_W}:${FOCAL_H},format=gray`,
          '-f', 'rawvideo', '-'];
-    const buf = execFileSync('ffmpeg', args, {
+    const { stdout: buf } = await execFileAsync('ffmpeg', args, {
       timeout: 45_000,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'buffer',
       maxBuffer: 16 * 1024 * 1024,
     });
     const size = FOCAL_W * FOCAL_H;
@@ -271,7 +299,7 @@ export interface ReframeParams {
   stillDurationSec?: number;
 }
 
-export function reframeUploadedMediaTo916(params: ReframeParams & { base64Data: string }): ReframedClipRecord {
+export async function reframeUploadedMediaTo916(params: ReframeParams & { base64Data: string }): Promise<ReframedClipRecord> {
   const cleanB64 = params.base64Data.includes(',') ? params.base64Data.split(',')[1] : params.base64Data;
   const buf = Buffer.from(cleanB64, 'base64');
   if (buf.length === 0) throw new Error(`"${params.filename}" looks empty (0 MB). Pick the original file and try again.`);
@@ -288,7 +316,7 @@ export function reframeUploadedMediaTo916(params: ReframeParams & { base64Data: 
 }
 
 /** Reframe a file already streamed to disk by the raw upload endpoint. Consumes (deletes) the staged file. */
-export function reframeUploadedMediaFileTo916(params: ReframeParams & { sourcePath: string }): ReframedClipRecord {
+export async function reframeUploadedMediaFileTo916(params: ReframeParams & { sourcePath: string }): Promise<ReframedClipRecord> {
   const videosDir = ensureSafeVideosDir(params.creatorId);
   const safeInputPath = path.resolve(params.sourcePath);
   if (!safeInputPath.startsWith(videosDir + path.sep) || !fs.existsSync(safeInputPath)) {
@@ -305,19 +333,19 @@ export function reframeUploadedMediaFileTo916(params: ReframeParams & { sourcePa
   return processReframedMedia(params, videosDir, clipId, safeInputPath, ext, isImage);
 }
 
-function processReframedMedia(
+async function processReframedMedia(
   params: ReframeParams,
   videosDir: string,
   clipId: string,
   safeInputPath: string,
   ext: string,
   isImage: boolean
-): ReframedClipRecord {
+): Promise<ReframedClipRecord> {
   const { creatorId, filename } = params;
   try {
-    let probed: ReturnType<typeof probeMedia>;
+    let probed: Awaited<ReturnType<typeof probeMedia>>;
     try {
-      probed = probeMedia(safeInputPath);
+      probed = await probeMedia(safeInputPath);
     } catch {
       throw new Error(
         `ProofCut could not read "${filename}". The file may be damaged, or use a codec FFmpeg cannot decode. Export it as MP4 (H.264) or JPG and upload again.`
@@ -347,9 +375,21 @@ function processReframedMedia(
           Math.min(trimLen, Math.max(0.5, (probed.durationSec ?? trimLen) - trimStart)) * 10
         ) / 10;
 
-    // Auto focal estimate (motion/detail centroid) unless manual.
+    // Independent analysis passes in parallel (each is its own ffmpeg
+    // decode; none depends on another). Shot cuts and silence starts are
+    // kept separate — silence is not a shot cut and must not be labelled
+    // as one downstream.
     const focalMode = params.focalMode ?? 'auto';
-    const estimate = estimateSubjectFocal(safeInputPath, isImage, trimStart, trimLen);
+    const [estimate, detectedCuts, silenceStarts, measured] = await Promise.all([
+      estimateSubjectFocal(safeInputPath, isImage, trimStart, trimLen),
+      isImage ? Promise.resolve<number[]>([]) : detectShotCuts(safeInputPath, trimStart, trimLen),
+      !isImage && probed.hasAudio
+        ? detectSilenceStarts(safeInputPath, trimStart, trimLen)
+        : Promise.resolve<number[]>([]),
+      !isImage && probed.hasAudio
+        ? measureLoudness(safeInputPath, trimStart, trimLen)
+        : Promise.resolve<LoudnormMeasurement | null>(null),
+    ]);
     let cx = Math.max(0, Math.min(1, Number.isFinite(params.subjectXNorm) ? params.subjectXNorm : 0.5));
     let cy = Math.max(0, Math.min(1, Number.isFinite(params.subjectYNorm) ? params.subjectYNorm : 0.5));
     let trackingMode: ReframedClipRecord['trackingMode'] = 'manual_focal_point_ffmpeg';
@@ -363,14 +403,6 @@ function processReframedMedia(
       ? framingRetainedPct(estimate.frames, crop, probed.width, probed.height)
       : null;
 
-    // Shot + silence detection for cut snapping (video only).
-    let detectedCuts: number[] = [];
-    if (!isImage) {
-      const shots = detectShotCuts(safeInputPath, trimStart, trimLen);
-      const silences = probed.hasAudio ? detectSilenceStarts(safeInputPath, trimStart, trimLen) : [];
-      detectedCuts = [...new Set([...shots, ...silences])].sort((a, b) => a - b);
-    }
-
     const animateStill = isImage && Boolean(params.animateStill);
     const outputExt = isImage && !animateStill ? '.png' : '.mp4';
     const outputFilename = `${clipId}-9x16${outputExt}`;
@@ -382,26 +414,22 @@ function processReframedMedia(
     const cropScale = `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y},scale=${EXPORT_WIDTH}:${EXPORT_HEIGHT}:flags=lanczos`;
     let loudnessNote: string;
     if (isImage && !animateStill) {
-      execFileSync('ffmpeg', ['-y', '-i', safeInputPath, '-vf', cropScale, '-frames:v', '1', safeOutputPath],
-        { timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] });
+      await runFfmpegEncode(['-y', '-i', safeInputPath, '-vf', cropScale, '-frames:v', '1', safeOutputPath], 30_000);
       loudnessNote = 'Still image export; no audio track.';
     } else if (animateStill) {
       const dur = outputDurationSec ?? 24;
       const frames = Math.round(dur * 24);
       // Slow push-in zoompan over the reframed still (free/local).
       const vf = `${cropScale},zoompan=z='min(1+0.0012*on,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${EXPORT_WIDTH}x${EXPORT_HEIGHT}:fps=24,format=yuv420p`;
-      execFileSync('ffmpeg',
+      await runFfmpegEncode(
         ['-y', '-loop', '1', '-i', safeInputPath, '-vf', vf, '-t', String(dur),
          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
          '-an', '-movflags', '+faststart', safeOutputPath],
-        { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
+        90_000);
       loudnessNote = 'Animated still (slow zoom); no audio track added, no music licence claimed.';
     } else {
-      // Two-pass measured loudnorm when the audio is measurable;
+      // Two-pass measured loudnorm (measured in the parallel pass above);
       // single-pass (labelled) only as fallback.
-      const measured = probed.hasAudio
-        ? measureLoudness(safeInputPath, trimStart, trimLen)
-        : null;
       // Pin audio to the actual clip length, not the 30s trim cap —
       // apad to the cap would pad a 10s clip with 20s of silence.
       const audioLenSec = outputDurationSec ?? trimLen;
@@ -412,7 +440,7 @@ function processReframedMedia(
         ? ['-af', audioFilter, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000']
         : ['-an'];
       try {
-        execFileSync('ffmpeg',
+        await runFfmpegEncode(
           ['-y',
            ...(trimStart > 0 ? ['-ss', String(trimStart)] : []),
            '-i', safeInputPath,
@@ -422,7 +450,7 @@ function processReframedMedia(
            '-pix_fmt', 'yuv420p',
            ...audioArgs,
            '-movflags', '+faststart', safeOutputPath],
-          { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
+          90_000);
         loudnessNote = !probed.hasAudio
           ? 'Source had no audio track; export is silent, no music added.'
           : measured
@@ -430,7 +458,7 @@ function processReframedMedia(
             : 'Audio loudness-normalised toward -14 LUFS, true peak -1 dBTP (ffmpeg loudnorm, single pass — source was not measurable, e.g. near-silence).';
       } catch {
         // loudnorm unavailable on this ffmpeg build: keep original audio.
-        execFileSync('ffmpeg',
+        await runFfmpegEncode(
           ['-y',
            ...(trimStart > 0 ? ['-ss', String(trimStart)] : []),
            '-i', safeInputPath,
@@ -440,7 +468,7 @@ function processReframedMedia(
            '-pix_fmt', 'yuv420p',
            ...(probed.hasAudio ? ['-c:a', 'aac', '-b:a', '160k', '-ar', '48000'] : ['-an']),
            '-movflags', '+faststart', safeOutputPath],
-          { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
+          90_000);
         loudnessNote = 'loudnorm unavailable in this FFmpeg build; original audio kept unlevelled.';
       }
     }
@@ -449,9 +477,9 @@ function processReframedMedia(
     // trusting the filtergraph. A wrong-size or truncated export fails
     // loudly here rather than reaching approval/download.
     {
-      let out: ReturnType<typeof probeMedia>;
+      let out: Awaited<ReturnType<typeof probeMedia>>;
       try {
-        out = probeMedia(safeOutputPath);
+        out = await probeMedia(safeOutputPath);
       } catch {
         throw new Error('Export QA failed: the rendered file could not be read back. Try again; if it repeats, export the source as MP4 (H.264) first.');
       }
@@ -467,7 +495,7 @@ function processReframedMedia(
           throw new Error('Export QA failed: source audio was lost in the render.');
         }
         if (!isImage && probed.hasAudio && out.hasAudio) {
-          const outLoud = measureLoudness(safeOutputPath, 0, Math.min(trimLen, 30));
+          const outLoud = await measureLoudness(safeOutputPath, 0, Math.min(trimLen, 30));
           if (outLoud) {
             loudnessNote += ` Export measured at ${outLoud.inputI.toFixed(1)} LUFS / ${outLoud.inputTp.toFixed(1)} dBTP.`;
           }
@@ -503,6 +531,7 @@ function processReframedMedia(
           ? `Your video is ${probed.durationSec}s; this reel uses ${trimStart > 0 ? `the part from ${trimStart}s, ` : 'the first '}${outputDurationSec}s (reels are capped at 30s here). Pick a different start time to use another part.`
           : undefined,
       detectedCutsSec: detectedCuts,
+      silenceStartsSec: silenceStarts,
       sceneDetectMode: isImage
         ? 'still_image'
         : detectedCuts.length > 0
@@ -527,12 +556,12 @@ function processReframedMedia(
  * flags; failure is honest (captionsBurned stays false with a note),
  * never fatal to the draft.
  */
-export function burnCaptionsIntoClip(
+export async function burnCaptionsIntoClip(
   creatorId: string,
   clip: ReframedClipRecord,
   scenes: AssSceneCaption[],
   creditOverlayText?: string | null
-): ReframedClipRecord {
+): Promise<ReframedClipRecord> {
   if (clip.mimeType !== 'video/mp4') {
     clip.captionsBurned = false;
     clip.captionBurnNote = 'Still-image export; captions remain preview overlay.';
@@ -558,16 +587,16 @@ export function burnCaptionsIntoClip(
       buildAssCaptions({ scenes, creditOverlayText, totalDurationSec: total })
     );
     // Run with cwd=videosDir so the ass filter path needs no escaping.
-    execFileSync(
-      'ffmpeg',
+    await runFfmpegEncode(
       ['-y', '-i', cleanName,
        '-vf', `ass=${assName}`,
        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
        '-c:a', 'copy', '-movflags', '+faststart', path.basename(tmpOut)],
-      { cwd: videosDir, timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] }
+      90_000,
+      videosDir
     );
     // QA the burned file before it replaces the clean export.
-    const burned = probeMedia(tmpOut);
+    const burned = await probeMedia(tmpOut);
     if (burned.width !== EXPORT_WIDTH || burned.height !== EXPORT_HEIGHT) {
       throw new Error(`burned export is ${burned.width}x${burned.height}`);
     }

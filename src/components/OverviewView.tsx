@@ -12,6 +12,7 @@ import {
 import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { ScriptSourcesPanel } from './ScriptSourcesPanel';
+import { DemoModePanel } from './DemoModePanel';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 
 interface OverviewViewProps {
@@ -281,6 +282,7 @@ export function OverviewView({
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#4F46E5]">Review now <ArrowRight className="h-4 w-4" /></span>
           </button>
         )}
+        <DemoModePanel />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {HOME_ACTIONS.map((action) => (
             <button

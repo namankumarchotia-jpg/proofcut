@@ -1,19 +1,52 @@
 /**
- * In-memory make-reel jobs. Generation is a multi-stage pipeline that can
- * take minutes; holding one HTTP request open for it is what the AI Studio
- * preview proxy dropped as a bare browser "Failed to fetch" (8 Dec 2026).
- * POST starts a job and returns 202 immediately; the client polls.
- * Jobs are process-local and pruned — a server restart loses them, which
- * the poll endpoint reports as a plain JSON 404, never a dropped socket.
+ * Make-reel jobs: disk-backed, capped, cancellable, idempotent.
  *
- * PR-B: the poll payload is structured progress, not just running/done —
- * current stage, progress %, elapsed ms and the provider attempts so far —
- * so a 90s generation is observable instead of a spinner (live evidence:
- * 91.7s successful run with no intermediate signal).
+ * Generation is a multi-stage pipeline that can take minutes; holding one
+ * HTTP request open for it is what the AI Studio preview proxy dropped as
+ * a bare browser "Failed to fetch" (8 Dec 2026). POST starts a job and
+ * returns 202 immediately; the client polls structured progress.
+ *
+ * Round 2 (9 Dec 2026) fixes the Round 1 P1s:
+ * - Persistence: when configured with a directory, every job record is
+ *   written atomically (same writeJsonAtomic as workspaces). After a
+ *   restart, finished jobs still poll with their result, and a job that
+ *   was running is reported honestly as interrupted — never resurrected
+ *   as "running" and never silently vanished.
+ * - Per-creator concurrency cap (default 1): a second concurrent start
+ *   throws MakeReelJobBusyError instead of double-spending provider quota
+ *   and racing workspace saves.
+ * - Cancel: cancelMakeReelJob aborts the executor's AbortSignal and the
+ *   job stays 'cancelled' even if the executor later resolves.
+ * - Idempotency: same creator + idempotencyKey returns the existing job
+ *   without re-running the executor (double-click / retry safe).
+ * - Provenance: edit-plan/recipe version + technique ids (W7 taxonomy)
+ *   ride on the record for later cost/quality attribution.
+ *
+ * CALLER WIRING NEEDED (server.ts, coordinator/W4 — not done here):
+ *   1. At startup: configureMakeReelJobStore({ dir: <data>/jobs }) once.
+ *      Until then the default store is in-memory (tests, ephemeral runs).
+ *   2. Pass req idempotency key (header/body) + provenance into
+ *      startMakeReelJob(creatorId, execute, { idempotencyKey, provenance }).
+ *   3. Catch MakeReelJobBusyError -> HTTP 429 { code, existingJobId }.
+ *      (Unwired, it surfaces as the existing 500 JOB_START_FAILED — spend
+ *      is still prevented, only the status code is wrong.)
+ *   4. Add POST .../make-reel/:jobId/cancel -> cancelMakeReelJob(...).
+ *   5. Pipeline should check the AbortSignal between stages; cancel is
+ *      cooperative — an in-flight provider call finishes, its result is
+ *      discarded, and no run is saved by this layer.
  */
+import fs from 'fs';
+import path from 'path';
+import { readJsonWithBackup, writeJsonAtomic } from './store';
+import { sanitizeProvenance, type CostProvenance } from './costLedger';
+
+export type { CostProvenance as JobProvenance };
+
 export interface MakeReelJobResult {
   statusCode: number;
   body: Record<string, unknown>;
+  /** True when the persisted copy was summarised (body too large for disk). */
+  resultTruncated?: boolean;
 }
 
 export interface ProviderAttemptSummary {
@@ -30,9 +63,8 @@ export interface MakeReelJobProgress {
   /** 0–100, monotonic within a job. */
   progress: number;
   message?: string;
-  /** Running cost so far (idea #5/#23); free seats keep this near zero. */
+  /** Running known cost so far; unknown-cost stages add $0 (see costLedger). */
   costUsd?: number;
-  /** Per-reel cost cap from workspace guardrails, when known. */
   costCapUsd?: number;
   updatedAt: number;
 }
@@ -45,111 +77,295 @@ export type MakeReelProgressReporter = (update: {
   costCapUsd?: number;
   providerAttempt?: ProviderAttemptSummary;
   providerAttempts?: ProviderAttemptSummary[];
+  provenance?: CostProvenance;
 }) => void;
+
+export type MakeReelJobStatus = 'running' | 'done' | 'error' | 'cancelled';
 
 export interface MakeReelJob {
   id: string;
   creatorId: string;
-  status: 'running' | 'done' | 'error';
-  /** Latest pipeline stage label reported by the executor, for progress UI. */
+  status: MakeReelJobStatus;
   stage?: string;
   createdAt: number;
   finishedAt?: number;
   progress: MakeReelJobProgress;
   providerAttempts: ProviderAttemptSummary[];
   result?: MakeReelJobResult;
+  idempotencyKey?: string;
+  provenance?: CostProvenance;
 }
 
-const MAX_JOBS = 50;
+export interface StartMakeReelJobOptions {
+  idempotencyKey?: string;
+  provenance?: CostProvenance;
+  maxConcurrentPerCreator?: number;
+}
+
+export class MakeReelJobBusyError extends Error {
+  readonly code = 'JOB_ALREADY_RUNNING';
+  readonly statusCode = 429;
+  constructor(readonly existingJobId: string, creatorId: string) {
+    super(`A reel generation is already running for this workspace (${existingJobId}). Wait for it or cancel it before starting another.`);
+    this.name = 'MakeReelJobBusyError';
+    void creatorId;
+  }
+}
+
+const MAX_JOBS_KEPT = 50;
 const MAX_ATTEMPTS_KEPT = 50;
-const jobs = new Map<string, MakeReelJob>();
-let seq = 0;
+const MAX_PERSISTED_RESULT_BYTES = 256 * 1024;
+const JOB_RETENTION_MS = 7 * 24 * 60 * 60_000;
+const SAFE_JOB_ID = /^job-[a-z0-9-]+$/i;
+
+interface PersistedJob extends MakeReelJob { persistedVersion: 1 }
+
+export class MakeReelJobStore {
+  private jobs = new Map<string, MakeReelJob>();
+  private aborters = new Map<string, AbortController>();
+  private seq = 0;
+  private readonly dir: string | null;
+  private readonly now: () => number;
+  private readonly defaultMaxConcurrent: number;
+
+  constructor(opts: { dir?: string | null; now?: () => number; maxConcurrentPerCreator?: number } = {}) {
+    this.dir = opts.dir ?? null;
+    this.now = opts.now ?? Date.now;
+    this.defaultMaxConcurrent = opts.maxConcurrentPerCreator ?? 1;
+    if (this.dir) this.loadFromDisk();
+  }
+
+  private jobPath(id: string): string {
+    return path.join(this.dir as string, `${id}.json`);
+  }
+
+  private persist(job: MakeReelJob): void {
+    if (!this.dir || !SAFE_JOB_ID.test(job.id)) return;
+    try {
+      let result = job.result;
+      if (result && JSON.stringify(result).length > MAX_PERSISTED_RESULT_BYTES) {
+        // Never persist a whole workspace copy per job; keep the honest
+        // summary (the run itself is saved in the workspace).
+        const b = result.body;
+        const run = b.run as { id?: unknown } | undefined;
+        result = {
+          statusCode: result.statusCode,
+          resultTruncated: true,
+          body: {
+            ...(typeof b.error === 'string' ? { error: b.error } : {}),
+            ...(typeof b.code === 'string' ? { code: b.code } : {}),
+            ...(typeof b.stage === 'string' ? { stage: b.stage } : {}),
+            ...(run && typeof run.id === 'string' ? { runId: run.id } : {}),
+            resultTruncated: true,
+            note: 'Full result was too large to persist with the job; the run is in the workspace.',
+          },
+        };
+      }
+      const record: PersistedJob = { ...job, result, persistedVersion: 1 };
+      writeJsonAtomic(this.jobPath(job.id), record);
+    } catch (err) {
+      // Persistence failure must not kill generation; poll still works
+      // from memory for this process.
+      console.error(`Could not persist job ${job.id}:`, err);
+    }
+  }
+
+  /** Restore records; a job left 'running' by a dead process is interrupted. */
+  loadFromDisk(): void {
+    if (!this.dir) return;
+    let files: string[] = [];
+    try {
+      fs.mkdirSync(this.dir, { recursive: true });
+      files = fs.readdirSync(this.dir).filter((f) => f.endsWith('.json'));
+    } catch (err) {
+      console.error('Could not read job store directory:', err);
+      return;
+    }
+    const cutoff = this.now() - JOB_RETENTION_MS;
+    for (const file of files) {
+      try {
+        const rec = readJsonWithBackup<PersistedJob>(path.join(this.dir, file));
+        if (!rec || typeof rec.id !== 'string' || typeof rec.creatorId !== 'string') continue;
+        if (rec.status !== 'running' && (rec.finishedAt ?? rec.createdAt) < cutoff) {
+          fs.rmSync(path.join(this.dir, file), { force: true });
+          fs.rmSync(path.join(this.dir, `${file}.bak`), { force: true });
+          continue;
+        }
+        const { persistedVersion: _v, ...job } = rec;
+        if (job.status === 'running') {
+          job.status = 'error';
+          job.finishedAt = this.now();
+          job.result = {
+            statusCode: 500,
+            body: {
+              error: 'Generation was interrupted by a server restart before it finished. No run was saved from this job — generate again.',
+              stage: job.progress?.stage ?? 'Interrupted',
+              code: 'JOB_INTERRUPTED_RESTART',
+            },
+          };
+          this.jobs.set(job.id, job as MakeReelJob);
+          this.persist(job as MakeReelJob);
+        } else {
+          this.jobs.set(job.id, job as MakeReelJob);
+        }
+      } catch (err) {
+        console.error(`Skipping unreadable job record ${file}:`, err);
+      }
+    }
+    this.prune();
+  }
+
+  private prune(): void {
+    if (this.jobs.size <= MAX_JOBS_KEPT) return;
+    const finished = [...this.jobs.values()]
+      .filter((j) => j.status !== 'running')
+      .sort((a, b) => a.createdAt - b.createdAt);
+    for (const j of finished) {
+      if (this.jobs.size <= MAX_JOBS_KEPT) break;
+      this.jobs.delete(j.id);
+      if (this.dir) {
+        try {
+          fs.rmSync(this.jobPath(j.id), { force: true });
+          fs.rmSync(`${this.jobPath(j.id)}.bak`, { force: true });
+        } catch { /* ignore */ }
+      }
+    }
+  }
+
+  start(
+    creatorId: string,
+    execute: (report: MakeReelProgressReporter, signal: AbortSignal) => Promise<MakeReelJobResult>,
+    opts: StartMakeReelJobOptions = {}
+  ): MakeReelJob {
+    const idempotencyKey = opts.idempotencyKey?.trim().slice(0, 128) || undefined;
+    if (idempotencyKey) {
+      const existing = [...this.jobs.values()].find(
+        (j) => j.creatorId === creatorId && j.idempotencyKey === idempotencyKey
+      );
+      if (existing) return existing; // dedupe: never re-run, never re-spend
+    }
+    const cap = opts.maxConcurrentPerCreator ?? this.defaultMaxConcurrent;
+    const running = [...this.jobs.values()].filter((j) => j.creatorId === creatorId && j.status === 'running');
+    if (running.length >= cap) throw new MakeReelJobBusyError(running[0].id, creatorId);
+
+    this.seq += 1;
+    const job: MakeReelJob = {
+      id: `job-${this.now()}-${this.seq}-${Math.random().toString(36).slice(2, 6)}`,
+      creatorId,
+      status: 'running',
+      createdAt: this.now(),
+      progress: { stage: 'Queued', progress: 0, updatedAt: this.now() },
+      providerAttempts: [],
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+      ...(sanitizeProvenance(opts.provenance) ? { provenance: sanitizeProvenance(opts.provenance) } : {}),
+    };
+    this.jobs.set(job.id, job);
+    const aborter = new AbortController();
+    this.aborters.set(job.id, aborter);
+    this.persist(job);
+    this.prune();
+
+    const report: MakeReelProgressReporter = (update) => {
+      if (job.status !== 'running') return;
+      if (update.stage || update.progress !== undefined || update.message || update.costUsd !== undefined || update.costCapUsd !== undefined) {
+        job.progress = {
+          stage: update.stage ?? job.progress.stage,
+          progress: Math.max(job.progress.progress, Math.min(100, Math.max(0, Math.round(update.progress ?? job.progress.progress)))),
+          message: update.message ?? job.progress.message,
+          costUsd: update.costUsd ?? job.progress.costUsd,
+          costCapUsd: update.costCapUsd ?? job.progress.costCapUsd,
+          updatedAt: this.now(),
+        };
+        job.stage = job.progress.stage;
+      }
+      const attempts = [...(update.providerAttempt ? [update.providerAttempt] : []), ...(update.providerAttempts ?? [])];
+      if (attempts.length > 0) job.providerAttempts = [...job.providerAttempts, ...attempts].slice(-MAX_ATTEMPTS_KEPT);
+      const prov = sanitizeProvenance(update.provenance);
+      if (prov) job.provenance = { ...job.provenance, ...prov };
+      this.persist(job);
+    };
+
+    const finish = (result: MakeReelJobResult) => {
+      if (job.status === 'cancelled') return; // discarded; cancel already persisted
+      job.result = result;
+      job.status = result.statusCode >= 200 && result.statusCode < 300 ? 'done' : 'error';
+      if (job.status === 'done') job.progress = { ...job.progress, stage: 'Done', progress: 100, updatedAt: this.now() };
+      job.finishedAt = this.now();
+      this.aborters.delete(job.id);
+      this.persist(job);
+      this.prune();
+    };
+
+    // Never let a job rejection crash the server or hang the poller.
+    Promise.resolve()
+      .then(() => execute(report, aborter.signal))
+      .then(finish)
+      .catch((err) => {
+        if (job.status === 'cancelled') return;
+        finish({
+          statusCode: 500,
+          body: {
+            error: err instanceof Error ? err.message : 'Reel generation failed unexpectedly.',
+            stage: job.progress.stage,
+            code: 'JOB_FAILED',
+          },
+        });
+      });
+    return job;
+  }
+
+  get(creatorId: string, jobId: string): MakeReelJob | null {
+    const job = this.jobs.get(jobId);
+    return job && job.creatorId === creatorId ? job : null;
+  }
+
+  /** Cooperative cancel. Returns the job, or null if unknown/other creator. */
+  cancel(creatorId: string, jobId: string): MakeReelJob | null {
+    const job = this.get(creatorId, jobId);
+    if (!job) return null;
+    if (job.status !== 'running') return job;
+    job.status = 'cancelled';
+    job.finishedAt = this.now();
+    job.result = {
+      statusCode: 499,
+      body: { error: 'Generation cancelled.', stage: job.progress.stage, code: 'JOB_CANCELLED' },
+    };
+    this.aborters.get(job.id)?.abort();
+    this.aborters.delete(job.id);
+    this.persist(job);
+    return job;
+  }
+}
+
+// Default process store: in-memory until the server configures a directory.
+let defaultStore = new MakeReelJobStore();
+
+export function configureMakeReelJobStore(opts: { dir: string; maxConcurrentPerCreator?: number }): MakeReelJobStore {
+  defaultStore = new MakeReelJobStore(opts);
+  return defaultStore;
+}
 
 export function startMakeReelJob(
   creatorId: string,
-  execute: (report: MakeReelProgressReporter) => Promise<MakeReelJobResult>
+  execute: (report: MakeReelProgressReporter, signal: AbortSignal) => Promise<MakeReelJobResult>,
+  opts: StartMakeReelJobOptions = {}
 ): MakeReelJob {
-  seq += 1;
-  const job: MakeReelJob = {
-    id: `job-${Date.now()}-${seq}`,
-    creatorId,
-    status: 'running',
-    createdAt: Date.now(),
-    progress: { stage: 'Queued', progress: 0, updatedAt: Date.now() },
-    providerAttempts: [],
-  };
-  jobs.set(job.id, job);
-  // Prune oldest finished jobs so the map cannot grow without bound.
-  if (jobs.size > MAX_JOBS) {
-    for (const [id, j] of jobs) {
-      if (jobs.size <= MAX_JOBS) break;
-      if (j.status !== 'running') jobs.delete(id);
-    }
-  }
-  const report: MakeReelProgressReporter = (update) => {
-    if (update.stage || update.progress !== undefined || update.message || update.costUsd !== undefined || update.costCapUsd !== undefined) {
-      job.progress = {
-        stage: update.stage ?? job.progress.stage,
-        // Monotonic and clamped: a late stage report must not rewind the UI.
-        progress: Math.max(
-          job.progress.progress,
-          Math.min(100, Math.max(0, Math.round(update.progress ?? job.progress.progress)))
-        ),
-        message: update.message ?? job.progress.message,
-        costUsd: update.costUsd ?? job.progress.costUsd,
-        costCapUsd: update.costCapUsd ?? job.progress.costCapUsd,
-        updatedAt: Date.now(),
-      };
-      job.stage = job.progress.stage;
-    }
-    const attempts = [
-      ...(update.providerAttempt ? [update.providerAttempt] : []),
-      ...(update.providerAttempts ?? []),
-    ];
-    if (attempts.length > 0) {
-      job.providerAttempts = [...job.providerAttempts, ...attempts].slice(-MAX_ATTEMPTS_KEPT);
-    }
-  };
-  // Never let a job rejection crash the server or hang the poller.
-  execute(report)
-    .then((result) => {
-      job.result = result;
-      job.status = result.statusCode >= 200 && result.statusCode < 300 ? 'done' : 'error';
-      if (job.status === 'done') {
-        job.progress = { stage: 'Done', progress: 100, updatedAt: Date.now() };
-      }
-    })
-    .catch((err) => {
-      job.result = {
-        statusCode: 500,
-        body: {
-          error: err instanceof Error ? err.message : 'Reel generation failed unexpectedly.',
-          stage: job.progress.stage,
-          code: 'JOB_FAILED',
-        },
-      };
-      job.status = 'error';
-    })
-    .finally(() => {
-      job.finishedAt = Date.now();
-    });
-  return job;
+  return defaultStore.start(creatorId, execute, opts);
 }
 
 export function getMakeReelJob(creatorId: string, jobId: string): MakeReelJob | null {
-  const job = jobs.get(jobId);
-  if (!job || job.creatorId !== creatorId) return null;
-  return job;
+  return defaultStore.get(creatorId, jobId);
+}
+
+export function cancelMakeReelJob(creatorId: string, jobId: string): MakeReelJob | null {
+  return defaultStore.cancel(creatorId, jobId);
 }
 
 /**
  * Poll payload: structured progress always; result body merged on finish.
  * Error bodies keep their stage/code/provider — never a bare message.
  */
-export function serializeMakeReelJob(
-  job: MakeReelJob,
-  now: number = Date.now()
-): Record<string, unknown> {
+export function serializeMakeReelJob(job: MakeReelJob, now: number = Date.now()): Record<string, unknown> {
   const body = job.result?.body ?? {};
   return {
     ...body,
@@ -162,11 +378,11 @@ export function serializeMakeReelJob(
     providerAttempts: job.providerAttempts,
     lastProvider: [...job.providerAttempts].reverse().find((a) => a.status === 'ok')?.provider,
     costUsd: job.progress.costUsd ?? 0,
+    ...(job.provenance ? { provenance: job.provenance } : {}),
     ...(job.progress.costCapUsd !== undefined
       ? {
           costCapUsd: job.progress.costCapUsd,
-          costGuardrail:
-            (job.progress.costUsd ?? 0) > job.progress.costCapUsd ? 'over_cap' : 'within_cap',
+          costGuardrail: (job.progress.costUsd ?? 0) > job.progress.costCapUsd ? 'over_cap' : 'within_cap',
         }
       : {}),
   };

@@ -38,7 +38,7 @@ describe('desktop encoder selection', () => {
   });
 
   it('gives each encoder valid ffmpeg args', () => {
-    for (const e of ['h264_nvenc', 'h264_qsv', 'h264_videotoolbox', 'libx264'] as const) {
+    for (const e of ['h264_nvenc', 'h264_qsv', 'h264_videotoolbox', 'h264_mf', 'libx264'] as const) {
       const args = encoderArgs(e);
       assert.equal(args[0], '-c:v');
       assert.equal(args[1], e);
@@ -91,6 +91,24 @@ describe('desktop path allowlist', () => {
     assert.equal(list.has('c:\\users\\shiv\\video.mp4'), true);
     assert.equal(list.has('C:\\Users\\Shiv\\other.mp4'), false);
     assert.equal(list.has('Users\\Shiv\\Video.MP4'), false);
+  });
+
+  it('offers Media Foundation on Windows (ARM64 GPU path), never elsewhere', () => {
+    const withMf = new Set(['libx264', 'h264_mf']);
+    const win = selectEncoder('win32', withMf);
+    assert.equal(win.selected, 'h264_mf');
+    assert.equal(win.hardware, true);
+    assert.match(win.label, /Media Foundation/);
+    // NVENC/QSV still win on Windows when present.
+    assert.equal(
+      selectEncoder('win32', new Set(['h264_mf', 'h264_qsv', 'libx264'])).selected,
+      'h264_qsv',
+    );
+    assert.equal(selectEncoder('linux', withMf).selected, 'libx264');
+    assert.equal(selectEncoder('darwin', withMf).selected, 'libx264');
+    const args = encoderArgs('h264_mf');
+    assert.deepEqual(args.slice(0, 2), ['-c:v', 'h264_mf']);
+    assert.ok(args.includes('12M'));
   });
 
   it('reports no encoder honestly instead of faking libx264', () => {
