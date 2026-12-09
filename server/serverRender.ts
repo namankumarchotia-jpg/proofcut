@@ -16,6 +16,32 @@ import { createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatu
 import { getTransitionDurationSec } from '../src/lib/editingEffects';
 import { computeMusicDuckingGain } from '../src/lib/mediaSourcing';
 import { parseLoudnormJson } from '../src/lib/qualityPipeline';
+import { compileEditPlan } from '../src/lib/editPlan';
+
+
+/** Edit-plan execution report: which compiled steps this render actually
+ * executes vs records for manual review. Honest by construction — a step
+ * is only "executed" if the render lane implements it today. */
+export interface EditPlanExecutionReport {
+  executedTechniqueIds: string[];
+  recordedOnlyTechniqueIds: string[];
+  transitionBySceneIndex: Record<number, SceneTransitionType>;
+}
+const RENDER_EXECUTED = new Set(['crossfade','whip-pan','zoom-transition','hard-cut','kinetic-captions','caption-safe-placement','loudness-normalise','export-vertical-master','export-approval-gate','credit-line','pacing-band','hook-first-frame']);
+export function planEditPlanRenderExecution(run: ReelRun): EditPlanExecutionReport {
+  const report: EditPlanExecutionReport = { executedTechniqueIds: [], recordedOnlyTechniqueIds: [], transitionBySceneIndex: {} };
+  if (!run.editPlan) return report;
+  const { steps } = compileEditPlan(run.editPlan);
+  for (const step of steps) {
+    const executed = RENDER_EXECUTED.has(step.techniqueId) && step.kind !== 'manual-review';
+    (executed ? report.executedTechniqueIds : report.recordedOnlyTechniqueIds).push(step.techniqueId);
+  }
+  run.editPlan.scenes.forEach((scene, idx) => {
+    const node = scene.techniques.find((t) => ['crossfade','whip-pan','zoom-transition'].includes(t.techniqueId));
+    if (node) report.transitionBySceneIndex[idx] = node.techniqueId === 'whip-pan' ? 'whip_pan' : node.techniqueId === 'zoom-transition' ? 'zoom_cut' : 'crossfade';
+  });
+  return report;
+}
 
 export const SERVER_RENDER_WIDTH = 1080;
 export const SERVER_RENDER_HEIGHT = 1920;
@@ -343,9 +369,11 @@ export function renderRunToServerMp4(params: {
   width: number;
   height: number;
   creditOverlayText: string | null;
+  editPlanExecution: EditPlanExecutionReport;
   qa: ServerRenderQa;
 } {
   const { workspace, run } = params;
+  const editPlanExecution = planEditPlanRenderExecution(run);
   if (!run.scenes || run.scenes.length === 0) {
     throw new Error('Cannot render MP4: this run has 0 scenes.');
   }
@@ -360,7 +388,7 @@ export function renderRunToServerMp4(params: {
           sceneIndex: idx,
           durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
           transitionIn:
-            params.transitionOverride ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
+            params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
           kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
           punchInAtSec: null,
           filePath: '',
@@ -389,7 +417,7 @@ export function renderRunToServerMp4(params: {
         sceneIndex: idx,
         durationSec: Math.max(1.8, Number(sc.durationSec || 4)),
         transitionIn:
-          params.transitionOverride ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
+          params.transitionOverride ?? editPlanExecution.transitionBySceneIndex[idx] ?? sc.transitionIn ?? run.recipe?.edit.transitionSet[0] ?? 'crossfade',
         kenBurnsPreset: sc.kenBurnsPreset ?? 'zoom_in_center',
         punchInAtSec: typeof sc.punchInAtSec === 'number' ? sc.punchInAtSec : null,
         filePath: found.filePath,
@@ -588,6 +616,7 @@ export function renderRunToServerMp4(params: {
       sizeBytes: stat.size,
       totalDurationSec,
       transitionsUsed,
+      editPlanExecution,
       captionAnimationDefault,
       format: 'mp4',
       width: qa.width,
