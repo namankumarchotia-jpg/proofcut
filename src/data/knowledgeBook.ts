@@ -1,4 +1,5 @@
 import { DISTILLED_KNOWLEDGE_BOOK_ENTRIES } from './distilledKnowledgeBook';
+import { PER_NICHE_KNOWLEDGE_BOOK_ENTRIES } from './perNicheKnowledgeBook';
 import { DATASET_KNOWLEDGE_BOOK_ENTRIES } from './datasetKnowledgeBook';
 
 export type KnowledgeEntryType =
@@ -802,6 +803,11 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
   // reader (lookup, search, resolveKnowledgeBookContextForRun, the panel)
   // sees them as part of the book ProofCut actually reads.
   ...DISTILLED_KNOWLEDGE_BOOK_ENTRIES,
+  // Per-niche distilled entries for the five n=3 niches only (8 Dec 2026).
+  // Each is one creator x3, labelled as a creator pattern, not a niche
+  // rule; n<=2 niches (and health-wellness n=0) have no entry. Defined in
+  // ./perNicheKnowledgeBook; aggregation in src/lib/knowledgeBookAggregation.
+  ...PER_NICHE_KNOWLEDGE_BOOK_ENTRIES,
   // AVE + SHOT annotation-derived general editing patterns (8 Dec 2026).
   // Defined in ./datasetKnowledgeBook; movie-derived / general short-form,
   // licence unknown, never niche rules. See docs/ave-shot-knowledge.md.

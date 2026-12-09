@@ -87,6 +87,7 @@ import {
 } from '../src/lib/hookScore';
 import {
   assertHookIsFresh,
+  assertHookQuality,
   buildTopicPromptSection,
   collectAllPackExemplars,
   extractTopicFromDirective,
@@ -1485,7 +1486,7 @@ INSTRUCTIONS:
    - ZERO colon headings (no "Lesson:", "Hook:").
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
-4. ${pacingPlan ? `Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s, learned-style pacing). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.` : 'Produce 4 tight scenes (total 16–26s).'} Scene 1 MUST put the specific hook on screen at 0.0s. Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
+4. ${pacingPlan ? `Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s, learned-style pacing). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.` : 'Produce 4 tight scenes (total 16–26s).'} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
 ${pacingPlan ? buildPacingPromptSection(pacingPlan) + '\n' : ''}   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
@@ -1749,11 +1750,15 @@ Return structured JSON matching the exact schema.`;
       };
     }
 
-    // Council says make — guard the hook (Round 15). No topic or no hook means
-    // there is nothing to guard; the reel proceeds as before.
-    if (!reelTopic || !stage2Data.hook?.trim()) break;
+    // Council says make — guard the hook (Round 15 freshness + hook quality:
+    // <=9 words, no banned generic opener). This runs even with no Studio
+    // topic and even when the hook is empty: previously both cases skipped
+    // the guard entirely, so an empty or 12-word "Most people..." hook
+    // shipped unchecked. assertHookIsFresh skips only the topic-keyword
+    // check when there is no topic.
     try {
-      assertHookIsFresh(stage2Data.hook, hookExemplars, reelTopic);
+      assertHookIsFresh(stage2Data.hook ?? '', hookExemplars, reelTopic);
+      assertHookQuality(stage2Data.hook ?? '');
       break;
     } catch (guardErr) {
       if (!(guardErr instanceof HookFreshnessError)) throw guardErr;

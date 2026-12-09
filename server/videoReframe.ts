@@ -4,9 +4,13 @@ import { execFileSync, spawnSync } from 'child_process';
 import { computeReframeCropBox } from '../src/lib/desktopFeatures';
 import {
   buildAssCaptions,
+  buildSinglePassLoudnormFilter,
+  buildTwoPassLoudnormFilter,
   estimateFocalFromGrayFrames,
+  parseLoudnormJson,
   parseSceneDetectOutput,
   type AssSceneCaption,
+  type LoudnormMeasurement,
 } from '../src/lib/qualityPipeline';
 import type { ReframedClipRecord } from '../src/types/studio';
 import { uploadExtensionFor, formatUploadMb } from '../src/lib/uploadReel';
@@ -32,24 +36,40 @@ function probeMedia(filePath: string): {
   height: number;
   durationSec?: number;
   hasAudio: boolean;
+  rotationDeg: number;
 } {
   const raw = execFileSync(
     'ffprobe',
     [
       '-v', 'error',
-      '-show_entries', 'stream=codec_type,width,height:format=duration',
+      '-show_entries',
+      'stream=codec_type,width,height:stream_tags=rotate:stream_side_data=rotation:format=duration',
       '-of', 'json',
       filePath,
     ],
     { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }
   );
   const parsed = JSON.parse(raw) as {
-    streams?: Array<{ codec_type?: string; width?: number; height?: number }>;
+    streams?: Array<{
+      codec_type?: string;
+      width?: number;
+      height?: number;
+      tags?: { rotate?: string };
+      side_data_list?: Array<{ rotation?: number }>;
+    }>;
     format?: { duration?: string };
   };
   const video = parsed.streams?.find((s) => s.codec_type === 'video') ?? parsed.streams?.[0];
-  const width = Number(video?.width || 0);
-  const height = Number(video?.height || 0);
+  // Phone footage is usually coded landscape with a 90/270 rotation flag;
+  // ffmpeg autorotates on decode, so crop maths must use display dims,
+  // not coded dims, or the crop box lands on the wrong axes.
+  const rotationDeg = Math.abs(
+    Number(video?.side_data_list?.find((d) => d.rotation != null)?.rotation ??
+      video?.tags?.rotate ?? 0) || 0
+  ) % 360;
+  const swapped = rotationDeg === 90 || rotationDeg === 270;
+  const width = Number((swapped ? video?.height : video?.width) || 0);
+  const height = Number((swapped ? video?.width : video?.height) || 0);
   const dur = Number(parsed.format?.duration || 0);
   if (width < 16 || height < 16) {
     throw new Error('Could not read valid video/image dimensions via ffprobe.');
@@ -59,6 +79,7 @@ function probeMedia(filePath: string): {
     height,
     durationSec: Number.isFinite(dur) && dur > 0 ? Math.round(dur * 10) / 10 : undefined,
     hasAudio: Boolean(parsed.streams?.some((s) => s.codec_type === 'audio')),
+    rotationDeg,
   };
 }
 
@@ -125,6 +146,31 @@ export function detectSilenceStarts(
     }
   }
   return starts;
+}
+
+/** First loudnorm pass: measure integrated loudness of the trimmed
+ * audio. Null on silence/failure — caller falls back to single-pass
+ * and labels it. Never invents a measurement. */
+export function measureLoudness(
+  filePath: string,
+  trimStartSec: number,
+  trimLenSec: number
+): LoudnormMeasurement | null {
+  const out = runFfmpeg(
+    [
+      '-hide_banner',
+      ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
+      '-i', filePath,
+      '-t', String(trimLenSec),
+      '-vn', '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json',
+      '-f', 'null', '-',
+    ],
+    60_000
+  );
+  const m = parseLoudnormJson(out);
+  // Near-silence measures -inf / below the gate; normalising it would
+  // just amplify noise, so treat it as unmeasurable.
+  return m && m.inputI > -60 ? m : null;
 }
 
 const FOCAL_W = 64;
@@ -351,8 +397,19 @@ function processReframedMedia(
         { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
       loudnessNote = 'Animated still (slow zoom); no audio track added, no music licence claimed.';
     } else {
+      // Two-pass measured loudnorm when the audio is measurable;
+      // single-pass (labelled) only as fallback.
+      const measured = probed.hasAudio
+        ? measureLoudness(safeInputPath, trimStart, trimLen)
+        : null;
+      // Pin audio to the actual clip length, not the 30s trim cap —
+      // apad to the cap would pad a 10s clip with 20s of silence.
+      const audioLenSec = outputDurationSec ?? trimLen;
+      const audioFilter = measured
+        ? buildTwoPassLoudnormFilter(measured, audioLenSec)
+        : buildSinglePassLoudnormFilter(audioLenSec);
       const audioArgs = probed.hasAudio
-        ? ['-af', 'loudnorm=I=-14:TP=-1:LRA=11', '-c:a', 'aac', '-b:a', '160k']
+        ? ['-af', audioFilter, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000']
         : ['-an'];
       try {
         execFileSync('ffmpeg',
@@ -366,9 +423,11 @@ function processReframedMedia(
            ...audioArgs,
            '-movflags', '+faststart', safeOutputPath],
           { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
-        loudnessNote = probed.hasAudio
-          ? 'Audio loudness-normalised toward -14 LUFS, true peak -1 dBTP (ffmpeg loudnorm, single pass).'
-          : 'Source had no audio track; export is silent, no music added.';
+        loudnessNote = !probed.hasAudio
+          ? 'Source had no audio track; export is silent, no music added.'
+          : measured
+            ? `Audio measured at ${measured.inputI.toFixed(1)} LUFS / ${measured.inputTp.toFixed(1)} dBTP, two-pass loudnorm to -14 LUFS / -1 dBTP at 48 kHz.`
+            : 'Audio loudness-normalised toward -14 LUFS, true peak -1 dBTP (ffmpeg loudnorm, single pass — source was not measurable, e.g. near-silence).';
       } catch {
         // loudnorm unavailable on this ffmpeg build: keep original audio.
         execFileSync('ffmpeg',
@@ -379,10 +438,40 @@ function processReframedMedia(
            '-vf', cropScale,
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
            '-pix_fmt', 'yuv420p',
-           ...(probed.hasAudio ? ['-c:a', 'aac', '-b:a', '160k'] : ['-an']),
+           ...(probed.hasAudio ? ['-c:a', 'aac', '-b:a', '160k', '-ar', '48000'] : ['-an']),
            '-movflags', '+faststart', safeOutputPath],
           { timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] });
         loudnessNote = 'loudnorm unavailable in this FFmpeg build; original audio kept unlevelled.';
+      }
+    }
+
+    // Measured export QA: probe what was actually written instead of
+    // trusting the filtergraph. A wrong-size or truncated export fails
+    // loudly here rather than reaching approval/download.
+    {
+      let out: ReturnType<typeof probeMedia>;
+      try {
+        out = probeMedia(safeOutputPath);
+      } catch {
+        throw new Error('Export QA failed: the rendered file could not be read back. Try again; if it repeats, export the source as MP4 (H.264) first.');
+      }
+      if (out.width !== EXPORT_WIDTH || out.height !== EXPORT_HEIGHT) {
+        throw new Error(`Export QA failed: rendered ${out.width}x${out.height}, expected ${EXPORT_WIDTH}x${EXPORT_HEIGHT}.`);
+      }
+      if (!isImage || animateStill) {
+        const expected = outputDurationSec ?? trimLen;
+        if (out.durationSec == null || Math.abs(out.durationSec - expected) > 0.6) {
+          throw new Error(`Export QA failed: rendered duration ${out.durationSec ?? 'unknown'}s, expected about ${expected}s.`);
+        }
+        if (!isImage && probed.hasAudio && !out.hasAudio) {
+          throw new Error('Export QA failed: source audio was lost in the render.');
+        }
+        if (!isImage && probed.hasAudio && out.hasAudio) {
+          const outLoud = measureLoudness(safeOutputPath, 0, Math.min(trimLen, 30));
+          if (outLoud) {
+            loudnessNote += ` Export measured at ${outLoud.inputI.toFixed(1)} LUFS / ${outLoud.inputTp.toFixed(1)} dBTP.`;
+          }
+        }
       }
     }
 
@@ -477,6 +566,11 @@ export function burnCaptionsIntoClip(
        '-c:a', 'copy', '-movflags', '+faststart', path.basename(tmpOut)],
       { cwd: videosDir, timeout: 90_000, stdio: ['ignore', 'pipe', 'pipe'] }
     );
+    // QA the burned file before it replaces the clean export.
+    const burned = probeMedia(tmpOut);
+    if (burned.width !== EXPORT_WIDTH || burned.height !== EXPORT_HEIGHT) {
+      throw new Error(`burned export is ${burned.width}x${burned.height}`);
+    }
     fs.renameSync(tmpOut, inputPath);
     clip.captionsBurned = true;
     clip.captionBurnNote =

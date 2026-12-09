@@ -48,7 +48,7 @@ const LANES: Array<{ id: Lane; label: string; icon: typeof Film }> = [
 const inputCls =
   'w-full px-3 py-2 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] text-xs focus:outline-none focus:border-[#4F46E5]';
 const labelCls = 'block font-medium text-[#4B5563] mb-1 text-xs';
-const goldBtn =
+const primaryBtn =
   'inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer text-xs';
 const ghostBtn =
   'inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer text-xs';
@@ -306,7 +306,7 @@ export function MediaSourcesView({
                 <option value="video">Video</option>
                 <option value="image">Image</option>
               </select>
-              <button type="button" className={goldBtn} disabled={busy || !query.trim()} onClick={searchStock}>
+              <button type="button" className={primaryBtn} disabled={busy || !query.trim()} onClick={searchStock}>
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                 Search
               </button>
@@ -401,7 +401,7 @@ export function MediaSourcesView({
                 Allowed use: {lanePreview.allowedUse} · {lanePreview.nextStep}
               </p>
             )}
-            <button type="button" className={goldBtn} disabled={busy || !url.trim()} onClick={recordUrl}>
+            <button type="button" className={primaryBtn} disabled={busy || !url.trim()} onClick={recordUrl}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Record source
             </button>
           </div>
@@ -442,7 +442,7 @@ export function MediaSourcesView({
                 onChange={(e) => onPickFile(e, setMemeImage)} />
               {memeImage && <p className="text-[12px] text-[#065F46] mt-1" role="status">✓ {memeImage.name} · {formatUploadMb(memeImage.sizeBytes)}</p>}
             </div>
-            <button type="button" className={goldBtn} disabled={busy || !templateId} onClick={buildMeme}>
+            <button type="button" className={primaryBtn} disabled={busy || !templateId} onClick={buildMeme}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {memeImage ? 'Build meme draft' : 'Record meme format'}
             </button>
@@ -509,7 +509,7 @@ export function MediaSourcesView({
                 not clear this excerpt.
               </span>
             </label>
-            <button type="button" className={goldBtn} disabled={busy || !excerptFile || !attested} onClick={buildExcerpt}>
+            <button type="button" className={primaryBtn} disabled={busy || !excerptFile || !attested} onClick={buildExcerpt}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Build excerpt draft
             </button>
           </div>

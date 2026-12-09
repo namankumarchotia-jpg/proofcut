@@ -318,7 +318,6 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
   const openrouterVal = getEnvValue('OPENROUTER_API_KEY');
   const groqVal = getEnvValue('GROQ_API_KEY');
   const cloudflareCfg = resolveCloudflareConfig();
-  const sambanovaVal = getEnvValue('SAMBANOVA_API_KEY');
   const anthropicVal = getEnvValue('ANTHROPIC_API_KEY');
   const freesoundVal = getEnvValue('FREESOUND_API_KEY');
   const edgeInstalled = isEdgeTtsInstalled();
@@ -336,7 +335,6 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     pexels: Boolean(pexelsVal),
     pixabay: Boolean(pixabayVal),
     elevenlabs: Boolean(elevenVal),
-    sambanova: Boolean(sambanovaVal),
   };
   for (const [id, configured] of Object.entries(configuredById)) {
     const cached = providerProbeCache.get(id);
@@ -779,24 +777,6 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
       checkedAt: providerProbeCache.get('openrouter')?.checkedAt ?? now,
     },
     {
-      id: 'sambanova',
-      name: 'SambaNova (Free fallback #4 · gpt-oss-120b · Preview, spillover)',
-      category: 'llm',
-      status: sambanovaVal ? (providerProbeCache.get('sambanova')?.status ?? 'Not connected yet') : 'Not connected yet',
-      envVar: 'SAMBANOVA_API_KEY',
-      configured: Boolean(sambanovaVal),
-      maskedKey: maskEnvKey(sambanovaVal ?? undefined),
-      commercialNote: 'Free tier while no payment method is linked; Preview models, 20 req/day each — last-resort spillover only. Skipped cleanly when no key is set.',
-      detail:
-        providerProbeCache.get('sambanova')?.detail ??
-        (sambanovaVal
-          ? 'SambaNova key present in server env. Click Test to verify live access.'
-          : 'Not connected yet. Free: create a key at cloud.sambanova.ai and add SAMBANOVA_API_KEY in AI Studio Secrets or local .env.'),
-      httpStatus: providerProbeCache.get('sambanova')?.httpStatus,
-      latencyMs: providerProbeCache.get('sambanova')?.latencyMs,
-      checkedAt: providerProbeCache.get('sambanova')?.checkedAt ?? now,
-    },
-    {
       id: 'anthropic',
       name: 'Anthropic Claude API',
       category: 'llm',
@@ -1232,7 +1212,7 @@ export async function probeSingleProvider(
     return result;
   }
 
-  if (['meta', 'openai', 'grok', 'groq', 'cloudflare', 'openrouter', 'sambanova'].includes(providerId)) {
+  if (['meta', 'openai', 'grok', 'groq', 'cloudflare', 'openrouter'].includes(providerId)) {
     const cfg =
       providerId === 'meta'
         ? { key: resolveMetaModelApiKey(), url: 'https://api.meta.ai/v1/models', name: 'Meta Model API' }
@@ -1260,8 +1240,6 @@ export async function probeSingleProvider(
               name: 'Cloudflare Workers AI',
             };
           })()
-        : providerId === 'sambanova'
-        ? { key: getEnvValue('SAMBANOVA_API_KEY'), url: 'https://api.sambanova.ai/v1/models', name: 'SambaNova' }
         : {
             key: getEnvValue('OPENROUTER_API_KEY'),
             url: 'https://openrouter.ai/api/v1/models',

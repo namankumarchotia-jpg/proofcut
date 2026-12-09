@@ -108,11 +108,8 @@ export function calculateStageCost(params: {
   status?: 'ok' | 'fallback' | 'failed';
   errorMessage?: string;
 }): StageCostBreakdown {
-  const rate =
-    MODEL_RATES[params.model] ??
-    (params.model.endsWith(':free')
-      ? { inputPerMillionUsd: 0, outputPerMillionUsd: 0, groundingPerRequestUsd: 0, sourceNote: 'Free tier' }
-      : MODEL_RATES['gemini-4-hydrogen']);
+  const resolved = resolveModelRate(params.model, params.provider);
+  const rate = resolved.rate;
   const inputTokens = Math.max(0, Math.round(params.inputTokens ?? 0));
   const outputTokens = Math.max(0, Math.round(params.outputTokens ?? 0));
   const thoughtTokens = Math.max(0, Math.round(params.thoughtTokens ?? 0));
@@ -142,8 +139,45 @@ export function calculateStageCost(params: {
     costUsd,
     costInr,
     status: params.status ?? 'ok',
-    errorMessage: params.errorMessage,
+    // Unknown rate: recorded as $0 with the gap named, never priced at an
+    // unrelated model's rate (previously every unknown model — Groq,
+    // Cloudflare, OpenRouter free router, Meta, Grok 4.3 — was silently
+    // billed at Gemini paid rates, inventing spend and tripping caps).
+    errorMessage: resolved.known
+      ? params.errorMessage
+      : [params.errorMessage, `Cost unknown for model ${params.model} — recorded $0, not estimated.`]
+          .filter(Boolean)
+          .join(' '),
   };
+}
+
+const FREE_RATE: ModelRateCard = {
+  inputPerMillionUsd: 0,
+  outputPerMillionUsd: 0,
+  groundingPerRequestUsd: 0,
+  sourceNote: 'Free tier seat ($0.00)',
+};
+
+/**
+ * Rate lookup that never invents a price: a model is priced only from the
+ * rate card, recognised as a free-tier seat ($0), or reported unknown.
+ */
+export function resolveModelRate(
+  model: string,
+  provider?: StageCostBreakdown['provider']
+): { rate: ModelRateCard; known: boolean; free: boolean } {
+  const card = MODEL_RATES[model];
+  if (card) return { rate: card, known: true, free: card.inputPerMillionUsd === 0 && card.outputPerMillionUsd === 0 };
+  const isFreeSeat =
+    model.endsWith(':free') ||
+    model === 'openrouter/free' ||
+    provider === 'groq' ||
+    provider === 'cloudflare' ||
+    provider === 'openrouter' ||
+    model.startsWith('@cf/') ||
+    model.startsWith('openai/gpt-oss-');
+  if (isFreeSeat) return { rate: FREE_RATE, known: true, free: true };
+  return { rate: FREE_RATE, known: false, free: false };
 }
 
 export function sumCostBreakdown(items: StageCostBreakdown[]): { totalCostUsd: number; totalCostInr: number } {

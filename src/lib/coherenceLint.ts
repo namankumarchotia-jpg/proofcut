@@ -468,6 +468,7 @@ export function lintRunCoherence(
  * (canApproveReel) uses this; the run view shows the failing rules in plain text.
  */
 export function lintBlocksApproval(report: CoherenceLintReport | undefined | null): boolean {
-  if (!report) return false;
+  // Fail closed, matching canApproveReel: no report = unchecked, not passed.
+  if (!report) return true;
   return !report.allPassed;
 }

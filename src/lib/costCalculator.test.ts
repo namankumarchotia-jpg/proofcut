@@ -178,3 +178,24 @@ test('projectMonthlyCreatorCost calculates gross-margin floor price at 4x cost',
   assert.equal(p.monthlyUsd, 3.0);
   assert.equal(p.suggestedFloorPriceUsd, 12.0);
 });
+
+test('free seats cost $0 and unknown models are never priced at Gemini rates', () => {
+  for (const [provider, model] of [
+    ['groq', 'openai/gpt-oss-120b'],
+    ['groq', 'openai/gpt-oss-20b'],
+    ['cloudflare', '@cf/openai/gpt-oss-20b'],
+    ['openrouter', 'openrouter/free'],
+    ['openrouter', 'google/gemma-4-31b-it:free'],
+  ] as const) {
+    const item = calculateStageCost({ stage: 'S', provider, model, inputTokens: 100_000, outputTokens: 50_000 });
+    assert.equal(item.costUsd, 0, `${provider}/${model} must be $0`);
+    assert.equal(item.errorMessage, undefined);
+  }
+  // Paid models with no rate card: unknown stays unknown ($0 + named gap),
+  // not silently billed as gemini-4-hydrogen.
+  for (const [provider, model] of [['meta', 'muse-spark-1.3'], ['grok', 'grok-4.3']] as const) {
+    const item = calculateStageCost({ stage: 'S', provider, model, inputTokens: 100_000, outputTokens: 50_000 });
+    assert.equal(item.costUsd, 0, `${provider}/${model} unknown rate must not invent spend`);
+    assert.match(item.errorMessage ?? '', /Cost unknown/);
+  }
+});

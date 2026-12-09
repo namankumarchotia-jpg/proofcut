@@ -13,6 +13,7 @@ import {
   isValidCreatorId,
   listCreatorSummaries,
   loadAllWorkspaces,
+  mergeGeneratedRun,
   loadCreatorWorkspace,
   saveCreatorWorkspace,
   workspaceFileExists,
@@ -22,6 +23,7 @@ import { downloadInstagramUrlAsAsset } from './server/videoSourcing';
 import { isInstagramUrl } from './src/lib/videoSourcing';
 import { getMakeReelJob, serializeMakeReelJob, startMakeReelJob } from './server/makeReelJobs';
 import { providerHealth } from './server/providerHealth';
+import { checkApiRequest } from './server/apiGuard';
 import {
   isLearnedEditingStyle,
   type LearnedEditingStyle,
@@ -83,6 +85,7 @@ import {
   resolveRightsLane,
   validateExcerpt,
   validateSegment,
+  validateStockCandidateOrigin,
   EXCERPT_LICENCE_LABEL,
   EXCERPT_WARN_SEC,
 } from './src/lib/mediaSources';
@@ -129,6 +132,7 @@ import type {
   PostOutcome,
   PublishingPolicyDecision,
   ReelMusicTrackInfo,
+  ReelRun,
   SavedReelReference,
   SceneTransitionType,
   ScheduledPostItem,
@@ -154,7 +158,6 @@ import {
   authorizationSnapshot,
   canBuildFootageDraft,
   checkAuthorization,
-  decideAgencyClip,
   nextImportStatus,
   oauthConfigStatus,
   validateAgencyClientInput,
@@ -167,6 +170,17 @@ import {
   appendCreditToDescription,
   buildCreditLine,
 } from './src/lib/credits';
+import {
+  APPROVAL_CHANGED_ERROR,
+  agencyClipResetAfterEdit,
+  agencyDecisionGate,
+  decideReelRunDecision,
+  findAgencyClipForUploadReel,
+  reelContentEditBlock,
+  reelRunApprovalFingerprint,
+  uploadReelApprovalFingerprint,
+  verifyApprovalBinding,
+} from './src/lib/approvalIntegrity';
 import type {
   AgencyClientRecord,
   AgencyClipDraftRecord,
@@ -398,6 +412,35 @@ function finalizeDraftBurn(
   }
 }
 
+/**
+ * Approval hash-binding, edit side: if an approved reel's approvable
+ * content changed, approval is withdrawn back to pending — what was
+ * approved is no longer what would be posted. Compares before/after
+ * content, so legacy approvals without a stored fingerprint are
+ * covered too. Returns true when approval was reset.
+ */
+function resetRunApprovalIfContentChanged(
+  ws: CreatorWorkspace,
+  run: ReelRun,
+  fingerprintBefore: string,
+  editLabel: string
+): boolean {
+  if (run.approvalStatus !== 'approved_ready_to_post') return false;
+  if (reelRunApprovalFingerprint(run) === fingerprintBefore) return false;
+  run.approvalStatus = 'pending_creator_approval';
+  run.approvedAt = undefined;
+  run.approvedContentFingerprint = undefined;
+  appendAuditEvent(ws, {
+    stage: 'Creator Approval Gate',
+    action: `Approval withdrawn for "${run.title}" after ${editLabel}`,
+    why: 'Content changed after approval, so the approval no longer covers what would be posted. It must be reviewed and approved again.',
+    evidence: 'Approval fingerprint mismatch after edit.',
+    costUsd: 0,
+    costInr: 0,
+  });
+  return true;
+}
+
 
 /** Raw streamed uploads: file bytes go straight to disk (no base64 JSON
  * inflation), capped at 3 GB, chunked. Draft endpoints then
@@ -462,6 +505,25 @@ function reframeResolvedUpload(
 }
 
 const app = express();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    // CSRF guard: cross-site mutations to this local API are blocked
+    // (server/apiGuard.ts). Not a substitute for auth on a public host.
+    const verdict = checkApiRequest({
+      method: req.method,
+      path: req.path,
+      origin: req.headers.origin,
+      host: req.headers.host,
+      secFetchSite: req.headers['sec-fetch-site'],
+    });
+    if (!verdict.allowed) {
+      res.status(403).json({ error: verdict.reason, code: 'CROSS_SITE_BLOCKED' });
+      return;
+    }
+    next();
+  });
   app.use(express.json({ limit: '16mb' }));
 
   // ── Setup & Real Connection Testing Routes (Section 2 & 27) ────────────────
@@ -1297,8 +1359,10 @@ const app = express();
       const origin = (req.body?.origin as AssetProvenance['origin']) ?? 'creator_original';
       const source = String(req.body?.source ?? `${ws.handle} Direct Upload`).trim();
       const creatorCredit = String(req.body?.creatorCredit ?? ws.handle).trim();
-      const licence = String(req.body?.licence ?? 'Creator Owned — Full Commercial Rights').trim();
-      const commercialAllowed = Boolean(req.body?.commercialAllowed ?? true);
+      // No invented licence status: an omitted licence is unknown,
+      // and commercial use is unconfirmed until explicitly asserted.
+      const licence = String(req.body?.licence ?? '').trim() || 'licence unknown';
+      const commercialAllowed = req.body?.commercialAllowed === true;
       const contentText = req.body?.contentText ? String(req.body.contentText).trim().slice(0, 4000) : undefined;
       const mediaUrl = req.body?.mediaUrl ? String(req.body.mediaUrl) : undefined;
       const tags = Array.isArray(req.body?.tags)
@@ -1767,12 +1831,19 @@ const app = express();
         onProgress: report,
       });
 
-      ws.reelRuns.unshift(run);
-      if (ws.reelRuns.length > 25) {
-        ws.reelRuns = ws.reelRuns.slice(0, 25);
+      // Reload before saving: the job ran for minutes on a snapshot, and
+      // saving it would revert approvals/edits made meanwhile. If the
+      // workspace was deleted mid-job, do not resurrect it.
+      const freshWs = loadCreatorWorkspace(req.params.id);
+      if (!freshWs) {
+        return { statusCode: 410, body: {
+          error: 'This workspace was deleted while the reel was generating, so the run was not saved.',
+          stage: 'Make Reel Job', code: 'WORKSPACE_DELETED',
+        } };
       }
+      const mergedWs = mergeGeneratedRun(freshWs, ws, run);
 
-      appendAuditEvent(ws, {
+      appendAuditEvent(mergedWs, {
         stage: 'Agent Team Run',
         action:
           run.approvalStatus === 'stopped_cost_limit'
@@ -1790,8 +1861,8 @@ const app = express();
         costInr: run.totalCostInr,
       });
 
-      saveCreatorWorkspace(ws);
-      return { statusCode: 201, body: { run, workspace: ws } };
+      saveCreatorWorkspace(mergedWs);
+      return { statusCode: 201, body: { run, workspace: mergedWs } };
     } catch (err) {
       if (err instanceof PipelineStageError) {
         const status = [400, 402, 403, 404, 423, 429, 502, 503, 504].includes(err.httpStatus)
@@ -1885,6 +1956,12 @@ const app = express();
         res.status(400).json({ error: 'Provide a one-sentence instruction and affectedPart (hook, captions, or scenes).' });
         return;
       }
+      const editBlock = reelContentEditBlock(ws.reelRuns[runIdx].approvalStatus);
+      if (editBlock) {
+        res.status(409).json({ error: editBlock });
+        return;
+      }
+      const fingerprintBeforeEdit = reelRunApprovalFingerprint(ws.reelRuns[runIdx]);
 
       const daySpentUsd = computeWorkspaceDaySpendUsd(ws);
       const monthSpentUsd = computeWorkspaceMonthSpendUsd(ws);
@@ -1908,6 +1985,7 @@ const app = express();
       });
 
       ws.reelRuns[runIdx] = updatedRun;
+      resetRunApprovalIfContentChanged(ws, updatedRun, fingerprintBeforeEdit, 'a targeted edit');
       appendAuditEvent(ws, {
         stage: `Targeted Edit (${affectedPart})`,
         action: `Redid only "${affectedPart}" on "${updatedRun.title}" (v${updatedRun.versions.length} saved; prior version kept)`,
@@ -1957,6 +2035,12 @@ const app = express();
         res.status(404).json({ error: 'Version not found.' });
         return;
       }
+      const restoreBlock = reelContentEditBlock(run.approvalStatus);
+      if (restoreBlock) {
+        res.status(409).json({ error: restoreBlock });
+        return;
+      }
+      const fingerprintBeforeRestore = reelRunApprovalFingerprint(run);
       run.title = snap.title;
       run.hook = snap.hook;
       run.caption = snap.caption;
@@ -1990,6 +2074,7 @@ const app = express();
         ...sc,
         coherenceLint: run.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
       }));
+      resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeRestore, 'a version restore');
       appendAuditEvent(ws, {
         stage: 'Version Restore',
         action: `Restored v${snap.version} on "${run.title}"`,
@@ -2023,6 +2108,16 @@ const app = express();
       const selectedCaptionId = typeof req.body?.selectedCaptionId === 'string' ? req.body.selectedCaptionId : undefined;
       const approvalNote = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 400) : undefined;
 
+      if (action !== 'approve' && action !== 'reject') {
+        res.status(400).json({ error: 'Action must be "approve" or "reject".' });
+        return;
+      }
+      const transition = decideReelRunDecision(run.approvalStatus, action);
+      if (!transition.ok) {
+        res.status(409).json({ error: transition.error });
+        return;
+      }
+
       if (action === 'approve') {
         const check = canApproveReel(run);
         if (!check.allowed) {
@@ -2030,6 +2125,10 @@ const app = express();
           return;
         }
         if (selectedCaptionId) {
+          if (!run.captionOptions.some((c) => c.id === selectedCaptionId)) {
+            res.status(400).json({ error: 'Selected caption does not exist on this reel.' });
+            return;
+          }
           run.selectedCaptionId = selectedCaptionId;
         }
         if (editedCaption && editedCaption !== run.caption) {
@@ -2056,12 +2155,15 @@ const app = express();
         run.approvalStatus = 'approved_ready_to_post';
         run.approvedAt = new Date().toISOString();
         run.approvalNote = approvalNote;
+        // Bind approval to the exact content approved (after any
+        // caption edit above). Later edits withdraw this approval.
+        run.approvedContentFingerprint = reelRunApprovalFingerprint(run);
 
         appendAuditEvent(ws, {
           stage: 'Creator Approval Gate',
           action: `Approved "${run.title}" for manual handover & posting`,
           why: 'Creator reviewed video, cover, captions, disclosure, and critique. Nothing auto-posted.',
-          evidence: `Handover ready (video, cover PNG, caption, suggested time ${run.suggestedPostTimeIst}).`,
+          evidence: `Handover ready (video, cover PNG, caption, suggested time ${run.suggestedPostTimeIst}). Approval fingerprint ${run.approvedContentFingerprint}.`,
           costUsd: 0,
           costInr: 0,
         });
@@ -2069,6 +2171,8 @@ const app = express();
         const rejectionReason = approvalNote || 'Rejected during creator review.';
         run.approvalStatus = 'rejected_by_creator';
         run.approvalNote = rejectionReason;
+        run.approvedAt = undefined;
+        run.approvedContentFingerprint = undefined;
         appendAuditEvent(ws, {
           stage: 'Creator Approval Gate',
           action: `Rejected "${run.title}"`,
@@ -2077,9 +2181,6 @@ const app = express();
           costUsd: 0,
           costInr: 0,
         });
-      } else {
-        res.status(400).json({ error: 'Action must be "approve" or "reject".' });
-        return;
       }
 
       saveCreatorWorkspace(ws);
@@ -2173,6 +2274,22 @@ const app = express();
       if (run.approvalStatus !== 'approved_ready_to_post' && run.approvalStatus !== 'posted_manually') {
         res.status(400).json({ error: 'Approve the reel first before marking it posted.' });
         return;
+      }
+      // Hash-binding second line of defence: the content being marked
+      // posted must be the content that was approved. Legacy approvals
+      // (no fingerprint) bind the current content here, once.
+      const currentFingerprint = reelRunApprovalFingerprint(run);
+      const binding = verifyApprovalBinding(run.approvedContentFingerprint, currentFingerprint);
+      if (binding === 'bound_mismatch') {
+        run.approvalStatus = 'pending_creator_approval';
+        run.approvedAt = undefined;
+        run.approvedContentFingerprint = undefined;
+        saveCreatorWorkspace(ws);
+        res.status(409).json({ error: APPROVAL_CHANGED_ERROR });
+        return;
+      }
+      if (binding === 'unbound_legacy') {
+        run.approvedContentFingerprint = currentFingerprint;
       }
       const postedUrl = String(req.body?.postedUrl ?? '').trim();
       const postedSlotIst = (req.body?.postedSlotIst as PostOutcome['postedSlotIst']) ?? '10:30 PM IST';
@@ -3474,9 +3591,18 @@ const app = express();
       finalizeDraftBurn(ws.id, record.clip, record, record.credit?.overlayText);
       record.status = 'pending_approval';
       record.decidedAt = undefined;
+      record.approvedContentFingerprint = undefined;
+      // If this draft belongs to an agency clip, the edit also
+      // withdraws BOTH agency approval stages — internal and client
+      // approved the previous copy, not this one.
+      const agencyClip = findAgencyClipForUploadReel(ws.agencyClipDrafts, record.id);
+      const agencyReset = agencyClip ? agencyClipResetAfterEdit(agencyClip) : null;
+      if (agencyClip && agencyReset) {
+        Object.assign(agencyClip, agencyReset);
+      }
       appendAuditEvent(ws, {
         stage: 'Upload to Reel',
-        action: `Edited hook/captions on "${record.title}" and re-burned export; back to pending approval`,
+        action: `Edited hook/captions on "${record.title}" and re-burned export; back to pending approval${agencyReset ? ' and agency internal+client approval withdrawn' : ''}`,
         why: 'Creator-edited copy replaces template/provider text; approval must be re-earned.',
         evidence: record.clip.captionBurnNote ?? '',
         costUsd: 0,
@@ -3506,6 +3632,16 @@ const app = express();
         res.status(400).json({ error: 'Action must be "approve", "rework" or "reject".' });
         return;
       }
+      // Agency-owned drafts are decided ONLY through the two-stage
+      // agency gate. Approving one here would bypass client approval
+      // and the authorization re-check.
+      const owningAgencyClip = findAgencyClipForUploadReel(ws.agencyClipDrafts, record.id);
+      if (owningAgencyClip) {
+        res.status(409).json({
+          error: `This draft belongs to an agency clip for ${owningAgencyClip.clientName}. Decide it in Agency Clients (internal approval, then client approval), not here.`,
+        });
+        return;
+      }
       const result = decideUploadReel(record, action);
       if (!result.ok || !result.status) {
         res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
@@ -3514,6 +3650,8 @@ const app = express();
       record.status = result.status;
       record.decisionNote = String(req.body?.note ?? '').trim().slice(0, 300) || undefined;
       record.decidedAt = new Date().toISOString();
+      record.approvedContentFingerprint =
+        result.status === 'approved' ? uploadReelApprovalFingerprint(record) : undefined;
       appendAuditEvent(ws, {
         stage: 'Upload to Reel',
         action: `Upload reel "${record.title}" -> ${record.status} (auto-publish remains OFF)`,
@@ -3617,12 +3755,26 @@ const app = express();
         res.status(400).json({ error: 'That stock result has no usable media URL.' });
         return;
       }
+      // Licence is derived from the provider name, so the media must
+      // actually be hosted by that provider — otherwise any URL could
+      // be laundered into "verified free commercial use" footage.
+      const origin = validateStockCandidateOrigin({
+        provider,
+        mediaUrl: candidate.mediaUrl,
+        sourcePageUrl: candidate.sourcePageUrl,
+        licence,
+      });
+      if (!origin.ok) {
+        res.status(400).json({ error: origin.error });
+        return;
+      }
       const mode = req.body?.mode === 'upload_reel' ? 'upload_reel' : 'material';
       const asset = await downloadAndCacheStockAsset({
         creatorId: ws.id,
         candidate,
         sceneNumber: 1,
       });
+      asset.commercialAllowed = origin.commercialAllowed;
       ws.materials.unshift(asset);
       const licenceRecord = buildLicenceRecord({
         provider,
@@ -4551,9 +4703,31 @@ const app = express();
         });
         return;
       }
-      const result = decideAgencyClip(record, actor, action);
+      // Hard gates on top of the two-stage state machine: current
+      // authorization re-check, failing checks block both stages, and
+      // client approval must match the fingerprint bound internally.
+      const client = (ws.agencyClients ?? []).find((c) => c.id === record.clientId) ?? null;
+      const linkedReel = record.uploadReelId
+        ? ((ws.uploadReels ?? []).find((r) => r.id === record.uploadReelId) ?? null)
+        : null;
+      const result = agencyDecisionGate({
+        clip: record,
+        client,
+        linkedReel,
+        linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null,
+        actor,
+        action,
+      });
       if (!result.ok || !result.status) {
         res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
+        return;
+      }
+      // Final approval must land on a draft still pending its human
+      // gate; never silently diverge clip-approved / reel-not.
+      if (result.status === 'approved' && linkedReel && linkedReel.status !== 'pending_approval') {
+        res.status(409).json({
+          error: `The linked draft is "${linkedReel.status}", not pending approval, so this clip cannot be final-approved. Rebuild or re-decide the draft first.`,
+        });
         return;
       }
       record.status = result.status;
@@ -4561,14 +4735,30 @@ const app = express();
       if (actor === 'internal') record.internalDecisionNote = note;
       else record.clientDecisionNote = note;
       record.decidedAt = new Date().toISOString();
-      // Keep the linked upload reel's human gate in step at final approval.
-      if (record.status === 'approved' && record.uploadReelId) {
-        const reel = (ws.uploadReels ?? []).find((r) => r.id === record.uploadReelId);
-        if (reel && reel.status === 'pending_approval' && reel.lintPassed) {
-          reel.status = 'approved';
-          reel.decidedAt = record.decidedAt;
-          reel.decisionNote = 'Approved by agency internal review and creator client.';
-        }
+      if (action === 'approve' && actor === 'internal') {
+        record.internalApprovedFingerprint = result.fingerprint;
+      }
+      if (result.status === 'approved') {
+        record.approvedContentFingerprint = result.fingerprint;
+      }
+      // Keep the linked upload reel's human gate in step at EVERY
+      // terminal-ish outcome, not just approval: an agency-rejected
+      // or rework clip must not leave an approvable draft behind.
+      if (linkedReel && result.status === 'approved') {
+        linkedReel.status = 'approved';
+        linkedReel.decidedAt = record.decidedAt;
+        linkedReel.decisionNote = 'Approved by agency internal review and creator client.';
+        linkedReel.approvedContentFingerprint = uploadReelApprovalFingerprint(linkedReel);
+      } else if (linkedReel && result.status === 'rework_requested') {
+        linkedReel.status = 'rework_requested';
+        linkedReel.decidedAt = record.decidedAt;
+        linkedReel.decisionNote = `Rework requested at ${actor} review.`;
+        linkedReel.approvedContentFingerprint = undefined;
+      } else if (linkedReel && result.status === 'rejected') {
+        linkedReel.status = 'rejected';
+        linkedReel.decidedAt = record.decidedAt;
+        linkedReel.decisionNote = `Rejected at ${actor} review.`;
+        linkedReel.approvedContentFingerprint = undefined;
       }
       appendAuditEvent(ws, {
         stage: 'Agency Clients',
@@ -4598,6 +4788,12 @@ const app = express();
         res.status(404).json({ error: 'Reel run not found.' });
         return;
       }
+      const beatSyncBlock = reelContentEditBlock(run.approvalStatus);
+      if (beatSyncBlock) {
+        res.status(409).json({ error: beatSyncBlock });
+        return;
+      }
+      const fingerprintBeforeBeatSync = reelRunApprovalFingerprint(run);
       const assetId = String(req.body?.licensedMusicAssetId ?? '').trim();
       const musicAsset = assetId
         ? ws.materials.find(
@@ -4691,6 +4887,7 @@ const app = express();
           : t;
       });
 
+      resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeBeatSync, 'a music/beat-sync change');
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
@@ -4774,7 +4971,14 @@ const app = express();
         res.status(400).json({ error: 'Invalid karaoke caption style.' });
         return;
       }
+      const karaokeBlock = reelContentEditBlock(run.approvalStatus);
+      if (karaokeBlock) {
+        res.status(409).json({ error: karaokeBlock });
+        return;
+      }
+      const fingerprintBeforeKaraoke = reelRunApprovalFingerprint(run);
       run.karaokeStyle = style;
+      resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeKaraoke, 'a caption-style change');
       saveCreatorWorkspace(ws);
       res.json({ run, workspace: ws });
     } catch (err) {
@@ -4886,6 +5090,12 @@ const app = express();
         return;
       }
 
+      const thumbnailBlock = reelContentEditBlock(run.approvalStatus);
+      if (thumbnailBlock) {
+        res.status(409).json({ error: thumbnailBlock });
+        return;
+      }
+      const fingerprintBeforeThumbnail = reelRunApprovalFingerprint(run);
       if (!run.thumbnailOptions || run.thumbnailOptions.length === 0) {
         run.thumbnailOptions = buildThumbnailOptionsBlueprint({
           hook: run.hook,
@@ -4894,6 +5104,7 @@ const app = express();
         });
       }
       run.selectedThumbnailId = selectedId;
+      resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeThumbnail, 'a thumbnail change');
 
       const chosen = run.thumbnailOptions.find((t) => t.id === selectedId);
       appendAuditEvent(ws, {
@@ -5005,6 +5216,38 @@ const app = express();
         res.status(404).json({ error: 'Selected reel run not found.' });
         return;
       }
+      // Manual handover is downstream of human approval: only an
+      // approved reel whose content still matches its approval
+      // fingerprint can be scheduled, with the approved caption.
+      if (run.approvalStatus !== 'approved_ready_to_post') {
+        res.status(409).json({
+          error: 'Approve the reel in Studio first, then schedule it for manual handover.',
+        });
+        return;
+      }
+      const scheduleFingerprint = reelRunApprovalFingerprint(run);
+      const scheduleBinding = verifyApprovalBinding(
+        run.approvedContentFingerprint,
+        scheduleFingerprint
+      );
+      if (scheduleBinding === 'bound_mismatch') {
+        run.approvalStatus = 'pending_creator_approval';
+        run.approvedAt = undefined;
+        run.approvedContentFingerprint = undefined;
+        saveCreatorWorkspace(ws);
+        res.status(409).json({ error: APPROVAL_CHANGED_ERROR });
+        return;
+      }
+      if (scheduleBinding === 'unbound_legacy') {
+        run.approvedContentFingerprint = scheduleFingerprint;
+      }
+      if (caption && caption !== run.caption.trim()) {
+        res.status(409).json({
+          error:
+            'The handover caption differs from the approved caption. Edit the caption in Studio and approve again, or schedule with the approved caption.',
+        });
+        return;
+      }
 
       const now = new Date().toISOString();
       const item: ScheduledPostItem = {
@@ -5046,6 +5289,31 @@ const app = express();
       const item = (ws.scheduledPosts ?? []).find((s) => s.id === req.params.itemId);
       if (!item) {
         res.status(404).json({ error: 'Scheduled item not found.' });
+        return;
+      }
+      const scheduledRun = ws.reelRuns.find((r) => r.id === item.reelRunId);
+      // The scheduled caption is the approved caption; changing it
+      // here would hand over copy nobody approved.
+      if (
+        typeof req.body?.caption === 'string' &&
+        scheduledRun &&
+        req.body.caption.trim() !== scheduledRun.caption.trim()
+      ) {
+        res.status(409).json({
+          error:
+            'The handover caption must stay the approved caption. Edit the caption in Studio and approve again to change it.',
+        });
+        return;
+      }
+      if (
+        req.body?.status === 'posted' &&
+        scheduledRun &&
+        scheduledRun.approvalStatus !== 'approved_ready_to_post' &&
+        scheduledRun.approvalStatus !== 'posted_manually'
+      ) {
+        res.status(409).json({
+          error: 'This reel is no longer approved, so it cannot be marked posted from the schedule.',
+        });
         return;
       }
       if (

@@ -18,6 +18,10 @@ const UNVERIFIED_LICENCE_PATTERNS = [
   /elevenlabs\s+free/i,
   /personal\s+use\s+only/i,
   /unknown\s+licence/i,
+  // The codebase's own label is "licence unknown" (noun first) — it
+  // must not slip past as a confirmed commercial licence.
+  /licen[cs]e\s+unknown/i,
+  /^unknown$/i,
   /^tbd$/i,
   /^none$/i,
 ];

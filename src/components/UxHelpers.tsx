@@ -1,6 +1,6 @@
 import { ArrowRight, Check } from 'lucide-react';
 
-/** Visible 1-2-3 progress for a guided flow. Current step is gold. */
+/** Visible 1-2-3 progress for a guided flow. Current step is indigo. */
 export function StepIndicator({
   steps,
   current,

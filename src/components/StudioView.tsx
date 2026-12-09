@@ -738,8 +738,8 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       )}
 
       {errorMsg && (
-        <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-sm font-mono text-[#111827]">
-          <span className="text-[#4F46E5]">[ERROR]</span> {errorMsg}
+        <div role="alert" className="border border-[#B91C1C] bg-[#FEF2F2] p-3 text-sm text-[#111827]">
+          <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {errorMsg}
         </div>
       )}
       {statusNotice && (

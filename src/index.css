@@ -19,6 +19,12 @@
     --accent: #4f46e5;
     --accent-hover: #4338ca;
     --accent-soft: #eef2ff;
+    /* Status colours mean state only — never decoration, never the accent. */
+    --status-error: #b91c1c;
+    --status-error-soft: #fef2f2;
+    --status-success: #065f46;
+    --status-warning: #92400e;
+    --status-warning-soft: #fffbeb;
     --radius-card: 12px;
     --radius-control: 10px;
   }
@@ -101,5 +107,49 @@
     textarea {
       font-size: 16px; /* stops iOS zooming in on focus */
     }
+  }
+}
+
+/*
+ * Accessibility floor (unlayered on purpose: unlayered CSS beats Tailwind's
+ * utility layer, so a stray `focus:outline-none` or `py-1` in a component
+ * cannot silently remove the focus ring or shrink a target below 44px).
+ */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 2.75rem; /* 44px target */
+  min-width: 2.75rem;
+}
+
+select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) {
+  min-height: 2.75rem;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+}
+
+/* Placeholder text is still text: #9CA3AF on white is 2.54:1. */
+::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

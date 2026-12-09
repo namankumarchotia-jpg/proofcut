@@ -211,7 +211,7 @@ describe('free fallback chain repair', () => {
   });
 });
 
-describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', () => {
+describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9 Dec 2026)', () => {
   it('all free seats absent: skipped with zero fetch to them, chain uses OpenAI', async () => {
     process.env.OPENAI_API_KEY = 'test-openai-key';
     const urls: string[] = [];
@@ -222,7 +222,7 @@ describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', ()
     const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
-    for (const seat of ['groq/', 'cloudflare/', 'sambanova/']) {
+    for (const seat of ['groq/', 'cloudflare/']) {
       assert.ok(
         res.attemptedChain.some((a) => a.startsWith(seat) && a.includes('skipped')),
         `${seat} skip recorded`
@@ -230,7 +230,7 @@ describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', ()
     }
     const presence = getProviderKeyPresenceList();
     assert.equal(presence.find((x) => x.id === 'cloudflare')?.present, false);
-    assert.equal(presence.find((x) => x.id === 'sambanova')?.present, false);
+    assert.equal(presence.find((x) => x.id === 'sambanova'), undefined);
   });
 
   it('Cloudflare needs BOTH secrets: token alone skips with zero Cloudflare fetch', async () => {
@@ -272,24 +272,18 @@ describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', ()
     assert.equal(getProviderKeyPresenceList().find((x) => x.id === 'cloudflare')?.present, true);
   });
 
-  it('SambaNova present: correct URL/model; 429 falls through to OpenAI', async () => {
-    process.env.SAMBANOVA_API_KEY = 'test-sn-key';
+  it('SambaNova key present: never called (paid seat removed), chain uses OpenAI', async () => {
+    process.env.SAMBANOVA_API_KEY = 'test-sambanova-key';
     process.env.OPENAI_API_KEY = 'test-openai-key';
-    const seen: Array<{ url: string; model: unknown }> = [];
-    globalThis.fetch = (async (url: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      seen.push({ url: String(url), model: body.model });
-      if (String(url).includes('sambanova.ai')) return new Response('rate limited', { status: 429 });
-      return okJson('openai after sambanova 429');
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(String(url));
+      return okJson('openai answer');
     }) as typeof fetch;
     const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
-    // Per-model quota: both SambaNova models are tried before paid OpenAI.
-    assert.deepEqual(
-      seen.filter((x) => x.url.includes('sambanova.ai')).map((x) => x.model),
-      ['gpt-oss-120b', 'gemma-4-31B-it']
-    );
-    assert.ok(seen.every((x) => !x.url.includes('sambanova') || x.url === 'https://api.sambanova.ai/v1/chat/completions'));
+    assert.ok(!urls.some((u) => u.includes('sambanova.ai')), 'SambaNova must not be called');
+    assert.equal(getProviderKeyPresenceList().find((x) => x.id === 'sambanova'), undefined);
   });
 
   it('Groq uses gpt-oss-120b first, gpt-oss-20b fallback on 429 (per-model quota)', async () => {
@@ -324,8 +318,8 @@ describe('free providers: Cloudflare + SambaNova + Groq models (8 Dec 2026)', ()
     const firstAt = (h: string) => hosts.indexOf(h);
     assert.ok(firstAt('api.groq.com') < firstAt('api.cloudflare.com'));
     assert.ok(firstAt('api.cloudflare.com') < firstAt('openrouter.ai'));
-    assert.ok(firstAt('openrouter.ai') < firstAt('api.sambanova.ai'));
-    assert.ok(firstAt('api.sambanova.ai') < firstAt('api.openai.com'));
+    assert.equal(firstAt('api.sambanova.ai'), -1, 'SambaNova removed (paid)');
+    assert.ok(firstAt('openrouter.ai') < firstAt('api.openai.com'));
   });
 
   it('Gemini text stages prefer Flash-Lite, vision keeps primary first', async () => {

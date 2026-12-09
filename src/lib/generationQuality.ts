@@ -129,12 +129,22 @@ function cardinal(n: number): string | null {
   return `${cardinal(Math.floor(n / 1_000_000))} million${n % 1_000_000 ? ` ${cardinal(n % 1_000_000)}` : ''}`;
 }
 
-const ORDINALS: Record<number, string> = {
-  1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth',
-  7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh',
-  12: 'twelfth', 13: 'thirteenth', 20: 'twentieth', 21: 'twenty-first',
-  30: 'thirtieth', 31: 'thirty-first',
+const ORDINAL_LAST_WORD: Record<string, string> = {
+  one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth',
+  nine: 'ninth', twelve: 'twelfth', twenty: 'twentieth', thirty: 'thirtieth',
+  forty: 'fortieth', fifty: 'fiftieth', sixty: 'sixtieth', seventy: 'seventieth',
+  eighty: 'eightieth', ninety: 'ninetieth',
 };
+
+/** Ordinal word for any cardinal the speller supports ("22nd" → "twenty-second"). */
+function ordinal(n: number): string | null {
+  const base = cardinal(n);
+  if (!base) return null;
+  const parts = base.split(/([\s-])/);
+  const last = parts[parts.length - 1];
+  parts[parts.length - 1] = ORDINAL_LAST_WORD[last] ?? `${last}th`;
+  return parts.join('');
+}
 
 /**
  * Spells digits out for the voiceover ("₹500" → "five hundred rupees",
@@ -149,10 +159,16 @@ export function spellOutDigitsInVoiceover(text: string): {
 } {
   let out = text || '';
   const before = out;
-  out = out.replace(/₹\s*([\d,]+(?:\.\d+)?)/g, (_m, num: string) => {
-    const spelled = spellNumber(num);
-    return spelled ? `${spelled} rupees` : _m;
-  });
+  // Indian units stay attached to the amount: "₹5 lakh" is "five lakh
+  // rupees", never "five rupees lakh". Same for "Rs 5 crore" / "Rs. 500".
+  out = out.replace(
+    /(?:₹|Rs\.?)\s*([\d,]+(?:\.\d+)?)(?:\s+(lakh|crore|thousand))?\b/gi,
+    (_m, num: string, unit?: string) => {
+      const spelled = spellNumber(num);
+      if (!spelled) return _m;
+      return unit ? `${spelled} ${unit.toLowerCase()} rupees` : `${spelled} rupees`;
+    }
+  );
   out = out.replace(/\$\s*([\d,]+(?:\.\d+)?)/g, (_m, num: string) => {
     const spelled = spellNumber(num);
     return spelled ? `${spelled} dollars` : _m;
@@ -161,7 +177,12 @@ export function spellOutDigitsInVoiceover(text: string): {
     const spelled = spellNumber(num);
     return spelled ? `${spelled} percent` : _m;
   });
-  out = out.replace(/\b(\d{1,2})(st|nd|rd|th)\b/gi, (m, num: string) => ORDINALS[Number(num)] ?? m);
+  out = out.replace(/\b(\d+)(?:st|nd|rd|th)\b/gi, (m, num: string) => ordinal(Number(num)) ?? m);
+  // Multiplier shorthand: "10x" is spoken "ten times", not left as digits.
+  out = out.replace(/\b([\d,]+(?:\.\d+)?)x\b/gi, (m, num: string) => {
+    const spelled = spellNumber(num);
+    return spelled ? `${spelled} times` : m;
+  });
   out = out.replace(/\b\d[\d,]*(?:\.\d+)?\b/g, (m) => spellNumber(m) ?? m);
   return { text: out, changed: out !== before, unrepaired: /\d/.test(out) };
 }
@@ -208,7 +229,20 @@ export function checkCaptionVoiceMismatch(
     const captionInVoice = caption.filter((w) => voiceSet.has(w)).length / caption.length;
     const voiceInCaption = voice.filter((w) => captionSet.has(w)).length / voice.length;
     const lengthRatio = Math.min(caption.length, voice.length) / Math.max(caption.length, voice.length);
-    if ((captionInVoice >= 0.85 || voiceInCaption >= 0.85) && lengthRatio >= 0.6) {
+    // Partial copy: a 4+ word caption whose content words mostly come from
+    // the voice line is the spoken line read back with words dropped, even
+    // when it is much shorter than the line (the old 0.85/length-ratio test
+    // let "treat index funds like casino" pass). Short authored labels
+    // (<=3 words, incl. noun captions) sharing a keyword stay allowed.
+    const stopwords = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'your', 'you', 'it', 'is', 'are', 'not', 'no']);
+    const captionContent = caption.filter((w) => !stopwords.has(w));
+    const contentMatched = captionContent.filter((w) => voiceSet.has(w)).length;
+    const partialCopy =
+      caption.length >= 4 &&
+      captionContent.length >= 3 &&
+      contentMatched >= 3 &&
+      contentMatched / captionContent.length >= 0.6;
+    if (partialCopy || ((captionInVoice >= 0.85 || voiceInCaption >= 0.85) && lengthRatio >= 0.6)) {
       issues.push({
         kind: 'caption_copies_voiceover',
         reason: `On-screen text copies the voiceover line ("${onScreenCaption.trim()}") — captions are authored short text, never the spoken line read back.`,

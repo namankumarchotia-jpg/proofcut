@@ -493,3 +493,78 @@ export function validateExcerpt(input: {
   }
   return { ok: errors.length === 0, errors, warnings };
 }
+
+// ── Stock candidate origin (licence-laundering guard) ───────────────
+
+/**
+ * A stock import's licence is derived from the provider name, so the
+ * provider claim must match where the media actually comes from.
+ * Without this, any https URL could be labelled "Pixabay Video" and
+ * recorded as verified free-commercial-use footage. Pixabay/Pexels
+ * media and source pages must be on those providers' own hosts.
+ * Openverse aggregates third-party hosts, so its licence stays
+ * unverified and commercial use is only asserted for plain CC0/CC-BY
+ * labels (never NC/ND variants, never "licence unknown").
+ */
+const STOCK_PROVIDER_HOSTS: Record<string, { media: string[]; page: string[] }> = {
+  'Pixabay Video': { media: ['cdn.pixabay.com'], page: ['pixabay.com'] },
+  'Pixabay Photo': { media: ['cdn.pixabay.com'], page: ['pixabay.com'] },
+  'Pexels Video': { media: ['videos.pexels.com', 'images.pexels.com'], page: ['pexels.com'] },
+  'Pexels Photo': { media: ['images.pexels.com', 'videos.pexels.com'], page: ['pexels.com'] },
+};
+
+function hostMatches(hostname: string, allowed: string[]): boolean {
+  const host = hostname.toLowerCase().replace(/^www\./, '');
+  return allowed.some((a) => host === a || host.endsWith(`.${a}`));
+}
+
+export function validateStockCandidateOrigin(input: {
+  provider: string;
+  mediaUrl: string;
+  sourcePageUrl?: string;
+  licence?: string;
+}): { ok: boolean; error?: string; commercialAllowed: boolean } {
+  let media: URL;
+  try {
+    media = new URL(input.mediaUrl);
+  } catch {
+    return { ok: false, error: 'That stock result has no usable media URL.', commercialAllowed: false };
+  }
+  if (media.protocol !== 'https:') {
+    return { ok: false, error: 'Stock media must come over https.', commercialAllowed: false };
+  }
+  const hosts = STOCK_PROVIDER_HOSTS[input.provider];
+  if (hosts) {
+    if (!hostMatches(media.hostname, hosts.media)) {
+      return {
+        ok: false,
+        error: `This media URL is not hosted by ${input.provider.split(' ')[0]}, so it cannot be recorded under that provider's licence. Pick a result from stock search.`,
+        commercialAllowed: false,
+      };
+    }
+    if (input.sourcePageUrl) {
+      let page: URL | null = null;
+      try {
+        page = new URL(input.sourcePageUrl);
+      } catch {
+        page = null;
+      }
+      if (!page || !hostMatches(page.hostname, hosts.page)) {
+        return {
+          ok: false,
+          error: `The source page is not on ${input.provider.split(' ')[0]}, so the licence cannot be verified against it. Pick a result from stock search.`,
+          commercialAllowed: false,
+        };
+      }
+    }
+    return { ok: true, commercialAllowed: true };
+  }
+  if (input.provider === 'Openverse Image') {
+    const licence = (input.licence || '').trim().toLowerCase();
+    const commercialAllowed =
+      /\bcc0\b/.test(licence) ||
+      (/\bcc[-\s]?by\b/.test(licence) && !/\b(nc|nd|non[-\s]?commercial|no[-\s]?derivatives)\b/.test(licence));
+    return { ok: true, commercialAllowed };
+  }
+  return { ok: false, error: 'Pick a result from stock search first.', commercialAllowed: false };
+}

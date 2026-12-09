@@ -282,14 +282,14 @@ export function TimelineWaveformTrack({ run, musicMediaUrl }: TimelineWaveformTr
           <div className="relative z-10 flex items-center justify-between text-[9px] text-[#6B7280]">
             <span>
               {hasVoice && hasMusic
-                ? 'WAVEFORM: VOICEOVER (GOLD) + LICENSED MUSIC (MUTED)'
+                ? 'Waveform: voiceover (indigo) + licensed music (grey)'
                 : hasVoice
-                ? 'WAVEFORM: VOICEOVER PCM16'
+                ? 'Waveform: voiceover'
                 : hasMusic
-                ? 'WAVEFORM: LICENSED MUSIC TRACK'
+                ? 'Waveform: licensed music track'
                 : run.musicTrack
-                ? 'BEAT GRID ACTIVE (MUSIC WAVEFORM DECODE UNAVAILABLE)'
-                : 'AUDIO TRACK: NONE (TEXT-LED TIMED CUTS)'}
+                ? 'Beat grid shown (music waveform could not be read)'
+                : 'No audio track — cuts follow the text timing'}
             </span>
             <span className="tabular-nums text-[#4F46E5]">
               {bpm ? `${bpm} BPM · 1 beat = ${(60 / bpm).toFixed(3)}s` : '1s time grid'}

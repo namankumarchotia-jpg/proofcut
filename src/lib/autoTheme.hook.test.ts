@@ -13,7 +13,9 @@ import {
 } from './autoTheme';
 import {
   assertHookIsFresh,
+  assertHookQuality,
   buildTopicPromptSection,
+  checkHookQuality,
   collectAllPackExemplars,
   DIRECTIVE_EXEMPLARS_LABEL,
   DIRECTIVE_TOPIC_LABEL,
@@ -91,7 +93,7 @@ describe('Round 15 canned-hook fix', () => {
     const exemplars = collectAllPackExemplars();
     const makeFakeHook = (topic: string) => {
       const keyword = topicKeywords(topic)[0] ?? 'topic';
-      return `Your ${keyword} wake-up call: the boring habit that actually moves the needle.`;
+      return `Your ${keyword} habit quietly beats motivation.`;
     };
     const topicA = 'personal finance index funds and inflation';
     const topicB = 'sleep hygiene morning light routine';
@@ -236,5 +238,41 @@ describe('Round 15 canned-hook fix', () => {
     assert.equal(custom.runSettings?.sourceTopic, topic);
     assert.deepEqual(custom.runSettings?.hookStyleExemplars, []);
     assert.equal(hasReelTopic(custom), true);
+  });
+});
+
+describe('hook quality gate (<=9 words, no banned generic opener)', () => {
+  it('rejects the live 8 Dec hook shape: 12 words opening "Most people"', () => {
+    const live = 'Most people treat index funds like a casino rather than a machine.';
+    const issues = checkHookQuality(live);
+    assert.equal(issues.length, 2, issues.join('; '));
+    assert.match(issues[0], /12 words \(max 9\)/);
+    assert.match(issues[1], /most people/);
+    assert.throws(() => assertHookQuality(live), HookFreshnessError);
+  });
+
+  it('accepts a short specific hook and rejects empty/generic ones', () => {
+    assert.deepEqual(checkHookQuality('Your index fund is not a casino'), []);
+    assert.deepEqual(checkHookQuality(''), ['empty hook']);
+    assert.match(checkHookQuality('Did you know saving works')[0], /did you know/);
+    // Banned phrase mid-hook is not an opener.
+    assert.deepEqual(checkHookQuality('Why most people quit saving early'), []);
+  });
+
+  it('runWithHookGuard retries once on a quality failure, then accepts the fix', async () => {
+    const topic = 'personal finance index funds and inflation';
+    let calls = 0;
+    const hook = await runWithHookGuard(
+      async () => {
+        calls += 1;
+        return calls === 1
+          ? 'Most people treat index funds like a casino rather than a machine.'
+          : 'Your index fund is not a casino';
+      },
+      collectAllPackExemplars(),
+      topic
+    );
+    assert.equal(calls, 2);
+    assert.equal(hook, 'Your index fund is not a casino');
   });
 });

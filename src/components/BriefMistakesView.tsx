@@ -157,10 +157,10 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3">
               <div className="space-y-1">
                 <h2 className="text-base font-semibold text-[#111827]">
-                  Live 10-Point Brief Cross-Check (Section 23 &amp; 26) — {workspace.handle}
+                  Brief check: 10 checks against your workspace — {workspace.handle}
                 </h2>
                 <p className="text-xs text-[#4B5563] leading-relaxed">
-                  Executed directly on the server against live workspace state, per-creator disk isolation, commercial licence metadata, deterministic safety &amp; prompt-injection self-tests, cost-cap guards, and Calibration Yardstick. External accounts/keys, legal review, and exhausted API quotas are never faked as PASS.
+                  Runs 10 checks on your actual workspace: saved data, licences, safety, spending caps and quality examples. Anything that cannot be checked is shown as not checked — never as a pass.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
@@ -195,7 +195,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
 
             {crossCheckErr && (
               <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827]">
-                [ERROR] {crossCheckErr}
+                Something went wrong: {crossCheckErr}
               </div>
             )}
 
@@ -327,7 +327,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
           {/* Reference Notes: Section 23 Findings & Sources */}
           <div className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
             <h2 className="text-base font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
-              Section 23 — Reference Research, Findings &amp; Sources (5 Dec 2026)
+              Research behind the brief, with sources (5 Dec 2026)
             </h2>
             <div className="divide-y divide-[#E5E7EB] text-xs">
               {SECTION_23_REPORT.map((item) => (
@@ -360,7 +360,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
 
           <div className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-3">
             <h2 className="text-base font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
-              Section 26 — Policy Re-Check Table (4 Dec 2026 Notes vs 5 Dec 2026 Verification)
+              Policy re-check: 4 Dec notes vs 5 Dec verification
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
@@ -398,10 +398,10 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
         <div className="space-y-5">
           <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
             <h2 className="text-base font-semibold text-[#111827]">
-              Living Record of Mistakes &amp; Verified Fixes (Section 24)
+              Mistakes made & fixes verified
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Every real failure encountered while building and running this system is logged with its root cause, fix, and verification evidence.
+              Every real failure while building and running ProofCut, what caused it, the fix, and how the fix was checked.
             </p>
 
             <form
@@ -484,7 +484,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
       {activeSubtab === 's29' && (
         <div className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
           <h2 className="text-base font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
-            Section 29 — Direct Answers &amp; Blunt Market Check (18 Questions)
+            Direct answers & honest market check (18 questions)
           </h2>
           <div className="divide-y divide-[#E5E7EB] text-xs">
             {SECTION_29_ANSWERS.map((qa) => (
@@ -507,7 +507,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
       {activeSubtab === 's22' && (
         <div className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-3">
           <h2 className="text-base font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
-            Section 22 — Feature Evaluation (Build First vs Wait vs Trap)
+            What to build first, wait on, or avoid
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse border border-[#E5E7EB]">

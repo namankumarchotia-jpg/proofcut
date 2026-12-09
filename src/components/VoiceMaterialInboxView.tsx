@@ -373,7 +373,7 @@ export function VoiceMaterialInboxView({
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
           <div>
             <h2 className="text-base font-semibold text-[#111827]">
-              Inbox Triage & Safe Reply Drafts — {workspace.handle}
+              Messages to check & safe reply drafts — {workspace.handle}
             </h2>
             <p className="text-xs text-[#4B5563]">
               Brand enquiries first. Threats, abuse, self-harm, and prompt injections are flagged for you and never answered by AI. Drafts never contain links, UPI/payments, price quotes, or OTPs. You send everything personally.
@@ -424,7 +424,7 @@ export function VoiceMaterialInboxView({
 
         {inboxError && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827]">
-            <span className="text-[#4F46E5]">[ERROR]</span> {inboxError}
+            <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {inboxError}
           </div>
         )}
 
@@ -546,10 +546,10 @@ export function VoiceMaterialInboxView({
         <section className="lg:col-span-7 border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
           <div className="border-b border-[#E5E7EB] pb-2">
             <h2 className="text-base font-semibold text-[#111827]">
-              Creator Material & Provenance Library ({workspace.materials.length})
+              Your material & where it came from ({workspace.materials.length})
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Creator footage, carousels, and transcripts come first. Every asset requires recorded source, credit, and commercial licence.
+              Your own footage, carousels and transcripts come first. Every item needs its source, credit and licence recorded.
             </p>
           </div>
 
@@ -558,7 +558,7 @@ export function VoiceMaterialInboxView({
             <div className="flex items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
               <h3 className="text-sm font-semibold text-[#111827] inline-flex items-center gap-1.5">
                 <Music className="w-4 h-4 text-[#4F46E5]" />
-                Openverse CC0 / CC-BY Music Finder (Free · Commercial OK · Real BPM Detection)
+                Find free music you can use commercially
               </h3>
               <span className="font-mono text-[11px] text-[#6B7280] shrink-0">Zero synth loops</span>
             </div>
@@ -602,7 +602,7 @@ export function VoiceMaterialInboxView({
             )}
             {ovError && (
               <p role="alert" className="font-mono text-[11px] text-[#111827] border border-[#4F46E5] bg-[#F1F1F4] p-2">
-                <span className="text-[#4F46E5]">[ERROR]</span> {ovError}
+                <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {ovError}
               </p>
             )}
 
@@ -729,7 +729,7 @@ export function VoiceMaterialInboxView({
             </div>
             {matError && (
               <p role="alert" className="font-mono text-[#111827] bg-[#F1F1F4] border border-[#4F46E5] p-2">
-                <span className="text-[#4F46E5]">[ERROR]</span> {matError}
+                <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {matError}
               </p>
             )}
           </form>
@@ -849,10 +849,10 @@ export function VoiceMaterialInboxView({
         <section className="lg:col-span-5 border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">
           <div className="border-b border-[#E5E7EB] pb-2">
             <h2 className="text-base font-semibold text-[#111827]">
-              Creator Voice Rules & Off-Limits Topics
+              How you sound & topics to avoid
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Your edits never rewrite voice rules silently — the system asks your Yes/No first and keeps rollback snapshots.
+              Your edits never change these rules silently — ProofCut asks for your yes or no first, and keeps old versions so you can undo.
             </p>
           </div>
 
@@ -860,7 +860,7 @@ export function VoiceMaterialInboxView({
           {pendingProposals.length > 0 && (
             <div className="border border-[#4F46E5] p-3 bg-[#F1F1F4] space-y-2.5 text-xs">
               <p className="font-semibold text-[#4F46E5]">
-                Pending Voice Change Proposals ({pendingProposals.length}) — Confirm Before Applying:
+                Suggested voice changes ({pendingProposals.length}) — confirm before applying:
               </p>
               {pendingProposals.map((p) => (
                 <div key={p.id} className="border border-[#D1D5DB] bg-[#F7F7F8] p-2.5 space-y-1.5">

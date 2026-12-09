@@ -86,7 +86,8 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
         lastCheckedAt: event.at,
       };
     case 'progress': {
-      const percent = Math.max(0, Math.min(100, Math.round(event.percent)));
+      const raw = Number.isFinite(event.percent) ? event.percent : 0;
+      const percent = Math.max(0, Math.min(100, Math.round(raw)));
       return {
         ...state,
         phase: 'downloading',
@@ -124,9 +125,13 @@ export function shouldCheckForUpdate(
   state: UpdateState,
   now: number,
   intervalMs: number = UPDATE_CHECK_INTERVAL_MS,
+  force = false,
 ): boolean {
   if (state.phase === 'disabled' || state.phase === 'checking') return false;
   if (state.phase === 'downloading' || state.phase === 'downloaded') return false;
+  // A manual "Check for updates" click always checks (and is how a
+  // user retries after an error instead of waiting out the interval).
+  if (force) return true;
   if (state.lastCheckedAt === null) return true;
   return now - state.lastCheckedAt >= intervalMs;
 }
@@ -145,9 +150,19 @@ export const UPDATE_FEED = {
 export function updateDisabledReason(opts: {
   isPackaged: boolean;
   platform: string;
+  /** Linux auto-update only works from the AppImage target. */
+  isAppImage?: boolean;
 }): string | null {
   if (!opts.isPackaged) {
     return 'Updates are off in development builds. Installed builds update automatically.';
+  }
+  if (opts.platform === 'darwin') {
+    // Squirrel.Mac refuses unsigned apps; the free build is unsigned,
+    // so say so plainly instead of surfacing a raw updater error.
+    return 'Automatic updates need a signed macOS build. Download the newest ProofCut release manually.';
+  }
+  if (opts.platform === 'linux' && !opts.isAppImage) {
+    return 'Automatic updates work in the AppImage build. Download the newest ProofCut release manually.';
   }
   return null;
 }

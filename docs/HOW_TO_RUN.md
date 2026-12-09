@@ -12,7 +12,7 @@
 - **Start local dashboard:** `npm run dev` (runs on `http://localhost:3000`)
 - **Build production bundle:** `npm run build`
 - **Type-check:** `npm run lint`
-- **Run all deterministic unit tests:** `npx --yes tsx --test src/lib/*.test.ts`
+- **Run all deterministic unit tests:** `bun test` (389 passing at main bcb26a3, 9 Dec 2026)
 
 ## 3. Back Up & Remove Cleanly
 - Every creator's data is stored in an isolated local folder: `data/creators/<creatorId>/workspace.json` (git-ignored).

@@ -560,18 +560,18 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     />
                   )}
                   {activeScene.sceneNumber === 1 && (
-                    <p className="absolute top-3 left-3 right-3 text-center font-semibold text-[#111827] bg-black/55 px-2 py-1">
+                    <p className="absolute top-3 left-3 right-3 text-center font-semibold text-[#FFFFFF] bg-black/55 px-2 py-1">
                       {selected.hook}
                     </p>
                   )}
-                  <p className="absolute bottom-14 left-3 right-3 text-center font-medium text-[#111827] bg-black/55 px-2 py-1">
+                  <p className="absolute bottom-14 left-3 right-3 text-center font-medium text-[#FFFFFF] bg-black/55 px-2 py-1">
                     {activeScene.onScreenCaption}
                   </p>
-                  <p className="absolute bottom-3 left-3 font-mono text-[10px] text-[#4F46E5] bg-black/55 px-1.5 py-0.5">
+                  <p className="absolute bottom-3 left-3 font-mono text-[11px] text-[#C7D2FE] bg-black/55 px-1.5 py-0.5">
                     Scene {activeScene.sceneNumber}/{selected.scenes.length} · {elapsed.toFixed(1)}s
                   </p>
                   {selected.credit && (
-                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#111827]/90 bg-black/45 px-1.5 py-0.5">
+                    <p className="absolute bottom-3 right-3 max-w-[55%] truncate text-right font-mono text-[9px] leading-tight text-[#FFFFFF]/90 bg-black/45 px-1.5 py-0.5">
                       {selected.credit.overlayText}
                     </p>
                   )}

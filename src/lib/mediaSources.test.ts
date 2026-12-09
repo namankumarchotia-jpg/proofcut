@@ -10,6 +10,7 @@ import {
   resolveRightsLane,
   validateExcerpt,
   validateSegment,
+  validateStockCandidateOrigin,
 } from './mediaSources';
 
 function expectMatch(actual: Record<string, unknown>, expected: Record<string, unknown>) {
@@ -198,5 +199,62 @@ describe('validateExcerpt', () => {
     const long = validateExcerpt({ ...good, durationSec: 45 });
     assert.equal(long.ok, true);
     assert.ok(String(long.warnings[0]).includes('15s guidance'));
+  });
+});
+
+describe('validateStockCandidateOrigin (licence-laundering guard)', () => {
+  it('accepts genuine Pixabay/Pexels hosted media', () => {
+    assert.equal(
+      validateStockCandidateOrigin({
+        provider: 'Pixabay Video',
+        mediaUrl: 'https://cdn.pixabay.com/video/2024/01/01/clip.mp4',
+        sourcePageUrl: 'https://pixabay.com/videos/clip-123/',
+      }).ok,
+      true
+    );
+    assert.equal(
+      validateStockCandidateOrigin({
+        provider: 'Pexels Video',
+        mediaUrl: 'https://videos.pexels.com/video-files/123/clip.mp4',
+        sourcePageUrl: 'https://www.pexels.com/video/clip-123/',
+      }).commercialAllowed,
+      true
+    );
+  });
+
+  it('rejects arbitrary URLs labelled as licensed stock', () => {
+    const out = validateStockCandidateOrigin({
+      provider: 'Pixabay Video',
+      mediaUrl: 'https://example.com/someone-elses-movie.mp4',
+      sourcePageUrl: 'https://pixabay.com/videos/fake-1/',
+    });
+    assert.equal(out.ok, false);
+    assert.match(out.error ?? '', /not hosted by Pixabay/);
+    assert.equal(
+      validateStockCandidateOrigin({
+        provider: 'Pexels Photo',
+        mediaUrl: 'https://images.pexels.com/photos/1.jpg',
+        sourcePageUrl: 'https://example.com/fake-source',
+      }).ok,
+      false
+    );
+    // Lookalike hosts do not pass.
+    assert.equal(
+      validateStockCandidateOrigin({
+        provider: 'Pixabay Photo',
+        mediaUrl: 'https://cdn.pixabay.com.evil.example/photo.jpg',
+      }).ok,
+      false
+    );
+  });
+
+  it('Openverse commercial use only for plain CC0/CC-BY, never unknown or NC/ND', () => {
+    const base = { provider: 'Openverse Image', mediaUrl: 'https://live.staticflickr.com/photo.jpg' };
+    assert.equal(validateStockCandidateOrigin({ ...base, licence: 'CC0 1.0' }).commercialAllowed, true);
+    assert.equal(validateStockCandidateOrigin({ ...base, licence: 'CC BY 4.0' }).commercialAllowed, true);
+    assert.equal(validateStockCandidateOrigin({ ...base, licence: 'CC BY-NC 4.0' }).commercialAllowed, false);
+    assert.equal(validateStockCandidateOrigin({ ...base, licence: 'CC BY-ND 4.0' }).commercialAllowed, false);
+    assert.equal(validateStockCandidateOrigin({ ...base, licence: 'licence unknown' }).commercialAllowed, false);
+    assert.equal(validateStockCandidateOrigin({ ...base }).ok, true);
   });
 });
