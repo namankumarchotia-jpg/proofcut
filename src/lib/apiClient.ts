@@ -89,7 +89,8 @@ export function parseApiResponseBody<T>(rawText: string, status: number): {
     return {
       okJson: false,
       errorPayload: {
-        error: `Server returned an empty response (HTTP ${status}).`,
+        error: `ProofCut's server sent an empty response (HTTP ${status}). Reload the preview and try again.`,
+        code: 'EMPTY_RESPONSE',
         statusCode: status,
       },
     };
@@ -98,15 +99,27 @@ export function parseApiResponseBody<T>(rawText: string, status: number): {
     const parsed = JSON.parse(rawText) as T & ApiErrorPayload;
     return { okJson: true, data: parsed, errorPayload: parsed };
   } catch {
+    // A non-JSON body never comes from ProofCut's own API: every server
+    // error is JSON with a plain-language reason (verified 9 Dec 2026 —
+    // CSRF/desktop-token 403s included). An HTML error page means a layer
+    // in front of the server (the AI Studio preview proxy) answered
+    // instead, e.g. the HTML "403 Forbidden" that blocked a live
+    // generation click. Say that plainly; keep the snippet in `detail`
+    // and the status code for diagnostics.
     const snippet = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+    const error =
+      status === 403
+        ? 'The preview blocked this request before it reached ProofCut (HTTP 403). Reload the preview and try again.'
+        : status === 504 || status === 502
+          ? `Preview gateway timed out or dropped the connection (HTTP ${status}). Check server stage logs and retry.`
+          : `ProofCut's server sent an unreadable response (HTTP ${status}) — the preview connection likely dropped it. Reload the preview and try again.`;
     return {
       okJson: false,
       errorPayload: {
-        error:
-          status === 504 || status === 502
-            ? `Preview gateway timed out or dropped the connection (HTTP ${status}). Check server stage logs and retry.`
-            : `Non-JSON server response (HTTP ${status}): ${snippet || 'Unreadable body'}`,
+        error,
+        code: status === 403 ? 'PREVIEW_BLOCKED' : 'NON_JSON_RESPONSE',
         statusCode: status,
+        detail: snippet || undefined,
       },
     };
   }
@@ -283,15 +296,17 @@ async function uploadJson<T>(url: string, method: string, body?: unknown): Promi
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  let parsed: { error?: string } = {};
-  try { parsed = await resp.json(); } catch { /* empty */ }
-  if (!resp.ok) {
+  const rawText = await resp.text();
+  const { okJson, data, errorPayload } = parseApiResponseBody<T>(rawText, resp.status);
+  if (!resp.ok || !okJson || data === undefined) {
     throw new ApiRequestError({
-      message: parsed.error || `Upload failed with HTTP ${resp.status}. Try again.`,
+      message: errorPayload?.error || `Upload failed with HTTP ${resp.status}. Try again.`,
       status: resp.status,
+      code: errorPayload?.code,
+      detail: errorPayload?.detail,
     });
   }
-  return parsed as T;
+  return data;
 }
 
 function putChunk(
@@ -312,9 +327,13 @@ function putChunk(
       signal?.removeEventListener('abort', onAbort);
       if (xhr.status >= 200 && xhr.status < 300) resolve();
       else {
-        let msg = `Upload part failed with HTTP ${xhr.status}.`;
-        try { msg = JSON.parse(xhr.responseText).error || msg; } catch { /* keep */ }
-        reject(new ApiRequestError({ message: msg, status: xhr.status }));
+        const { errorPayload } = parseApiResponseBody(xhr.responseText, xhr.status);
+        reject(new ApiRequestError({
+          message: errorPayload?.error || `Upload part failed with HTTP ${xhr.status}.`,
+          status: xhr.status,
+          code: errorPayload?.code,
+          detail: errorPayload?.detail,
+        }));
       }
     };
     xhr.onerror = () => reject(new ApiRequestError({
