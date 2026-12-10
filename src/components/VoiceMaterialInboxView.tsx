@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check, Copy, ExternalLink, Loader2, Music, Pencil, Plus, RotateCcw, Save, Search, ShieldAlert, Trash2, Upload, X } from 'lucide-react';
-import type { AssetKind, AssetOrigin, CreatorWorkspace, InboxItem, OpenverseTrackResult } from '../types/studio';
+import type { AssetKind, AssetOrigin, CreatorWorkspace, InboxItem } from '../types/studio';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { checkAsciBrandDisclosure, validateMaterialLicence } from '../lib/briefCrossCheck';
 import { validateSafeInboxDraft } from '../lib/inboxTriage';
@@ -53,16 +53,6 @@ export function VoiceMaterialInboxView({
   const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Openverse CC0 / CC-BY Free Commercial Music Finder state (Item 4)
-  const [ovMood, setOvMood] = useState<'phonk' | 'cinematic' | 'lo-fi' | 'upbeat'>('cinematic');
-  const [ovQuery, setOvQuery] = useState('');
-  const [ovSearching, setOvSearching] = useState(false);
-  const [ovTracks, setOvTracks] = useState<OpenverseTrackResult[]>([]);
-  const [ovMeta, setOvMeta] = useState<string | null>(null);
-  const [ovError, setOvError] = useState<string | null>(null);
-  const [ovImportingId, setOvImportingId] = useState<string | null>(null);
-  const [ovSuccess, setOvSuccess] = useState<string | null>(null);
-
   function handleFileImport(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -108,7 +98,7 @@ export function VoiceMaterialInboxView({
           setMediaDataUrl(reader.result);
           setKind('licensed_music_track');
           setOrigin('licensed_audio');
-          setLicence('Verify Commercial Licence (e.g., Openverse CC0 / Licensed Track)');
+          setLicence('Verify Commercial Licence');
           setCommercialAllowed(false);
           if (!title) setTitle(file.name.replace(/\.[^.]+$/, ''));
         }
@@ -199,60 +189,6 @@ export function VoiceMaterialInboxView({
     const resp = await fetch(`/api/creators/${workspace.id}/materials/${materialId}`, { method: 'DELETE' });
     const data = await resp.json();
     if (resp.ok) onWorkspaceUpdated(data.workspace);
-  }
-
-  async function handleSearchOpenverse(e?: FormEvent) {
-    if (e) e.preventDefault();
-    setOvSearching(true);
-    setOvError(null);
-    setOvSuccess(null);
-    try {
-      const params = new URLSearchParams({ mood: ovMood });
-      if (ovQuery.trim()) params.set('q', ovQuery.trim());
-      const resp = await fetch(`/api/providers/openverse/search?${params.toString()}`);
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Openverse search failed.');
-      setOvTracks(Array.isArray(data.tracks) ? data.tracks : []);
-      setOvMeta(
-        `Openverse returned ${data.tracks?.length ?? 0} commercial CC0/CC-BY track(s) from ${data.totalMatches ?? 0} matches in ${data.latencyMs ?? 0}ms (query: "${data.queryUsed}").`
-      );
-    } catch (err) {
-      setOvError(err instanceof Error ? err.message : 'Openverse search failed.');
-    } finally {
-      setOvSearching(false);
-    }
-  }
-
-  async function handleImportOpenverseTrack(track: OpenverseTrackResult) {
-    setOvImportingId(track.id);
-    setOvError(null);
-    setOvSuccess(null);
-    try {
-      const resp = await fetch(`/api/creators/${workspace.id}/materials/import-openverse`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: track.title,
-          creator: track.creator,
-          licence: track.licence,
-          sourcePageUrl: track.sourcePageUrl,
-          audioUrl: track.audioUrl,
-          mood: track.mood,
-          durationSec: track.durationSec,
-        }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Import failed.');
-      onWorkspaceUpdated(data.workspace);
-      const bpmLabel = data.material?.bpm ? `${data.material.bpm} BPM detected` : 'BPM not detected (timed cuts)';
-      setOvSuccess(
-        `Imported "${track.title}" by ${track.creator} (${track.licence}) · ${bpmLabel}. Select it in Overview when generating your next reel.`
-      );
-    } catch (err) {
-      setOvError(err instanceof Error ? err.message : 'Import failed.');
-    } finally {
-      setOvImportingId(null);
-    }
   }
 
   async function handleSaveVoice(e: FormEvent) {
@@ -549,99 +485,8 @@ export function VoiceMaterialInboxView({
               Your material & where it came from ({workspace.materials.length})
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Your own footage, carousels and transcripts come first. Every item needs its source, credit and licence recorded.
+              Your own footage, carousels and transcripts come first. Every item needs its source and licence recorded.
             </p>
-          </div>
-
-          {/* Openverse CC0 / CC-BY Real Commercial Music Finder (Item 4) */}
-          <div className="border border-[#4F46E5] p-3.5 bg-[#F7F7F8] space-y-3 text-xs">
-            <div className="flex items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-sm font-semibold text-[#111827] inline-flex items-center gap-1.5">
-                <Music className="w-4 h-4 text-[#4F46E5]" />
-                Find free music you can use commercially
-              </h3>
-              <span className="font-mono text-[11px] text-[#6B7280] shrink-0">Zero synth loops</span>
-            </div>
-            <p className="text-[#4B5563]">
-              Searches live Openverse for commercial-allowed CC0 & CC-BY human-recorded tracks. Importing downloads the track locally, decodes PCM via FFmpeg, detects BPM for beat-synced scene cuts, and records creator credit + source page link.
-            </p>
-            <form onSubmit={handleSearchOpenverse} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <select
-                aria-label="Music mood"
-                value={ovMood}
-                onChange={(e) => setOvMood(e.target.value as 'phonk' | 'cinematic' | 'lo-fi' | 'upbeat')}
-                className="sm:col-span-3 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
-              >
-                <option value="phonk">Mood: Phonk</option>
-                <option value="cinematic">Mood: Cinematic</option>
-                <option value="lo-fi">Mood: Lo-Fi</option>
-                <option value="upbeat">Mood: Upbeat</option>
-              </select>
-              <input aria-label="Search free music"
-                type="text"
-                value={ovQuery}
-                onChange={(e) => setOvQuery(e.target.value)}
-                placeholder="Optional keyword (e.g., dark drum loop, night beat)"
-                className="sm:col-span-6 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
-              />
-              <button
-                type="submit"
-                disabled={ovSearching}
-                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer"
-              >
-                {ovSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                {ovSearching ? 'Searching...' : 'Search Openverse'}
-              </button>
-            </form>
-
-            {ovMeta && <p className="font-mono text-[11px] text-[#4B5563]">{ovMeta}</p>}
-            {ovSuccess && (
-              <p className="font-mono text-[11px] text-[#111827] border border-[#4F46E5] bg-[#F1F1F4] p-2">
-                <span className="text-[#4F46E5]">[IMPORTED]</span> {ovSuccess}
-              </p>
-            )}
-            {ovError && (
-              <p role="alert" className="font-mono text-[11px] text-[#111827] border border-[#4F46E5] bg-[#F1F1F4] p-2">
-                <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {ovError}
-              </p>
-            )}
-
-            {ovTracks.length > 0 && (
-              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] max-h-80 overflow-y-auto">
-                {ovTracks.map((tr) => (
-                  <div key={tr.id} className="p-2.5 space-y-1.5 bg-[#FFFFFF]">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <strong className="text-[#111827]">{tr.title}</strong>{' '}
-                        <span className="font-mono text-[11px] text-[#4B5563]">
-                          by {tr.creator} · {tr.durationSec > 0 ? `${tr.durationSec}s` : 'len n/a'}
-                        </span>
-                        <div className="font-mono text-[11px] text-[#6B7280]">
-                          Licence: {tr.licence} ·{' '}
-                          <a
-                            href={tr.sourcePageUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline text-[#4F46E5] inline-flex items-center gap-0.5"
-                          >
-                            Source Page <ExternalLink className="w-3 h-3" />
-                          </a>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleImportOpenverseTrack(tr)}
-                        disabled={ovImportingId === tr.id}
-                        className="px-2.5 py-1 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 shrink-0 cursor-pointer"
-                      >
-                        {ovImportingId === tr.id ? 'Downloading & Detecting BPM...' : 'Import & Detect BPM'}
-                      </button>
-                    </div>
-                    <audio controls preload="none" src={tr.audioUrl} className="w-full h-8" />
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-[#E5E7EB] p-3.5 bg-[#F7F7F8] text-xs">

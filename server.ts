@@ -22,9 +22,6 @@ import {
   workspaceFileExists,
 } from './server/store';
 import { analyzeVideoWithGemini, isYouTubeUrl } from './server/videoLearning';
-import { downloadInstagramUrlAsAsset } from './server/videoSourcing';
-import { isInstagramUrl } from './src/lib/videoSourcing';
-import { validateRightsAttestation, commercialAllowedForLicence } from './src/lib/rightsAttestation';
 import {
   MakeReelJobBusyError,
   cancelMakeReelJob,
@@ -60,10 +57,8 @@ import {
   probeGeminiConnection,
 } from './server/geminiPipeline';
 import {
-  downloadAndAnalyzeOpenverseTrack,
   getAllProvidersStatus,
   probeSingleProvider,
-  searchOpenverseTracks,
   setCachedProviderProbe,
 } from './server/providers';
 import { burnCaptionsIntoClip, reframeUploadedMediaFileTo916, reframeUploadedMediaTo916, MAX_UPLOAD_BYTES } from './server/videoReframe';
@@ -86,31 +81,7 @@ import { relintRun } from './src/lib/lintInputs';
 import { groundingState } from './server/groundingStore';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
 import { RECIPE_PRESET_IDS, type ReelRecipePresetId } from './src/lib/reelRecipe';
-import {
-  downloadAndCacheStockAsset,
-  searchOpenverseImages,
-  searchPexelsVideos,
-  searchPixabayImages,
-  searchPixabayVideos,
-  stockProviderStatus,
-  verifyAssetRecord,
-  type StockCandidate,
-} from './server/stockMedia';
-import {
-  applyMemeCaptions,
-  assertCanUseAsFootage,
-  buildLicenceRecord,
-  buildMemeTemplateOptions,
-  classifyMediaUrl,
-  normalizeStockResult,
-  resolveRightsLane,
-  validateExcerpt,
-  validateSegment,
-  validateStockCandidateOrigin,
-  EXCERPT_LICENCE_LABEL,
-  EXCERPT_WARN_SEC,
-} from './src/lib/mediaSources';
-import { KNOWLEDGE_BOOK_ENTRIES } from './src/data/knowledgeBook';
+import { verifyAssetRecord } from './server/stockMedia';
 import { DISTILLED_PROFILE_DATA } from './src/data/distilledProfiles';
 import { formatVerificationLine } from './src/lib/assetVerification';
 import {
@@ -161,8 +132,6 @@ import type {
   SetupServiceCheck,
   ThumbnailOption,
   ThumbnailOptionKind,
-  MediaSourceRecord,
-  RightsDeclaration,
   UploadReelRecord,
 } from './src/types/studio';
 import {
@@ -187,11 +156,6 @@ import {
   type AgencyDecisionAction,
   type AgencyDecisionActor,
 } from './src/lib/agencyClients';
-import {
-  CREDIT_ATTRIBUTION_NOTE,
-  appendCreditToDescription,
-  buildCreditLine,
-} from './src/lib/credits';
 import {
   APPROVAL_CHANGED_ERROR,
   agencyClipResetAfterEdit,
@@ -266,7 +230,6 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
   const hasYt = Boolean(process.env.YOUTUBE_CLIENT_ID);
   const hasPexels = Boolean(process.env.PEXELS_API_KEY);
   const hasPixabay = Boolean(process.env.PIXABAY_API_KEY);
-  const hasFreesound = Boolean(process.env.FREESOUND_API_KEY?.trim());
   const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
   const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY);
   const hasPiper = Boolean(safeExecFirstLine('piper --help'));
@@ -350,33 +313,6 @@ function getStaticIntegrationChecks(): SetupServiceCheck[] {
       missingRequirement: hasPixabay ? undefined : 'Optional: set PIXABAY_API_KEY.',
     },
     {
-      id: 'freesound-api',
-      name: 'FreeSound SFX & BGM API',
-      category: 'media',
-      status: hasFreesound ? 'Waiting' : 'Needs key',
-      checkedAt,
-      detail: hasFreesound
-        ? 'FREESOUND_API_KEY configured locally. Test in Providers table below to verify live APIv2 access.'
-        : 'Needs key: set FREESOUND_API_KEY (free account key at freesound.org/apiv2/apply) to search CC0/CC-BY SFX & stems.',
-      missingRequirement: hasFreesound ? undefined : 'Optional free key: set FREESOUND_API_KEY in server .env.',
-    },
-    {
-      id: 'imgflip-api',
-      name: 'Imgflip Public Meme Templates API',
-      category: 'media',
-      status: 'Waiting',
-      checkedAt,
-      detail: 'Free public /get_memes catalog requires zero key — click Test in Providers table below to fetch live meme templates.',
-    },
-    {
-      id: 'pixabay-music',
-      name: 'Pixabay Music (Web Catalog Only)',
-      category: 'media',
-      status: 'Fallback',
-      checkedAt,
-      detail: 'Fallback: Pixabay REST API covers images & video only (no JSON search API for music). Openverse Audio provides live automated BGM.',
-    },
-    {
       id: 'local-piper-tts',
       name: 'Piper Local Neural TTS',
       category: 'local_tool',
@@ -440,14 +376,13 @@ async function startServer() {
     console.warn(`[security] ${bootTokenVerdict.warning}`);
   }
   
-/** Burn captions+credit into the export and refresh the draft check. */
+/** Burn captions into the export and refresh the draft check. */
 async function finalizeDraftBurn(
   creatorId: string,
   clip: import('./src/types/studio').ReframedClipRecord,
-  draft: { scenes: Array<{ startSec: number; endSec: number; onScreenCaption: string }>; checks: Array<{ id: string; status: string; detail: string }> },
-  creditOverlayText?: string | null
+  draft: { scenes: Array<{ startSec: number; endSec: number; onScreenCaption: string }>; checks: Array<{ id: string; status: string; detail: string }> }
 ): Promise<void> {
-  await burnCaptionsIntoClip(creatorId, clip, draft.scenes, creditOverlayText);
+  await burnCaptionsIntoClip(creatorId, clip, draft.scenes);
   const check = draft.checks.find((c) => c.id === 'captions_burned');
   if (check) {
     check.status = clip.captionsBurned ? 'pass' : 'warn';
@@ -677,44 +612,6 @@ const app = express();
     const keySources = getKeySourceStatus();
     const gemini = await probeGeminiConnection(requestedKeySource);
 
-    // Live optional Openverse CC0 audio search reachability probe
-    let openverseCheck: SetupServiceCheck;
-    const tOv = Date.now();
-    try {
-      const ovRes = await fetch('https://api.openverse.org/v1/audio/?q=piano&license=cc0&page_size=1', {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (ovRes.ok) {
-        const ovData = (await ovRes.json()) as { result_count?: number };
-        openverseCheck = {
-          id: 'openverse-cc0',
-          name: 'Openverse CC0 Audio Search (Real Human Tracks)',
-          category: 'media',
-          status: 'Working',
-          checkedAt,
-          detail: `Reachable in ${Date.now() - tOv}ms (${ovData.result_count ?? 0} CC0 sample matches). Verify each track's source page licence before commercial use.`,
-        };
-      } else {
-        openverseCheck = {
-          id: 'openverse-cc0',
-          name: 'Openverse CC0 Audio Search (Real Human Tracks)',
-          category: 'media',
-          status: 'Failed',
-          checkedAt,
-          detail: `Openverse returned HTTP ${ovRes.status}. Reels run without music honestly when unavailable.`,
-        };
-      }
-    } catch (err) {
-      openverseCheck = {
-        id: 'openverse-cc0',
-        name: 'Openverse CC0 Audio Search (Real Human Tracks)',
-        category: 'media',
-        status: 'Failed',
-        checkedAt,
-        detail: 'Network/timeout error reaching Openverse. Never faked.',
-      };
-    }
-
     const checks: SetupServiceCheck[] = [
       {
         id: 'gemini-api',
@@ -760,12 +657,11 @@ const app = express();
           ? undefined
           : 'None required: reels still run without Search Grounding, and unverified claims are labelled.',
       },
-      openverseCheck,
       ...getStaticIntegrationChecks(),
       ...getLocalEnvironmentChecks(),
     ];
 
-    // Sync live probe cache for Gemini TTS and Openverse so Provider Settings reflects live test results
+    // Sync live probe cache for Gemini TTS so Provider Settings reflects live test results
     setCachedProviderProbe({
       id: 'gemini-tts',
       name: 'Gemini TTS Voiceover (gemini-3.8-flash-lite-tts)',
@@ -779,20 +675,6 @@ const app = express();
         'Prebuilt synthetic voices only (Charon, Kore, Puck, Fenrir, Aoede, Zephyr). Never clones real people. Loudness normalized to ~-16 LUFS / 0 clipped.',
       detail: gemini.ttsDetail,
       httpStatus: gemini.ttsStatusCode,
-      checkedAt,
-    });
-    setCachedProviderProbe({
-      id: 'openverse',
-      name: 'Openverse CC0 / CC-BY Audio (Free Commercial Music)',
-      category: 'music',
-      status: openverseCheck.status === 'Working' ? 'Working' : 'Failed',
-      envVar: 'None required (free public API)',
-      configured: true,
-      maskedKey: 'No key needed (public CC0/CC-BY)',
-      commercialNote:
-        'Strictly filters commercial-allowed CC0 & CC-BY tracks with creator credit & source page link. Zero synthetic synth loops.',
-      detail: openverseCheck.detail,
-      httpStatus: openverseCheck.status === 'Working' ? 200 : undefined,
       checkedAt,
     });
 
@@ -872,7 +754,7 @@ const app = express();
     res.status(400).json({ error: 'Unsupported live script source requested.' });
   });
 
-  // ── Provider Settings, Live Probes, TTS Play Test & Openverse CC0 Music ────
+  // ── Provider Settings, Live Probes & TTS Play Test ────
   app.get('/api/providers/status', (req, res) => {
     const keySource: GeminiKeySource = req.query.keySource === 'user_env' ? 'user_env' : 'platform';
     res.json({
@@ -937,33 +819,6 @@ const app = express();
     }
   });
 
-  app.get('/api/providers/openverse/search', async (req, res) => {
-    try {
-      const mood = typeof req.query.mood === 'string' ? req.query.mood : 'cinematic';
-      const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-      const result = await searchOpenverseTracks({ mood, query: q });
-      setCachedProviderProbe({
-        id: 'openverse',
-        name: 'Openverse CC0 / CC-BY Audio (Free Commercial Music)',
-        category: 'music',
-        status: 'Working',
-        envVar: 'None required (free public API)',
-        configured: true,
-        maskedKey: 'No key needed (public CC0/CC-BY)',
-        commercialNote:
-          'Strictly filters commercial-allowed CC0 & CC-BY tracks with creator credit & source page link. Zero synthetic synth loops.',
-        detail: `Live Openverse search ("${result.queryUsed}") returned ${result.tracks.length} commercial tracks (${result.totalMatches} total matches) in ${result.latencyMs}ms.`,
-        httpStatus: 200,
-        latencyMs: result.latencyMs,
-        checkedAt: new Date().toISOString(),
-      });
-      res.json(result);
-    } catch (err) {
-      sendPlainError(res, 502, err, 'Openverse audio search failed.');
-    }
-  });
-
-  // Serve locally downloaded Openverse/creator audio safely (path-confined, zero traversal)
   app.get('/api/creators/:id/audio/:filename', (req, res) => {
     try {
       const creatorId = req.params.id;
@@ -1023,80 +878,6 @@ const app = express();
       res.sendFile(fullPath);
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to serve media file');
-    }
-  });
-
-  app.post('/api/creators/:id/materials/import-openverse', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const title = String(req.body?.title ?? '').trim().slice(0, 120);
-      const creator = String(req.body?.creator ?? 'Unknown creator').trim().slice(0, 80) || 'Unknown creator';
-      const licence = String(req.body?.licence ?? '').trim().slice(0, 120) || 'licence unknown';
-      const sourcePageUrl = String(req.body?.sourcePageUrl ?? '').trim() || undefined;
-      const audioUrl = String(req.body?.audioUrl ?? '').trim();
-      const mood = String(req.body?.mood ?? 'cinematic').trim().slice(0, 40);
-      const fallbackDurationSec = Number(req.body?.durationSec ?? 0) || 0;
-
-      if (!title || !audioUrl) {
-        res.status(400).json({
-          error: 'Track title and audioUrl are required.',
-        });
-        return;
-      }
-
-      const assetId = `mat-ov-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-      const analyzed = await downloadAndAnalyzeOpenverseTrack({
-        creatorId: ws.id,
-        assetId,
-        audioUrl,
-        fallbackDurationSec,
-      });
-
-      const asset: AssetProvenance = {
-        id: assetId,
-        title,
-        kind: 'licensed_music_track',
-        origin: 'licensed_audio',
-        source: `Openverse Audio (${mood})`,
-        creatorCredit: creator,
-        licence,
-        commercialAllowed: commercialAllowedForLicence(licence),
-        addedAt: new Date().toISOString(),
-        mediaUrl: analyzed.localMediaUrl,
-        mimeType: 'audio/mpeg',
-        mediaKind: 'audio',
-        sourcePageUrl,
-        durationSec: analyzed.durationSec,
-        bpm: analyzed.bpmResult.bpm,
-        bpmConfidence: analyzed.bpmResult.confidence,
-        bpmNote: analyzed.bpmResult.note,
-        beatTimestampsSec: analyzed.bpmResult.beatTimestampsSec,
-        moodTag: mood,
-        contentText: `${analyzed.bpmResult.note} (${analyzed.durationSec}s · ${Math.round(
-          analyzed.fileSizeBytes / 1024
-        )} KB local audio)`,
-        tags: ['openverse', 'licensed_audio', mood, analyzed.bpmResult.bpm ? `${analyzed.bpmResult.bpm}bpm` : 'timed'],
-      };
-
-      ws.materials.unshift(asset);
-      appendAuditEvent(ws, {
-        stage: 'Openverse Music Import',
-        action: `Imported commercial track "${title}" by ${creator} (${
-          analyzed.bpmResult.bpm ? `${analyzed.bpmResult.bpm} BPM` : 'BPM not detected'
-        })`,
-        why: 'Real human-recorded CC0/CC-BY music with local FFmpeg BPM analysis for beat-synced scene cuts.',
-        evidence: `Licence: ${licence} · Source: ${sourcePageUrl || audioUrl} · ${analyzed.bpmResult.note}`,
-        costUsd: 0,
-        costInr: 0,
-      });
-      saveCreatorWorkspace(ws);
-      res.status(201).json({ material: asset, bpmResult: analyzed.bpmResult, workspace: ws });
-    } catch (err) {
-      sendPlainError(res, 502, err, 'Failed to import Openverse track.');
     }
   });
 
@@ -1789,47 +1570,6 @@ const app = express();
       }
       console.error('video-learning analyze error:', err);
       sendPlainError(res, 502, err, 'Video analysis failed.', { stage: 'Video Learning' });
-    }
-  });
-
-  // ── Video sourcing (Round 17): Instagram pasted-URL download ─────────────
-  // Instagram is never searched (no public search API; the app's Instagram
-  // token is invalid). A pasted reel/post URL is downloaded with yt-dlp,
-  // verified on disk, and saved into the workspace materials so it can be
-  // used as a scene visual. Licence is recorded as "licence unknown".
-  app.post('/api/creators/:id/video-sourcing/instagram', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const url =
-        typeof req.body?.url === 'string' && req.body.url.trim() ? req.body.url.trim() : '';
-      if (!url) {
-        res.status(400).json({ error: 'Provide an Instagram reel or post URL.' });
-        return;
-      }
-      if (!isInstagramUrl(url)) {
-        res.status(400).json({ error: 'That does not look like an Instagram reel or post URL.' });
-        return;
-      }
-      const gate = validateRightsAttestation(req.body?.rightsAttestation);
-      if (!gate.ok) {
-        res.status(403).json({ error: gate.reason, code: 'rights_attestation_required' });
-        return;
-      }
-      const asset = await downloadInstagramUrlAsAsset({ creatorId: ws.id, url, rightsAttestation: gate.attestation });
-      ws.materials.unshift(asset);
-      saveCreatorWorkspace(ws);
-      res.status(200).json({ asset });
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      console.error('instagram video-sourcing error:', err);
-      sendPlainError(res, 502, err, 'Instagram download failed.', {
-        stage: 'Video Sourcing',
-        ...(code ? { code } : {}),
-      });
     }
   });
 
@@ -3670,12 +3410,7 @@ const app = express();
           }
         }
       }
-      const uploadCredit = buildCreditLine({
-        creditName: String(req.body?.creditName ?? '').trim(),
-        sourceUrl: String(req.body?.sourceUrl ?? '').trim(),
-        context: 'uploaded media',
-      });
-      await finalizeDraftBurn(ws.id, clip, draft, uploadCredit?.overlayText);
+      await finalizeDraftBurn(ws.id, clip, draft);
       const record: UploadReelRecord = {
         id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: draft.title,
@@ -3694,7 +3429,6 @@ const app = express();
         licenceNote: draft.licenceNote,
         musicNote: draft.musicNote,
         honestyNotes: draft.honestyNotes,
-        credit: uploadCredit ?? undefined,
         copySource,
         copyProviderNote,
         aiCritique,
@@ -3754,7 +3488,7 @@ const app = express();
       }));
       record.copySource = 'template';
       record.copyProviderNote = 'Hook/captions edited by the creator.';
-      await finalizeDraftBurn(ws.id, record.clip, record, record.credit?.overlayText);
+      await finalizeDraftBurn(ws.id, record.clip, record);
       record.status = 'pending_approval';
       record.decidedAt = undefined;
       record.approvedContentFingerprint = undefined;
@@ -3830,655 +3564,6 @@ const app = express();
       res.json({ uploadReel: record, workspace: ws });
     } catch (err) {
       sendPlainError(res, 500, err, 'Decision failed');
-    }
-  });
-
-
-  // ── Media Source Hub ─────────────────────────────────────────────────────
-  // Stock search/import (licensed footage), YouTube/Instagram URL records
-  // with an explicit rights declaration (reference-only can never become
-  // footage), and meme-template drafts. No scraping, no YouTube download
-  // is faked: own/CC YouTube is import-pending until the user supplies
-  // the file via Upload to Reel. Auto-publish stays OFF everywhere.
-
-  app.get('/api/creators/:id/media-sources/stock-search', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const q = String(req.query.q ?? '').trim().slice(0, 90);
-      if (!q) {
-        res.status(400).json({ error: 'Type a search phrase, e.g. "city night traffic".' });
-        return;
-      }
-      const kind = req.query.kind === 'image' ? 'image' : 'video';
-      const providers = stockProviderStatus();
-      const searches: Array<Promise<StockCandidate[]>> =
-        kind === 'video'
-          ? [searchPixabayVideos(q), searchPexelsVideos(q)]
-          : [searchPixabayImages(q), searchOpenverseImages(q)];
-      const settled = await Promise.allSettled(searches);
-      const results = settled
-        .flatMap((s) => (s.status === 'fulfilled' ? s.value : []))
-        .map((c) => normalizeStockResult(c));
-      const notes: string[] = [];
-      if (providers.pixabay === 'needs_key') {
-        notes.push('Pixabay needs a free PIXABAY_API_KEY in AI Studio Secrets — skipped for now.');
-      }
-      if (kind === 'video' && providers.pexels === 'needs_key') {
-        notes.push('Pexels needs a free PEXELS_API_KEY in AI Studio Secrets — skipped for now.');
-      }
-      if (kind === 'image') {
-        notes.push('Openverse images are keyless; licence shown per result, verify before commercial export.');
-      }
-      if (results.length === 0) {
-        notes.push('No results returned. Try different keywords, or add the free stock keys above.');
-      }
-      res.json({ query: q, kind, providers, results, notes });
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? `Stock search failed: ${err.message}` : 'Stock search failed.',
-      });
-    }
-  });
-
-  app.post('/api/creators/:id/media-sources/stock-import', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const raw = (req.body?.candidate ?? {}) as Record<string, unknown>;
-      const provider = String(raw.provider ?? '');
-      const knownProviders = ['Pixabay Video', 'Pixabay Photo', 'Openverse Image', 'Pexels Video', 'Pexels Photo'];
-      if (!knownProviders.includes(provider)) {
-        res.status(400).json({ error: 'Pick a result from stock search first.' });
-        return;
-      }
-      const mediaType = raw.mediaType === 'image' ? 'image' : 'video';
-      // Licence is derived server-side by provider, never trusted from the client.
-      const licence =
-        provider.startsWith('Pixabay')
-          ? 'Pixabay Content License (Free Commercial Use)'
-          : provider.startsWith('Pexels')
-            ? 'Pexels License (Free Commercial Use)'
-            : String(raw.licence ?? '').trim().slice(0, 120) || 'licence unknown';
-      const candidate: StockCandidate = {
-        id: String(raw.id ?? '').slice(0, 80) || `stock-${Date.now()}`,
-        title: String(raw.title ?? 'Stock media').trim().slice(0, 140),
-        mediaUrl: String(raw.mediaUrl ?? '').trim(),
-        sourcePageUrl: String(raw.sourcePageUrl ?? '').trim().slice(0, 500),
-        creatorCredit: String(raw.creatorCredit ?? 'Unknown creator').trim().slice(0, 80),
-        provider: provider as StockCandidate['provider'],
-        mediaType,
-        licence,
-        tags: Array.isArray(raw.tags) ? raw.tags.map((t) => String(t).slice(0, 40)).slice(0, 8) : [],
-      };
-      if (!candidate.mediaUrl.startsWith('https://')) {
-        res.status(400).json({ error: 'That stock result has no usable media URL.' });
-        return;
-      }
-      // Licence is derived from the provider name, so the media must
-      // actually be hosted by that provider — otherwise any URL could
-      // be laundered into "verified free commercial use" footage.
-      const origin = validateStockCandidateOrigin({
-        provider,
-        mediaUrl: candidate.mediaUrl,
-        sourcePageUrl: candidate.sourcePageUrl,
-        licence,
-      });
-      if (!origin.ok) {
-        res.status(400).json({ error: origin.error });
-        return;
-      }
-      const mode = req.body?.mode === 'upload_reel' ? 'upload_reel' : 'material';
-      const asset = await downloadAndCacheStockAsset({
-        creatorId: ws.id,
-        candidate,
-        sceneNumber: 1,
-      });
-      asset.commercialAllowed = origin.commercialAllowed;
-      ws.materials.unshift(asset);
-      const licenceRecord = buildLicenceRecord({
-        provider,
-        creatorCredit: candidate.creatorCredit,
-        licence,
-        sourcePageUrl: candidate.sourcePageUrl,
-        verified: provider !== 'Openverse Image',
-      });
-      const record: MediaSourceRecord = {
-        id: `media-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        platform: 'stock',
-        title: candidate.title,
-        sourceUrl: candidate.sourcePageUrl || candidate.mediaUrl,
-        sourcePageUrl: candidate.sourcePageUrl,
-        mediaUrl: asset.mediaUrl,
-        mimeType: asset.mimeType,
-        mediaKind: mediaType,
-        creatorCredit: candidate.creatorCredit,
-        licence: licenceRecord.licence,
-        licenceVerified: licenceRecord.licenceVerified,
-        attribution: licenceRecord.attribution,
-        rightsDeclaration: 'licensed_stock',
-        allowedUse: 'footage',
-        status: 'ready',
-        materialId: asset.id,
-        notes: ['Licensed stock downloaded and verified on disk; attribution recorded.'],
-        createdAt: new Date().toISOString(),
-      };
-
-      let uploadReel: UploadReelRecord | undefined;
-      if (mode === 'upload_reel') {
-        const filename = path.basename(asset.mediaUrl ?? '');
-        const localPath = path.resolve(process.cwd(), 'data', 'creators', ws.id, 'media', filename);
-        const buf = fs.readFileSync(localPath);
-        const clip = await reframeUploadedMediaTo916({
-          creatorId: ws.id,
-          filename,
-          mimeType: asset.mimeType || (mediaType === 'image' ? 'image/jpeg' : 'video/mp4'),
-          base64Data: buf.toString('base64'),
-          subjectXNorm: 0.5,
-          subjectYNorm: 0.5,
-          focalMode: 'auto',
-          animateStill: true,
-        });
-        const draft = buildUploadReelDraft({
-          filename: clip.sourceFilename,
-          isImage: mediaType === 'image',
-          durationSec: clip.durationSec,
-          detectedCutsSec: clip.detectedCutsSec,
-        silenceStartsSec: clip.silenceStartsSec,
-        beatTimestampsSec: clip.beatTimestampsSec,
-          framingRetainedPct: clip.framingRetainedPct,
-          outputWidth: clip.outputWidth,
-          outputHeight: clip.outputHeight,
-          title: candidate.title,
-          topic: String(req.body?.topic ?? '').trim() || candidate.title,
-        });
-        await finalizeDraftBurn(
-          ws.id,
-          clip,
-          draft,
-          candidate.creatorCredit ? `Credit: ${candidate.creatorCredit}` : null
-        );
-        await finalizeDraftBurn(
-          ws.id,
-          clip,
-          draft,
-          candidate.creatorCredit ? `Credit: ${candidate.creatorCredit}` : null
-        );
-        uploadReel = {
-          id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: draft.title,
-          topic: draft.topic,
-          hook: draft.hook,
-          clip,
-          isImage: mediaType === 'image',
-          scenes: draft.scenes,
-          totalDurationSec: draft.totalDurationSec,
-          pacingLabel: draft.pacingLabel,
-          postCaption: draft.postCaption,
-          checks: draft.checks,
-          lintPassed: draft.lintPassed,
-          blockingIssues: draft.blockingIssues,
-          licenceNote: `Licensed stock footage. ${licenceRecord.attribution}.`,
-          musicNote: draft.musicNote,
-          honestyNotes: [
-            ...draft.honestyNotes,
-            'Base footage is licensed stock from the Media Source Hub, not user-uploaded media.',
-          ],
-          status: 'pending_approval',
-          autoPublishEnabled: false,
-          createdAt: new Date().toISOString(),
-        };
-        ws.uploadReels = [uploadReel, ...(ws.uploadReels ?? [])].slice(0, 20);
-        record.uploadReelId = uploadReel.id;
-      }
-      ws.mediaSources = [record, ...(ws.mediaSources ?? [])].slice(0, 50);
-      appendAuditEvent(ws, {
-        stage: 'Media Source Hub',
-        action: `Imported stock ${mediaType} "${candidate.title}" from ${provider}${mode === 'upload_reel' ? ' and built an Upload to Reel draft' : ' into materials'}`,
-        why: 'Licensed stock footage with attribution, instead of images only.',
-        evidence: licenceRecord.attribution,
-        costUsd: 0,
-        costInr: 0,
-      });
-      saveCreatorWorkspace(ws);
-      res.status(201).json({ mediaSource: record, material: asset, uploadReel, workspace: ws });
-    } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? `Stock import failed: ${err.message}` : 'Stock import failed.',
-      });
-    }
-  });
-
-  app.post('/api/creators/:id/media-sources/url', (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const classified = classifyMediaUrl(String(req.body?.url ?? ''));
-      if (classified.platform !== 'youtube' && classified.platform !== 'instagram') {
-        res.status(400).json({
-          error: 'Paste a YouTube or Instagram video/reel URL. Other links belong in materials or notes.',
-        });
-        return;
-      }
-      if (!classified.mediaId || !classified.canonicalUrl) {
-        res.status(400).json({
-          error: `That ${classified.platform === 'youtube' ? 'YouTube' : 'Instagram'} link does not point to a single video. Paste a watch, Shorts, or reel URL.`,
-        });
-        return;
-      }
-      const declaration = String(req.body?.declaration ?? '') as RightsDeclaration;
-      if (!['own', 'creative_commons', 'reference_only'].includes(declaration)) {
-        res.status(400).json({
-          error: 'Declare the rights first: your own video, Creative Commons, or reference only.',
-        });
-        return;
-      }
-      const segment = validateSegment(req.body?.segmentStartSec, req.body?.segmentEndSec);
-      if (!segment.ok) {
-        res.status(400).json({ error: segment.error });
-        return;
-      }
-      const lane = resolveRightsLane(classified.platform, declaration);
-      const licence =
-        declaration === 'creative_commons'
-          ? 'Creative Commons (declared by user; keep attribution)'
-          : declaration === 'own'
-            ? 'Creator-owned (declared by user, not verified)'
-            : 'licence unknown — reference only, no reuse';
-      const licenceRecord = buildLicenceRecord({
-        provider: classified.platform === 'youtube' ? 'YouTube' : 'Instagram',
-        creatorCredit: String(req.body?.creatorCredit ?? '').trim().slice(0, 80) || 'Unknown creator',
-        licence,
-        sourcePageUrl: classified.canonicalUrl,
-        verified: false,
-      });
-      const record: MediaSourceRecord = {
-        id: `media-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        platform: classified.platform,
-        title:
-          String(req.body?.title ?? '').trim().slice(0, 140) ||
-          `${classified.platform === 'youtube' ? 'YouTube' : 'Instagram'} ${classified.kind} ${classified.mediaId}`,
-        sourceUrl: classified.canonicalUrl,
-        sourcePageUrl: classified.canonicalUrl,
-        creatorCredit: String(req.body?.creatorCredit ?? '').trim().slice(0, 80) || 'Unknown creator',
-        licence: licenceRecord.licence,
-        licenceVerified: false,
-        attribution: licenceRecord.attribution,
-        rightsDeclaration: declaration,
-        allowedUse: lane.allowedUse,
-        status: lane.status,
-        segmentStartSec: segment.startSec,
-        segmentEndSec: segment.endSec,
-        notes: [...lane.notes, lane.nextStep],
-        createdAt: new Date().toISOString(),
-      };
-      ws.mediaSources = [record, ...(ws.mediaSources ?? [])].slice(0, 50);
-      appendAuditEvent(ws, {
-        stage: 'Media Source Hub',
-        action: `Recorded ${classified.platform} source "${record.title}" as ${lane.allowedUse}`,
-        why: 'Explicit rights lane: reference-only footage is never reused; own/CC waits for the user-supplied file.',
-        evidence: `${classified.canonicalUrl} · declaration=${declaration}`,
-        costUsd: 0,
-        costInr: 0,
-      });
-      saveCreatorWorkspace(ws);
-      res.status(201).json({ mediaSource: record, nextStep: lane.nextStep, workspace: ws });
-    } catch (err) {
-      sendPlainError(res, 400, err, 'Could not record that source.');
-    }
-  });
-
-  app.post('/api/creators/:id/media-sources/:sourceId/use-as-footage', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const record = (ws.mediaSources ?? []).find((r) => r.id === req.params.sourceId);
-      if (!record) {
-        res.status(404).json({ error: 'Media source not found.' });
-        return;
-      }
-      const verdict = assertCanUseAsFootage(record);
-      if (!verdict.ok) {
-        res.status(409).json({ error: verdict.error, mediaSource: record });
-        return;
-      }
-      res.json({ ok: true, mediaSource: record, workspace: ws });
-    } catch (err) {
-      sendPlainError(res, 500, err, 'Footage check failed');
-    }
-  });
-
-  app.post('/api/creators/:id/media-sources/meme-draft', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const templates = buildMemeTemplateOptions(KNOWLEDGE_BOOK_ENTRIES);
-      const template = templates.find((t) => t.id === String(req.body?.templateId ?? ''));
-      if (!template) {
-        res.status(400).json({ error: 'Pick a meme template format first.' });
-        return;
-      }
-      const captions = applyMemeCaptions({
-        templateName: template.name,
-        topText: String(req.body?.topText ?? ''),
-        bottomText: String(req.body?.bottomText ?? ''),
-      });
-      if (!captions.lintPassed) {
-        res.status(400).json({ error: captions.issues.join(' ') });
-        return;
-      }
-      const hasUpload = Boolean(String(req.body?.base64Data ?? '') || String(req.body?.uploadId ?? ''));
-      const record: MediaSourceRecord = {
-        id: `media-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        platform: 'meme_template',
-        title: template.name,
-        sourceUrl: '',
-        creatorCredit: 'Template format (Knowledge Book)',
-        licence: template.licence,
-        licenceVerified: false,
-        attribution: `${template.name} format — ${template.licence} (not verified by ProofCut)`,
-        rightsDeclaration: 'user_uploaded_template',
-        allowedUse: 'upload_required',
-        status: 'upload_required',
-        templateId: template.id,
-        topCaption: captions.topCaption,
-        bottomCaption: captions.bottomCaption,
-        notes: [
-          'Meme format with caption slots; licence status as labelled, not cleared by ProofCut.',
-          hasUpload
-            ? 'Template image supplied by user; draft built in Upload to Reel for approval.'
-            : 'Upload your own template image to turn this into a reel draft.',
-        ],
-        createdAt: new Date().toISOString(),
-      };
-
-      let uploadReel: UploadReelRecord | undefined;
-      if (hasUpload) {
-        const up = resolveMediaUpload(ws.id, req.body, 'meme-template.png', 'image/png');
-        if ('error' in up || up.kind !== 'image') {
-          res.status(400).json({
-            error: ('error' in up && up.error) || 'Meme template must be an image (PNG, JPG, WebP, HEIC or GIF), max 3 GB.',
-          });
-          return;
-        }
-        const clip = await reframeResolvedUpload(ws.id, up, {
-          subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
-        });
-        const draft = buildUploadReelDraft({
-          filename: clip.sourceFilename,
-          isImage: true,
-          durationSec: clip.durationSec,
-          framingRetainedPct: clip.framingRetainedPct,
-          outputWidth: clip.outputWidth,
-          outputHeight: clip.outputHeight,
-          title: template.name,
-          topic: captions.bottomCaption,
-        });
-        const scenes = draft.scenes.map((scene, i) => ({
-          ...scene,
-          onScreenCaption:
-            i === 0
-              ? captions.topCaption
-              : i === draft.scenes.length - 1
-                ? captions.bottomCaption
-                : scene.onScreenCaption,
-          voiceoverLine: i === 0 ? captions.voiceoverLine : scene.voiceoverLine,
-        }));
-        await finalizeDraftBurn(ws.id, clip, { scenes, checks: draft.checks }, null);
-        uploadReel = {
-          id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: draft.title,
-          topic: draft.topic,
-          hook: captions.topCaption.split(/\s+/).slice(0, 9).join(' '),
-          clip,
-          isImage: true,
-          scenes,
-          totalDurationSec: draft.totalDurationSec,
-          pacingLabel: draft.pacingLabel,
-          postCaption: draft.postCaption,
-          checks: [
-            ...draft.checks,
-            {
-              id: 'meme_captions',
-              label: 'Meme captions',
-              status: 'pass' as const,
-              detail: `Top "${captions.topCaption}" / bottom "${captions.bottomCaption}" passed the caption guard; voiceover is a separate spoken line.`,
-            },
-          ],
-          lintPassed: draft.lintPassed,
-          blockingIssues: draft.blockingIssues,
-          licenceNote: `Meme template format: ${template.licence} (not verified). Template image supplied by user; rights asserted by uploader.`,
-          musicNote: draft.musicNote,
-          honestyNotes: [
-            ...draft.honestyNotes,
-            'Meme captions are burned into the exported file when the ASS renderer succeeds; check the captions_burned check.',
-          ],
-          status: 'pending_approval',
-          autoPublishEnabled: false,
-          createdAt: new Date().toISOString(),
-        };
-        ws.uploadReels = [uploadReel, ...(ws.uploadReels ?? [])].slice(0, 20);
-        record.uploadReelId = uploadReel.id;
-        record.mediaUrl = clip.mediaUrl;
-        record.mimeType = clip.mimeType;
-        record.mediaKind = 'image';
-      }
-      ws.mediaSources = [record, ...(ws.mediaSources ?? [])].slice(0, 50);
-      appendAuditEvent(ws, {
-        stage: 'Media Source Hub',
-        action: `Meme draft "${template.name}" (top: "${captions.topCaption}", bottom: "${captions.bottomCaption}")${uploadReel ? ' built in Upload to Reel' : ' recorded, awaiting template image'}`,
-        why: 'Meme formats with caption slots and labelled licence status, approval-gated like every reel.',
-        evidence: record.attribution,
-        costUsd: 0,
-        costInr: 0,
-      });
-      saveCreatorWorkspace(ws);
-      res.status(201).json({ mediaSource: record, uploadReel, workspace: ws });
-    } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? `Meme draft failed: ${err.message}` : 'Meme draft failed.',
-      });
-    }
-  });
-
-
-
-  // Meme/commentary excerpt lane: user uploads an excerpt they already
-  // have (anime/movie scene, creator meme moment). No downloader, no
-  // bundled clip library. Source + link, purpose, transformative
-  // commentary and explicit user attestation are required; licence is
-  // recorded as rights-not-verified. Approval gate, auto-publish OFF.
-  app.post('/api/creators/:id/media-sources/excerpt', async (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const up = resolveMediaUpload(ws.id, req.body, 'excerpt.mp4', 'video/mp4');
-      if ('error' in up) {
-        res.status(up.status).json({
-          error: up.error || 'Upload the excerpt clip you already have. ProofCut does not download clips from YouTube or Instagram.',
-        });
-        return;
-      }
-      const validation = { ok: true, kind: up.kind };
-      const sourceName = String(req.body?.sourceName ?? '').trim().slice(0, 120);
-      const sourceUrl = String(req.body?.sourceUrl ?? '').trim().slice(0, 500);
-      const purpose = String(req.body?.purpose ?? '');
-      const commentary = String(req.body?.commentary ?? '').trim().slice(0, 500);
-      const attested = req.body?.attested === true;
-      const preCheck = validateExcerpt({
-        sourceName,
-        sourceUrl,
-        purpose,
-        commentary,
-        attested,
-      });
-      if (!preCheck.ok) {
-        res.status(400).json({ error: preCheck.errors.join(' ') });
-        return;
-      }
-      const clip = await reframeResolvedUpload(ws.id, up, {
-        subjectXNorm: 0.5, subjectYNorm: 0.5, focalMode: 'auto', animateStill: true,
-      });
-      const checked = validateExcerpt({
-        sourceName,
-        sourceUrl,
-        purpose,
-        commentary,
-        attested,
-        durationSec: clip.durationSec,
-      });
-      const isImage = validation.kind === 'image';
-      const draft = buildUploadReelDraft({
-        filename: clip.sourceFilename,
-        isImage,
-        durationSec: clip.durationSec,
-        detectedCutsSec: clip.detectedCutsSec,
-        silenceStartsSec: clip.silenceStartsSec,
-        beatTimestampsSec: clip.beatTimestampsSec,
-        framingRetainedPct: clip.framingRetainedPct,
-        outputWidth: clip.outputWidth,
-        outputHeight: clip.outputHeight,
-        title: String(req.body?.title ?? '').trim() || `${sourceName} — ${purpose}`,
-        topic: commentary,
-        hookTopic: sourceName,
-        postCaptionText: `${commentary} — excerpt via ${sourceName}, credited in video and description.`,
-      });
-      const credit = buildCreditLine({
-        creditName: String(req.body?.creditName ?? '').trim() || sourceName,
-        sourceUrl,
-        context: `meme/commentary excerpt (${purpose})`,
-      });
-      const descriptionText = appendCreditToDescription(commentary, credit);
-      await finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
-      const uploadReel: UploadReelRecord = {
-        id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: draft.title,
-        topic: draft.topic,
-        hook: draft.hook,
-        clip,
-        isImage,
-        scenes: draft.scenes,
-        totalDurationSec: draft.totalDurationSec,
-        pacingLabel: draft.pacingLabel,
-        postCaption: {
-          ...draft.postCaption,
-          text: appendCreditToDescription(draft.postCaption.text, credit),
-        },
-        credit: credit ?? undefined,
-        checks: [
-          ...draft.checks,
-          {
-            id: 'creator_credit',
-            label: 'Creator / organisation credit',
-            status: 'pass' as const,
-            detail: credit
-              ? `Small-font bottom overlay: "${credit.overlayText}". Description includes credit + source link. ${CREDIT_ATTRIBUTION_NOTE}`
-              : 'No credit name recorded.',
-          },
-          {
-            id: 'excerpt_attribution',
-            label: 'Excerpt attribution',
-            status: 'pass' as const,
-            detail: `Source: ${sourceName} (${sourceUrl}). Licence: ${EXCERPT_LICENCE_LABEL}.`,
-          },
-          {
-            id: 'excerpt_commentary',
-            label: 'Transformative commentary',
-            status: 'pass' as const,
-            detail: `Purpose: ${purpose}. Your commentary: "${commentary}"`,
-          },
-          {
-            id: 'excerpt_length',
-            label: 'Excerpt length',
-            status: checked.warnings.length > 0 ? ('warn' as const) : ('pass' as const),
-            detail:
-              checked.warnings[0] ??
-              `Excerpt within the ${EXCERPT_WARN_SEC}s guidance. Guidance only, not a legal clearance.`,
-          },
-          {
-            id: 'excerpt_attestation',
-            label: 'User attestation',
-            status: 'warn' as const,
-            detail:
-              'You attested that you checked rights and harmfulness yourself. ProofCut did not verify rights and does not clear this excerpt.',
-          },
-        ],
-        lintPassed: draft.lintPassed,
-        blockingIssues: draft.blockingIssues,
-        licenceNote: `${EXCERPT_LICENCE_LABEL}. Source: ${sourceName} (${sourceUrl}). Only post if your own rights check holds.`,
-        musicNote: draft.musicNote,
-        honestyNotes: [
-          ...draft.honestyNotes,
-          'Excerpt supplied by you; ProofCut did not download it and holds no library of third-party clips.',
-          ...checked.warnings,
-        ],
-        status: 'pending_approval',
-        autoPublishEnabled: false,
-        createdAt: new Date().toISOString(),
-      };
-      ws.uploadReels = [uploadReel, ...(ws.uploadReels ?? [])].slice(0, 20);
-      const record: MediaSourceRecord = {
-        id: `media-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        platform: 'excerpt',
-        title: uploadReel.title,
-        sourceUrl,
-        sourcePageUrl: sourceUrl,
-        mediaUrl: clip.mediaUrl,
-        mimeType: clip.mimeType,
-        mediaKind: isImage ? 'image' : 'video',
-        creatorCredit: sourceName,
-        licence: EXCERPT_LICENCE_LABEL,
-        licenceVerified: false,
-        attribution: `${sourceName} (${sourceUrl}) — ${EXCERPT_LICENCE_LABEL}`,
-        rightsDeclaration: 'third_party_excerpt',
-        allowedUse: 'footage',
-        status: 'ready',
-        excerptPurpose: purpose as MediaSourceRecord['excerptPurpose'],
-        creditName: credit?.creditName,
-        descriptionText,
-        commentary,
-        attestedAt: new Date().toISOString(),
-        uploadReelId: uploadReel.id,
-        notes: [
-          'User-supplied excerpt with attestation and transformative commentary.',
-          ...checked.warnings,
-          'Approval unlocks download/manual posting only; auto-publish remains OFF.',
-        ],
-        createdAt: new Date().toISOString(),
-      };
-      ws.mediaSources = [record, ...(ws.mediaSources ?? [])].slice(0, 50);
-      appendAuditEvent(ws, {
-        stage: 'Media Source Hub',
-        action: `Excerpt draft "${uploadReel.title}" from ${sourceName} (${purpose}, attested by user)`,
-        why: 'Meme/commentary workflow with attribution, transformative commentary and explicit user attestation; no downloading or clip library.',
-        evidence: record.attribution,
-        costUsd: 0,
-        costInr: 0,
-      });
-      saveCreatorWorkspace(ws);
-      res.status(201).json({ mediaSource: record, uploadReel, warnings: checked.warnings, workspace: ws });
-    } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? `Excerpt draft failed: ${err.message}` : 'Excerpt draft failed.',
-      });
     }
   });
 
@@ -4594,17 +3679,17 @@ const app = express();
       let sourceUrl = String(req.body?.sourceUrl ?? '').trim().slice(0, 500);
       let title = String(req.body?.title ?? '').trim().slice(0, 140);
       if (platform === 'youtube' || platform === 'instagram') {
-        const classified = classifyMediaUrl(sourceUrl);
-        if (classified.platform !== platform || !classified.mediaId || !classified.canonicalUrl) {
+        const urlOk =
+          platform === 'youtube'
+            ? /^https:\/\/(www\.)?(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]{6,}/.test(sourceUrl)
+            : /^https:\/\/(www\.)?instagram\.com\/(reel|p)\/[\w-]+/.test(sourceUrl);
+        if (!urlOk) {
           res.status(400).json({
             error: `Paste a single ${platform === 'youtube' ? 'YouTube watch/Shorts' : 'Instagram reel/post'} URL from ${client.name}\u2019s account.`,
           });
           return;
         }
-        sourceUrl = classified.canonicalUrl;
-        title =
-          title ||
-          `${platform === 'youtube' ? 'YouTube' : 'Instagram'} ${classified.kind} ${classified.mediaId}`;
+        title = title || `${platform === 'youtube' ? 'YouTube' : 'Instagram'} library item`;
       } else if (!title) {
         res.status(400).json({ error: 'Give the uploaded library item a title.' });
         return;
@@ -4686,12 +3771,7 @@ const app = express();
       const topic =
         String(req.body?.topic ?? '').trim().slice(0, 80) || item.title.slice(0, 80);
       const caption = String(req.body?.caption ?? '').trim().slice(0, 200);
-      const credit = buildCreditLine({
-        creditName: String(req.body?.creditName ?? '').trim() || client.name,
-        sourceUrl: String(req.body?.creditSourceUrl ?? '').trim() || item.sourceUrl,
-        context: `agency client clip for ${client.name}${client.campaignName ? ` (${client.campaignName})` : ''}`,
-      });
-      const descriptionText = appendCreditToDescription(caption || topic, credit);
+      const descriptionText = caption || topic;
       const styleLabel = String(req.body?.styleLabel ?? '').trim().slice(0, 120) || undefined;
       const avgShotRaw = req.body?.avgShotLengthSec;
       const avgShotLengthSec =
@@ -4712,7 +3792,6 @@ const app = express();
       const honestyNotes: string[] = [
         'Client-authorized clipping under the authorization snapshotted on this draft; ProofCut did not independently verify the agreement.',
         'Auto-publish is OFF. Approval (agency internal, then creator client) unlocks download/manual posting only.',
-        CREDIT_ATTRIBUTION_NOTE,
       ];
 
       if (footage.ok && fileSupplied) {
@@ -4746,7 +3825,7 @@ const app = express();
           avgShotLengthSec,
         });
         pacingLabel = draft.pacingLabel;
-        await finalizeDraftBurn(ws.id, clip, draft, credit?.overlayText);
+        await finalizeDraftBurn(ws.id, clip, draft);
         uploadReel = {
           id: `upload-reel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: draft.title,
@@ -4760,19 +3839,10 @@ const app = express();
           styleLabel,
           postCaption: {
             ...draft.postCaption,
-            text: appendCreditToDescription(caption || draft.postCaption.text, credit),
+            text: caption || draft.postCaption.text,
           },
-          credit: credit ?? undefined,
           checks: [
             ...draft.checks,
-            {
-              id: 'creator_credit',
-              label: 'Creator / organisation credit',
-              status: 'pass',
-              detail: credit
-                ? `Small-font bottom overlay: "${credit.overlayText}". Description includes credit + source link. ${CREDIT_ATTRIBUTION_NOTE}`
-                : 'No credit name recorded.',
-            },
             {
               id: 'agency_authorization',
               label: 'Client authorization',
@@ -4819,7 +3889,6 @@ const app = express();
         status: uploadReel ? 'pending_internal_approval' : 'clip_plan',
         authorizationSnapshot: authorizationSnapshot(client),
         licenceNote: AGENCY_LICENCE_NOTE,
-        credit: credit ?? undefined,
         descriptionText,
         honestyNotes,
         autoPublishEnabled: false,
@@ -4873,7 +3942,7 @@ const app = express();
     const ws = loadCreatorWorkspace(req.params.id);
     if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
     const registry = buildAssetRegistry((ws.materials ?? []) as unknown as Parameters<typeof buildAssetRegistry>[0]);
-    res.json({ entries: registry.entries, flagged: registry.flagged, note: 'Licence unknown is never commercial-allowed. Credit is attribution, not permission.' });
+    res.json({ entries: registry.entries, flagged: registry.flagged, note: 'Licence unknown is never commercial-allowed.' });
   });
 
   app.post('/api/creators/:id/agency/clips/:clipId/decision', (req, res) => {
@@ -4976,125 +4045,6 @@ const app = express();
     }
   });
 
-
-  app.post('/api/creators/:id/reels/:runId/beat-sync', (req, res) => {
-    try {
-      const ws = loadCreatorWorkspace(req.params.id);
-      if (!ws) {
-        res.status(404).json({ error: 'Creator workspace not found.' });
-        return;
-      }
-      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
-      if (!run) {
-        res.status(404).json({ error: 'Reel run not found.' });
-        return;
-      }
-      const beatSyncBlock = reelContentEditBlock(run.approvalStatus);
-      if (beatSyncBlock) {
-        res.status(409).json({ error: beatSyncBlock });
-        return;
-      }
-      const fingerprintBeforeBeatSync = reelRunApprovalFingerprint(run);
-      const assetId = String(req.body?.licensedMusicAssetId ?? '').trim();
-      const musicAsset = assetId
-        ? ws.materials.find(
-            (m) =>
-              m.id === assetId &&
-              m.kind === 'licensed_music_track' &&
-              Boolean(m.mediaUrl)
-          )
-        : undefined;
-
-      if (assetId && !musicAsset) {
-        res.status(404).json({ error: 'Selected music track was not found.' });
-        return;
-      }
-
-      if (!musicAsset) {
-        run.licensedMusicAssetId = undefined;
-        run.musicTrack = undefined;
-        run.beatTimestampsSec = undefined;
-        run.scenes = assignEditingCraftToScenes({
-          scenes: run.scenes.map((sc) => ({
-            ...sc,
-            beatSynced: false,
-            beatCount: undefined,
-            soundCue: 'No music — voice/silence only',
-          })),
-          karaokeStyle: run.karaokeStyle ?? ws.brandKit?.defaultCaptionStyle ?? 'quiet_11pm',
-          captionAnimationOverride: run.captionAnimationDefault,
-        });
-      } else {
-        const aligned = alignScenesToBeatGrid(run.scenes, musicAsset.bpm ?? null, {
-          targetSceneSec: run.targetPacingSec,
-          beatTimestampsSec: musicAsset.beatTimestampsSec,
-        });
-        run.scenes = assignEditingCraftToScenes({
-          scenes: aligned.scenes.map((sc) => ({
-            ...sc,
-            soundCue: `Track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, ducked 20–26 dB under voice)`,
-          })),
-          karaokeStyle: run.karaokeStyle ?? ws.brandKit?.defaultCaptionStyle ?? 'quiet_11pm',
-          captionAnimationOverride: run.captionAnimationDefault,
-        });
-        const musicTrack: ReelMusicTrackInfo = {
-          assetId: musicAsset.id,
-          title: musicAsset.title,
-          creatorCredit: musicAsset.creatorCredit,
-          licence: musicAsset.licence || 'licence unknown',
-          sourcePageUrl: musicAsset.sourcePageUrl,
-          bpm: musicAsset.bpm ?? null,
-          beatSynced: aligned.beatSynced,
-          beatSyncNote: aligned.beatSyncNote,
-          beatTimestampsSec: musicAsset.beatTimestampsSec,
-          beatDetectorMethod: BEAT_DETECTOR_METHOD_LABEL,
-          volumeRatio: computeMusicDuckingGain(Boolean(run.audioWavBase64)),
-        };
-        run.licensedMusicAssetId = musicAsset.id;
-        run.musicTrack = musicTrack;
-        run.beatTimestampsSec = musicAsset.beatTimestampsSec;
-      }
-
-      const usedMaterials = ws.materials.filter(
-        (m) =>
-          run.usedCreatorMaterialIds.includes(m.id) ||
-          run.scenes.some((s) => s.visualAssetId === m.id) ||
-          (musicAsset && m.id === musicAsset.id)
-      );
-      run.technicalChecks = buildTechnicalChecks({
-        scenes: run.scenes,
-        audioWavBase64: run.audioWavBase64,
-        hasLicensedMusic: Boolean(run.musicTrack),
-        musicTrack: run.musicTrack,
-        usedMaterials,
-      });
-      run.audioTrackNote = run.technicalChecks.musicNote;
-      run.hookScore = computeHookScore({
-        hook: run.hook,
-        scenes: run.scenes,
-        audioWavBase64: run.audioWavBase64,
-        eyesAndEars: run.eyesAndEars,
-      });
-      run.retentionRead = computeRetentionRead(run.scenes, run.hookScore);
-      const prevThumbMap = new Map((run.thumbnailOptions ?? []).map((t) => [t.id, t]));
-      run.thumbnailOptions = buildThumbnailOptionsBlueprint({
-        hook: run.hook,
-        scenes: run.scenes,
-        eyesAndEars: run.eyesAndEars,
-      }).map((t) => {
-        const prev = prevThumbMap.get(t.id);
-        return prev?.imageDataUrl
-          ? { ...t, imageDataUrl: prev.imageDataUrl, contrastScore: prev.contrastScore }
-          : t;
-      });
-
-      resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeBeatSync, 'a music/beat-sync change');
-      saveCreatorWorkspace(ws);
-      res.json({ run, workspace: ws });
-    } catch (err) {
-      sendPlainError(res, 500, err, 'Beat-sync update failed');
-    }
-  });
 
   app.post('/api/creators/:id/reels/:runId/render-webm', (req, res) => {
     try {

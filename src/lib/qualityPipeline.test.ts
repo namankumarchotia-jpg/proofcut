@@ -81,21 +81,19 @@ describe('estimateFocalFromGrayFrames', () => {
 });
 
 describe('buildAssCaptions', () => {
-  it('emits caption + small credit events at 1080x1920 with safe-zone margins', () => {
+  it('emits caption events at 1080x1920 with safe-zone margins', () => {
     const ass = buildAssCaptions({
       scenes: [
         { startSec: 0, endSec: 2.8, onScreenCaption: 'Hook {here}' },
         { startSec: 2.8, endSec: 5.6, onScreenCaption: 'second line' },
       ],
-      creditOverlayText: 'Credit: Test Creator',
       totalDurationSec: 5.6,
     });
     assert.match(ass, /PlayResX: 1080/);
     assert.match(ass, /PlayResY: 1920/);
     assert.match(ass, /Style: Caption,DejaVu Sans,64/);
-    assert.match(ass, /Style: Credit,DejaVu Sans,30/);
+    assert.doesNotMatch(ass, /Style: Credit/);
     assert.match(ass, /Dialogue: 0,0:00:00\.00,0:00:02\.80,Caption,,0,0,0,,Hook \\\{here\\\}/);
-    assert.match(ass, /Dialogue: 1,0:00:00\.00,0:00:05\.60,Credit,,0,0,0,,Credit: Test Creator/);
   });
 });
 
@@ -167,15 +165,14 @@ describe('loudnorm filter builders', () => {
   it('single-pass fallback also resamples to 48 kHz', () => {
     assert.match(buildSinglePassLoudnormFilter(10), /aresample=48000/);
   });
-  it('burned captions/credit sit above tray and clear of action rail', () => {
+  it('burned captions sit above tray and clear of action rail', () => {
     const ass = buildAssCaptions({
       scenes: [{ startSec: 0, endSec: 3, onScreenCaption: 'hello' }],
-      creditOverlayText: 'Credit: example',
       totalDurationSec: 3,
     });
-    // Caption MarginR=150 (rail), MarginV=430 (tray); credit MarginV=330.
+    // Caption MarginR=150 (rail), MarginV=430 (tray).
     assert.match(ass, /Style: Caption,[^\n]*,2,60,150,430,1/);
-    assert.match(ass, /Style: Credit,[^\n]*,2,60,150,330,1/);
+    assert.doesNotMatch(ass, /Style: Credit/);
   });
 });
 

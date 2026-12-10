@@ -147,11 +147,11 @@ export function reelRunApprovalFingerprint(
   });
 }
 
-/** The approvable content of an upload/agency/excerpt/stock draft. */
+/** The approvable content of an upload/agency draft. */
 export function uploadReelApprovalFingerprint(
   record: Pick<
     UploadReelRecord,
-    'title' | 'hook' | 'scenes' | 'postCaption' | 'credit' | 'licenceNote' | 'clip' | 'totalDurationSec'
+    'title' | 'hook' | 'scenes' | 'postCaption' | 'licenceNote' | 'clip' | 'totalDurationSec'
   >
 ): string {
   return contentFingerprint({
@@ -166,14 +166,6 @@ export function uploadReelApprovalFingerprint(
       voiceoverLine: s.voiceoverLine,
     })),
     postCaptionText: record.postCaption?.text ?? null,
-    credit: record.credit
-      ? {
-          creditName: record.credit.creditName,
-          sourceUrl: record.credit.sourceUrl ?? null,
-          overlayText: record.credit.overlayText,
-          descriptionText: record.credit.descriptionText,
-        }
-      : null,
     licenceNote: record.licenceNote,
     clipOutputFilename: record.clip?.outputFilename ?? null,
     clipMediaUrl: record.clip?.mediaUrl ?? null,
@@ -183,7 +175,7 @@ export function uploadReelApprovalFingerprint(
 
 /**
  * The approvable content of an agency clip: segment, caption/
- * description/credit, the authorization snapshot it was built under,
+ * description, the authorization snapshot it was built under,
  * and the fingerprint of the linked footage draft. Internal approval
  * binds this; client approval must see the identical fingerprint.
  */
@@ -198,7 +190,6 @@ export function agencyClipApprovalFingerprint(
     | 'segmentEndSec'
     | 'caption'
     | 'descriptionText'
-    | 'credit'
     | 'authorizationSnapshot'
     | 'uploadReelId'
   >,
@@ -214,14 +205,6 @@ export function agencyClipApprovalFingerprint(
     segmentEndSec: clip.segmentEndSec,
     caption: clip.caption,
     descriptionText: clip.descriptionText,
-    credit: clip.credit
-      ? {
-          creditName: clip.credit.creditName,
-          sourceUrl: clip.credit.sourceUrl ?? null,
-          overlayText: clip.credit.overlayText,
-          descriptionText: clip.credit.descriptionText,
-        }
-      : null,
     authorizationSnapshot: clip.authorizationSnapshot,
     uploadReelId: clip.uploadReelId ?? null,
     linkedUploadReelFingerprint: linkedUploadReelFingerprint ?? null,

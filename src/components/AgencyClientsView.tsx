@@ -93,7 +93,6 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
   const [segEnd, setSegEnd] = useState('');
   const [topic, setTopic] = useState('');
   const [caption, setCaption] = useState('');
-  const [creditName, setCreditName] = useState('');
   const [styleId, setStyleId] = useState('');
   const [clipFile, setClipFile] = useState<{
     name: string;
@@ -210,8 +209,6 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           segmentEndSec: segEnd === '' ? undefined : Number(segEnd),
           topic,
           caption,
-          creditName: creditName || selectedClient.name,
-          creditSourceUrl: clipItem.sourceUrl,
           styleLabel: style?.sourceLabel,
           avgShotLengthSec: style?.patterns.avgShotLengthSec,
           filename: clipFile?.name,
@@ -490,15 +487,6 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
               <label htmlFor="agencyclientsview-caption" className={labelCls}>Post caption draft</label>
               <input id="agencyclientsview-caption" className={inputCls} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Post caption draft" />
             </div>
-            <div>
-              <label htmlFor="agencyclientsview-creditname" className={labelCls}>Credit (creator / organisation, small font at bottom)</label>
-              <input id="agencyclientsview-creditname" className={inputCls} value={creditName} onChange={(e) => setCreditName(e.target.value)} placeholder={selectedClient.name} />
-              <p className="text-[11px] text-[#6B7280] mt-1">
-                Shown as a small-font bottom overlay and in the description with the source link.
-                Credit is attribution, not permission — permission comes from the client
-                authorization recorded above.
-              </p>
-            </div>
             <div className="md:col-span-2">
               <label htmlFor="agencyclientsview-styleid" className={labelCls}>Cut speed style (optional, measured from 1 video each — n=1)</label>
               <select id="agencyclientsview-styleid" className={inputCls} value={styleId} onChange={(e) => setStyleId(e.target.value)}>
@@ -550,13 +538,8 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                   Source: {clip.sourceTitle}
                   {clip.sourceUrl ? ` (${clip.sourceUrl})` : ''}. {clip.licenceNote}
                 </p>
-                {clip.credit && (
-                  <p className="text-[11px] text-[#4B5563]">
-                    Bottom overlay (small font): “{clip.credit.overlayText}”
-                  </p>
-                )}
                 <div>
-                  <p className="text-[#111827] mb-1">Description (auto-generated, includes credit)</p>
+                  <p className="text-[#111827] mb-1">Description</p>
                   <pre className="whitespace-pre-wrap font-sans border border-[#E5E7EB] bg-[#F7F7F8] p-2 text-[#4B5563]">
                     {clip.descriptionText}
                   </pre>

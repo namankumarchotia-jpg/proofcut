@@ -620,7 +620,7 @@ async function processReframedMedia(
 }
 
 /**
- * Burn scene captions + small-font credit into the exported MP4 with
+ * Burn scene captions into the exported MP4 with
  * the ffmpeg ASS renderer (libass). Mutates the clip record's burn
  * flags; failure is honest (captionsBurned stays false with a note),
  * never fatal to the draft.
@@ -628,8 +628,7 @@ async function processReframedMedia(
 export async function burnCaptionsIntoClip(
   creatorId: string,
   clip: ReframedClipRecord,
-  scenes: AssSceneCaption[],
-  creditOverlayText?: string | null
+  scenes: AssSceneCaption[]
 ): Promise<ReframedClipRecord> {
   if (clip.mimeType !== 'video/mp4') {
     clip.captionsBurned = false;
@@ -653,7 +652,7 @@ export async function burnCaptionsIntoClip(
     const total = clip.durationSec ?? scenes[scenes.length - 1]?.endSec ?? 30;
     fs.writeFileSync(
       assPath,
-      buildAssCaptions({ scenes, creditOverlayText, totalDurationSec: total })
+      buildAssCaptions({ scenes, totalDurationSec: total })
     );
     // Run with cwd=videosDir so the ass filter path needs no escaping.
     await runFfmpegEncode(
@@ -672,7 +671,7 @@ export async function burnCaptionsIntoClip(
     fs.renameSync(tmpOut, inputPath);
     clip.captionsBurned = true;
     clip.captionBurnNote =
-      'Captions and credit burned into the exported file (ASS render, safe-zone margins).';
+      'Captions burned into the exported file (ASS render, safe-zone margins).';
   } catch {
     fs.rmSync(tmpOut, { force: true });
     clip.captionsBurned = false;

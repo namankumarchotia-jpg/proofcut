@@ -69,8 +69,6 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
   const ffmpegVersion = probeBinaryFirstLine('ffmpeg', ['-version']);
   const ffprobeVersion = probeBinaryFirstLine('ffprobe', ['-version']);
   const python3Version = probeBinaryFirstLine('python3', ['--version']);
-  const ytDlpVersion = probeBinaryFirstLine('yt-dlp', ['--version']);
-  const galleryDlVersion = probeBinaryFirstLine('gallery-dl', ['--version']);
   const curlVersion = probeBinaryFirstLine('curl', ['--version']);
   const edgeTtsAvailable = isEdgeTtsInstalled();
   const fasterWhisperAvailable = probePythonModule('faster_whisper');
@@ -138,8 +136,6 @@ export function getLiveEngineRegistry(forceRefresh = false): EngineRegistrySnaps
     descriptConnected,
     googleDocsConnected,
     notionConnected,
-    ytDlpVersion,
-    galleryDlVersion,
     curlVersion,
     autoclipAvailable,
     postizAvailable,

@@ -11,20 +11,11 @@ import {
 const TYPE_FILTERS: Array<{ id: KnowledgeEntryType | 'all'; label: string }> = [
   { id: 'all', label: 'All Entries' },
   { id: 'editing_method', label: 'Animations, Script & Repos' },
-  { id: 'meme_template', label: 'Meme Templates' },
-  { id: 'bgm_music_sfx', label: 'BGM & SFX' },
-  { id: 'video_clip_source', label: 'Clip Sites & Stack' },
   { id: 'repurposing_prompt', label: '6-Prompt Repurposing' },
 ];
 
 function formatTypeBadge(t: KnowledgeEntryType): string {
   switch (t) {
-    case 'meme_template':
-      return 'MEME';
-    case 'bgm_music_sfx':
-      return 'BGM / SFX';
-    case 'video_clip_source':
-      return 'CLIP SOURCE';
     case 'editing_method':
       return 'EDIT / MOTION';
     case 'repurposing_prompt':
@@ -55,7 +46,7 @@ export function KnowledgeBookPanel() {
             Knowledge Book ({KNOWLEDGE_BOOK_ENTRIES.length} curated entries · @__dead_deeds__ saved posts)
           </h3>
           <p className="text-[11px] text-[#4B5563] mt-0.5">
-            Search 18 caption animations, 6-prompt repurposing, meme templates, BGM/SFX references, dialogue clip sites (Yarn.co, Clipcafe, Playphrase.me), viral script rules &amp; motion repos by name, type, or keyword.
+            Search 18 caption animations, 6-prompt repurposing, viral script rules &amp; motion repos by name, type, or keyword.
           </p>
         </div>
         <button

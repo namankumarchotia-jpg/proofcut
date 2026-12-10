@@ -28,13 +28,12 @@ describe('plain-language navigation', () => {
     assert.equal(NAV_TABS[0].label, 'Home');
   });
 
-  it('home actions deep-link to the four core jobs in one click', () => {
-    assert.equal(HOME_ACTIONS.length, 4);
+  it('home actions deep-link to the core jobs in one click', () => {
+    assert.equal(HOME_ACTIONS.length, 3);
     const byId = Object.fromEntries(HOME_ACTIONS.map((a) => [a.id, a]));
     assert.deepEqual([byId.topic.tab, byId.topic.subTab], ['studio', undefined]);
     assert.deepEqual([byId.upload.tab, byId.upload.subTab], ['production', 'upload']);
     assert.deepEqual([byId.agency.tab, byId.agency.subTab], ['production', 'agency']);
-    assert.deepEqual([byId.media.tab, byId.media.subTab], ['production', 'sources']);
     for (const action of HOME_ACTIONS) {
       assert.ok(action.example.startsWith('Example:'), action.id);
       if (action.subTab) assert.ok(productionSubTab(action.subTab).label.length > 0);
@@ -44,7 +43,7 @@ describe('plain-language navigation', () => {
   it('production sub-tabs lead with the jobs, not the batch queue', () => {
     assert.deepEqual(
       PRODUCTION_SUBTABS.map((t) => t.id),
-      ['upload', 'agency', 'sources', 'batch', 'reframe', 'brand', 'schedule']
+      ['upload', 'agency', 'batch', 'reframe', 'brand', 'schedule']
     );
     assert.match(productionSubTab('upload').label, /Turn my video/);
     assert.match(productionSubTab('agency').label, /client/);

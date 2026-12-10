@@ -2,15 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import type { AssetProvenance, CreatorWorkspace, ReelScene } from '../src/types/studio';
-import { isSafeOpenverseAudioUrl } from '../src/lib/audioProcessing';
+import { isSafeRemoteMediaUrl } from '../src/lib/audioProcessing';
 import {
   extractVisualSearchKeywords,
   normalizeLicenceLabel,
 } from '../src/lib/mediaSourcing';
-import {
-  lookupClipSourceByName,
-  lookupMemeTemplateByName,
-} from '../src/data/knowledgeBook';
 import { rankCandidatesByTagOverlap } from '../src/lib/coherenceLint';
 import {
   buildSceneVisualRecord,
@@ -18,7 +14,6 @@ import {
   type SceneVisualRecord,
 } from '../src/lib/assetVerification';
 import type { ReelRecipe } from '../src/lib/reelRecipe';
-import { commercialAllowedForLicence } from '../src/lib/rightsAttestation';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
@@ -37,11 +32,7 @@ export interface StockCandidate {
     | 'Pixabay Photo'
     | 'Openverse Image'
     | 'Pexels Video'
-    | 'Pexels Photo'
-    | 'YouTube Video'
-    | 'Imgflip Meme'
-    | 'Giphy Meme'
-    | 'Instagram Video';
+    | 'Pexels Photo';
   mediaType: 'video' | 'image';
   licence: string;
   tags: string[];
@@ -320,7 +311,7 @@ export async function searchPixabayVideos(query: string): Promise<StockCandidate
     // big fails loudly there instead of silently degrading to a thumbnail.
     const clipUrl =
       hit.videos?.large?.url || hit.videos?.medium?.url || hit.videos?.small?.url || hit.videos?.tiny?.url || '';
-    if (!clipUrl || !isSafeOpenverseAudioUrl(clipUrl)) continue;
+    if (!clipUrl || !isSafeRemoteMediaUrl(clipUrl)) continue;
     const tags = (hit.tags || '')
       .split(',')
       .map((t) => t.trim())
@@ -382,7 +373,7 @@ export async function searchPixabayImages(query: string): Promise<StockCandidate
   const items: StockCandidate[] = [];
   for (const hit of data.hits ?? []) {
     const imgUrl = hit.largeImageURL || hit.webformatURL || '';
-    if (!imgUrl || !isSafeOpenverseAudioUrl(imgUrl)) continue;
+    if (!imgUrl || !isSafeRemoteMediaUrl(imgUrl)) continue;
     const tags = (hit.tags || '')
       .split(',')
       .map((t) => t.trim())
@@ -433,7 +424,7 @@ export async function searchOpenverseImages(query: string): Promise<StockCandida
 
   const items: StockCandidate[] = [];
   for (const item of data.results ?? []) {
-    if (!item.url || !isSafeOpenverseAudioUrl(item.url)) continue;
+    if (!item.url || !isSafeRemoteMediaUrl(item.url)) continue;
     // Skip SVG vector thumbnails cleanly so canvas drawImage has clean raster pixels
     if (/\.svg(\?|$)/i.test(item.url)) continue;
 
@@ -496,7 +487,7 @@ export async function searchPexelsVideos(query: string): Promise<StockCandidate[
   };
   const items: StockCandidate[] = [];
   for (const video of data.videos ?? []) {
-    const files = (video.video_files ?? []).filter((f) => f.link && isSafeOpenverseAudioUrl(f.link));
+    const files = (video.video_files ?? []).filter((f) => f.link && isSafeRemoteMediaUrl(f.link));
     if (files.length === 0) continue;
     // Prefer an HD-ish file, not the largest original.
     const chosen =
@@ -546,7 +537,7 @@ export async function downloadAndCacheStockAsset(params: {
   sceneNumber: number;
 }): Promise<AssetProvenance> {
   const { creatorId, candidate, sceneNumber } = params;
-  if (!isSafeOpenverseAudioUrl(candidate.mediaUrl)) {
+  if (!isSafeRemoteMediaUrl(candidate.mediaUrl)) {
     throw new Error(`Blocked unsafe media URL for scene ${sceneNumber}.`);
   }
 
@@ -558,7 +549,7 @@ export async function downloadAndCacheStockAsset(params: {
   if (!resp.ok) {
     throw new Error(`${candidate.provider} download returned HTTP ${resp.status}.`);
   }
-  if (resp.url && !isSafeOpenverseAudioUrl(resp.url)) {
+  if (resp.url && !isSafeRemoteMediaUrl(resp.url)) {
     throw new Error('Blocked unsafe redirect target while caching stock asset.');
   }
 
@@ -614,7 +605,7 @@ export async function downloadAndCacheStockAsset(params: {
     source: `${candidate.provider} (${candidate.sourcePageUrl})`,
     creatorCredit: candidate.creatorCredit || 'Unknown creator',
     licence: candidate.licence || 'licence unknown',
-    commercialAllowed: commercialAllowedForLicence(candidate.licence),
+    commercialAllowed: /cc0|cc[-\s]by(?![-\s](nc|nd))|pixabay|pexels/i.test(candidate.licence ?? ''),
     addedAt: new Date().toISOString(),
     mediaUrl: `/api/creators/${creatorId}/media/${safeFilename}`,
     mimeType,
@@ -631,7 +622,7 @@ export async function downloadAndCacheStockAsset(params: {
 /**
  * Ensures EVERY scene in a generated ReelRun has a real, locally cached visual asset
  * (verified on disk) fetched from Pixabay (video/photo), Openverse (image),
- * YouTube (video via yt-dlp), or meme templates (Imgflip/Giphy), or kept
+ * or kept
  * from verified creator-uploaded media. Fails loudly if ANY scene lacks a valid visual.
  */
 export async function sourceRealVisualsForScenes(params: {
@@ -660,11 +651,6 @@ export async function sourceRealVisualsForScenes(params: {
 
   const resolvedScenes: ReelScene[] = [];
   const sceneErrors: string[] = [];
-
-  // Video sourcing (Round 17) is loaded lazily: server/videoSourcing imports
-  // this module for StockCandidate/verifyAssetOnDisk, so a static import
-  // here would be a cycle. The dynamic import is cached after first load.
-  const videoSourcing = await import('./videoSourcing');
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -710,17 +696,11 @@ export async function sourceRealVisualsForScenes(params: {
 
     const primaryQuery = extractVisualSearchKeywords(sc.visualDescription, reelTitle);
     const titleQuery = extractVisualSearchKeywords(reelTitle, sc.onScreenCaption);
-    const kbMemeMatch =
-      lookupMemeTemplateByName(sc.visualDescription) ?? lookupMemeTemplateByName(reelTitle);
-    const kbClipMatch =
-      lookupClipSourceByName(sc.visualDescription) ?? lookupClipSourceByName(sc.soundCue);
     const queries = Array.from(
       new Set(
         [
           concreteNouns.join(' '),
           primaryQuery,
-          kbMemeMatch?.searchKeywords ?? '',
-          kbClipMatch?.searchKeywords ?? '',
           titleQuery,
         ].filter(Boolean)
       )
@@ -738,15 +718,12 @@ export async function sourceRealVisualsForScenes(params: {
       if (cachedAsset) break;
 
       // Collect candidates across Pixabay Video, Pixabay Photo, and Openverse Image,
-      // then (Round 17) YouTube videos and meme templates as later rungs.
       let candidates: StockCandidate[] = [];
       try {
-        const [pxVideos, pxPhotos, ovImages, ytVideos, memeCandidates] = await Promise.all([
+        const [pxVideos, pxPhotos, ovImages] = await Promise.all([
           searchPixabayVideos(q).catch(() => []),
           searchPixabayImages(q).catch(() => []),
           searchOpenverseImages(q).catch(() => []),
-          videoSourcing.searchYouTubeVideos(q).catch(() => []),
-          videoSourcing.searchMemeTemplates(q, kbMemeMatch ?? undefined).catch(() => []),
         ]);
 
         // Prefer Pixabay motion video on odd/hook scenes, mix photos for pacing variety
@@ -755,8 +732,6 @@ export async function sourceRealVisualsForScenes(params: {
         } else {
           candidates.push(...pxPhotos.slice(0, 3), ...pxVideos.slice(0, 3), ...ovImages.slice(0, 4));
         }
-        // YouTube video clips, then meme templates — after the stock rungs.
-        candidates.push(...ytVideos.slice(0, 3), ...memeCandidates.slice(0, 3));
       } catch (err) {
         errorsForScene.push(err instanceof Error ? err.message : 'search error');
       }
@@ -778,18 +753,6 @@ export async function sourceRealVisualsForScenes(params: {
         if (overlapCount === 0) break;
         if (usedUrls.has(cand.mediaUrl) || usedUrls.has(cand.sourcePageUrl)) continue;
         try {
-          // YouTube candidates are watch URLs, not direct files, so they are
-          // downloaded with yt-dlp (graceful degradation inside: a missing
-          // binary or failed download throws here and is recorded below,
-          // exactly like a Pixabay/Openverse download failure). Every other
-          // provider downloads through the shared fetch-and-cache path.
-          if (cand.provider === 'YouTube Video') {
-            // Generation has no rights-attestation context; downloading other
-            // people's YouTube clips here is gated off. Attested lanes are the
-            // agency/own/CC/excerpt paths with an explicit attestation record.
-            errorsForScene.push('YouTube Video: skipped — rights attestation required for third-party footage');
-            continue;
-          }
           const downloaded =
               await downloadAndCacheStockAsset({
                   creatorId: workspace.id,
@@ -843,7 +806,7 @@ export async function sourceRealVisualsForScenes(params: {
       sceneErrors.push(
         `Scene ${sceneNumber} ("${primaryQuery}"): ${
           errorsForScene.slice(0, 3).join('; ') ||
-          'No downloadable visual returned by Pixabay, Openverse, YouTube, or meme sources'
+          'No downloadable visual returned by Pixabay or Openverse'
         }`
       );
       continue;

@@ -45,7 +45,6 @@ import { planLearnedPacing, visionStatusLabel } from '../lib/generationQuality';
 import { computeHookScore, computeRetentionRead } from '../lib/hookScore';
 import { exportScriptToFountain } from '../lib/screenplayParser';
 import { ReelCanvasPlayer } from './ReelCanvasPlayer';
-import { TimelineWaveformTrack } from './TimelineWaveformTrack';
 import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
 import { FullAutoPanel } from './FullAutoPanel';
@@ -120,10 +119,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const [karaokeStyle, setKaraokeStyle] = useState<KaraokeCaptionStyleId>(
     selectedRun?.karaokeStyle ?? activeBrandKit.defaultCaptionStyle
   );
-  const [beatSyncTrackId, setBeatSyncTrackId] = useState<string>(
-    selectedRun?.licensedMusicAssetId ?? ''
-  );
-  const [beatSyncBusy, setBeatSyncBusy] = useState(false);
   const [eyesBusy, setEyesBusy] = useState(false);
   const [latestCoverUrl, setLatestCoverUrl] = useState<string | null>(null);
 
@@ -289,14 +284,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     });
   }, [humanVoiceTake]);
 
-  const licensedTracks = useMemo(
-    () =>
-      workspace.materials.filter(
-        (m) => m.kind === 'licensed_music_track' && Boolean(m.mediaUrl)
-      ),
-    [workspace.materials]
-  );
-
   useEffect(() => {
     if (initialRunId && workspace.reelRuns.some((r) => r.id === initialRunId)) {
       setSelectedRunId(initialRunId);
@@ -306,8 +293,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   useEffect(() => {
     if (!selectedRun) return;
     setKaraokeStyle(selectedRun.karaokeStyle ?? activeBrandKit.defaultCaptionStyle);
-    setBeatSyncTrackId(selectedRun.licensedMusicAssetId ?? '');
-  }, [selectedRun?.id, selectedRun?.karaokeStyle, selectedRun?.licensedMusicAssetId, activeBrandKit.defaultCaptionStyle]);
+  }, [selectedRun?.id, selectedRun?.karaokeStyle, activeBrandKit.defaultCaptionStyle]);
 
   useEffect(() => {
     if (!selectedRun) return;
@@ -417,7 +403,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             strictPassCheck: false,
             includeVoiceover: Boolean(selectedRun.audioWavBase64),
             ttsVoiceName: selectedRun.audioVoiceName,
-            licensedMusicAssetId: beatSyncTrackId || selectedRun.licensedMusicAssetId,
             karaokeStyle,
             targetPacingSec: effectivePacing.seconds,
             loopStrategy: runSettings?.loopStrategy,
@@ -474,7 +459,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             topic: runSettings?.sourceTopic,
             strictPassCheck: false,
             includeVoiceover: true,
-            licensedMusicAssetId: beatSyncTrackId || undefined,
             karaokeStyle,
             targetPacingSec: effectivePacing.seconds,
             loopStrategy: runSettings?.loopStrategy,
@@ -635,29 +619,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       onWorkspaceUpdated(data.workspace);
     } catch {
       // Ignore transient background save errors during canvas redraw
-    }
-  }
-
-  async function handleApplyBeatSyncTrack() {
-    if (!selectedRun) return;
-    setBeatSyncBusy(true);
-    setErrorMsg(null);
-    setStatusNotice(null);
-    try {
-      const data = await apiFetchJson<{ run: ReelRun; workspace: CreatorWorkspace }>(
-        `/api/creators/${workspace.id}/reels/${selectedRun.id}/beat-sync`,
-        { method: 'POST', body: { licensedMusicAssetId: beatSyncTrackId } }
-      );
-      onWorkspaceUpdated(data.workspace);
-      setStatusNotice(
-        data.run.musicTrack
-          ? `Synced scene cuts to "${data.run.musicTrack.title}" (${data.run.musicTrack.bpm ? `${data.run.musicTrack.bpm} BPM` : 'timed'}).`
-          : 'Removed background music — returned to voice/text-led timed cuts.'
-      );
-    } catch (err) {
-      setErrorMsg(formatApiErrorForUi(err));
-    } finally {
-      setBeatSyncBusy(false);
     }
   }
 
@@ -1172,7 +1133,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         </section>
       )}
 
-      {/* SEARCHABLE KNOWLEDGE BOOK (Curated animations, memes, BGM/SFX, clip sites & workflow skills) */}
+      {/* SEARCHABLE KNOWLEDGE BOOK (Curated animations & workflow skills) */}
       <CollapsiblePanel
         title="Knowledge book"
         summary="Saved editing patterns, animations and sources — open when you need them."
@@ -1872,52 +1833,6 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                   </div>
                 );
               })()}
-            </section>
-
-            {/* Beat-Sync Editor + Waveform & Beat Grid Timeline */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                <div className="flex items-center gap-1.5 text-[#111827]">
-                  <Music className="w-4 h-4 text-[#4F46E5]" />
-                  <h3 className="text-sm font-semibold text-[#111827]">
-                    Cuts, music beat & timeline
-                  </h3>
-                </div>
-                <span className="text-xs font-mono text-[#4F46E5]">
-                  {selectedRun.musicTrack?.bpm
-                    ? `${selectedRun.musicTrack.bpm} BPM (${selectedRun.musicTrack.beatSynced ? 'ON BEAT' : 'TIMED'})`
-                    : 'No BPM track synced'}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <select
-                  aria-label="Choose Openverse track for beat-sync"
-                  value={beatSyncTrackId}
-                  onChange={(e) => setBeatSyncTrackId(e.target.value)}
-                  className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono focus:outline-none focus:border-[#4F46E5]"
-                >
-                  <option value="">None (voice/text-led timed cuts)</option>
-                  {licensedTracks.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title} ({t.bpm ? `${t.bpm} BPM` : 'BPM unknown'} · {t.licence.split(' ')[0]})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleApplyBeatSyncTrack}
-                  disabled={beatSyncBusy}
-                  className="px-3 py-1.5 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer"
-                >
-                  {beatSyncBusy ? 'Syncing...' : 'Snap Cuts to Beat'}
-                </button>
-              </div>
-
-              <TimelineWaveformTrack
-                run={selectedRun}
-                musicMediaUrl={licensedTracks.find((t) => t.id === selectedRun.licensedMusicAssetId)?.mediaUrl}
-              />
             </section>
 
             {/* One-Sentence Targeted Change + Version History (Section 4 & 12) */}

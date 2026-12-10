@@ -175,19 +175,6 @@ export function probeServerRenderOutput(
   };
 }
 
-/** Credit overlay text from the run's own provenance (music + scene assets).
- * Attribution only — never a permission claim. Null when nothing to credit. */
-export function deriveRenderCreditOverlay(run: ReelRun, workspace: CreatorWorkspace): string | null {
-  const names = new Set<string>();
-  const add = (v?: string | null) => { const t = v?.trim(); if (t) names.add(t); };
-  add(run.musicTrack?.creatorCredit);
-  for (const sc of run.scenes ?? []) {
-    if (sc.visualAssetId) add(workspace.materials.find((m) => m.id === sc.visualAssetId)?.creatorCredit);
-  }
-  if (names.size === 0) return null;
-  return `Credit: ${[...names].join('; ')}`.slice(0, 120);
-}
-
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const FPS = 25;
 
@@ -376,7 +363,6 @@ function escapePathForAssFilter(filePath: string): string {
  * - All 18 Knowledge Book caption animations via libass (`ass=`), over a
  *   caption-band backing only (no full-frame black scrim)
  * - Voiceover + ducked music via amix, loudnorm to -14 LUFS / -1 dBTP
- * - Small-font credit overlay from run provenance when present
  * - Post-render probe QA (dims/codec/duration/audio/measured LUFS)
  */
 export function renderRunToServerMp4(params: {
@@ -386,8 +372,6 @@ export function renderRunToServerMp4(params: {
   karaokeStyle?: KaraokeCaptionStyleId;
   captionAnimationOverride?: CaptionAnimationStyleId;
   transitionOverride?: SceneTransitionType;
-  /** Explicit credit overlay; default derives from run provenance. */
-  creditOverlayText?: string | null;
 }): {
   mediaUrl: string;
   filename: string;
@@ -398,7 +382,6 @@ export function renderRunToServerMp4(params: {
   format: 'mp4';
   width: number;
   height: number;
-  creditOverlayText: string | null;
   loopBlendSec: number;
   editPlanExecution: EditPlanExecutionReport;
   qa: ServerRenderQa;
@@ -467,16 +450,11 @@ export function renderRunToServerMp4(params: {
       run.brandKitSnapshot ?? workspace.brandKit,
       createDefaultBrandKit()
     );
-    const creditOverlayText =
-      params.creditOverlayText !== undefined
-        ? params.creditOverlayText
-        : deriveRenderCreditOverlay(run, workspace);
     const assContent = buildAssSubtitleForRun({
       run,
       karaokeStyle: params.karaokeStyle,
       captionAnimationOverride: params.captionAnimationOverride ?? editPlanExecution.captionAnimation,
       brandKit,
-      creditOverlayText,
       totalDurationSec,
     });
     const assPath = path.join(tempDir, 'captions.ass');
@@ -669,7 +647,6 @@ export function renderRunToServerMp4(params: {
       format: 'mp4',
       width: qa.width,
       height: qa.height,
-      creditOverlayText,
       loopBlendSec: loopPlan.blendSec,
       qa,
     };

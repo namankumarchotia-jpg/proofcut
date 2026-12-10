@@ -167,7 +167,7 @@ export const SECTION_26_RECHECK: Section26RecheckRow[] = [
     changed: true,
     priorNote: 'Used procedural Web Audio sine/triangle drone fallback.',
     recheck5Dec2026:
-      'Removed all synthetic oscillators. Uses Openverse CC0/CC-BY verified tracks or runs honestly voice-only / text-led.',
+      'No BGM sourcing: generated reels run honestly voice-only / text-led.',
   },
   {
     item: 'Google Search Grounding Quota',

@@ -546,7 +546,7 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
         : `cuts follow speech, not a beat rule (measured evidence split: on-beat ${signal.onBeatCount}/${signal.n}, off-beat ${signal.offBeatCount}/${signal.n} ${signal.niche} profiles — no majority to copy)`;
   const musicDirection =
     `${theme.musicMood}; ${beatDirection}. ` +
-    'Use only licensed/own music; credit is attribution, not permission.';
+    'Direction only — no music is sourced or attached by ProofCut.';
 
   const effects = effectSet(rng, formatId);
   const brain = brainSuggestion(rng, signal, signals, formatId, loopStrategy);

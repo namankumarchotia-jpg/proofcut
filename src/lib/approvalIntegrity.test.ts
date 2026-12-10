@@ -70,13 +70,7 @@ function uploadReel(overrides: Partial<UploadReelRecord> = {}): UploadReelRecord
         visualNote: 'Client footage',
       },
     ],
-    postCaption: { id: 'c1', style: 'quiet_11pm', label: 'Caption', text: 'Caption\n\nCredit: Test Creator', lintPassed: true, lintIssues: [] },
-    credit: {
-      creditName: 'Test Creator',
-      sourceUrl: 'https://www.youtube.com/watch?v=abc12345678',
-      overlayText: 'Credit: Test Creator',
-      descriptionText: 'Credit: Test Creator\nSource: https://www.youtube.com/watch?v=abc12345678',
-    },
+    postCaption: { id: 'c1', style: 'quiet_11pm', label: 'Caption', text: 'Caption', lintPassed: true, lintIssues: [] },
     licenceNote: 'Client-authorized clipping.',
     clip: { outputFilename: 'clip.mp4', mediaUrl: '/media/clip.mp4' },
     totalDurationSec: 10,
@@ -109,7 +103,7 @@ function agencyClip(overrides: Partial<AgencyClipDraftRecord> = {}): AgencyClipD
     },
     licenceNote: 'Client-authorized clipping.',
     honestyNotes: [],
-    descriptionText: 'Best moment\n\nCredit: Test Creator',
+    descriptionText: 'Best moment',
     autoPublishEnabled: false,
     createdAt: NOW.toISOString(),
     ...overrides,
@@ -162,15 +156,10 @@ describe('reel run fingerprint', () => {
 });
 
 describe('upload reel + agency clip fingerprints', () => {
-  it('upload fingerprint changes when hook, caption or credit changes', () => {
+  it('upload fingerprint changes when hook or caption changes', () => {
     const base = uploadReelApprovalFingerprint(uploadReel());
     assert.notEqual(uploadReelApprovalFingerprint(uploadReel({ hook: 'New hook' })), base);
-    assert.notEqual(
-      uploadReelApprovalFingerprint(
-        uploadReel({ credit: { creditName: 'Other', overlayText: 'Credit: Other', descriptionText: 'Credit: Other' } })
-      ),
-      base
-    );
+    assert.notEqual(uploadReelApprovalFingerprint(uploadReel({ licenceNote: 'Other' })), base);
   });
 
   it('agency fingerprint binds segment, authorization snapshot and linked draft', () => {

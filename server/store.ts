@@ -701,7 +701,6 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   ws.batchQueuePaused = Boolean(ws.batchQueuePaused);
   ws.reframedClips = Array.isArray(ws.reframedClips) ? ws.reframedClips : [];
   ws.uploadReels = Array.isArray(ws.uploadReels) ? ws.uploadReels : [];
-  ws.mediaSources = Array.isArray(ws.mediaSources) ? ws.mediaSources : [];
   ws.agencyClients = Array.isArray(ws.agencyClients) ? ws.agencyClients : [];
   ws.agencyLibrary = Array.isArray(ws.agencyLibrary) ? ws.agencyLibrary : [];
   ws.agencyClipDrafts = Array.isArray(ws.agencyClipDrafts) ? ws.agencyClipDrafts : [];

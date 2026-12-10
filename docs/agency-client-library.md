@@ -26,8 +26,8 @@ Find it in the app: **Production & Queue → Agency Clients**.
    stays on the client's account.
 4. **Pick a clip segment.** Start/end seconds (validated against the
    known duration), topic, caption note, optional learned pacing style
-   (n=1 labelled), and a credit name (defaults to the client).
-   - **Without a file** you get a *clip plan*: segment, topic, credit,
+   (n=1 labelled).
+   - **Without a file** you get a *clip plan*: segment, topic,
      description, and the authorization snapshot recorded — but no
      footage, and nobody can approve it.
    - **With the client's file supplied** (the agency's own export/copy),
@@ -40,24 +40,6 @@ Find it in the app: **Production & Queue → Agency Clients**.
    download/manual posting only. **Auto-publish is always OFF.**
 6. **Audit trail.** Every client, library item, clip, and decision writes
    an audit event with the authorization and source attached.
-
-## Credits (creator / organisation)
-
-Every agency clip and every meme/commentary excerpt carries a credit:
-
-- **Credit name field** — creator or organisation; defaults to the client
-  name (agency flow) or source name (excerpt flow).
-- **Small-font bottom overlay** — `Credit: <name>` rendered at the bottom
-  of the 9:16 preview and recorded on the draft for export.
-- **Auto-generated description** — caption/topic plus `Credit: <name>`,
-  `Source: <link>`, and the attribution note, shown in the approval
-  centre so approvers see exactly what will be posted.
-
-> **Credit is attribution, not permission.** Permission comes from client
-> authorization (agency flow), your own footage, a Creative Commons
-> licence, or your own attested fair-use check (excerpt flow). Adding a
-> credit never turns an unauthorised clip into an authorised one, and
-> ProofCut provides no downloader/scraper for arbitrary videos.
 
 ## Official account connection (OAuth) — what Shiv must add
 
@@ -97,7 +79,7 @@ connection flow.
 
 **Before keys (today):** client workspaces, authorization records and
 expiry/platform enforcement, library metadata, clip plans, file-supplied
-clip drafts with trim + 9:16 reframe + pacing scenes + credits +
+clip drafts with trim + 9:16 reframe + pacing scenes +
 description, two-stage approval, audit trail. Footage arrives only as a
 file the agency supplies.
 

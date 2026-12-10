@@ -6,7 +6,7 @@ import {
   detectBeatTimestampsFromPcm16,
   detectBpmFromPcm16,
   encodeWavPcm16,
-  isSafeOpenverseAudioUrl,
+  isSafeRemoteMediaUrl,
   measureWavBase64Loudness,
   normalizeWavBase64,
   parseWavPcm16,
@@ -180,12 +180,12 @@ test('alignScenesToBeatGrid snaps scene durations to exact musical bars, target 
   assert.equal(snappedObserved.scenes[0].durationSec, 2.06);
 });
 
-test('isSafeOpenverseAudioUrl blocks SSRF local/private/non-https URLs and allows public HTTPS URLs', () => {
-  assert.equal(isSafeOpenverseAudioUrl('https://cdn.freesound.org/previews/123/123456_lq.mp3'), true);
-  assert.equal(isSafeOpenverseAudioUrl('http://cdn.freesound.org/previews/123/123456_lq.mp3'), false);
-  assert.equal(isSafeOpenverseAudioUrl('https://127.0.0.1/secret.mp3'), false);
-  assert.equal(isSafeOpenverseAudioUrl('https://169.254.169.254/latest/meta-data'), false);
-  assert.equal(isSafeOpenverseAudioUrl('https://localhost/audio.wav'), false);
-  assert.equal(isSafeOpenverseAudioUrl('https://192.168.1.5/audio.mp3'), false);
-  assert.equal(isSafeOpenverseAudioUrl('file:///etc/passwd'), false);
+test('isSafeRemoteMediaUrl blocks SSRF local/private/non-https URLs and allows public HTTPS URLs', () => {
+  assert.equal(isSafeRemoteMediaUrl('https://cdn.freesound.org/previews/123/123456_lq.mp3'), true);
+  assert.equal(isSafeRemoteMediaUrl('http://cdn.freesound.org/previews/123/123456_lq.mp3'), false);
+  assert.equal(isSafeRemoteMediaUrl('https://127.0.0.1/secret.mp3'), false);
+  assert.equal(isSafeRemoteMediaUrl('https://169.254.169.254/latest/meta-data'), false);
+  assert.equal(isSafeRemoteMediaUrl('https://localhost/audio.wav'), false);
+  assert.equal(isSafeRemoteMediaUrl('https://192.168.1.5/audio.mp3'), false);
+  assert.equal(isSafeRemoteMediaUrl('file:///etc/passwd'), false);
 });

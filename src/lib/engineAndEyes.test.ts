@@ -95,8 +95,6 @@ test('buildEngineRegistrySnapshot honestly marks desktop tools as Desktop only i
     chatcutDesktopAvailable: false,
     capcutDetected: false,
     davinciDetected: false,
-    ytDlpVersion: null,
-    galleryDlVersion: null,
     curlVersion: 'curl 7.81.0',
     autoclipAvailable: false,
     postizAvailable: false,
@@ -107,15 +105,11 @@ test('buildEngineRegistrySnapshot honestly marks desktop tools as Desktop only i
     pixelfxAvailable: false,
     isAiStudioPreview: true,
   });
-  const ytDlp = dlSnap.engines.find((e) => e.id === 'yt_dlp');
-  const galleryDl = dlSnap.engines.find((e) => e.id === 'gallery_dl');
   const curlFetch = dlSnap.engines.find((e) => e.id === 'curl_fetch');
   const ffmpegEntry = dlSnap.engines.find((e) => e.id === 'ffmpeg');
   const piperEntry = dlSnap.engines.find((e) => e.id === 'piper');
   const remotionEntry = dlSnap.engines.find((e) => e.id === 'remotion');
-  assert.equal(ytDlp?.status, 'Unavailable');
-  assert.match(ytDlp?.versionOrDetail ?? '', /licence unknown/i);
-  assert.equal(galleryDl?.status, 'Unavailable');
+  assert.equal(dlSnap.engines.some((e) => (e.id as string) === 'yt_dlp'), false);
   assert.equal(curlFetch?.status, 'Connected');
   assert.match(curlFetch?.versionOrDetail ?? '', /source URL/i);
   assert.match(ffmpegEntry?.versionOrDetail ?? '', /xfade, zoompan, ass, loudnorm/);
