@@ -120,6 +120,7 @@ import {
   visionStatusLabel,
 } from '../src/lib/generationQuality';
 import { buildSceneEditPlan } from '../src/lib/editRecipeTechniques';
+import { creativeEnginePromptBlock, analyseScriptStructure, directorLint } from '../src/lib/creativeEngine';
 import {
   computeMusicDuckingGain,
 } from '../src/lib/mediaSourcing';
@@ -1518,7 +1519,7 @@ INSTRUCTIONS:
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
 4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
-${buildPacingPromptSection(pacingPlan) + '\n'}   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+${buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan) + '\n'}   Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -2382,7 +2383,7 @@ Return structured JSON matching the exact schema.`;
 - Scenes:
 ${normalizedScenes.map((s) => `  S${s.sceneNumber} (${s.durationSec}s${s.beatSynced ? `, ${s.beatCount} beats` : ''}, ${s.visualSourceType}): SCREEN="${s.onScreenCaption}" | ${audioWavBase64 ? `VOICE="${s.voiceoverLine}"` : 'VOICE=none (text-led)'}`).join('\n')}
 
-${JUDGE_RUBRIC}`;
+${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptStructure(stage2Data.hook, normalizedScenes).notes) + ' ' + JSON.stringify(directorLint(stage2Data.hook, normalizedScenes))}\n\n${JUDGE_RUBRIC}`;
 
   const budgetBeforeS4 = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
   if (!budgetBeforeS4.allowed) {
