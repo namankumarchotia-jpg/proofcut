@@ -67,7 +67,7 @@ export function buildHookVariantPrompt(input: HookVariantInput): string {
     'Rules: each hook max 12 words; do not add numbers, prices, statistics,',
     'promises or claims that are not already in the current hook/title/topic;',
     'no "Most people" opener; keep the same meaning, vary the angle.',
-    hookVariantArchetypeBlock(),
+    hookVariantArchetypeBlock(input.hook),
     'Return ONLY JSON: {"hooks": string[5]}',
   ]
     .filter(Boolean)

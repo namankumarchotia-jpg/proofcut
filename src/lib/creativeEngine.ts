@@ -146,7 +146,10 @@ export function analyseScriptStructure(hook: string, scenes: ScriptSceneLike[]):
 }
 
 /** Prompt block for Stage-2 script generation. */
-export function creativeEnginePromptBlock(plan: { targetSceneCount: number; targetTotalSec: number; perSceneSec: number }): string {
+export function creativeEnginePromptBlock(plan: { targetSceneCount: number; targetTotalSec: number; perSceneSec: number }, opts: { topic?: string; format?: string } = {}): string {
+  const structure = chooseScriptStructure(opts.topic ?? '', opts.format);
+  const budget = spokenWordBudget(plan.targetTotalSec);
+  const beats = beatSheet(structure, plan.targetTotalSec).map((b) => `${b.atSec}s ${b.beat} [${b.tag}]`).join(' → ');
   const archetypes = HOOK_ARCHETYPES.map((a) => `  - ${a.name} [${a.triggers.join('+')}]: ${a.skeleton}`).join('\n');
   return [
     'CREATIVE ENGINE — SCRIPT, HOOK & EDIT DIRECTING (craft priors, never invent facts/numbers):',
@@ -159,14 +162,24 @@ export function creativeEnginePromptBlock(plan: { targetSceneCount: number; targ
     '- Sound directing: voice carries meaning, music ducks under voice, silence beat before the payoff line, sound effects only on a real interrupt — never decoration.',
     '- Captions are headlines, voice is the sentence underneath; a muted viewer must get the promise from captions alone.',
     '- Never answer the hook question early; never end on follow/like begging.',
+    `- STRUCTURE (chosen before wording): ${SCRIPT_STRUCTURES[structure].name} — ${beats}. Declare this structure + one target emotion; do not drift to a generic list.`,
+    `- SPOKEN WORD BUDGET: ${budget.min}–${budget.max} voiceover words total (2.2–2.5 wps, 140–160wpm). Count them; over-budget voice cannot fit the cuts.`,
+    '- HOOK TRIPLE, layers must differ: frame-1 visual shows the stake, spoken hook ≤9 words completes by ~2.5s, on-screen overlay ≤8 words and NOT a copy of the spoken line. Fair open loop: name the specific missing thing, pay it off in this reel.',
+    '- PARTIAL PAYOFF by ~5s (a proof, number already in source, or visible result), full payoff last-but-one; max two open loops at once, every beat adds new information.',
+    '- SEND TRIGGER: final line gives one specific person a reason to send/save this (labelled hypothesis until Insights confirm). Captions in 1–4 word chunks, headline not transcript.',
   ].join('\n');
 }
 
 /** Prompt block for hook-variant generation: force archetype diversity. */
-export function hookVariantArchetypeBlock(): string {
+export function hookVariantArchetypeBlock(seedText = ''): string {
+  // Rotate through all 8 archetypes deterministically by hook text, so
+  // different drafts explore different angles instead of always the first 5.
+  let h = 0; for (const c of seedText) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const start = seedText ? h % HOOK_ARCHETYPES.length : 0;
+  const picked = Array.from({ length: 5 }, (_, i) => HOOK_ARCHETYPES[(start + i) % HOOK_ARCHETYPES.length]);
   return [
-    'Each of the 5 hooks must use a DIFFERENT archetype below and stack two triggers:',
-    ...HOOK_ARCHETYPES.slice(0, 5).map((a) => `- ${a.name} [${a.triggers.join('+')}]: ${a.skeleton}`),
+    'Each of the 5 hooks must use a DIFFERENT archetype below and stack two triggers; spoken hook ≤9 words, fair open loop (specific, closable, paid off in-reel), no vague clickbait:',
+    ...picked.map((a) => `- ${a.name} [${a.triggers.join('+')}]: ${a.skeleton} (${a.when})`),
   ].join('\n');
 }
 
@@ -243,5 +256,80 @@ export function directorLint(hook: string, scenes: ScriptSceneLike[]): Structure
   scenes.forEach((s, i) => { if ((s.durationSec ?? 0) > 4 && i > 0) notes.push({ kind: 'static_stretch', note: `Scene ${i + 1} static >4s — visual change clock: add overlay mutation/insert (fast formats).` }); });
   const all = scenes.map((s) => `${s.onScreenCaption ?? ''} ${s.voiceoverLine ?? ''}`).join(' ');
   if (!/\b(wow|surpris|mistake|cost|risk|save|send|free|wrong|never|first)\b/i.test(all)) notes.push({ kind: 'low_arousal', note: 'Low-arousal script — add stakes, surprise or practical usefulness (awe/anxiety-relief/surprise).' });
+  scenes.forEach((s, i) => {
+    const dur = s.durationSec ?? 0; const vw = (s.voiceoverLine ?? '').trim().split(/\s+/).filter(Boolean).length;
+    if (dur > 0 && vw / dur > 2.9) notes.push({ kind: 'voice_rushed', note: `Scene ${i + 1}: voice ${vw} words in ${dur}s (${(vw / dur).toFixed(1)} wps) — over 2.5 wps comfort band; cut words or lengthen scene.` });
+    const cw = (s.onScreenCaption ?? '').trim().split(/\s+/).filter(Boolean).length;
+    if (cw > 11) notes.push({ kind: 'caption_long', note: `Scene ${i + 1}: caption ${cw} words — headline ≤11, shown in 1–4 word chunks.` });
+    if (i > 0 && s.visualIntent && s.visualIntent === scenes[i - 1].visualIntent && (s.visualDescription ?? '') === (scenes[i - 1].visualDescription ?? '') && s.visualDescription) notes.push({ kind: 'adjacent_same_visual', note: `Scenes ${i}–${i + 1}: same visual intent + description — adjacent scenes must change something visible.` });
+  });
+  const totalVoice = scenes.reduce((n, s) => n + (s.voiceoverLine ?? '').trim().split(/\s+/).filter(Boolean).length, 0);
+  const totalSec = scenes.reduce((n, s) => n + (s.durationSec ?? 0), 0);
+  if (totalSec > 0 && totalVoice > spokenWordBudget(totalSec).max + 5) notes.push({ kind: 'word_budget_over', note: `Voiceover ${totalVoice} words vs budget max ${spokenWordBudget(totalSec).max} for ${Math.round(totalSec)}s — script will not fit its cuts.` });
   return notes;
+}
+
+/* ---- Engine follow-ups (11 Dec 2026, round 2) ---- */
+
+/** Pick structure from topic/format signals; deterministic, explainable. */
+export function chooseScriptStructure(topic: string, format?: string): ScriptStructure {
+  const t = `${topic} ${format ?? ''}`.toLowerCase();
+  if (/\b(test|try|challenge|transform|before|after|demo|build|experiment|will it)\b/.test(t)) return 'binary';
+  if (/\b(mistake|wrong|fix|stop|error|avoid|tip|how to|hack)\b/.test(t)) return 'mistake_fix';
+  if (/\b(cost|rent|money|fee|debt|salary|price|save|invest|fitness|weight|business|sales)\b/.test(t)) return 'pas';
+  return 'map';
+}
+
+/** Caption display chunks: 1–4 words, never a transcript dump. */
+export function captionChunks(caption: string, maxWords = 4): string[] {
+  const words = caption.trim().split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += maxWords) out.push(words.slice(i, i + maxWords).join(' '));
+  return out;
+}
+
+export interface TimelineEntry extends DirectedScene {
+  startSec: number; endSec: number; voiceWords: number; voiceWps: number;
+  captionChunks: string[]; visualChangeDue: boolean;
+}
+/** Director timeline: timestamps + visual-change clock + pace per scene. */
+export function directorTimeline(scenes: ScriptSceneLike[]): TimelineEntry[] {
+  const plan = directEditPlan(scenes);
+  let t = 0; let sinceChange = 0;
+  return scenes.map((s, i) => {
+    const dur = s.durationSec ?? 0;
+    const changed = i === 0 || s.visualIntent !== scenes[i - 1].visualIntent || (s.visualDescription ?? '') !== (scenes[i - 1].visualDescription ?? '');
+    sinceChange = changed ? 0 : sinceChange + dur;
+    const vw = (s.voiceoverLine ?? '').trim().split(/\s+/).filter(Boolean).length;
+    const entry: TimelineEntry = {
+      ...plan[i], startSec: Math.round(t * 10) / 10, endSec: Math.round((t + dur) * 10) / 10,
+      voiceWords: vw, voiceWps: dur > 0 ? Math.round((vw / dur) * 100) / 100 : 0,
+      captionChunks: captionChunks(s.onScreenCaption ?? ''), visualChangeDue: sinceChange > 4,
+    };
+    t += dur; return entry;
+  });
+}
+
+const REPAIRS: Record<string, string> = {
+  hook_triggers: 'Rewrite hook to stack two triggers (curiosity + loss/self-relevance/interrupt); ≤9 spoken words.',
+  loop_unclosed: 'Final scene must echo hook wording/visual and close the loop explicitly.',
+  no_rehook: 'Mid scene: add a turn/question that raises stakes (re-hook), not another list item.',
+  flat_visuals: 'Vary visualIntent across scenes (literal/metaphor/textCard); adjacent scenes differ visibly.',
+  caption_voice_dup: 'Caption = headline (≤11 words), voice = sentence under it; never identical.',
+  dead_zone: 'Split long scene or add pattern interrupt (shot scale/motion/insert) inside it.',
+  follow_beg: 'Replace follow-beg ending with payoff + loop echo + send-trigger line.',
+  vague_hook: 'Name the specific missing thing; delete vague clickbait words.',
+  hook_long: 'Cut hook to ≤9 spoken words completing by ~2.5s; overlay ≤8 different words.',
+  no_partial_payoff: 'Move a proof/result/visible detail into first ~5s (partial payoff).',
+  static_stretch: 'Add overlay mutation, insert, or shot-scale change within 4s.',
+  low_arousal: 'Add stakes/surprise/practical usefulness; one declared emotion.',
+  voice_rushed: 'Cut voiceover words to ≤2.5 wps for the scene duration.',
+  caption_long: 'Shorten caption to ≤11 words, display in 1–4 word chunks.',
+  adjacent_same_visual: 'Change shot scale, angle, or visual intent between adjacent scenes.',
+  word_budget_over: 'Cut total voiceover to the spoken word budget for the runtime.',
+};
+/** Turn lint/structure notes into concrete rewrite directives for repair pass. */
+export function scriptRepairDirectives(hook: string, scenes: ScriptSceneLike[]): string[] {
+  const notes = [...analyseScriptStructure(hook, scenes).notes, ...directorLint(hook, scenes)];
+  return [...new Set(notes.map((n) => REPAIRS[n.kind] ?? n.note))];
 }
