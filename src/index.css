@@ -321,3 +321,83 @@ p {
   .pc-snip, .pc-artefact { animation: none; }
   .pc-scissors, .pc-p-top { transition: none; }
 }
+
+/*
+ * Signature background v9 — "Slate Contact Sheet" (11 Dec 2026).
+ * Beyond flat beige: layered slate-paper grain, cut-line grid,
+ * ruler ticks, contact-sheet perforations, diagonal cut seams and
+ * evidence-stamp watermarks. Pure CSS gradients (no images, no JS),
+ * static by design. Washes stay cream-family so ink contrast holds
+ * (worst wash ~#F3E3C2, ink on it >12:1; muted >5.5:1).
+ */
+.pc-bg {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(1100px 520px at 8% -10%, rgb(255 194 75 / 0.20), transparent 60%),
+    radial-gradient(900px 560px at 105% 0%, rgb(61 43 194 / 0.10), transparent 55%),
+    radial-gradient(1000px 700px at 50% 115%, rgb(185 44 20 / 0.08), transparent 60%),
+    repeating-linear-gradient(to right, rgb(26 22 17 / 0.045) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(to bottom, rgb(26 22 17 / 0.045) 0 1px, transparent 1px 72px),
+    radial-gradient(rgb(26 22 17 / 0.055) 1px, transparent 1.4px);
+  background-size: auto, auto, auto, auto, auto, 9px 9px;
+  background-attachment: fixed;
+}
+/* Ruler ticks along the top of the shell. */
+.pc-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 10px;
+  pointer-events: none;
+  z-index: 40;
+  background-image: repeating-linear-gradient(to right, rgb(26 22 17 / 0.35) 0 2px, transparent 2px 18px);
+  background-size: 100% 55%;
+  background-repeat: repeat-x;
+  opacity: 0.5;
+}
+/* Sidebar: contact-sheet strip — warm gradient + perforation holes. */
+.pc-sidebar-bg {
+  background-color: #f7ecd9;
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--paper) 4.5px, rgb(26 22 17 / 0.28) 5.5px, transparent 6.5px),
+    linear-gradient(180deg, #fbf0da 0%, #f7ecd9 45%, #f3e2c4 100%);
+  background-size: 18px 34px, auto;
+  background-position: right 2px top 10px, 0 0;
+  background-repeat: repeat-y, no-repeat;
+}
+/* Hero: diagonal cut seam + stamp watermark zone. */
+.pc-hero-bg {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(115deg, transparent 62%, rgb(185 44 20 / 0.07) 62.2%, rgb(185 44 20 / 0.07) 63%, transparent 63.2%),
+    linear-gradient(115deg, transparent 78%, rgb(61 43 194 / 0.08) 78.2%, rgb(61 43 194 / 0.08) 78.8%, transparent 79%);
+}
+.stamp-watermark { position: relative; }
+.stamp-watermark::after {
+  content: attr(data-stamp);
+  position: absolute;
+  right: 0.5rem;
+  top: 0.25rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  color: rgb(61 43 194 / 0.28);
+  border: 1.5px solid rgb(61 43 194 / 0.22);
+  padding: 0.15rem 0.45rem;
+  transform: rotate(3deg);
+  pointer-events: none;
+}
+/* Dark stage contrast zone (preview/timeline): perforations on ink. */
+.pc-stage-bg {
+  background-color: var(--preview-ink);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgb(255 246 233 / 0.85) 3.5px, transparent 4.5px),
+    radial-gradient(700px 380px at 50% -20%, rgb(255 90 60 / 0.16), transparent 60%);
+  background-size: 22px 30px, auto;
+  background-position: left 4px top 8px, 0 0;
+  background-repeat: repeat-y, no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-bg { background-attachment: scroll; }
+}

@@ -276,7 +276,7 @@ export default function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FFF6E9] text-[#1A1611] lg:flex-row">
+    <div className="pc-bg flex min-h-screen flex-col text-[#1A1611] lg:flex-row">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#B92C14] focus:bg-[#FFFEFA] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#B92C14]"
@@ -284,7 +284,7 @@ export default function App() {
         Skip to main content
       </a>
       {/* Left sidebar (top bar on phones) */}
-      <header className={`shrink-0 border-b border-[#E8DCC8] bg-[#F7ECD9] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
+      <header className={`shrink-0 pc-sidebar-bg border-b border-[#E8DCC8] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
         <div className="space-y-4 px-4 py-4 sm:px-5 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto">
           <div className="space-y-3">
             <div>
