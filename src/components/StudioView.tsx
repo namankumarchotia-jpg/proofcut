@@ -50,7 +50,8 @@ import { AutoThemePanel } from './AutoThemePanel';
 import { FullAutoPanel } from './FullAutoPanel';
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
-import { CollapsiblePanel } from './UxHelpers';
+import { CollapsiblePanel, StepIndicator } from './UxHelpers';
+import { CREATE_STEPS, PLAIN_COPY, checkBeforeGenerate } from '../lib/uiV2';
 import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
 import { evidenceBadge } from '../lib/figmaUi';
 import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
@@ -729,10 +730,31 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
       <div>
         <h2 className="text-xl font-semibold text-[#111827]">Create from a topic</h2>
         <p className="text-sm text-[#4B5563]">
-          Pick a theme, check the settings, make a draft — it waits for your approval and nothing
-          posts automatically.
+          {PLAIN_COPY.brief} {PLAIN_COPY.briefExample}
         </p>
       </div>
+      {/* Create v2 progressive disclosure: 3 calm steps, check before generate */}
+      <StepIndicator
+        steps={CREATE_STEPS}
+        current={!hasReelTopic(themeWorkflow) ? 1 : !themeConfirmed ? 2 : 3}
+        label="Create steps"
+      />
+      <section aria-label="Check before you generate" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 xl:sticky xl:top-4">
+        <h3 className="text-sm font-semibold text-[#111827]">Check before you generate</h3>
+        <ul className="mt-2 divide-y divide-[#E5E7EB] text-sm">
+          {checkBeforeGenerate({
+            topic: runSettings?.sourceTopic,
+            themeConfirmed,
+            systemPaused: workspace.systemPaused,
+            generateHint: generateState.hint,
+          }).map((row) => (
+            <li key={row.label} className="flex flex-wrap justify-between gap-2 py-2">
+              <span className="font-medium text-[#111827]">{row.label}</span>
+              <span className={row.ok ? 'text-[#4B5563]' : 'font-medium text-[#B45309]'}>{row.value}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       {/* Run Selector Strip */}
       {selectedRun && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">

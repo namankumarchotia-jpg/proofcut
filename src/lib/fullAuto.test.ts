@@ -6,6 +6,7 @@ import {
   fullAutoMakeReelPayload,
   nextFullAutoConcept,
   topicKeywords,
+  articleFor,
 } from './fullAuto';
 import { TECHNIQUE_BY_ID } from '../data/editingTaxonomy';
 import { listDistilledStyles } from './distilledStyles';
@@ -206,6 +207,23 @@ describe('Full Auto concept engine', () => {
         const p = concept.pacingSecondsPerScene;
         assert.ok(p < 2 || (p >= 2.5 && p <= 3.6) || (p >= 4.4 && p <= 5.9), `seed ${seed}: pacing ${p}`);
       }
+    }
+  });
+});
+
+describe('Full Auto grammar (11 Dec P3)', () => {
+  it('articleFor picks a/an by first letter', () => {
+    assert.equal(articleFor('Education & Learning'), 'an');
+    assert.equal(articleFor('Art & Design'), 'an');
+    assert.equal(articleFor('History & Documentary'), 'a');
+    assert.equal(articleFor('Fitness & Gym'), 'a');
+  });
+  it('no hook or hypothesis contains the old grammar breaks, across seeds', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const c = chooseFullAutoConcept({ seed, forceMode: 'trendsetter-experiment' });
+      assert.doesNotMatch(c.hook, /works nobody notices/i, `seed ${seed}: ${c.hook}`);
+      assert.doesNotMatch(c.trendsetter?.hypothesis ?? '', /\ba [AEIOU]/, `seed ${seed}: ${c.trendsetter?.hypothesis}`);
+      assert.doesNotMatch(c.trendsetter?.hypothesis ?? '', /\ban [BCDFGHJKLMNPQRSTVWXYZ]/, `seed ${seed}`);
     }
   });
 });

@@ -266,6 +266,26 @@ const MIDDLE_VOICE = [
   'Almost there, keep watching',
   'The payoff is coming',
 ];
+/**
+ * Opening voice lines deliberately do NOT repeat the topic: scene 1's
+ * caption is the hook ("<Topic>, without the noise"), so a voice line
+ * like "Here is <topic>" reads the caption back and trips the strict
+ * caption/voice guard for any topic with 3+ substantive words — which
+ * made normal template drafts unapprovable (11 Dec 2026 verification).
+ */
+const OPENING_VOICE = [
+  'Watch closely, this opening sets it up',
+  'Start here, then see what follows',
+  'Give this a moment to land',
+  'Begin here.',
+];
+/** First template voice line that passes the (unchanged, strict) guard. */
+function templateVoiceFor(caption: string, candidates: readonly string[]): string {
+  return (
+    candidates.find((c) => checkCaptionVoiceMismatch(caption, c).length === 0) ??
+    'Begin here.'
+  );
+}
 
 export interface UploadReelDraft {
   title: string;
@@ -329,10 +349,13 @@ export function buildUploadReelDraft(input: {
     const voiceRaw =
       cleanText(input.copyOverride?.voiceLines?.[i] || '', 90) ||
       (isFirst
-        ? `Here is ${topic ? topic.toLowerCase() : 'the clip'}`
+        ? templateVoiceFor(onScreenCaption, OPENING_VOICE)
         : isLast
-          ? 'That is it, that is the clip'
-          : MIDDLE_VOICE[(i - 1) % MIDDLE_VOICE.length]);
+          ? templateVoiceFor(onScreenCaption, ['That is it, that is the clip', 'And that is where it ends', 'Done.'])
+          : templateVoiceFor(onScreenCaption, [
+              MIDDLE_VOICE[(i - 1) % MIDDLE_VOICE.length],
+              ...MIDDLE_VOICE,
+            ]));
     // Voiceover hard rule: no digits, ever — spell them out.
     const voiceoverLine = spellOutDigitsInVoiceover(cleanText(voiceRaw, 90)).text;
     return {
@@ -358,20 +381,7 @@ export function buildUploadReelDraft(input: {
         : 'cut from my own footage, nothing added that was not there.')
   );
 
-  const blockingIssues: string[] = [];
-  for (const scene of scenes) {
-    for (const issue of checkCaptionVoiceMismatch(scene.onScreenCaption, scene.voiceoverLine)) {
-      blockingIssues.push(`Scene ${scene.sceneNumber}: ${issue.reason}`);
-    }
-    if (!(scene.durationSec > 0)) {
-      blockingIssues.push(`Scene ${scene.sceneNumber} has no duration.`);
-    }
-  }
-  if (!postCaption.lintPassed) {
-    blockingIssues.push(...postCaption.lintIssues.map((i) => `Post caption: ${i}`));
-  }
-  const hookWords = hook.split(/\s+/).filter(Boolean).length;
-  if (hookWords > 9) blockingIssues.push(`Hook is ${hookWords} words (maximum is 9).`);
+  const { blockingIssues, hookWords } = evaluateUploadCopy({ hook, scenes, postCaption });
 
   const totalInRange = plan.totalSec >= 20 && plan.totalSec <= 30;
   const checks: UploadReelCheck[] = [
@@ -496,6 +506,79 @@ export function buildUploadReelDraft(input: {
       'Deterministic checks only — this is not an AI critique score.',
     ],
   };
+}
+
+/** Copy-dependent lint, shared by draft build and copy edits. */
+export function evaluateUploadCopy(input: {
+  hook: string;
+  scenes: readonly UploadReelScene[];
+  postCaption: CaptionOption;
+}): { blockingIssues: string[]; hookWords: number; lintPassed: boolean } {
+  const blockingIssues: string[] = [];
+  for (const scene of input.scenes) {
+    for (const issue of checkCaptionVoiceMismatch(scene.onScreenCaption, scene.voiceoverLine)) {
+      blockingIssues.push(`Scene ${scene.sceneNumber}: ${issue.reason}`);
+    }
+    if (!(scene.durationSec > 0)) {
+      blockingIssues.push(`Scene ${scene.sceneNumber} has no duration.`);
+    }
+  }
+  if (!input.postCaption.lintPassed) {
+    blockingIssues.push(...input.postCaption.lintIssues.map((i) => `Post caption: ${i}`));
+  }
+  const hookWords = input.hook.split(/\s+/).filter(Boolean).length;
+  if (hookWords > 9) blockingIssues.push(`Hook is ${hookWords} words (maximum is 9).`);
+  return { blockingIssues, hookWords, lintPassed: blockingIssues.length === 0 };
+}
+
+/**
+ * Recompute lint after a hook/caption/voice edit (11 Dec 2026 P1: edits
+ * previously kept stale lintPassed/blockingIssues/checks, so a fixed
+ * draft stayed unapprovable and a broken edit stayed approvable).
+ * Copy-dependent checks are refreshed; media checks are preserved.
+ */
+export function recomputeUploadReelLint(input: {
+  hook: string;
+  scenes: readonly UploadReelScene[];
+  postCaption: CaptionOption;
+  checks: readonly UploadReelCheck[];
+}): { lintPassed: boolean; blockingIssues: string[]; checks: UploadReelCheck[] } {
+  const { blockingIssues, hookWords, lintPassed } = evaluateUploadCopy(input);
+  const sceneBlocked = blockingIssues.some((b) => b.startsWith('Scene'));
+  const refreshed: Record<string, Partial<UploadReelCheck>> = {
+    caption_voice_guard: {
+      status: sceneBlocked ? 'fail' : 'pass',
+      detail: sceneBlocked
+        ? blockingIssues.filter((b) => b.startsWith('Scene')).join(' ')
+        : 'On-screen text is authored short text, voiceover has no digits, captions are never read aloud.',
+    },
+    hook_length: {
+      status: hookWords <= 9 ? 'pass' : 'fail',
+      detail: `Hook is ${hookWords} words: "${input.hook}".`,
+    },
+    post_caption_lint: {
+      status: input.postCaption.lintPassed ? 'pass' : 'fail',
+      detail: input.postCaption.lintPassed
+        ? 'Caption passes the creator caption rules.'
+        : input.postCaption.lintIssues.join(' '),
+    },
+  };
+  const seen = new Set<string>();
+  const checks = input.checks.map((c) => {
+    if (refreshed[c.id]) { seen.add(c.id); return { ...c, ...refreshed[c.id] }; }
+    return c;
+  });
+  for (const [id, patch] of Object.entries(refreshed)) {
+    if (!seen.has(id)) {
+      checks.push({
+        id,
+        label: id === 'caption_voice_guard' ? 'Caption / voiceover guard' : id === 'hook_length' ? 'Hook length' : 'Post caption lint',
+        status: patch.status ?? 'warn',
+        detail: patch.detail ?? '',
+      });
+    }
+  }
+  return { lintPassed, blockingIssues, checks };
 }
 
 export type UploadReelDecision = 'approve' | 'rework' | 'reject';

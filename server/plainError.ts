@@ -43,3 +43,25 @@ export function sendPlainError(
   console.error(`[${status}] ${fallback}`, err instanceof Error ? err.message : err);
   res.status(status).json({ error: plainErrorMessage(err, fallback), ...extra });
 }
+
+/** Unknown /api/* must be JSON 404, never the SPA HTML fallback. */
+export function apiNotFoundBody(pathname: string): { error: string; code: string } {
+  return { error: `No such API route: ${pathname}. Check the address and try again.`, code: 'API_NOT_FOUND' };
+}
+
+/**
+ * Malformed/oversized JSON bodies get the same plain JSON error shape
+ * as every other route, not Express's default HTML error page.
+ * Returns null for errors that are not body-parser errors.
+ */
+export function jsonBodyError(err: unknown): { status: number; error: string; code: string } | null {
+  const e = err as { type?: string; status?: number; statusCode?: number } | null;
+  if (!e || typeof e !== 'object') return null;
+  if (e.type === 'entity.parse.failed' || (err instanceof SyntaxError && (e.status === 400 || e.statusCode === 400))) {
+    return { status: 400, error: 'That request was not valid JSON. Check the body and try again.', code: 'INVALID_JSON' };
+  }
+  if (e.type === 'entity.too.large') {
+    return { status: 413, error: 'That request body is too large. Send a smaller body and try again.', code: 'BODY_TOO_LARGE' };
+  }
+  return null;
+}

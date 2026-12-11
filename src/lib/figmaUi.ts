@@ -13,6 +13,8 @@ export type EvidenceKind = 'measured' | 'single' | 'unknown' | 'pending' | 'tbd'
 export interface EvidenceBadgeModel {
   kind: EvidenceKind;
   label: string;
+  /** Where the claim comes from — shown on click, checking beats trusting. */
+  sourceDetail?: string;
 }
 
 /** Evidence badge: measured with n, single-source n=1, or unknown. */
@@ -24,10 +26,10 @@ export function evidenceBadge(input: {
 }): EvidenceBadgeModel {
   if (input.tbd) return { kind: 'tbd', label: 'TBD — not measured yet' };
   if (input.pending) return { kind: 'pending', label: 'Pending approval' };
-  if (input.licenceUnknown) return { kind: 'unknown', label: 'Licence unknown' };
+  if (input.licenceUnknown) return { kind: 'unknown', label: 'Licence unknown', sourceDetail: 'Licence unknown — check before export. Rights were asserted by the uploader, not verified by ProofCut.' };
   const n = input.sampleSize ?? null;
-  if (n != null && n >= 2) return { kind: 'measured', label: `Measured · n=${n}` };
-  if (n === 1) return { kind: 'single', label: 'n=1 — one measured video' };
+  if (n != null && n >= 2) return { kind: 'measured', label: `Measured · n=${n}`, sourceDetail: `Pacing measured from ${n} videos in the distilled library. Sample size is shown so you can judge how much to trust it.` };
+  if (n === 1) return { kind: 'single', label: 'n=1 — one measured video', sourceDetail: 'Based on 1 measured video, so treat the pacing as a guess.' };
   return { kind: 'unknown', label: 'Evidence not recorded' };
 }
 
@@ -188,6 +190,10 @@ export interface DraftWallItem {
   statusLabel: string;
   blocked: boolean;
   evidence?: EvidenceBadgeModel;
+  /** Card v2: hook (2 lines), one evidence line, blocker shown first. */
+  hook?: string;
+  evidenceLine?: string;
+  blocker?: string;
 }
 
 /** Draft wall ordering: exceptions/blockers first, then the rest. */

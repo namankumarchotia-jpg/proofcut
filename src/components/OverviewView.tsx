@@ -17,6 +17,7 @@ import { FullAutoPanel } from './FullAutoPanel';
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 import { DraftWall, EvidenceBadge } from './FigmaUi';
+import { StatePanel } from './StateLibrary';
 import { evidenceBadge, sortDraftWall, type DraftWallItem } from '../lib/figmaUi';
 
 interface OverviewViewProps {
@@ -69,6 +70,9 @@ export function OverviewView({
       title: r.title,
       kind: 'Topic reel',
       statusLabel: r.approvalStatus.replace(/_/g, ' '),
+      hook: r.hook,
+      evidenceLine: r.critique ? 'Checks recorded — no virality score' : 'Not checked yet',
+      blocker: r.approvalStatus.startsWith('blocked') ? r.approvalStatus.replace(/_/g, ' ') : undefined,
       blocked: r.approvalStatus.startsWith('blocked'),
       evidence: evidenceBadge({ pending: r.approvalStatus === 'pending_creator_approval' }),
     })),
@@ -79,6 +83,9 @@ export function OverviewView({
         title: r.title,
         kind: 'Your video',
         statusLabel: r.lintPassed ? 'Checks passing · pending approval' : 'Blocked by checks',
+        hook: r.hook,
+        evidenceLine: r.pacingLabel,
+        blocker: r.blockingIssues[0],
         blocked: !r.lintPassed,
         evidence: evidenceBadge({ licenceUnknown: /not verified|unknown/i.test(r.licenceNote) }),
       })),
@@ -89,6 +96,8 @@ export function OverviewView({
         title: c.topic || c.sourceTitle,
         kind: 'Agency clip',
         statusLabel: c.status === 'pending_client_approval' ? 'Client stage' : 'Internal stage',
+        hook: c.topic || c.sourceTitle,
+        evidenceLine: 'Authorization checked server-side before clipping',
         blocked: false,
         evidence: evidenceBadge({ pending: true }),
       })),
@@ -355,6 +364,9 @@ export function OverviewView({
         disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
       />
 
+      {draftWallItems.length === 0 ? (
+        <StatePanel kind="empty" subject="drafts waiting" actionLabel="Make your first reel" onAction={() => onNavigate('studio')} />
+      ) : (
       <DraftWall
         items={draftWallItems}
         onOpen={(item) => {
@@ -363,6 +375,7 @@ export function OverviewView({
           else onNavigate('production', undefined, 'upload');
         }}
       />
+      )}
 
       <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#D1D5DB] bg-[#FFFFFF] p-4">
         <p className="text-sm font-semibold text-[#111827]">Before / after time saved</p>

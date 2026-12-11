@@ -317,6 +317,11 @@ export function topicKeywords(topic: string): string[] {
     .filter((w) => w.length > 2 && !HOOK_STOPWORDS.has(w));
 }
 
+/** a/an by first sound letter (Education -> an, History -> a). */
+export function articleFor(word: string): 'a' | 'an' {
+  return /^[aeiou]/i.test(word.trim()) ? 'an' : 'a';
+}
+
 function hookFromTopic(rng: () => number, topic: string): string {
   // Topic-specific, mute-legible opener inside the nine-word hook cap.
   // Generic filler ("This changes everything you thought") is banned: a
@@ -328,7 +333,7 @@ function hookFromTopic(rng: () => number, topic: string): string {
     () => `${cap(phrase(5))} — watch closely`,
     () => `Watch: ${phrase(6)}`,
     () => `${cap(phrase(5))}, explained in seconds`,
-    () => `The ${phrase(5)} nobody notices`,
+    () => `Nobody notices: ${phrase(6)}`,
     () => `${cap(phrase(6))} — start here`,
     () => `Stop ignoring ${phrase(5)}`,
   ];
@@ -606,7 +611,7 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
     trendsetter = {
       formatName: novelName,
       hypothesis:
-        `Testing whether a ${signal.niche} topic framed as a ${other.niche} hybrid ` +
+        `Testing whether ${articleFor(signal.niche)} ${signal.niche} topic framed as ${articleFor(other.niche)} ${other.niche} hybrid ` +
         `(other niche median shot ${round1(other.medianShotSec)}s, n=${other.n}; this concept keeps its measured ` +
         `${pacingSecondsPerScene}s/scene pacing) feels fresh enough that viewers rewatch and send it. ` +
         'This is an experiment to set a trend, not a copy of one — no evidence claim is made.',

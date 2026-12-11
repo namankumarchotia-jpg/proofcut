@@ -32,7 +32,7 @@ import {
 } from './server/makeReelJobs';
 import { checkApiToken } from './server/apiAuth';
 import { RateLimiter } from './server/rateLimit';
-import { sendPlainError } from './server/plainError';
+import { apiNotFoundBody, jsonBodyError, sendPlainError } from './server/plainError';
 import { providerHealth } from './server/providerHealth';
 import { checkApiRequest } from './server/apiGuard';
 // ── W4 desktop bind/auth/headers (Round 2, delimited) ──
@@ -137,6 +137,7 @@ import type {
 import {
   buildUploadReelDraft,
   decideUploadReel,
+  recomputeUploadReelLint,
   UPLOAD_CHUNK_BYTES,
   formatUploadMb,
   planUploadChunks,
@@ -558,6 +559,13 @@ const app = express();
     express.json({ limit: '1mb', type: 'text/plain' })
   );
   app.use(express.json({ limit: '16mb' }));
+  // Malformed JSON -> plain JSON 400 (not Express HTML). Body-parser
+  // errors only; anything else continues to the routes' own handling.
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const bodyError = jsonBodyError(err);
+    if (!bodyError) { next(err); return; }
+    res.status(bodyError.status).json({ error: bodyError.error, code: bodyError.code });
+  });
 
   // ── W4: desktop identity handshake (delimited) ──
   // Proves to Electron main that this process holds the per-launch
@@ -3477,6 +3485,7 @@ const app = express();
         res.status(400).json({ error: 'Hook must be 9 words or fewer.' });
         return;
       }
+      const voiceLines = Array.isArray(req.body?.voiceLines) ? req.body.voiceLines : [];
       record.hook = hook;
       record.scenes = record.scenes.map((scene, i) => ({
         ...scene,
@@ -3485,7 +3494,22 @@ const app = express();
             ? hook
             : String(captions[i] ?? scene.onScreenCaption).trim().slice(0, 80) ||
               scene.onScreenCaption,
+        voiceoverLine:
+          String(voiceLines[i] ?? scene.voiceoverLine).trim().slice(0, 90) ||
+          scene.voiceoverLine,
       }));
+      // Recompute lint/checks from the edited copy: a fixed draft must
+      // become approvable, and an edit that breaks the guard must
+      // block approval again (stale lint was the 11 Dec P1).
+      const relint = recomputeUploadReelLint({
+        hook: record.hook,
+        scenes: record.scenes,
+        postCaption: record.postCaption,
+        checks: record.checks,
+      });
+      record.lintPassed = relint.lintPassed;
+      record.blockingIssues = relint.blockingIssues;
+      record.checks = relint.checks;
       record.copySource = 'template';
       record.copyProviderNote = 'Hook/captions edited by the creator.';
       await finalizeDraftBurn(ws.id, record.clip, record);
@@ -4499,6 +4523,12 @@ const app = express();
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to delete schedule item');
     }
+  });
+
+  // Unknown API routes: JSON 404, never SPA HTML (clients sniffing
+  // content type was the 11 Dec P3). Registered after every /api route.
+  app.use('/api', (req, res) => {
+    res.status(404).json(apiNotFoundBody(req.path));
   });
 
   // ── Vite Middleware / Static Production Assets ─────────────────────────────

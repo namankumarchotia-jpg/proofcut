@@ -12,6 +12,7 @@ import {
   SECTION_26_RECHECK,
   SECTION_29_ANSWERS,
 } from '../data/readinessReport';
+import { PLAIN_COPY } from '../lib/uiV2';
 
 interface BriefMistakesViewProps {
   workspace: CreatorWorkspace;
@@ -160,7 +161,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                   Brief check: 10 checks against your workspace — {workspace.handle}
                 </h2>
                 <p className="text-xs text-[#4B5563] leading-relaxed">
-                  Runs 10 checks on your actual workspace: saved data, licences, safety, spending caps and quality examples. Anything that cannot be checked is shown as not checked — never as a pass.
+                  {PLAIN_COPY.brief} {PLAIN_COPY.briefExample} This runs 10 checks on your actual workspace: saved data, licences, safety, spending caps and quality examples. Anything that cannot be checked is shown as not checked — never as a pass.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
