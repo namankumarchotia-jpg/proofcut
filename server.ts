@@ -173,6 +173,7 @@ import {
   uploadReelApprovalFingerprint,
   verifyApprovalBinding,
 } from './src/lib/approvalIntegrity';
+import { approvalLicenceGate } from './src/lib/reviewFixRound2';
 import type {
   AgencyClientRecord,
   AgencyClipDraftRecord,
@@ -202,7 +203,7 @@ async function startServer() {
     bindHost: bind.host,
     desktopMode: process.env.PROOFCUT_DESKTOP === '1',
     apiToken: process.env.PROOFCUT_API_TOKEN,
-    requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
+    allowUnauthenticated: process.env.PROOFCUT_ALLOW_UNAUTHENTICATED_API === '1',
     method: 'GET',
     path: '/api/creators',
   });
@@ -3665,6 +3666,10 @@ const app = express();
         res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
         return;
       }
+      if (action === 'approve') {
+        const licenceGate = approvalLicenceGate(record.licenceNote, String(req.body?.licenceAck ?? ''));
+        if (!licenceGate.ok) { res.status(409).json({ error: licenceGate.blockedReasons[0] }); return; }
+      }
       record.status = result.status;
       record.decisionNote = String(req.body?.note ?? '').trim().slice(0, 300) || undefined;
       record.decidedAt = new Date().toISOString();
@@ -4093,6 +4098,10 @@ const app = express();
       }
       // Client decisions require the issued approval token when one exists
       // (hash-only storage, single-use, expiry). Internal stage unaffected.
+      if (actor === 'client' && action === 'approve' && !record.approvalTokenRecord) {
+        res.status(403).json({ error: 'Creator approval requires a single-use approval token issued to the creator. Staff attestation alone cannot approve. Issue a token first.' });
+        return;
+      }
       if (actor === 'client' && record.approvalTokenRecord) {
         const presented = String(req.body?.approvalToken ?? '');
         const verdict = verifyApprovalToken(record.approvalTokenRecord, presented, { clientId: record.clientId, clipId: record.id });
@@ -4172,7 +4181,7 @@ const app = express();
   });
 
 
-  app.post('/api/creators/:id/reels/:runId/render-webm', (req, res) => {
+  app.post('/api/creators/:id/reels/:runId/render-webm', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -4203,7 +4212,7 @@ const app = express();
           : undefined;
 
       const preset = exportPreset(typeof req.body?.exportPresetId === 'string' ? req.body.exportPresetId : undefined);
-      const rendered = renderRunToServerWebm({
+      const rendered = await renderRunToServerWebm({
         workspace: ws,
         run,
         includeMusic,

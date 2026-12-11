@@ -22,8 +22,10 @@ describe('API token gate for non-loopback binds', () => {
   });
   it('non-loopback + no token: warns by default, fails closed when required', () => {
     const v = checkApiToken({ ...base, bindHost: '0.0.0.0' });
-    assert.equal(v.allowed, true);
-    assert.match(v.allowed ? (v.warning ?? '') : '', /PROOFCUT_API_TOKEN/);
+    assert.equal(v.allowed, false); // fail-closed by default
+    const optedOut = checkApiToken({ ...base, bindHost: '0.0.0.0', allowUnauthenticated: true });
+    assert.equal(optedOut.allowed, true);
+    assert.match(optedOut.allowed ? (optedOut.warning ?? '') : '', /PROOFCUT_API_TOKEN/);
     const closed = checkApiToken({ ...base, bindHost: '0.0.0.0', requireToken: true });
     assert.equal(closed.allowed, false);
     assert.equal(closed.allowed ? 0 : closed.status, 503);

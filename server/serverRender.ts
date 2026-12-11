@@ -1,7 +1,9 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+const execFileAsync = promisify(execFile);
 import type {
   BrandKit,
   CaptionAnimationStyleId,
@@ -370,7 +372,7 @@ function escapePathForAssFilter(filePath: string): string {
  * - Voiceover + ducked music via amix, loudnorm to -14 LUFS / -1 dBTP
  * - Post-render probe QA (dims/codec/duration/audio/measured LUFS)
  */
-export function renderRunToServerMp4(params: {
+export async function renderRunToServerMp4(params: {
   workspace: CreatorWorkspace;
   run: ReelRun;
   includeMusic?: boolean;
@@ -380,7 +382,7 @@ export function renderRunToServerMp4(params: {
   /** Export preset frame size. Default 1080x1920 vertical. */
   width?: number;
   height?: number;
-}): {
+}): Promise<{
   mediaUrl: string;
   filename: string;
   sizeBytes: number;
@@ -395,7 +397,7 @@ export function renderRunToServerMp4(params: {
   qa: ServerRenderQa;
   /** Pre-mix loudnorm measurement of each audio source; null = absent/unmeasurable. */
   sourceLoudness: { voice: LoudnessResult; music: LoudnessResult };
-} {
+}> {
   const { workspace, run } = params;
   const renderW = params.width ?? SERVER_RENDER_WIDTH;
   const renderH = params.height ?? SERVER_RENDER_HEIGHT;
@@ -650,10 +652,10 @@ export function renderRunToServerMp4(params: {
       outPath
     );
 
-    execFileSync('ffmpeg', ffmpegArgs, {
+    // Async: encode must not block the event loop (Claude review).
+    await execFileAsync('ffmpeg', ffmpegArgs, {
       timeout: serverRenderTimeoutMs(totalDurationSec),
       maxBuffer: 8 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe'],
     });
 
     // Probe QA on the written file; throws loudly on wrong dims/codec/

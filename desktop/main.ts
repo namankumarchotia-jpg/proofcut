@@ -357,7 +357,9 @@ function initAutoUpdate(): void {
   // Explicit feed as well as package.json publish config: some targets
   // (zip) don't embed app-update.yml, and the updater must still work.
   autoUpdater.setFeedURL({ ...UPDATE_FEED });
-  autoUpdater.autoDownload = true;
+  // Unsigned builds must not auto-download updates (Claude review):
+  // check + notify only until code signing exists.
+  autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-available', (info) =>
     setUpdateState({ type: 'available', version: info.version }),
