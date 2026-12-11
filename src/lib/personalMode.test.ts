@@ -39,3 +39,14 @@ describe('personal mode', () => {
     assert.equal(a.ok, false); assert.ok(a.blockedReasons.length > 0);
   });
 });
+
+import { resolveServerMode } from './personalMode';
+test('server mode: body personal alone never bypasses gates', () => {
+  const base = { requestedMode: 'personal', workspaceId: 'ws1', ownerWorkspaceId: 'owner', isLoopback: false, desktopAuthenticated: false, apiAuthenticated: false };
+  assert.equal(resolveServerMode(base).mode, 'agency');
+  assert.equal(resolveServerMode({ ...base, workspaceId: 'owner' }).mode, 'agency');
+  assert.equal(resolveServerMode({ ...base, workspaceId: 'owner', apiAuthenticated: true }).mode, 'personal');
+  assert.equal(resolveServerMode({ ...base, ownerWorkspaceId: null, isLoopback: true }).mode, 'personal');
+  assert.equal(resolveServerMode({ ...base, ownerWorkspaceId: null, apiAuthenticated: true }).mode, 'agency');
+  assert.equal(resolveServerMode({ ...base, requestedMode: 'agency', workspaceId: 'owner', isLoopback: true }).mode, 'agency');
+});
