@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check, Copy, ExternalLink, Loader2, Music, Pencil, Plus, RotateCcw, Save, Search, ShieldAlert, Trash2, Upload, X } from 'lucide-react';
 import type { AssetKind, AssetOrigin, CreatorWorkspace, InboxItem } from '../types/studio';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
+import { PLAIN_COPY } from '../lib/uiV2';
 import { checkAsciBrandDisclosure, validateMaterialLicence } from '../lib/briefCrossCheck';
 import { validateSafeInboxDraft } from '../lib/inboxTriage';
 import { parseScreenplayFile } from '../lib/screenplayParser';
@@ -697,7 +698,7 @@ export function VoiceMaterialInboxView({
               How you sound & topics to avoid
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Your edits never change these rules silently — ProofCut asks for your yes or no first, and keeps old versions so you can undo.
+              {PLAIN_COPY.voice} {PLAIN_COPY.voiceNoClone} Your edits never change these rules silently — ProofCut asks for your yes or no first, and keeps old versions so you can undo.
             </p>
           </div>
 
@@ -753,7 +754,7 @@ export function VoiceMaterialInboxView({
                 />
               </div>
               <div>
-                <label htmlFor="voicematerialinboxview-ttsvoicename" className="block font-medium text-[#4B5563] mb-1">Prebuilt AI Voice (Never Cloned)</label>
+                <label htmlFor="voicematerialinboxview-ttsvoicename" className="block font-medium text-[#4B5563] mb-1">Pick a voice (never cloned)</label>
                 <select id="voicematerialinboxview-ttsvoicename"
                   value={ttsVoiceName}
                   onChange={(e) => setTtsVoiceName(e.target.value)}

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { PauseCircle, PlayCircle, Plus, X } from 'lucide-react';
+import { BarChart3, Briefcase, Clapperboard, Home, Menu, Mic, PanelLeft, PauseCircle, PlayCircle, Plus, Settings, Sparkles, X } from 'lucide-react';
 import type {
   CreatorSummary,
   CreatorWorkspace,
@@ -17,7 +17,9 @@ const SetupHealthView = lazy(() => import('./components/SetupHealthView').then((
 const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').then((m) => ({ default: m.BriefMistakesView })));
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 import { DemoModePanel } from './components/DemoModePanel';
-import { CommandPalette, EvidenceBadge, ScreenSkeleton } from './components/FigmaUi';
+import { CommandPalette, EvidenceBadge, ScreenSkeleton, ShortcutsOverlay } from './components/FigmaUi';
+import { StatePanel } from './components/StateLibrary';
+import { MOBILE_MORE_TABS, MOBILE_TABS, SIDEBAR_STORAGE_KEY, isTypingTarget, parseSidebarCollapsed, shortcutAction } from './lib/uiV2';
 import type { CommandItem } from './lib/figmaUi';
 
 import {
@@ -26,6 +28,11 @@ import {
   type ProductionSubTabId,
   type TabId,
 } from './lib/uxNav';
+
+const NAV_ICONS: Record<TabId, typeof Home> = {
+  overview: Home, studio: Sparkles, production: Clapperboard, voice: Mic,
+  runs: BarChart3, setup: Settings, brief: Briefcase,
+};
 
 const COMMAND_TARGETS: Record<string, { tab: TabId; subTab?: ProductionSubTabId }> = {
   'create-topic': { tab: 'studio' },
@@ -58,6 +65,18 @@ export default function App() {
   const [chatUser, setChatUser] = useState<User | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteOpenerRef = useRef<HTMLElement | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsOpenerRef = useRef<HTMLElement | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? parseSidebarCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)) : false,
+  );
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((v) => {
+      try { window.localStorage.setItem(SIDEBAR_STORAGE_KEY, v ? '0' : '1'); } catch { /* private mode */ }
+      return !v;
+    });
+  }, []);
 
   // New isolated creator dialog
   const [showNewModal, setShowNewModal] = useState(false);
@@ -124,18 +143,29 @@ export default function App() {
     fetchWorkspace(activeCreatorId);
   }, [activeCreatorId, fetchWorkspace]);
 
-  // Command palette (Figma frame 18): Cmd/Ctrl+K anywhere.
+  // Keyboard system (frame 31): Ctrl/⌘K palette anywhere; ? and [
+  // single keys guarded so they never fire while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+      const action = shortcutAction({
+        key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey,
+        typing: isTypingTarget(document.activeElement as HTMLElement | null),
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'palette') {
         paletteOpenerRef.current = document.activeElement as HTMLElement | null;
         setPaletteOpen((open) => !open);
+      } else if (action === 'shortcuts') {
+        shortcutsOpenerRef.current = document.activeElement as HTMLElement | null;
+        setShortcutsOpen(true);
+      } else {
+        toggleSidebar();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [toggleSidebar]);
 
   async function handleTogglePause() {
     if (!workspace) return;
@@ -234,17 +264,29 @@ export default function App() {
         Skip to main content
       </a>
       {/* Left sidebar (top bar on phones) */}
-      <header className="shrink-0 border-b border-[#E5E7EB] bg-[#FFFFFF] lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
+      <header className={`shrink-0 border-b border-[#E5E7EB] bg-[#FFFFFF] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
         <div className="space-y-4 px-4 py-4 sm:px-5 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto">
           <div className="space-y-3">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#111827]">
-                ProofCut
-              </h1>
-              <p className="text-sm text-[#4B5563]">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className={`text-xl font-bold tracking-tight text-[#111827] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+                  ProofCut
+                </h1>
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  aria-expanded={!sidebarCollapsed}
+                  aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  title={`${sidebarCollapsed ? 'Expand' : 'Collapse'} sidebar  [`}
+                  className="hidden min-h-11 min-w-11 items-center justify-center border border-[#D1D5DB] bg-[#FFFFFF] text-[#4B5563] hover:border-[#4F46E5] lg:inline-flex"
+                >
+                  <PanelLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="text-sm text-[#4B5563] ${sidebarCollapsed ? 'lg:hidden' : ''}">
                 Reels, with proof. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className={`mt-2 flex flex-wrap items-center gap-1.5 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                 <EvidenceBadge badge={{ kind: 'pending', label: 'Auto-publish off' }} />
                 <button
                   type="button"
@@ -255,10 +297,13 @@ export default function App() {
                   <kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
                 </button>
               </div>
+              <button type="button" onClick={(e) => { shortcutsOpenerRef.current = e.currentTarget; setShortcutsOpen(true); }} title="Keyboard shortcuts  ?" className="mt-2 hidden min-h-11 items-center gap-2 text-xs font-medium text-[#4B5563] hover:text-[#111827] lg:inline-flex">
+                  Keyboard shortcuts <kbd className="border border-[#E5E7EB] bg-[#F7F7F8] px-1.5 py-0.5 text-[11px]">?</kbd>
+                </button>
               <DesktopUpdateBanner />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
+            <div className={`flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
               <select
                 aria-label="Creator workspace"
                 value={activeCreatorId}
@@ -315,7 +360,7 @@ export default function App() {
           )}
 
           {/* Plain-language navigation: label + what it does + approval badge */}
-          <nav aria-label="Primary navigation" className="flex gap-1 overflow-x-auto border-t border-[#E5E7EB] pt-3 pb-1 lg:flex-col lg:overflow-visible lg:border-t-0 lg:pt-0">
+          <nav aria-label="Primary navigation" className="hidden gap-1 border-t border-[#E5E7EB] pt-3 pb-1 lg:flex lg:flex-col lg:border-t-0 lg:pt-0">
             {NAV_TABS.map((tab) => {
               const active = activeTab === tab.id;
               const badge =
@@ -329,18 +374,20 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  title={tab.subtitle}
+                  aria-label={badge > 0 ? `${tab.label}, ${badge} waiting` : tab.label}
+                  title={`${tab.label} — ${tab.subtitle}`}
                   onClick={() => { setShowDemo(false); setActiveTab(tab.id); }}
-                  className={`min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${
+                  className={`relative min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${sidebarCollapsed ? 'lg:px-0 lg:text-center' : ''} ${
                     active
                       ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]'
                       : 'border-transparent text-[#4B5563] hover:bg-[#F7F7F8] hover:text-[#111827]'
                   }`}
                 >
-                  <span className={`block whitespace-nowrap text-[13px] ${active ? 'font-semibold' : ''}`}>
+                  {(() => { const Icon = NAV_ICONS[tab.id]; return <Icon className={`h-4 w-4 ${sidebarCollapsed ? 'mx-auto' : 'mb-0.5'}`} aria-hidden="true" />; })()}
+                  <span className={`block whitespace-nowrap text-[13px] ${active ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
                     {tab.label}
                     {badge > 0 && (
-                      <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF]">
+                      <span className={`ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF] ${sidebarCollapsed ? 'lg:absolute lg:right-1 lg:top-1 lg:ml-0' : ''}`}>
                         {badge}
                         <span className="sr-only">
                           {tab.id === 'voice' ? ' safety alerts' : ' drafts waiting for approval'}
@@ -348,7 +395,7 @@ export default function App() {
                       </span>
                     )}
                   </span>
-                  <span className="hidden text-[11px] leading-snug text-[#6B7280] lg:block">
+                  <span className={`hidden text-[11px] leading-snug text-[#6B7280] ${sidebarCollapsed ? '' : 'lg:block'}`}>
                     {tab.subtitle}
                   </span>
                 </button>
@@ -364,7 +411,7 @@ export default function App() {
                   : 'border-transparent text-[#4B5563] hover:bg-[#F7F7F8] hover:text-[#111827]'
               }`}
             >
-              <span className={`block whitespace-nowrap text-[13px] ${showDemo ? 'font-semibold' : ''}`}>See the demo</span>
+              <span className={`block whitespace-nowrap text-[13px] ${showDemo ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>See the demo</span>
               <span className="hidden text-[11px] leading-snug text-[#6B7280] lg:block">
                 Recorded samples — no keys, nothing saved
               </span>
@@ -374,7 +421,7 @@ export default function App() {
       </header>
 
       <div className="min-w-0 flex-1">
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 lg:pb-6">
         {showDemo ? (
           <section aria-label="Demo" className="space-y-4">
             <div>
@@ -396,16 +443,7 @@ export default function App() {
         ) : loading ? (
           <ScreenSkeleton label="Loading your workspace…" />
         ) : loadError || !workspace ? (
-          <div role="alert" className="border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-2">
-            <p className="text-sm font-semibold text-[#111827]">{loadError || 'Workspace unavailable'}</p>
-            <button
-              type="button"
-              onClick={() => fetchWorkspace(activeCreatorId)}
-              className="px-3 py-1.5 text-xs border border-[#4F46E5] bg-[#F1F1F4] text-[#4F46E5] hover:bg-[#EEF2FF]"
-            >
-              Try again
-            </button>
-          </div>
+          <StatePanel kind="error" detail={loadError ?? undefined} actionLabel="Try again" onAction={() => fetchWorkspace(activeCreatorId)} />
         ) : (
           <Suspense fallback={<ScreenSkeleton label="Loading this screen…" />}>
             {activeTab === 'overview' && (
@@ -514,6 +552,44 @@ export default function App() {
       </footer>
       </div>
 
+      {/* Mobile bottom bar (frames 34-37): Home/Create/Drafts/More */}
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E7EB] bg-[#FFFFFF] pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {moreOpen && (
+          <div className="grid grid-cols-2 gap-1 border-b border-[#E5E7EB] p-2">
+            {MOBILE_MORE_TABS.map((id) => {
+              const tab = NAV_TABS.find((t) => t.id === id)!;
+              return (
+                <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
+                  onClick={() => { setShowDemo(false); setActiveTab(id); setMoreOpen(false); }}
+                  className={`min-h-11 border px-3 py-2 text-left text-sm ${activeTab === id ? 'border-[#C7D2FE] bg-[#EEF2FF] font-semibold text-[#4F46E5]' : 'border-transparent text-[#374151]'}`}>
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="grid grid-cols-4">
+          {MOBILE_TABS.map((tab) => {
+            const isMore = tab.id === 'more';
+            const active = isMore ? moreOpen || MOBILE_MORE_TABS.includes(activeTab) : activeTab === tab.id && !showDemo;
+            const Icon = isMore ? Menu : NAV_ICONS[tab.id as TabId];
+            return (
+              <button key={tab.id} type="button" aria-current={active ? 'page' : undefined} aria-expanded={isMore ? moreOpen : undefined}
+                aria-label={tab.id === 'production' && draftsWaiting.total > 0 ? `Drafts, ${draftsWaiting.total} waiting for approval` : tab.label}
+                onClick={() => { if (isMore) setMoreOpen((v) => !v); else { setShowDemo(false); setMoreOpen(false); setActiveTab(tab.id as TabId); } }}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-semibold text-[#4F46E5]' : 'text-[#4B5563]'}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {tab.label}
+                {tab.id === 'production' && draftsWaiting.total > 0 && (
+                  <span className="absolute right-[calc(50%-22px)] top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF]">{draftsWaiting.total}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <ShortcutsOverlay open={shortcutsOpen} onClose={() => { setShortcutsOpen(false); shortcutsOpenerRef.current?.focus(); }} />
       <CommandPalette
         open={paletteOpen}
         items={commandItems}

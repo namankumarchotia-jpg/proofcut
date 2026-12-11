@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleAlert, CircleX, Search, X } from 'lucide-react';
+import { approvalEffectText, draftCardAction, nextQueueIndex, SHORTCUTS } from '../lib/uiV2';
 import {
   confidenceSummary,
   filterCommands,
@@ -27,12 +28,58 @@ const BADGE_STYLES: Record<EvidenceBadgeModel['kind'], string> = {
 };
 
 export function EvidenceBadge({ badge }: { badge: EvidenceBadgeModel }) {
+  const [open, setOpen] = useState(false);
+  const cls = `inline-flex min-h-6 items-center border px-2 py-0.5 text-[11px] font-semibold ${BADGE_STYLES[badge.kind]}`;
+  if (!badge.sourceDetail) return <span className={cls}>{badge.label}</span>;
   return (
-    <span
-      className={`inline-flex items-center border px-2 py-0.5 text-[11px] font-semibold ${BADGE_STYLES[badge.kind]}`}
-    >
-      {badge.label}
+    <span className="inline-flex flex-col items-start gap-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        title={`Source: ${badge.sourceDetail}`}
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        className={`${cls} cursor-pointer underline decoration-dotted underline-offset-2`}
+      >
+        {badge.label}
+      </button>
+      {open && <span className="max-w-64 text-[11px] font-normal leading-snug text-[#4B5563]">{badge.sourceDetail}</span>}
     </span>
+  );
+}
+
+/** Approval bar: exact effect in words, blockers first (round 2 #4). */
+export function ApprovalBar({ blocked, approved, blocker }: { blocked?: boolean; approved?: boolean; blocker?: string }) {
+  return (
+    <div role="status" className={`border p-3 text-sm ${blocked ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#C7D2FE] bg-[#EEF2FF]'}`}>
+      {blocked && blocker && <p className="font-semibold text-[#B91C1C]">Blocked: {blocker}</p>}
+      <p className="text-[#111827]">{approvalEffectText({ blocked, approved })}</p>
+    </div>
+  );
+}
+
+/** ? overlay: every shortcut, its guard, focus returns on close. */
+export function ShortcutsOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) closeRef.current?.focus(); }, [open]);
+  if (!open) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]" onClick={onClose}>
+      <div className="w-full max-w-lg border border-[#D1D5DB] bg-[#FFFFFF] p-5 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[#111827]">Keyboard shortcuts</h2>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close keyboard shortcuts" className="min-h-11 min-w-11 text-[#4B5563]"><X className="mx-auto h-4 w-4" /></button>
+        </div>
+        <p className="text-xs text-[#4B5563]">Shortcuts speed things up; every action also has a visible button. Single keys never fire while you type.</p>
+        <ul className="mt-3 divide-y divide-[#E5E7EB]">
+          {SHORTCUTS.map((sc) => (
+            <li key={sc.keys} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <span className="text-[#111827]">{sc.action}<span className="block text-xs text-[#6B7280]">{sc.guard}</span></span>
+              <kbd className="shrink-0 border border-[#E5E7EB] bg-[#F7F7F8] px-2 py-0.5 text-xs text-[#374151]">{sc.keys}</kbd>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -172,7 +219,9 @@ export function AuthorizationTimeline({ steps }: { steps: readonly TimelineStep[
   );
 }
 
-/** Preview-first draft wall, exceptions first (Figma frame 18). */
+/** Preview-first reel cards v2 (frame 26): status word, hook,
+ * one evidence line, blocker first, one primary action. J/K moves
+ * between cards when the wall is focused; Enter opens (native button). */
 export function DraftWall({
   items,
   onOpen,
@@ -180,42 +229,65 @@ export function DraftWall({
   items: readonly DraftWallItem[];
   onOpen: (item: DraftWallItem) => void;
 }) {
+  const wallRef = useRef<HTMLDivElement>(null);
   if (items.length === 0) return null;
   return (
     <section aria-label="Draft wall" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-[#111827]">Draft wall</h2>
-        <p className="text-xs text-[#4B5563]">Exceptions first. One primary action per draft.</p>
+        <p className="text-xs text-[#4B5563]">Blockers first. One primary action per draft. <kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1">J</kbd>/<kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1">K</kbd> moves between cards.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onOpen(item)}
-            className="group space-y-2 border border-[#E5E7EB] bg-[#FFFFFF] p-2 text-left hover:border-[#4F46E5]"
-          >
-            <span className="flex aspect-[9/16] flex-col justify-between bg-[#111827] p-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#C7D2FE]">
-                {item.kind}
-              </span>
-              <span>
-                <span className="block text-sm font-semibold leading-snug text-[#FFFFFF]">
-                  {item.title}
+      <div
+        ref={wallRef}
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+        onKeyDown={(e) => {
+          if (e.key.toLowerCase() !== 'j' && e.key.toLowerCase() !== 'k') return;
+          const cards = Array.from(wallRef.current?.querySelectorAll<HTMLElement>('[data-draft-card]') ?? []);
+          const current = cards.indexOf(document.activeElement as HTMLElement);
+          if (current < 0) return;
+          e.preventDefault();
+          cards[nextQueueIndex(current, e.key, cards.length)]?.focus();
+        }}
+      >
+        {items.map((item) => {
+          const card = draftCardAction({ blocked: item.blocked, statusLabel: item.statusLabel });
+          return (
+            <article key={item.id} className="space-y-2 border border-[#E5E7EB] bg-[#FFFFFF] p-2">
+              <button
+                type="button"
+                data-draft-card
+                onClick={() => onOpen(item)}
+                aria-label={`${card.primaryAction}: ${item.hook ?? item.title}. ${card.statusWord}. ${item.statusLabel}`}
+                className="block w-full text-left focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+              >
+                <span className="flex aspect-[9/16] flex-col justify-between bg-[#111827] p-3">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#C7D2FE]">{item.kind}</span>
+                    <span className={`px-1.5 py-0.5 text-[11px] font-bold ${item.blocked ? 'bg-[#B91C1C] text-[#FFFFFF]' : 'bg-[#EEF2FF] text-[#3730A3]'}`}>{card.statusWord}</span>
+                  </span>
+                  <span>
+                    <span className="line-clamp-2 block text-sm font-semibold leading-snug text-[#FFFFFF]">{item.hook ?? item.title}</span>
+                    <span className="mt-1 block text-[11px] text-[#D1D5DB]">{item.statusLabel}</span>
+                  </span>
                 </span>
-                <span className="mt-1 block text-[11px] text-[#D1D5DB]">{item.statusLabel}</span>
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-1.5 px-1 pb-1">
-              {item.blocked && (
-                <span className="border border-[#B91C1C] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
-                  Blocked
-                </span>
+              </button>
+              {item.blocked && item.blocker && (
+                <p className="px-1 text-xs font-medium text-[#B91C1C]">Blocked: {item.blocker}</p>
               )}
-              {item.evidence && <EvidenceBadge badge={item.evidence} />}
-            </span>
-          </button>
-        ))}
+              {item.evidenceLine && <p className="px-1 text-xs text-[#4B5563]">{item.evidenceLine}</p>}
+              <div className="flex flex-wrap items-center gap-1.5 px-1">
+                {item.evidence && <EvidenceBadge badge={item.evidence} />}
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpen(item)}
+                className="min-h-11 w-full border border-[#4F46E5] bg-[#4F46E5] px-3 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+              >
+                {card.primaryAction}
+              </button>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

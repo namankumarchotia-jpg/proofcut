@@ -5,6 +5,7 @@ import {
   buildUploadReelDraft,
   decideUploadReel,
   planUploadScenes,
+  recomputeUploadReelLint,
   UPLOAD_REEL_MAX_BYTES,
   missingUploadChunks,
   planUploadChunks,
@@ -137,7 +138,8 @@ describe('buildUploadReelDraft', () => {
         []
       );
     }
-    assert.match(draft.scenes[0].voiceoverLine, /five/);
+    // Opening voice must not read the hook/topic back (guard is strict).
+    assert.doesNotMatch(draft.scenes[0].voiceoverLine.toLowerCase(), /money tips/);
   });
 
   it('blocks approval when the post caption breaks creator rules', () => {
@@ -289,5 +291,54 @@ describe('beat-snap upload cuts (Round 3)', () => {
     });
     assert.ok(plan.snappedBoundaryCount >= 1);
     assert.equal(plan.beatSnappedCount, 0);
+  });
+});
+
+describe('template drafts with normal topics are approvable (11 Dec P1)', () => {
+  for (const topic of ['index funds basics', 'morning market walk', 'audit agency draft', 'how index funds actually work for beginners']) {
+    it(`lint passes end-to-end for "${topic}"`, () => {
+      const draft = buildUploadReelDraft({ filename: 'clip.mp4', isImage: false, durationSec: 24, topic });
+      assert.equal(draft.lintPassed, true, JSON.stringify(draft.blockingIssues));
+      assert.deepEqual(draft.blockingIssues, []);
+      assert.equal(draft.checks.find((c) => c.id === 'caption_voice_guard')?.status, 'pass');
+      assert.equal(decideUploadReel({ status: 'pending_approval', lintPassed: draft.lintPassed }, 'approve').ok, true);
+      for (const scene of draft.scenes) {
+        assert.deepEqual(checkCaptionVoiceMismatch(scene.onScreenCaption, scene.voiceoverLine), []);
+      }
+    });
+  }
+  it('guard stays strict: provider copy that copies caption still blocks', () => {
+    const draft = buildUploadReelDraft({
+      filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics',
+      copyOverride: { hook: 'Index funds basics explained simply', captions: ['Index funds basics explained simply'], voiceLines: ['Index funds basics explained simply today'] },
+    });
+    assert.equal(draft.lintPassed, false);
+  });
+});
+
+describe('copy edit recomputes lint (11 Dec P1)', () => {
+  it('fixing copy clears stale blocking issues and refreshes checks', () => {
+    const bad = buildUploadReelDraft({
+      filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics',
+      copyOverride: { hook: 'Index funds basics explained simply', captions: ['Index funds basics explained simply'], voiceLines: ['Index funds basics explained simply today'] },
+    });
+    assert.equal(bad.lintPassed, false);
+    const scenes = bad.scenes.map((sc, i) => i === 0 ? { ...sc, onScreenCaption: 'Watch this closely' } : sc);
+    const relint = recomputeUploadReelLint({ hook: 'Watch this closely', scenes, postCaption: bad.postCaption, checks: bad.checks });
+    assert.equal(relint.lintPassed, true, JSON.stringify(relint.blockingIssues));
+    assert.deepEqual(relint.blockingIssues, []);
+    assert.equal(relint.checks.find((c) => c.id === 'caption_voice_guard')?.status, 'pass');
+    assert.match(relint.checks.find((c) => c.id === 'hook_length')?.detail ?? '', /Watch this closely/);
+    // Media checks preserved untouched.
+    assert.equal(relint.checks.find((c) => c.id === 'vision')?.status, 'warn');
+  });
+  it('breaking copy on edit blocks approval again', () => {
+    const good = buildUploadReelDraft({ filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics' });
+    assert.equal(good.lintPassed, true);
+    const scenes = good.scenes.map((sc, i) => i === 0 ? { ...sc, onScreenCaption: sc.voiceoverLine } : sc);
+    const relint = recomputeUploadReelLint({ hook: good.hook, scenes, postCaption: good.postCaption, checks: good.checks });
+    assert.equal(relint.lintPassed, false);
+    assert.equal(relint.checks.find((c) => c.id === 'caption_voice_guard')?.status, 'fail');
+    assert.equal(decideUploadReel({ status: 'pending_approval', lintPassed: relint.lintPassed }, 'approve').ok, false);
   });
 });

@@ -17,6 +17,7 @@ import {
   getKeySourceDisplayLabel,
   summarizeRunModels,
 } from '../lib/costCalculator';
+import { PLAIN_COPY } from '../lib/uiV2';
 import { canApproveReel } from '../lib/critiqueRules';
 import { computeProofSummary, interpretPostOutcome } from '../lib/proofStats';
 import { computeLocalAnalytics } from '../lib/desktopFeatures';
@@ -227,7 +228,7 @@ export function RunsResultsView({
               How your reels did — {workspace.handle}
             </h2>
             <p className="text-xs text-[#4B5563]">
-              Counted only from reels made here, their quality scores and costs, and results you typed in. Instagram or YouTube numbers are never invented.
+              {PLAIN_COPY.resultsReady} {PLAIN_COPY.resultsNoScore} Counted only from reels made here, their check scores and costs, and results you typed in. Instagram or YouTube numbers are never invented.
             </p>
           </div>
           <span className="text-xs font-mono text-[#6B7280]">
@@ -241,13 +242,13 @@ export function RunsResultsView({
             <p className="text-lg font-semibold text-[#111827]">{localAnalytics.liveRunsCount}</p>
           </div>
           <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5">
-            <p className="text-[#6B7280]">Critique Pass Rate</p>
+            <p className="text-[#6B7280]">Checks pass rate</p>
             <p className="text-lg font-semibold text-[#4F46E5]">
               {localAnalytics.passRatePct !== null ? `${localAnalytics.passRatePct}%` : '—'}
             </p>
           </div>
           <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5">
-            <p className="text-[#6B7280]">Avg Critique Score</p>
+            <p className="text-[#6B7280]">Average check score</p>
             <p className="text-lg font-semibold text-[#111827]">
               {localAnalytics.avgCritiqueScore !== null ? `${localAnalytics.avgCritiqueScore}/10` : '—'}
             </p>
@@ -272,7 +273,7 @@ export function RunsResultsView({
 
         {localAnalytics.critiqueTrend.length > 0 && (
           <div className="space-y-1.5 text-xs">
-            <p className="font-semibold text-[#111827]">Critique Score Trend Over Time (7.2/10 Release Bar):</p>
+            <p className="font-semibold text-[#111827]">Check score over time (7.2/10 release bar — a quality check, not a virality score):</p>
             <div className="space-y-1.5">
               {localAnalytics.critiqueTrend.map((pt) => (
                 <div key={pt.runId} className="grid grid-cols-12 items-center gap-2 font-mono text-[11px]">

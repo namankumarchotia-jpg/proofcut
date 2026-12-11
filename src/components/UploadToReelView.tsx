@@ -17,7 +17,7 @@ import { listDistilledStyles } from '../lib/distilledStyles';
 import { UPLOAD_ACCEPT, UPLOAD_FORMATS_LABEL, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { APPROVAL_WORDING, UPLOAD_STEPS, plainError, uploadStep } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
-import { ApprovalConfidencePanel, EvidenceBadge, SafeZoneGuide } from './FigmaUi';
+import { ApprovalBar, ApprovalConfidencePanel, EvidenceBadge, SafeZoneGuide } from './FigmaUi';
 import { confidenceRows, evidenceBadge } from '../lib/figmaUi';
 
 interface UploadToReelViewProps {
@@ -729,6 +729,11 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   ))}
                 </div>
 
+                <ApprovalBar
+                  blocked={!selected.lintPassed}
+                  approved={selected.status === 'approved'}
+                  blocker={selected.blockingIssues[0]}
+                />
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
