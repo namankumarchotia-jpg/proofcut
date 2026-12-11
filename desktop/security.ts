@@ -168,14 +168,15 @@ export interface DesktopTokenInput {
 export type DesktopTokenVerdict = { allowed: true } | { allowed: false; reason: string };
 
 /**
- * Mutating /api requests in desktop mode need the per-launch token
- * (cookie or header). Reads stay open on loopback (documented
- * residual); non-desktop deployments are unaffected.
+ * Mutating /api requests and direct media/video/audio reads in
+ * desktop mode need the per-launch token (cookie or header) —
+ * media URLs are not a bypass. Other reads stay open on loopback.
  */
 export function checkDesktopApiToken(input: DesktopTokenInput): DesktopTokenVerdict {
   if (!input.desktopMode) return { allowed: true };
   if (!input.path.startsWith('/api/')) return { allowed: true };
-  if (!MUTATING_METHODS.has(input.method.toUpperCase())) return { allowed: true };
+  const mediaRead = /\/api\/creators\/[^/]+\/(media|videos|audio)\//.test(input.path);
+  if (!MUTATING_METHODS.has(input.method.toUpperCase()) && !mediaRead) return { allowed: true };
   const presented =
     input.headerToken?.trim() || parseCookieHeader(input.cookieHeader, DESKTOP_TOKEN_COOKIE);
   if (input.expectedToken && presented && constantTimeEqual(presented, input.expectedToken)) {

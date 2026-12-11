@@ -22,7 +22,7 @@ describe('timeline ops', () => {
   });
   test('trim rejects out-of-bounds durations', () => {
     assert.equal(applyTimelineOp(base(), { type: 'trim', sceneIndex: 0, durationSec: 0.2 }).ok, false);
-    assert.equal(applyTimelineOp(base(), { type: 'trim', sceneIndex: 0, durationSec: 99 }).ok, false);
+    assert.equal(applyTimelineOp(base(), { type: 'trim', sceneIndex: 0, durationSec: 9999 }).ok, false);
     assert.equal(applyTimelineOp(base(), { type: 'trim', sceneIndex: 9, durationSec: 3 }).ok, false);
   });
   test('trim clamps caption timing into the shorter scene', () => {

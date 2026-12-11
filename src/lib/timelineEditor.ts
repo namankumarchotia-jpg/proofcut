@@ -15,13 +15,13 @@ export const MIN_SCENE_SEC = 0.8;
 /** Softened v4 (restriction audit): a held shot / long explainer is a
  * creative choice, not an error. Caps remain only as runaway guards
  * far beyond any reel format; floors stay (flash frames are unreadable). */
-export const MAX_SCENE_SEC = 60;
-export const MAX_TOTAL_SEC = 600;
+export const MAX_SCENE_SEC = 600;
+export const MAX_TOTAL_SEC = 3600;
 export const MIN_CAPTION_SEC = 0.4;
-export const MAX_SCENES = 120;
+export const MAX_SCENES = 1000;
 /** Caption text cap: was 160 chars (silent truncation). 400 fits a
  * two-line caption with room; rendering wraps, lint still advises. */
-export const MAX_CAPTION_CHARS = 400;
+export const MAX_CAPTION_CHARS = 2000;
 /** Advisory only: scenes past this get a split suggestion in critique
  * repair. It is not a limit — keeping the long scene is the user's call. */
 export const LONG_SCENE_ADVISORY_SEC = 15;

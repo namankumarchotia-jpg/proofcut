@@ -20,6 +20,7 @@ import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 const DemoModePanel = lazy(() => import('./components/DemoModePanel').then((m) => ({ default: m.DemoModePanel })));
 import { CommandPalette, EvidenceBadge, ScreenSkeleton, ShortcutsOverlay } from './components/FigmaUi';
 import { CutDivider } from './components/ProofSlate';
+import { MODE_STORAGE_KEY, modePolicy, parseMode, type ProofCutMode } from './lib/personalMode';
 import { ProofCutMark } from './components/ProofCutLogo';
 import { StatePanel } from './components/StateLibrary';
 import { MOBILE_MORE_TABS, MOBILE_TABS, SIDEBAR_STORAGE_KEY, isTypingTarget, parseSidebarCollapsed, shortcutAction } from './lib/uiV2';
@@ -83,6 +84,13 @@ export default function App() {
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  const [mode, setMode] = useState<ProofCutMode>(() => {
+    try { return parseMode(window.localStorage.getItem(MODE_STORAGE_KEY)); } catch { return 'agency'; }
+  });
+  const switchMode = useCallback((m: ProofCutMode) => {
+    setMode(m);
+    try { window.localStorage.setItem(MODE_STORAGE_KEY, m); } catch { /* private mode */ }
   }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? parseSidebarCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)) : false,
@@ -445,6 +453,18 @@ export default function App() {
 
       <div className="min-w-0 flex-1">
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 lg:pb-6">
+        <section aria-label="Mode" className="mb-4 flex flex-wrap items-center gap-3 border border-[#C6CCE4] bg-[#FFFFFF] px-3 py-2">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-[#171A2E]">{modePolicy(mode).label}</span>
+          <span className="min-w-0 flex-1 text-xs text-[#454B66]">{modePolicy(mode).banner}</span>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#171A2E]">
+            Settings: mode
+            <select aria-label="ProofCut mode" value={mode} onChange={(e) => switchMode(parseMode(e.target.value))}
+              className="min-h-11 border border-[#8B93B8] bg-[#FFFFFF] px-2 py-1">
+              <option value="personal">Personal</option>
+              <option value="agency">Agency / Commercial</option>
+            </select>
+          </label>
+        </section>
         {showDemo ? (
           <section aria-label="Demo" className="space-y-4">
             <div>
