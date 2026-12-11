@@ -57,6 +57,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [productionSubTab, setProductionSubTab] = useState<ProductionSubTabId>('upload');
   const [focusedRunId, setFocusedRunId] = useState<string | undefined>(undefined);
+  // Home composer topic handed into Create; preserved + editable there.
+  const [pendingCreateTopic, setPendingCreateTopic] = useState('');
   const [setupChecks, setSetupChecks] = useState<SetupServiceCheck[]>([]);
   const [setupCheckedAt, setSetupCheckedAt] = useState<string | null>(null);
   const [keySources, setKeySources] = useState<GeminiKeySourcesStatus | null>(null);
@@ -494,6 +496,11 @@ export default function App() {
                   if (subTab) setProductionSubTab(subTab);
                   setActiveTab(tab);
                 }}
+                onOpenCreateWithTopic={(topic) => {
+                  setPendingCreateTopic(topic);
+                  setShowDemo(false);
+                  setActiveTab('studio');
+                }}
               />
             )}
             {activeTab === 'studio' && (
@@ -501,6 +508,8 @@ export default function App() {
                 key={workspace.id}
                 workspace={workspace}
                 initialRunId={focusedRunId}
+                initialTopic={pendingCreateTopic}
+                onTopicChange={setPendingCreateTopic}
                 onWorkspaceUpdated={(ws) => {
                   setWorkspace(ws);
                   refreshCreators();

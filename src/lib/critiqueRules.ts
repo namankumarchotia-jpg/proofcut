@@ -10,6 +10,11 @@ import type {
   YardstickTestResult,
 } from '../types/studio';
 import { measureWavBase64Loudness } from './audioProcessing';
+import { tasteCritiqueBlock } from './tasteGuidelines';
+
+/** Taste rubric for critique prompts (specificity/rhythm/no-hype).
+ * Advisory craft judgement inside existing scores — thresholds unchanged. */
+export const CRITIQUE_TASTE_RUBRIC = tasteCritiqueBlock();
 
 export const MIN_PASSING_OVERALL_SCORE = 7.2;
 export const MIN_PASSING_CRITERION_SCORE = 6;
@@ -464,4 +469,189 @@ export function runCalibrationYardstick(): YardstickTestResult {
     allPassed: cases.every((c) => c.matched),
     cases,
   };
+}
+
+// ── Critique calibration fixtures (v4 guard audit) ────────────────────────
+//
+// Deterministic fixture set proving the critique gate is calibrated at its
+// boundaries. Fixture scores are INPUTS chosen to sit on/around the bars —
+// they are not measured scores for any real reel and are never shown as
+// such. Outcomes:
+//   pass    — verdict PASS (approval may proceed to the human gate)
+//   check   — verdict FAIL, but close enough that a human rework is the
+//             honest next step (overall >= 6.5 and every criterion >= 5.5,
+//             i.e. no single dimension is slop). Still blocked from
+//             approval until a re-critique passes.
+//   blocked — verdict FAIL with a weak dimension or low overall, or the
+//             critique itself unavailable (missing scores). Approval is
+//             blocked; no score is invented to fill the gap.
+// The pass/check/blocked band never changes canApproveReel: only PASS
+// approves. It exists so calibration drift (threshold edits) is caught by
+// tests instead of by a live reel.
+
+export type CritiqueOutcome = 'pass' | 'check' | 'blocked';
+
+export function classifyCritiqueOutcome(critique: StrangerCritique): CritiqueOutcome {
+  if (critique.verdict === 'PASS') return 'pass';
+  const criteria = [
+    critique.hook2SecScore,
+    critique.soundOffReadabilityScore,
+    critique.voiceAuthenticityScore,
+    critique.originalityVsSlopScore,
+    critique.audioMatchScore,
+    critique.nightComfortScore,
+  ];
+  // 0 means "not measured" (unavailable critique) — always blocked.
+  if (criteria.some((s) => s <= 0)) return 'blocked';
+  return critique.overallScore >= 6.5 && Math.min(...criteria) >= 5.5 ? 'check' : 'blocked';
+}
+
+/**
+ * The labelled fallback when Stage 4 cannot produce a usable critique
+ * (provider chain exhausted, malformed JSON after syntax repair, or
+ * missing scores): the draft is returned BLOCKED instead of generation
+ * dying terminally after script/visuals/voice already succeeded.
+ * Scores are 0 = not measured; no score is invented, verdict is FAIL so
+ * canApproveReel and the approval status both stay blocked.
+ */
+export function unavailableCritique(params: {
+  reason: string;
+  reviewerModel: string;
+}): StrangerCritique {
+  return {
+    verdict: 'FAIL',
+    overallScore: 0,
+    hook2SecScore: 0,
+    soundOffReadabilityScore: 0,
+    voiceAuthenticityScore: 0,
+    originalityVsSlopScore: 0,
+    audioMatchScore: 0,
+    nightComfortScore: 0,
+    strangerSummary: `Stranger Critique unavailable — ${params.reason} No critique score was invented (0 = not measured).`,
+    pictureReview: 'Not reviewed — critique unavailable.',
+    soundReview: 'Not reviewed — critique unavailable.',
+    failedReasons: [
+      `Stranger Critique unavailable (${params.reason}); approval stays blocked until a critique passes. Rework or regenerate to re-run the critique.`,
+    ],
+    suggestedFix: 'Re-run generation or rework so the Stranger Critique can complete; do not approve an uncritiqued draft.',
+    reviewerModel: params.reviewerModel,
+    singleProviderNotice: 'Critique unavailable — no provider produced a usable critique for this draft.',
+  };
+}
+
+export interface CritiqueCalibrationFixture {
+  id: string;
+  label: string;
+  /** Fixture input scores (hook, soundOff, voice, originality, audio, night). */
+  scores: [number, number, number, number, number, number] | null;
+  expected: CritiqueOutcome;
+  why: string;
+}
+
+export const CRITIQUE_CALIBRATION_FIXTURES: CritiqueCalibrationFixture[] = [
+  {
+    id: 'strong-pass',
+    label: 'Strong reel, every dimension comfortably over its bar',
+    scores: [8.5, 8.5, 8.2, 8.0, 7.8, 8.4],
+    expected: 'pass',
+    why: 'overall 8.2 >= 7.2, hook/sound-off >= 7, rest >= 6',
+  },
+  {
+    id: 'exact-boundary-pass',
+    label: 'Exactly on every bar (hook 7, sound-off 7, overall 7.2)',
+    scores: [7, 7, 7.3, 7.3, 7.3, 7.3],
+    expected: 'pass',
+    why: 'bars are inclusive: 7.0 hook, 7.0 sound-off, 7.2 overall all pass',
+  },
+  {
+    id: 'just-under-overall',
+    label: 'Every criterion passes but overall 7.1 misses the 7.2 bar',
+    scores: [7, 7, 7.1, 7.1, 7.1, 7.1],
+    expected: 'check',
+    why: 'FAIL on overall only; no weak dimension, so human rework is worthwhile',
+  },
+  {
+    id: 'generous-praise-weak-hook',
+    label: 'Generous praise everywhere except a 5.5 hook',
+    scores: [5.5, 9, 9, 9, 9, 9],
+    expected: 'check',
+    why: 'high average must not override the hook bar (FAIL), but one fixable dimension = check, not slop',
+  },
+  {
+    id: 'weak-hook-and-soundoff',
+    label: 'Hook and sound-off both under their 7 bars',
+    scores: [6.5, 6.5, 7.5, 7.5, 7.5, 7.5],
+    expected: 'check',
+    why: 'FAIL on the two scroll-stop bars; overall 7.2 and no dimension under 5.5',
+  },
+  {
+    id: 'one-slop-dimension',
+    label: 'Originality 4 (generic slop) despite a strong hook',
+    scores: [8.5, 8.5, 8.0, 4.0, 8.0, 8.0],
+    expected: 'blocked',
+    why: 'a criterion under 5.5 is slop, not a rework nudge',
+  },
+  {
+    id: 'all-mediocre',
+    label: 'Uniformly mediocre 6s',
+    scores: [6, 6, 6, 6, 6, 6],
+    expected: 'blocked',
+    why: 'overall 6.0 is well under the release bar; passing criteria alone do not save it',
+  },
+  {
+    id: 'generic-slop',
+    label: 'Generic hustle-bro stock montage',
+    scores: [4.5, 5.0, 4.0, 3.5, 4.5, 5.0],
+    expected: 'blocked',
+    why: 'every dimension weak',
+  },
+  {
+    id: 'over-range-scores',
+    label: 'Provider returns scores above 10 (clamped, not trusted raw)',
+    scores: [12, 11, 10.5, 10, 10, 10],
+    expected: 'pass',
+    why: 'clampScore caps at 10 before thresholds; an over-range provider cannot inflate past the cap',
+  },
+  {
+    id: 'critique-unavailable',
+    label: 'Critique unavailable (missing scores / provider chain exhausted)',
+    scores: null,
+    expected: 'blocked',
+    why: 'no score invented (0 = not measured); approval blocked until a critique passes',
+  },
+];
+
+export function runCritiqueCalibration(): Array<{
+  fixture: CritiqueCalibrationFixture;
+  actual: CritiqueOutcome;
+  verdict: 'PASS' | 'FAIL';
+  overallScore: number;
+  matched: boolean;
+}> {
+  return CRITIQUE_CALIBRATION_FIXTURES.map((fixture) => {
+    const critique = fixture.scores
+      ? evaluateStrangerCritique({
+          hook2SecScore: fixture.scores[0],
+          soundOffReadabilityScore: fixture.scores[1],
+          voiceAuthenticityScore: fixture.scores[2],
+          originalityVsSlopScore: fixture.scores[3],
+          audioMatchScore: fixture.scores[4],
+          nightComfortScore: fixture.scores[5],
+          strangerSummary: `Calibration fixture ${fixture.id} (input scores, not a measured reel).`,
+          pictureReview: 'Fixture.',
+          soundReview: 'Fixture.',
+          suggestedFix: 'Fixture.',
+          reviewerModel: 'deterministic-calibration-fixture',
+          singleProviderNotice: 'Fixed calibration fixture.',
+        })
+      : unavailableCritique({ reason: 'calibration fixture', reviewerModel: 'deterministic-calibration-fixture' });
+    const actual = classifyCritiqueOutcome(critique);
+    return {
+      fixture,
+      actual,
+      verdict: critique.verdict,
+      overallScore: critique.overallScore,
+      matched: actual === fixture.expected,
+    };
+  });
 }

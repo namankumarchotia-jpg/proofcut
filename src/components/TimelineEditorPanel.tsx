@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { CreatorWorkspace, ReelRun } from '../types/studio';
 import {
-  EXPORT_PRESETS, MAX_SCENE_SEC, MIN_SCENE_SEC, captionWindowSec, critiqueIssues,
+  EXPORT_PRESETS, MAX_CAPTION_CHARS, MAX_SCENE_SEC, MIN_SCENE_SEC, captionWindowSec, critiqueIssues,
   exportPreset, exportQa, hookVariants, sceneStartsSec, totalDurationSec,
   type ExportPresetId, type TimelineOp,
 } from '../lib/timelineEditor';
@@ -33,6 +33,35 @@ export function TimelineEditorPanel({
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checksRunAt, setChecksRunAt] = useState<string | null>(null);
+  // Provider hook variants (v4): fetched only on explicit click; the
+  // server labels the source honestly (provider/model or template).
+  const [hookResult, setHookResult] = useState<{
+    source: 'provider' | 'template';
+    provider?: string;
+    note: string;
+    variants: Array<{ id: string; text: string; source: string; templateName?: string; provider?: string }>;
+  } | null>(null);
+  const [hookBusy, setHookBusy] = useState(false);
+  const [hookError, setHookError] = useState<string | null>(null);
+
+  async function fetchHookVariants() {
+    setHookBusy(true);
+    setHookError(null);
+    try {
+      const resp = await fetch(`/api/creators/${workspaceId}/reels/${run.id}/hook-variants`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status}).`);
+      setHookResult(data);
+    } catch (err) {
+      setHookError(err instanceof Error ? err.message : 'Could not get hook options.');
+    } finally {
+      setHookBusy(false);
+    }
+  }
 
   const starts = useMemo(() => sceneStartsSec(run.scenes), [run.scenes]);
   const total = totalDurationSec(run.scenes);
@@ -50,6 +79,7 @@ export function TimelineEditorPanel({
     sceneTotalSec: total,
     sceneCount: run.scenes.length,
     measuredLufs: run.lastExport?.presetId === presetId ? run.lastExport.measuredLufs : null,
+    measuredTruePeakDb: run.lastExport?.presetId === presetId ? run.lastExport.measuredTruePeakDb : null,
     hasAudio: run.lastExport?.presetId === presetId ? run.lastExport.hasAudio : null,
     sizeBytes: run.lastExport?.presetId === presetId ? run.lastExport.sizeBytes : null,
   });
@@ -126,6 +156,16 @@ export function TimelineEditorPanel({
             </div>
           ))}
         </div>
+        {busy !== null && (
+          <p role="status" aria-busy="true" className="mt-2 text-sm text-[#4B5563]">
+            {busy === 'render' ? 'Rendering the export — measuring the file when it finishes…' : 'Saving your edit and re-running the checks…'}
+          </p>
+        )}
+        {run.scenes.length === 0 && (
+          <p role="status" className="mt-2 border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-4 text-sm text-[#4B5563]">
+            This draft has no scenes yet, so there is nothing to edit or export. Generate or rework the draft first — nothing publishes automatically.
+          </p>
+        )}
         <ol className="mt-2 divide-y divide-[#E5E7EB]">
           {run.scenes.map((scene, i) => {
             const win = captionWindowSec(scene);
@@ -194,7 +234,7 @@ export function TimelineEditorPanel({
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="min-w-64 flex-1 text-xs font-medium text-[#374151]">
                     Caption text
-                    <input aria-label={`Scene ${i + 1} caption text`} type="text" maxLength={160}
+                    <input aria-label={`Scene ${i + 1} caption text`} type="text" maxLength={MAX_CAPTION_CHARS}
                       className="mt-1 min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-2 py-1.5 text-sm text-[#111827] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
                       value={field(`ctext-${i}`, scene.onScreenCaption)}
                       onChange={(e) => setField(`ctext-${i}`, e.target.value)} />
@@ -214,10 +254,48 @@ export function TimelineEditorPanel({
       <div>
         <h4 className="text-sm font-semibold text-[#111827]">Hook variants</h4>
         <p className="text-xs text-[#4B5563]">
-          Current hook: “{run.hook}”. Options below are <strong>templates</strong> built from this
-          reel's own words — no AI provider was called and no new claims were added. Picking one
-          updates scene 1's caption and resets approval.
+          Current hook: “{run.hook}”. Template options below are built from this reel's own
+          words — no AI provider was called for them and no new claims were added. Or ask a
+          configured provider for written options (uses that provider's quota; free providers
+          first). Every option is labelled with where it came from. Picking one updates
+          scene 1's caption and resets approval.
         </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className={btn} disabled={hookBusy || busy !== null}
+            aria-busy={hookBusy} onClick={() => void fetchHookVariants()}>
+            {hookBusy ? 'Asking provider…' : 'Get provider hook options'}
+          </button>
+          {hookBusy && <span role="status" className="text-xs text-[#4B5563]">Waiting for the provider — templates below still work.</span>}
+        </div>
+        {hookError && (
+          <p role="alert" className="mt-2 border border-[#B91C1C] bg-[#FEF2F2] p-2 text-sm text-[#111827]">
+            <span className="font-semibold text-[#B91C1C]">Could not get provider hooks:</span> {hookError} Template options below are unchanged.
+          </p>
+        )}
+        {hookResult && (
+          <div className="mt-2" aria-label="Provider hook options">
+            <p role="status" className="text-xs text-[#4B5563]">{hookResult.note}</p>
+            {hookResult.variants.length === 0 ? (
+              <p className="mt-1 text-sm text-[#4B5563]">No options returned — try again, or use a template below.</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {hookResult.variants.map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-center gap-2 border border-[#E5E7EB] p-2">
+                    <span className="text-sm text-[#111827]">{v.text}</span>
+                    <span className="border border-[#C7D2FE] bg-[#EEF2FF] px-1.5 py-0.5 text-[11px] font-medium text-[#4F46E5]">
+                      {v.source === 'provider' ? `Provider · ${v.provider ?? hookResult.provider ?? 'provider'}` : `Template · ${v.templateName ?? 'template'}`}
+                    </span>
+                    <button type="button" className={`${btn} ml-auto`} disabled={busy !== null}
+                      aria-label={`Use hook: ${v.text}`}
+                      onClick={() => void post('hook-select', { hook: v.text }, `hook-${v.id}`)}>
+                      Use this hook
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {variants.length === 0 ? (
           <p className="mt-2 text-sm text-[#4B5563]">No template variants for this hook yet.</p>
         ) : (

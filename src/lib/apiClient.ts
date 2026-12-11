@@ -1,3 +1,7 @@
+import type { ProcessEvent } from './processPanel';
+
+export type { ProcessEvent };
+
 export interface ProviderAttemptSummary {
   stage: string;
   provider: string;
@@ -20,6 +24,8 @@ export interface MakeReelJobStatus {
   costUsd?: number;
   costCapUsd?: number;
   costGuardrail?: 'within_cap' | 'over_cap';
+  processEvents?: ProcessEvent[];
+  jobKind?: 'generation' | 'full-auto' | 'rework';
 }
 
 export interface ApiErrorPayload {
@@ -35,6 +41,7 @@ export interface ApiErrorPayload {
   code?: string;
   retryAfterSec?: number;
   detail?: string;
+  processEvents?: ProcessEvent[];
 }
 
 export class ApiRequestError extends Error {
@@ -49,6 +56,7 @@ export class ApiRequestError extends Error {
   code?: string;
   retryAfterSec?: number;
   detail?: string;
+  processEvents?: ProcessEvent[];
 
   constructor(params: {
     message: string;
@@ -63,6 +71,7 @@ export class ApiRequestError extends Error {
     code?: string;
     retryAfterSec?: number;
     detail?: string;
+    processEvents?: ProcessEvent[];
   }) {
     super(params.message);
     this.name = 'ApiRequestError';
@@ -77,6 +86,7 @@ export class ApiRequestError extends Error {
     this.code = params.code;
     this.retryAfterSec = params.retryAfterSec;
     this.detail = params.detail;
+    this.processEvents = params.processEvents;
   }
 }
 
@@ -304,6 +314,7 @@ export async function makeReelAndWait<T>(
         chainDetail: (job as { chainDetail?: string[] }).chainDetail,
         code: job.code,
         detail: job.detail,
+        processEvents: job.processEvents,
       });
     }
   }

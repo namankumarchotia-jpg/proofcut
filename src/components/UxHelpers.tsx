@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 
 /** Visible 1-2-3 progress for a guided flow. Current step is indigo. */
@@ -94,13 +94,24 @@ export function CollapsiblePanel({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  // Children mount only after first open (v4): collapsed panels may hold
+  // lazy-loaded heavy components, and <details> alone would still render
+  // (and fetch) them on page load. Once opened they stay mounted so
+  // in-panel state survives closing/reopening.
+  const [hasOpened, setHasOpened] = useState(defaultOpen);
   return (
-    <details open={defaultOpen} className="border border-[#D1D5DB] bg-[#FFFFFF]">
+    <details
+      open={defaultOpen}
+      onToggle={(e) => {
+        if ((e.currentTarget as HTMLDetailsElement).open) setHasOpened(true);
+      }}
+      className="border border-[#D1D5DB] bg-[#FFFFFF]"
+    >
       <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-[#111827]">
         {title}
         <span className="block text-sm font-normal text-[#4B5563]">{summary}</span>
       </summary>
-      <div className="border-t border-[#E5E7EB] p-4">{children}</div>
+      {hasOpened && <div className="border-t border-[#E5E7EB] p-4">{children}</div>}
     </details>
   );
 }

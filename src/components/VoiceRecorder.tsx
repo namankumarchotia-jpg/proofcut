@@ -225,7 +225,7 @@ export function VoiceRecorder({
 
       {/* Status Notice */}
       {statusNotice && (
-        <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827] flex items-center gap-2">
+        <div role="status" className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827] flex items-center gap-2">
           <Check className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" />
           <span>{statusNotice}</span>
         </div>

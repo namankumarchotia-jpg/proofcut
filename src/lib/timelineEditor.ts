@@ -12,10 +12,19 @@ import type { ReelRun, ReelScene } from '../types/studio';
 /** Editor bounds. Generation pacing is narrower (recipe 2.0–8.5s); the
  * editor allows a wider manual range but never a flash frame or a stall. */
 export const MIN_SCENE_SEC = 0.8;
-export const MAX_SCENE_SEC = 15;
-export const MAX_TOTAL_SEC = 180;
+/** Softened v4 (restriction audit): a held shot / long explainer is a
+ * creative choice, not an error. Caps remain only as runaway guards
+ * far beyond any reel format; floors stay (flash frames are unreadable). */
+export const MAX_SCENE_SEC = 60;
+export const MAX_TOTAL_SEC = 600;
 export const MIN_CAPTION_SEC = 0.4;
-export const MAX_SCENES = 40;
+export const MAX_SCENES = 120;
+/** Caption text cap: was 160 chars (silent truncation). 400 fits a
+ * two-line caption with room; rendering wraps, lint still advises. */
+export const MAX_CAPTION_CHARS = 400;
+/** Advisory only: scenes past this get a split suggestion in critique
+ * repair. It is not a limit — keeping the long scene is the user's call. */
+export const LONG_SCENE_ADVISORY_SEC = 15;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -143,7 +152,7 @@ export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): Timeline
       return { ok: true, scenes: renumber(next), summary: `Scene ${op.sceneIndex + 1} caption shows ${offset}s–${round2(offset + dur)}s` };
     }
     case 'caption_text': {
-      const text = String(op.text ?? '').trim().slice(0, 160);
+      const text = String(op.text ?? '').trim().slice(0, MAX_CAPTION_CHARS);
       const next = scenes.map((s, i) => (i === op.sceneIndex ? { ...s, onScreenCaption: text } : s));
       return { ok: true, scenes: renumber(next), summary: `Scene ${op.sceneIndex + 1} caption text updated` };
     }
@@ -232,10 +241,10 @@ export function critiqueIssues(run: Pick<ReelRun, 'hook' | 'scenes' | 'coherence
   }
   scenes.forEach((s, i) => {
     const d = Number(s.durationSec) || 0;
-    if (d > MAX_SCENE_SEC) {
+    if (d > LONG_SCENE_ADVISORY_SEC) {
       issues.push({
-        id: `long-scene-${i}`, label: `Scene ${i + 1} is ${d}s — longer than the ${MAX_SCENE_SEC}s editor limit`,
-        detail: 'Long scenes stall pacing; trim or split it.',
+        id: `long-scene-${i}`, label: `Scene ${i + 1} is ${d}s — a long hold (advisory, not a limit)`,
+        detail: 'Long scenes can stall pacing; split it, or keep it if the hold is the point.',
         fix: { label: `Split scene ${i + 1} in half`, op: { type: 'split', sceneIndex: i, atSec: round2(d / 2) } },
       });
     } else if (d < MIN_SCENE_SEC) {
@@ -297,8 +306,8 @@ export interface ExportPreset {
 }
 export const EXPORT_PRESETS: ExportPreset[] = [
   { id: 'vertical_9_16', label: 'Vertical 9:16 — Reels / Shorts / TikTok', width: 1080, height: 1920, note: 'Default. Captions are authored for this frame.' },
-  { id: 'square_1_1', label: 'Square 1:1 — feed post', width: 1080, height: 1080, note: 'Centre-crops the vertical frame; check captions stay in view.' },
-  { id: 'landscape_16_9', label: 'Landscape 16:9 — YouTube / desktop', width: 1920, height: 1080, note: 'Centre-crops the vertical frame; check captions stay in view.' },
+  { id: 'square_1_1', label: 'Square 1:1 — feed post', width: 1080, height: 1080, note: 'Centre-crops the picture; captions reflow (smaller type, wrapped, lower-middle safe zone).' },
+  { id: 'landscape_16_9', label: 'Landscape 16:9 — YouTube / desktop', width: 1920, height: 1080, note: 'Centre-crops the picture; captions reflow (height-sized type, wide wrap, lower-third safe zone).' },
 ];
 export function exportPreset(id: string | undefined): ExportPreset {
   return EXPORT_PRESETS.find((p) => p.id === id) ?? EXPORT_PRESETS[0];
@@ -320,6 +329,7 @@ export function exportQa(input: {
   sceneTotalSec: number;
   sceneCount: number;
   measuredLufs?: number | null;
+  measuredTruePeakDb?: number | null;
   hasAudio?: boolean | null;
   sizeBytes?: number | null;
 }): ExportQaCheck[] {
@@ -350,7 +360,7 @@ export function exportQa(input: {
     const ok = Math.abs(input.measuredLufs - -14) <= 2.5;
     checks.push({
       id: 'loudness', label: 'Loudness', status: ok ? 'pass' : 'warn',
-      measuredValue: `${input.measuredLufs} LUFS measured (target −14 ±2.5)`,
+      measuredValue: `${input.measuredLufs} LUFS measured (target −14 ±2.5)${input.measuredTruePeakDb != null ? ` · true peak ${input.measuredTruePeakDb} dBTP` : ''}`,
     });
   } else {
     checks.push({

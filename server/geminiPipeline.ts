@@ -26,7 +26,15 @@ import {
   buildTechnicalChecks,
   evaluateStrangerCritique,
   shouldPassToday,
+  unavailableCritique,
 } from '../src/lib/critiqueRules';
+import {
+  coerceProviderText,
+  normalizeCritiqueOutput,
+  normalizeStage2Output,
+  parseModelJsonObject,
+  type NormalizedStage2,
+} from '../src/lib/providerOutputRepair';
 import {
   BEAT_DETECTOR_METHOD_LABEL,
   normalizeWavBase64,
@@ -641,16 +649,20 @@ function ensureWavBase64(base64Data: string, mimeType?: string): string {
   return Buffer.concat([header, raw]).toString('base64');
 }
 
-function extractJsonObject<T>(raw: string): T {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  const firstBrace = candidate.indexOf('{');
-  const lastBrace = candidate.lastIndexOf('}');
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error('Model response did not contain a valid JSON object.');
+/**
+ * Parses model JSON with deterministic syntax repair (v4 guard audit):
+ * fences/prose, trailing commas, unquoted keys, single quotes, Python
+ * literals, raw control characters and truncation are repaired and
+ * reported via onRepairs for generationRepairs disclosure. Values are
+ * never invented. Throws only when no JSON object can be recovered.
+ */
+function extractJsonObject<T>(raw: string, onRepairs?: (repairs: string[]) => void): T {
+  const parsed = parseModelJsonObject<T>(raw ?? '');
+  if (!parsed.ok || parsed.value === undefined) {
+    throw new Error(parsed.error ?? 'Model response did not contain a valid JSON object.');
   }
-  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as T;
+  if (parsed.repairs.length) onRepairs?.(parsed.repairs);
+  return parsed.value;
 }
 
 async function runTextStageWithQuotaFallback<T>(params: {
@@ -1043,6 +1055,7 @@ export async function generateFullReelRun(params: {
     costCapUsd?: number;
     providerAttempt?: ProviderAttemptSummary;
     providerAttempts?: ProviderAttemptSummary[];
+    repairs?: string[];
   }) => void;
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
@@ -1587,30 +1600,24 @@ Return structured JSON matching the exact schema.`;
     ],
   };
 
-  type Stage2ScriptData = {
-    council: CouncilArgument[];
-    recommendedFormat: 'reel' | 'carousel' | 'still_post';
-    formatReason: string;
-    title: string;
-    hook: string;
-    captionQuiet11pm: string;
-    captionHinglish: string;
-    captionSendToFriend: string;
-    youtubeTitle: string;
-    youtubeDescription: string;
-    usedCreatorMaterialIds: string[];
-    scenes: ReelScene[];
-  };
+  // v4 guard audit: Stage 2 output is shape-normalized (aliases, wrapper
+  // envelopes, missing fields filled only from provider-authored text)
+  // before any downstream `.trim()`/`.map()` can crash on provider drift.
+  type Stage2ScriptData = NormalizedStage2;
 
   // Runs Stage 2 once and returns the parsed script data plus cost/usage.
   // Extracted so the hook-freshness guard (Round 15) can retry Stage 2 a single time.
-  async function runStage2Once(promptText: string): Promise<{
+  async function runStage2Once(
+    promptText: string,
+    allowShapeRetry = true
+  ): Promise<{
     stage2Data: Stage2ScriptData;
     stage2Multi: Awaited<ReturnType<typeof callMultiLlmChain>>;
     stage2Elapsed: number;
     activeTextModel: string;
     s2Usage: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtTokens?: number };
     s2Cost: StageCostBreakdown;
+    stage2Repairs: string[];
   }> {
     const stage2Multi = await callMultiLlmChain({
       prompt: groundingRecord.factsNotSearchVerified ? `${promptText}\n\n${buildUngroundedPromptNote()}` : promptText,
@@ -1652,19 +1659,46 @@ Return structured JSON matching the exact schema.`;
     });
     costs.push(s2Cost);
     onProgress?.({ costUsd: sumCostBreakdown(costs).totalCostUsd });
+    // JSON syntax repair first, then shape normalization. Only a payload
+    // with no recoverable script text at all is terminal — and even then
+    // Stage 2 is retried ONCE with an explicit JSON-only instruction
+    // before failing (bounded; the retry is costed like any stage call).
+    const jsonRepairs: string[] = [];
     let stage2Data: Stage2ScriptData;
     try {
-      stage2Data = extractJsonObject(stage2Res.text ?? '{}');
+      const rawStage2 = extractJsonObject<Record<string, unknown>>(stage2Res.text ?? '{}', (r) =>
+        jsonRepairs.push(...r.map((note) => `Stage 2 JSON repaired: ${note}.`))
+      );
+      stage2Data = normalizeStage2Output(rawStage2);
+      if (!stage2Data.usable) throw new Error(stage2Data.unusableReason ?? 'Stage 2 output had no usable script.');
     } catch (parseErr) {
+      if (allowShapeRetry) {
+        logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
+          reason: parseErr instanceof Error ? parseErr.message : 'unusable Stage 2 output',
+          repair: 'one bounded retry with explicit JSON-only instruction',
+        });
+        const retry = await runStage2Once(
+          `${promptText}\n\nIMPORTANT: your previous reply could not be read as the required JSON script (${parseErr instanceof Error ? parseErr.message : 'parse failed'}). Reply with ONLY one valid JSON object matching the schema — no markdown fences, no commentary, every scene with onScreenCaption and voiceoverLine.`,
+          false
+        );
+        return {
+          ...retry,
+          stage2Repairs: [
+            'Stage 2 first reply was not usable JSON/script; retried once with an explicit JSON-only instruction and used the retry.',
+            ...retry.stage2Repairs,
+          ],
+        };
+      }
       throw new PipelineStageError({
         stage: '2. Orchestrator, Council & Script',
         model: activeTextModel,
         httpStatus: 502,
         code: 'INVALID_MODEL_JSON',
-        message: `Stage 2 returned malformed JSON: ${parseErr instanceof Error ? parseErr.message : 'parse failed'}`,
+        message: `Stage 2 returned unusable output after syntax repair and one JSON-only retry: ${parseErr instanceof Error ? parseErr.message : 'parse failed'}`,
         elapsedMs: stage2Elapsed,
       });
     }
+    const stage2Repairs = [...jsonRepairs, ...stage2Data.repairs];
     logStage(runId, '2. Orchestrator, Council & Script', 'OK', {
       model: activeTextModel,
       elapsedMs: stage2Elapsed,
@@ -1675,17 +1709,8 @@ Return structured JSON matching the exact schema.`;
       thoughtTokens: s2Usage?.thoughtsTokenCount ?? 0,
       costUsd: s2Cost.costUsd,
     });
-    return { stage2Data, stage2Multi, stage2Elapsed, activeTextModel, s2Usage, s2Cost };
+    return { stage2Data, stage2Multi, stage2Elapsed, activeTextModel, s2Usage, s2Cost, stage2Repairs };
   }
-
-  const normalizeStage2Council = (council: CouncilArgument[] | undefined): CouncilArgument[] =>
-    (council ?? []).map((c, i) => {
-      const defaultRoles: CouncilArgument['role'][] = ['Audience Strategist', 'Voice Editor', 'Cold Skeptic'];
-      const role = defaultRoles.includes(c.role) ? c.role : defaultRoles[i % 3];
-      const stance: CouncilArgument['stance'] =
-        c.stance === 'make' || c.stance === 'revise' || c.stance === 'pass' ? c.stance : 'revise';
-      return { role, stance, argument: c.argument, keyRisk: c.keyRisk };
-    });
 
   // Stage 2 with the hook-freshness guard (Round 15). Run once; when the council
   // says "make", reject a hook that copies/paraphrases a style exemplar or lacks
@@ -1703,6 +1728,7 @@ Return structured JSON matching the exact schema.`;
   let normalizedCouncil: CouncilArgument[] = [];
   let passCheck: { passToday: boolean; reason: string } = { passToday: false, reason: '' };
   let recommendedFormat: ReelRun['recommendedFormat'] = 'reel';
+  let pendingStage2Repairs: string[] = [];
   let rejectedHook: string | null = null;
   let rejectedReason = '';
   let hookGuardRetries = 0;
@@ -1722,8 +1748,14 @@ Return structured JSON matching the exact schema.`;
     activeTextModel = attempt.activeTextModel;
     s2Usage = attempt.s2Usage;
     s2Cost = attempt.s2Cost;
-    normalizedCouncil = normalizeStage2Council(stage2Data.council);
-    passCheck = shouldPassToday(normalizedCouncil, strictPassCheck);
+    normalizedCouncil = stage2Data.council;
+    // A missing council is a provider shape defect, not a council vote to
+    // pass: proceed to the critique gate (disclosed in stage2Repairs)
+    // instead of returning "nothing worth making".
+    passCheck = stage2Data.councilMissing
+      ? { passToday: false, reason: 'Council missing from provider output; critique gate decides.' }
+      : shouldPassToday(normalizedCouncil, strictPassCheck);
+    pendingStage2Repairs = attempt.stage2Repairs;
     recommendedFormat =
       stage2Data.recommendedFormat === 'carousel' || stage2Data.recommendedFormat === 'still_post'
         ? stage2Data.recommendedFormat
@@ -1821,6 +1853,8 @@ Return structured JSON matching the exact schema.`;
       hookGuardRetries += 1;
     }
   }
+
+  generationRepairs.push(...pendingStage2Repairs);
 
   // ── Reel Recipe (Round 12 §2.3): ONE coherent strategy combination per reel,
   // chosen once, before any asset is fetched. Every later stage reads this recipe;
@@ -1924,9 +1958,15 @@ Return structured JSON matching the exact schema.`;
     });
   }
 
+  onProgress?.({
+    stage: '2A. Scenes & Pacing Plan', progress: 40,
+    repairs: [...generationRepairs],
+  });
+
   // Fetch & locally cache real scene visuals from Pixabay (images/video) and Openverse (images).
-  // Fail loudly if ANY scene has no verified visual asset on disk so a reel NEVER renders black.
-  // Text-card scenes (no footage fits) are the honest exception — they carry no file.
+  // A reel NEVER renders black: scenes without a verified visual become
+  // labelled text cards (v4 guard audit — visual sourcing failure is a
+  // disclosed fallback, not a terminal NO_SCENE_VISUALS_FOUND).
   let sourcedScenes: ReelScene[];
   let sceneVisualRecords: SceneVisualRecord[] = [];
   let textCardScenes: number[] = [];
@@ -1940,6 +1980,7 @@ Return structured JSON matching the exact schema.`;
     sourcedScenes = sourced.scenes;
     sceneVisualRecords = sourced.sceneVisualRecords;
     textCardScenes = sourced.textCardScenes;
+    generationRepairs.push(...sourced.visualFallbackNotes);
     logStage(runId, '2B. Scene Visual Sourcing', 'OK', {
       scenesCount: sourcedScenes.length,
       providersUsed: sourced.providersUsed,
@@ -1947,17 +1988,24 @@ Return structured JSON matching the exact schema.`;
       textCardScenes,
     });
   } catch (visErr) {
-    throw new PipelineStageError({
-      stage: '2B. Scene Visual Sourcing',
-      model: 'pixabay+openverse',
-      httpStatus: 502,
-      code: 'NO_SCENE_VISUALS_FOUND',
-      message:
-        visErr instanceof Error
-          ? visErr.message
-          : 'Could not fetch real visuals from Pixabay or Openverse for all scenes.',
-      elapsedMs: Date.now() - runStartMs,
-    });
+    // Unexpected sourcing failure (provider outage, disk error): every
+    // scene becomes a labelled text card and the draft continues to
+    // voice/critique/lint, which still gate approval. No black screen,
+    // no invented footage, no terminal failure after a usable script.
+    const reason = visErr instanceof Error ? visErr.message : 'visual sourcing failed';
+    sourcedScenes = draftScenes.map((sc) => ({
+      ...sc,
+      visualSourceType: 'text_card' as const,
+      visualAssetId: undefined,
+      visualIntent: 'textCard' as const,
+      fallbackRung: 'text_card' as const,
+    }));
+    sceneVisualRecords = [];
+    textCardScenes = sourcedScenes.map((sc) => sc.sceneNumber);
+    generationRepairs.push(
+      `Scene visual sourcing failed (${reason}); all ${sourcedScenes.length} scene(s) fell back to labelled text cards. Approval remains gated by critique and lint.`
+    );
+    logStage(runId, '2B. Scene Visual Sourcing', 'FALLBACK', { reason, textCardScenes });
   }
 
   // Scene durations come from the voice, never from the beat grid (Round 12 §2.3).
@@ -1999,6 +2047,7 @@ Return structured JSON matching the exact schema.`;
     normalizeAndLintCaption('cap-hinglish', 'hinglish_relatable', 'Style 2 — Natural Hinglish', stage2Data.captionHinglish),
     normalizeAndLintCaption('cap-send', 'send_to_friend', 'Style 3 — Send-to-Friend', stage2Data.captionSendToFriend),
   ];
+  generationRepairs.push(...captionOptions.flatMap((c) => c.repairNotes ?? []));
   const primaryCaption = captionOptions.find((c) => c.lintPassed) ?? captionOptions[0];
   const primaryHashtags = primaryCaption?.text.match(/#[A-Za-z0-9_]+/g) ?? [];
 
@@ -2310,6 +2359,7 @@ Return structured JSON matching the exact schema.`;
     ...pacingAcceptanceResult,
   });
 
+  onProgress?.({ stage: '3C. Coherence Lint & Repairs', progress: 78, repairs: [...generationRepairs] });
   onProgress?.({ stage: '4. Independent Stranger Critique', progress: 82 });
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
@@ -2408,73 +2458,99 @@ ${JUDGE_RUBRIC}`;
     ],
   };
 
-  const stage4Multi = await callMultiLlmChain({
-    prompt: stage4Prompt,
-    stage: 'Critique',
-    keySource,
-    expectJson: true,
-    geminiResponseSchema: stage4Schema,
-    timeoutMs: STAGE_TIMEOUTS_MS.stage4Critique,
-    budgetMs: Math.max(0, deadlineMs - Date.now()),
-    onAttempt: (a) => onProgress?.({ providerAttempt: a }),
-  }).catch((err) => {
-    throw toPipelineStageError(err, '4. Independent Stranger Critique');
-  });
-
-  const stage4Res = { text: stage4Multi.text };
-  const stage4Elapsed = stage4Multi.elapsedMs;
-  const critiqueModel = stage4Multi.model;
-  const s4Cost = calculateStageCost({
-    stage: `4. Independent Stranger Critique (${stage4Multi.provider}/${critiqueModel})`,
-    provider: stage4Multi.provider,
-    model: critiqueModel,
-    attemptedChain: stage4Multi.attemptedChain,
-    estimatedBeforeUsd: ESTIMATED_FALLBACK_TEXT_STAGE_USD,
-    inputTokens: stage4Multi.inputTokens,
-    outputTokens: stage4Multi.outputTokens,
-    thoughtTokens: stage4Multi.thoughtTokens,
-    durationMs: stage4Elapsed,
-    status: stage4Multi.usedFallback ? 'fallback' : 'ok',
-    errorMessage: stage4Multi.fallbackSummary,
-  });
-  costs.push(s4Cost);
-  onProgress?.({ stage: '4. Independent Stranger Critique', progress: 92, costUsd: sumCostBreakdown(costs).totalCostUsd });
-
-  let rawCritique: {
-    hook2SecScore: number;
-    soundOffReadabilityScore: number;
-    voiceAuthenticityScore: number;
-    originalityVsSlopScore: number;
-    audioMatchScore: number;
-    nightComfortScore: number;
-    strangerSummary: string;
-    pictureReview: string;
-    soundReview: string;
-    suggestedFix: string;
-  };
+  // v4 guard audit: a critique failure (provider chain exhausted,
+  // malformed JSON after syntax repair, missing scores) must not
+  // terminally kill a draft whose script/visuals/voice already
+  // succeeded. The draft is returned BLOCKED with a labelled
+  // unavailable critique (0 = not measured, no invented score);
+  // approval stays impossible until a critique passes.
+  let critique: ReturnType<typeof evaluateStrangerCritique>;
+  let critiqueProviderLabel = 'unavailable';
+  let critiqueElapsed = 0;
+  let critiqueCostUsd = 0;
+  let critiqueResilience: Awaited<ReturnType<typeof callMultiLlmChain>>['resilience'] | undefined;
   try {
-    rawCritique = extractJsonObject(stage4Res.text ?? '{}');
-  } catch (parseErr) {
-    throw new PipelineStageError({
-      stage: '4. Independent Stranger Critique',
-      model: critiqueModel,
-      httpStatus: 502,
-      code: 'INVALID_MODEL_JSON',
-      message: `Stage 4 returned malformed JSON: ${parseErr instanceof Error ? parseErr.message : 'parse failed'}`,
-      elapsedMs: stage4Elapsed,
+    const stage4Multi = await callMultiLlmChain({
+      prompt: stage4Prompt,
+      stage: 'Critique',
+      keySource,
+      expectJson: true,
+      geminiResponseSchema: stage4Schema,
+      timeoutMs: STAGE_TIMEOUTS_MS.stage4Critique,
+      budgetMs: Math.max(0, deadlineMs - Date.now()),
+      onAttempt: (a) => onProgress?.({ providerAttempt: a }),
     });
-  }
+    critiqueProviderLabel = `${stage4Multi.provider}/${stage4Multi.model}`;
+    critiqueResilience = stage4Multi.resilience;
+    critiqueElapsed = stage4Multi.elapsedMs;
+    const s4Cost = calculateStageCost({
+      stage: `4. Independent Stranger Critique (${critiqueProviderLabel})`,
+      provider: stage4Multi.provider,
+      model: stage4Multi.model,
+      attemptedChain: stage4Multi.attemptedChain,
+      estimatedBeforeUsd: ESTIMATED_FALLBACK_TEXT_STAGE_USD,
+      inputTokens: stage4Multi.inputTokens,
+      outputTokens: stage4Multi.outputTokens,
+      thoughtTokens: stage4Multi.thoughtTokens,
+      durationMs: critiqueElapsed,
+      status: stage4Multi.usedFallback ? 'fallback' : 'ok',
+      errorMessage: stage4Multi.fallbackSummary,
+    });
+    costs.push(s4Cost);
+    critiqueCostUsd = s4Cost.costUsd;
+    onProgress?.({ stage: '4. Independent Stranger Critique', progress: 92, costUsd: sumCostBreakdown(costs).totalCostUsd });
 
-  const critique = evaluateStrangerCritique({
-    ...rawCritique,
-    reviewerModel: `${stage4Multi.provider}/${critiqueModel}`,
-    singleProviderNotice:
-      stage4Multi.provider !== stage2Multi.provider
-        ? `Cross-provider review active: Script ran on ${stage2Multi.provider}/${stage2Multi.model}; Stranger Critique ran on ${stage4Multi.provider}/${critiqueModel}.`
-        : stage4Multi.usedFallback
-        ? `Multi-LLM fallback notice: Ran on ${stage4Multi.provider}/${critiqueModel} (${stage4Multi.fallbackSummary ?? 'primary rate-limited'}). Add Meta (MODEL_API_KEY, paid)/OpenAI/Grok/OpenRouter keys in Secrets for cross-provider review.`
-        : 'Single-provider notice: Only Gemini is configured in this workspace. Add Meta (paid), OpenAI, Grok, or OpenRouter keys for cross-provider review.',
-  });
+    const jsonRepairs: string[] = [];
+    const rawCritique = extractJsonObject<Record<string, unknown>>(stage4Multi.text ?? '{}', (r) =>
+      jsonRepairs.push(...r.map((note) => `Stage 4 JSON repaired: ${note}.`))
+    );
+    const normalizedCritique = normalizeCritiqueOutput(rawCritique);
+    generationRepairs.push(...jsonRepairs, ...normalizedCritique.repairs);
+    if (!normalizedCritique.usable) {
+      throw new Error(
+        `critique provider omitted score(s): ${normalizedCritique.missingScores.join(', ')} (missing scores are never invented)`
+      );
+    }
+    critique = evaluateStrangerCritique({
+      hook2SecScore: normalizedCritique.scores.hook2SecScore!,
+      soundOffReadabilityScore: normalizedCritique.scores.soundOffReadabilityScore!,
+      voiceAuthenticityScore: normalizedCritique.scores.voiceAuthenticityScore!,
+      originalityVsSlopScore: normalizedCritique.scores.originalityVsSlopScore!,
+      audioMatchScore: normalizedCritique.scores.audioMatchScore!,
+      nightComfortScore: normalizedCritique.scores.nightComfortScore!,
+      strangerSummary: normalizedCritique.strangerSummary || 'Critique provider returned scores without a summary.',
+      pictureReview: normalizedCritique.pictureReview || 'No picture review text returned.',
+      soundReview: normalizedCritique.soundReview || 'No sound review text returned.',
+      suggestedFix: normalizedCritique.suggestedFix || 'No suggested fix returned.',
+      reviewerModel: critiqueProviderLabel,
+      singleProviderNotice:
+        stage4Multi.provider !== stage2Multi.provider
+          ? `Cross-provider review active: Script ran on ${stage2Multi.provider}/${stage2Multi.model}; Stranger Critique ran on ${critiqueProviderLabel}.`
+          : stage4Multi.usedFallback
+          ? `Multi-LLM fallback notice: Ran on ${critiqueProviderLabel} (${stage4Multi.fallbackSummary ?? 'primary rate-limited'}). Add Meta (MODEL_API_KEY, paid)/OpenAI/Grok/OpenRouter keys in Secrets for cross-provider review.`
+          : 'Single-provider notice: Only Gemini is configured in this workspace. Add Meta (paid), OpenAI, Grok, or OpenRouter keys for cross-provider review.',
+    });
+  } catch (critiqueErr) {
+    const stageErr = toPipelineStageError(critiqueErr, '4. Independent Stranger Critique');
+    const reason =
+      critiqueErr instanceof Error && !(critiqueErr instanceof PipelineStageError)
+        ? critiqueErr.message
+        : stageErr.plainMessage ?? stageErr.message;
+    critique = unavailableCritique({ reason, reviewerModel: critiqueProviderLabel });
+    generationRepairs.push(
+      `Stranger Critique unavailable (${reason}); draft returned BLOCKED with no invented critique score (0 = not measured). Rework or regenerate to re-run the critique.`
+    );
+    costs.push(
+      calculateStageCost({
+        stage: '4. Independent Stranger Critique (unavailable — draft blocked)',
+        model: critiqueProviderLabel,
+        durationMs: critiqueElapsed,
+        status: 'fallback',
+        errorMessage: reason,
+      })
+    );
+    logStage(runId, '4. Independent Stranger Critique', 'FALLBACK', { reason });
+  }
 
   // Hashes the fixed instructions and schema, not the reel under review.
   critique.judgePromptHash = createHash('sha256')
@@ -2482,13 +2558,12 @@ ${JUDGE_RUBRIC}`;
     .digest('hex')
     .slice(0, 12);
 
-  logStage(runId, '4. Independent Stranger Critique', 'OK', {
-    provider: stage4Multi.provider,
-    model: critiqueModel,
-    elapsedMs: stage4Elapsed,
+  logStage(runId, '4. Independent Stranger Critique', critique.overallScore > 0 ? 'OK' : 'FALLBACK', {
+    provider: critiqueProviderLabel,
+    elapsedMs: critiqueElapsed,
     verdict: critique.verdict,
     overallScore: critique.overallScore,
-    costUsd: s4Cost.costUsd,
+    costUsd: critiqueCostUsd,
   });
 
   const usesAiVisuals = normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference');
@@ -2599,7 +2674,7 @@ ${JUDGE_RUBRIC}`;
           ]),
         ])
       : [],
-    stageResilience: [stage2Multi.resilience, stage4Multi.resilience],
+    stageResilience: critiqueResilience ? [stage2Multi.resilience, critiqueResilience] : [stage2Multi.resilience],
     recipeOverrides: [
       effectiveKaraokeStyle !== effectiveRecipe.caption.karaokeStyle
         ? `karaoke style ${effectiveKaraokeStyle} (recipe: ${effectiveRecipe.caption.karaokeStyle})`
@@ -2674,7 +2749,9 @@ export async function applyOneSentenceTargetedEdit(params: {
   stageCost: StageCostBreakdown;
 }> {
   const { workspace, run, affectedPart, instruction } = params;
-  const ai = getAiClient(workspace.geminiKeySource ?? 'platform');
+  // v4 guard audit: no Gemini client is constructed here — the edit runs
+  // on the multi-provider chain, so a Groq-only local setup must not die
+  // on a missing GEMINI_API_KEY before the chain is even tried.
   const safeInstruction = sanitizeUntrustedText(instruction);
 
   const prompt = `You are making a SURGICAL ONE-PART EDIT for ${workspace.handle}.
@@ -2740,34 +2817,50 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     errorMessage: editMulti.fallbackSummary,
   });
 
-  const parsed = extractJsonObject<{
-    hook?: string;
-    captionQuiet11pm?: string;
-    captionHinglish?: string;
-    captionSendToFriend?: string;
-    scenes?: { sceneNumber: number; onScreenCaption: string; voiceoverLine: string; durationSec: number }[];
-  }>(editMulti.text ?? '{}');
+  const editRepairs: string[] = [];
+  const rawParsed = extractJsonObject<Record<string, unknown>>(editMulti.text ?? '{}', (r) =>
+    editRepairs.push(...r.map((note) => `Targeted edit JSON repaired: ${note}.`))
+  );
+  const parsed = {
+    hook: coerceProviderText(rawParsed.hook),
+    captionQuiet11pm: coerceProviderText(rawParsed.captionQuiet11pm),
+    captionHinglish: coerceProviderText(rawParsed.captionHinglish),
+    captionSendToFriend: coerceProviderText(rawParsed.captionSendToFriend),
+    scenes: Array.isArray(rawParsed.scenes)
+      ? rawParsed.scenes
+          .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object')
+          .map((e) => ({
+            sceneNumber: Number(e.sceneNumber) || 0,
+            onScreenCaption: coerceProviderText(e.onScreenCaption ?? e.caption),
+            voiceoverLine: coerceProviderText(e.voiceoverLine ?? e.voiceover),
+            durationSec: Number(e.durationSec) || 0,
+          }))
+      : [],
+  };
 
   const updatedRun: ReelRun = { ...run };
 
   if (affectedPart === 'hook' && parsed.hook) {
-    // Same guard as generation: a targeted edit must not smuggle in a
-    // long/generic/canned hook the Stage 2 guard would have rejected.
+    // Same guard as generation, same repair (v4): a long/generic/canned
+    // edited hook is deterministically repaired and disclosed instead of
+    // terminally rejecting the whole edit.
+    let nextHook = parsed.hook;
     try {
-      assertHookIsFresh(parsed.hook.trim(), collectAllPackExemplars(), '');
-      assertHookQuality(parsed.hook.trim());
+      assertHookIsFresh(nextHook, collectAllPackExemplars(), '');
+      assertHookQuality(nextHook);
     } catch (guardErr) {
-      if (guardErr instanceof HookFreshnessError) {
-        throw new Error(
-          `Edited hook rejected by the hook guard (${guardErr.reason}): "${parsed.hook.trim()}". Ask for a shorter, specific hook (max 9 words, no generic opener).`
-        );
-      }
-      throw guardErr;
+      if (!(guardErr instanceof HookFreshnessError)) throw guardErr;
+      const ensured = repairHook(nextHook, collectAllPackExemplars(), run.title || '');
+      editRepairs.push(
+        ensured.note ??
+          `Edited hook "${nextHook}" failed the hook guard (${guardErr.reason}); repaired to "${ensured.hook}".`
+      );
+      nextHook = ensured.hook;
     }
-    updatedRun.hook = parsed.hook.trim();
+    updatedRun.hook = nextHook;
     if (updatedRun.scenes.length > 0) {
       updatedRun.scenes = updatedRun.scenes.map((s, idx) =>
-        idx === 0 ? { ...s, onScreenCaption: parsed.hook!.trim() } : s
+        idx === 0 ? { ...s, onScreenCaption: nextHook } : s
       );
     }
   } else if (affectedPart === 'captions') {
@@ -2792,6 +2885,7 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
       ),
     ];
     updatedRun.captionOptions = nextOpts;
+    editRepairs.push(...nextOpts.flatMap((c) => c.repairNotes ?? []));
     const chosen = nextOpts.find((c) => c.lintPassed) ?? nextOpts[0];
     updatedRun.caption = chosen.text;
     updatedRun.selectedCaptionId = chosen.id;
@@ -2800,15 +2894,24 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     updatedRun.scenes = run.scenes.map((orig, idx) => {
       const edit = parsed.scenes!.find((e) => e.sceneNumber === orig.sceneNumber) ?? parsed.scenes![idx];
       if (!edit) return orig;
+      // Missing edit fields keep the original scene text (v4) instead of
+      // crashing on .trim() or blanking a scene.
+      const nextCaption = edit.onScreenCaption || orig.onScreenCaption;
+      const nextVoice = edit.voiceoverLine || orig.voiceoverLine;
+      if (!edit.onScreenCaption || !edit.voiceoverLine) {
+        editRepairs.push(
+          `Scene edit ${orig.sceneNumber}: provider omitted ${!edit.onScreenCaption ? 'on-screen caption' : 'voice line'}; kept the original text.`
+        );
+      }
       return {
         ...orig,
-        onScreenCaption: edit.onScreenCaption.trim(),
-        voiceoverLine: edit.voiceoverLine.trim(),
+        onScreenCaption: nextCaption,
+        voiceoverLine: nextVoice,
         // With a voice track the duration comes from the audio and is not the model's to change.
         durationSec: run.audioWavBase64
           ? orig.durationSec
           : Math.max(3, Math.min(8, Math.round(edit.durationSec || orig.durationSec))),
-        voiceStale: Boolean(run.audioWavBase64) && (orig.voiceStale || edit.voiceoverLine.trim() !== orig.voiceoverLine),
+        voiceStale: Boolean(run.audioWavBase64) && (orig.voiceStale || nextVoice !== orig.voiceoverLine),
       };
     });
     if (updatedRun.scenes[0]) {
@@ -2828,6 +2931,9 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     }
   }
 
+  if (editRepairs.length) {
+    updatedRun.generationRepairs = [...(updatedRun.generationRepairs ?? []), ...editRepairs];
+  }
   if (run.grounding?.factsNotSearchVerified) {
     updatedRun.unverifiedClaims = scanUnverifiedClaims([
       { where: 'hook', text: updatedRun.hook },

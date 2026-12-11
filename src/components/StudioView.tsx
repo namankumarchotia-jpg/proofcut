@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, History, Loader2, Music, RefreshCw, Send, XCircle } from 'lucide-react';
 import type {
   CaptionAnimationStyleId,
@@ -15,7 +15,8 @@ import {
   getKeySourceDisplayLabel,
   summarizeRunModels,
 } from '../lib/costCalculator';
-import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
+import { apiFetchJson, formatApiErrorForUi, makeReelAndWait, type MakeReelJobStatus } from '../lib/apiClient';
+import { BehindTheScenesPanel } from './BehindTheScenesPanel';
 import { canApproveReel } from '../lib/critiqueRules';
 import {
   GENERATION_STAGES,
@@ -44,23 +45,45 @@ import { hasRealEyesAndEarsEvidence } from '../lib/eyesAndEars';
 import { planLearnedPacing, visionStatusLabel } from '../lib/generationQuality';
 import { computeHookScore, computeRetentionRead } from '../lib/hookScore';
 import { exportScriptToFountain } from '../lib/screenplayParser';
-import { ReelCanvasPlayer } from './ReelCanvasPlayer';
-// v3 editor is heavy and only needed for a selected draft — split it out.
+import { ThemePicker } from './ThemePicker';
+import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
+// v3/v4 bundle split: heavy panels that are below the fold, collapsed, or
+// only needed for a selected draft load on demand, not with Create.
+// ThemePicker stays eager — it is step 2 of the wizard.
 const TimelineEditorPanel = lazy(() =>
   import('./TimelineEditorPanel').then((m) => ({ default: m.TimelineEditorPanel })),
 );
-import { ThemePicker } from './ThemePicker';
-import { AutoThemePanel } from './AutoThemePanel';
-import { FullAutoPanel } from './FullAutoPanel';
-import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
-import { KnowledgeBookPanel } from './KnowledgeBookPanel';
+const ReelCanvasPlayer = lazy(() =>
+  import('./ReelCanvasPlayer').then((m) => ({ default: m.ReelCanvasPlayer })),
+);
+const AutoThemePanel = lazy(() =>
+  import('./AutoThemePanel').then((m) => ({ default: m.AutoThemePanel })),
+);
+const FullAutoPanel = lazy(() =>
+  import('./FullAutoPanel').then((m) => ({ default: m.FullAutoPanel })),
+);
+const KnowledgeBookPanel = lazy(() =>
+  import('./KnowledgeBookPanel').then((m) => ({ default: m.KnowledgeBookPanel })),
+);
+const EffectPresetPanel = lazy(() =>
+  import('./EffectPresetPanel').then((m) => ({ default: m.EffectPresetPanel })),
+);
+const VoiceRecorder = lazy(() =>
+  import('./VoiceRecorder').then((m) => ({ default: m.VoiceRecorder })),
+);
 import { CollapsiblePanel, StepIndicator } from './UxHelpers';
 import { CREATE_STEPS, PLAIN_COPY } from '../lib/uiV2';
+import {
+  effectiveCreateTopic,
+  hasCreateTopic,
+  mergeHeldTopicIntoWorkflow,
+  normalizeComposerTopic,
+} from '../lib/composerHandoff';
 import { recipeRail } from '../lib/timelineEditor';
 import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
 import { evidenceBadge } from '../lib/figmaUi';
-import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
-import { VoiceRecorder } from './VoiceRecorder';
+import { techniqueSummary } from '../lib/techniqueSummary';
+import type { TechniqueNode } from '../lib/editPlan';
 import {
   type HumanVoiceTake,
   formatHumanVoiceStatus,
@@ -84,7 +107,6 @@ import {
   confirmThemeWorkflowState,
   createInitialThemeWorkflowState,
   formatAutoThemeDirectiveForPrompt,
-  hasReelTopic,
   updateRunSettingsManually,
   type AutoThemeRunSettings,
   type AutoThemeSuggestion,
@@ -94,10 +116,13 @@ import {
 interface StudioViewProps {
   workspace: CreatorWorkspace;
   initialRunId?: string;
+  /** Topic handed over from the Home composer; editable in the wizard. */
+  initialTopic?: string;
+  onTopicChange?: (topic: string) => void;
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
 }
 
-export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: StudioViewProps) {
+export function StudioView({ workspace, initialRunId, initialTopic, onTopicChange, onWorkspaceUpdated }: StudioViewProps) {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     initialRunId ?? workspace.reelRuns[0]?.id ?? null
   );
@@ -187,6 +212,25 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const [themeWorkflow, setThemeWorkflow] = useState<StudioThemeWorkflowState>(() =>
     createInitialThemeWorkflowState()
   );
+  // Home composer hand-off: held here from step 1 (before any theme/run
+  // settings exist), editable, and merged into run settings when a theme
+  // is picked/accepted so a suggestion never overwrites the creator's words.
+  const [createTopic, setCreateTopic] = useState(() => normalizeComposerTopic(initialTopic));
+  const lastEmittedTopicRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (initialTopic === undefined || initialTopic === lastEmittedTopicRef.current) return;
+    setCreateTopic(normalizeComposerTopic(initialTopic));
+  }, [initialTopic]);
+  const handleCreateTopicChange = (value: string) => {
+    setCreateTopic(value);
+    lastEmittedTopicRef.current = value;
+    onTopicChange?.(value);
+    setThemeWorkflow((prev) =>
+      prev.runSettings
+        ? { ...prev, runSettings: { ...prev.runSettings, sourceTopic: value } }
+        : prev,
+    );
+  };
   const selectedThemeId = themeWorkflow.selectedThemeId;
   const themeConfirmed = themeWorkflow.themeConfirmed;
   const autoThemeAccepted = themeWorkflow.autoThemeAccepted;
@@ -239,6 +283,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   const [studioGenerating, setStudioGenerating] = useState(false);
   const [generationElapsedSec, setGenerationElapsedSec] = useState(0);
   const [generationStage, setGenerationStage] = useState<string | null>(null);
+  const [processJob, setProcessJob] = useState<MakeReelJobStatus | null>(null);
   const [styleQuery, setStyleQuery] = useState('');
   const [stylePacingBand, setStylePacingBand] = useState<'all' | 'fast' | 'medium' | 'slow'>('all');
 
@@ -394,7 +439,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   async function handleReworkFailedRun() {
-    if (!selectedRun || !canStartGeneration(themeWorkflow) || !hasReelTopic(themeWorkflow)) return;
+    if (!selectedRun || !canStartGeneration(themeWorkflow) || !hasCreateTopic(createTopic, runSettings?.sourceTopic)) return;
     setReworkBusy(true);
     setGenerationElapsedSec(0);
     setGenerationStage(null);
@@ -416,7 +461,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             loopStrategy: runSettings?.loopStrategy,
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
-            topic: runSettings?.sourceTopic,
+            topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
             // Distilled styles travel by id (server resolves the bundled
             // profile); custom styles still send the full object.
             ...(selectedLearnedStyle && isDistilledStyleId(selectedLearnedStyle.id)
@@ -430,6 +475,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         },
         {
           onProgress: (job) => {
+            setProcessJob(job);
             setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
             if (job.stage) setGenerationStage(job.stage);
             setStatusNotice(
@@ -439,9 +485,15 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         }
       );
       onWorkspaceUpdated(data.workspace);
+      setProcessJob((prev) => {
+        const done = data as unknown as Partial<MakeReelJobStatus>;
+        return prev ? { ...prev, status: 'done', progress: 100, elapsedMs: done.elapsedMs ?? prev.elapsedMs, costUsd: done.costUsd ?? prev.costUsd, processEvents: done.processEvents ?? prev.processEvents } : prev;
+      });
       setSelectedRunId(data.run.id);
       setStatusNotice(`Created reworked run "${data.run.title}" using Stranger Critique feedback + confirmed theme rules.`);
     } catch (err) {
+      const ev = (err as { processEvents?: MakeReelJobStatus['processEvents'] }).processEvents;
+      if (ev) setProcessJob((prev) => (prev ? { ...prev, status: 'error', processEvents: ev } : prev));
       setErrorMsg(formatApiErrorForUi(err));
     } finally {
       setReworkBusy(false);
@@ -449,7 +501,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   async function handleGenerateWithConfirmedTheme() {
-    if (!canStartGeneration(themeWorkflow) || workspace.systemPaused || !hasReelTopic(themeWorkflow)) return;
+    if (!canStartGeneration(themeWorkflow) || workspace.systemPaused || !hasCreateTopic(createTopic, runSettings?.sourceTopic)) return;
     setStudioGenerating(true);
     setGenerationElapsedSec(0);
     setGenerationStage(null);
@@ -464,7 +516,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         workspace.id,
         {
             focusPrompt: directive,
-            topic: runSettings?.sourceTopic,
+            topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
             strictPassCheck: false,
             includeVoiceover: true,
             karaokeStyle,
@@ -484,6 +536,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         },
         {
           onProgress: (job) => {
+            setProcessJob(job);
             setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
             if (job.stage) setGenerationStage(job.stage);
             setStatusNotice(
@@ -493,9 +546,15 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         }
       );
       onWorkspaceUpdated(data.workspace);
+      setProcessJob((prev) => {
+        const done = data as unknown as Partial<MakeReelJobStatus>;
+        return prev ? { ...prev, status: 'done', progress: 100, elapsedMs: done.elapsedMs ?? prev.elapsedMs, costUsd: done.costUsd ?? prev.costUsd, processEvents: done.processEvents ?? prev.processEvents } : prev;
+      });
       setSelectedRunId(data.run.id);
       setStatusNotice(`Generated "${data.run.title}" using ${activeThemePack?.name ?? 'confirmed theme'} and active run settings.`);
     } catch (err) {
+      const ev = (err as { processEvents?: MakeReelJobStatus['processEvents'] }).processEvents;
+      if (ev) setProcessJob((prev) => (prev ? { ...prev, status: 'error', processEvents: ev } : prev));
       setErrorMsg(formatApiErrorForUi(err));
     } finally {
       setStudioGenerating(false);
@@ -515,6 +574,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         fullAutoMakeReelPayload(concept),
         {
           onProgress: (job) => {
+            setProcessJob(job);
             setGenerationElapsedSec(Math.round((job.elapsedMs ?? 0) / 1000));
             if (job.stage) setGenerationStage(job.stage);
             setStatusNotice(
@@ -524,6 +584,10 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         }
       );
       onWorkspaceUpdated(data.workspace);
+      setProcessJob((prev) => {
+        const done = data as unknown as Partial<MakeReelJobStatus>;
+        return prev ? { ...prev, status: 'done', progress: 100, elapsedMs: done.elapsedMs ?? prev.elapsedMs, costUsd: done.costUsd ?? prev.costUsd, processEvents: done.processEvents ?? prev.processEvents } : prev;
+      });
       setSelectedRunId(data.run.id);
       setStatusNotice(`Full Auto draft "${data.run.title}" is ready for your approval. Nothing posts automatically.`);
     } catch (err) {
@@ -535,8 +599,14 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   }
 
   function handleAcceptAutoTheme(suggestion: AutoThemeSuggestion) {
-    const nextState = applyAutoThemeAcceptance(themeWorkflow, suggestion);
+    const nextState = mergeHeldTopicIntoWorkflow(
+      applyAutoThemeAcceptance(themeWorkflow, suggestion),
+      createTopic,
+    );
     setThemeWorkflow(nextState);
+    if (!createTopic.trim() && nextState.runSettings?.sourceTopic) {
+      handleCreateTopicChange(nextState.runSettings.sourceTopic);
+    }
     // A new theme means a new recipe suggestion — clear any earlier override.
     setRecipePresetId(null);
     setRecipeTouched(false);
@@ -550,6 +620,11 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
 
   function handleRunSettingEdit<K extends keyof AutoThemeRunSettings>(field: K, value: AutoThemeRunSettings[K]) {
     setThemeWorkflow((prev) => updateRunSettingsManually(prev, { [field]: value }));
+    if (field === 'sourceTopic') {
+      setCreateTopic(String(value));
+      lastEmittedTopicRef.current = String(value);
+      onTopicChange?.(String(value));
+    }
     if (field === 'karaokeStyle') {
       setKaraokeStyle(value as KaraokeCaptionStyleId);
     }
@@ -725,7 +800,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     generating: studioGenerating,
     pipelineUnlocked: canStartGeneration(themeWorkflow),
     systemPaused: workspace.systemPaused,
-    hasTopic: hasReelTopic(themeWorkflow),
+    hasTopic: hasCreateTopic(createTopic, runSettings?.sourceTopic),
     elapsedSec: generationElapsedSec,
   });
   const pipelineUnlocked = canStartGeneration(themeWorkflow);
@@ -734,7 +809,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
   // below — it is a guide, and generate stays gated by the real checks.
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const wizardCanContinue =
-    wizardStep === 1 ? hasReelTopic(themeWorkflow) : wizardStep === 2 ? themeConfirmed : false;
+    wizardStep === 1 ? hasCreateTopic(createTopic, runSettings?.sourceTopic) : wizardStep === 2 ? themeConfirmed : false;
 
   return (
     <div className="space-y-6">
@@ -764,11 +839,35 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             : ''}
         </span>
       </div>
+      <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+        <label htmlFor="create-topic" className="block text-sm font-semibold text-[#111827]">
+          Topic for this reel
+        </label>
+        <p className="mt-0.5 text-sm text-[#4B5563]">
+          {initialTopic?.trim()
+            ? 'Carried over from Home — edit it here if you like. Picking a theme below will not overwrite it.'
+            : 'Type the idea here, or start from Home. The opening line is written for this topic.'}
+        </p>
+        <input
+          id="create-topic"
+          type="text"
+          value={createTopic}
+          onChange={(e) => handleCreateTopicChange(e.target.value)}
+          placeholder="What should the reel be about? e.g. index funds for beginners"
+          aria-describedby="create-topic-hint"
+          className="mt-2 min-h-12 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
+        />
+        <p id="create-topic-hint" role="status" className="mt-1 text-xs text-[#4B5563]">
+          {createTopic.trim()
+            ? 'Topic saved for this draft. Nothing generates until you confirm a theme and press make.'
+            : 'Add a topic to continue — generation stays disabled without one.'}
+        </p>
+      </div>
       <section aria-label="Your recipe — check before you generate" className="border border-[#151923] bg-[#151923] p-4 text-[#FFFFFF] lg:sticky lg:top-4 lg:z-10">
         <h3 className="text-sm font-semibold text-[#FFFFFF]">Your recipe — check before you generate</h3>
         <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
           {recipeRail({
-            topic: runSettings?.sourceTopic,
+            topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
             styleLabel: selectedLearnedStyle
               ? `Learned style: ${selectedLearnedStyle.sourceLabel}`
               : activeThemePack?.name,
@@ -866,25 +965,39 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         </div>
       )}
       {statusNotice && (
-        <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-3 text-sm text-[#111827]">
+        <div role="status" className="border border-[#D1D5DB] bg-[#F1F1F4] p-3 text-sm text-[#111827]">
           {statusNotice}
         </div>
       )}
 
-      {/* FULL AUTO: AI decides what to build; draft waits for approval */}
-      <FullAutoPanel
-        onBuild={handleFullAutoGenerate}
-        disabled={workspace.systemPaused || studioGenerating}
-        disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
+      <BehindTheScenesPanel
+        job={processJob}
+        errorMessage={processJob?.status === 'error' ? errorMsg : null}
+        onRetry={
+          processJob?.status === 'error' && !studioGenerating && !reworkBusy && canStartGeneration(themeWorkflow)
+            ? () => void handleGenerateWithConfirmedTheme()
+            : undefined
+        }
       />
 
+      {/* FULL AUTO: AI decides what to build; draft waits for approval */}
+      <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading Full Auto…</p>}>
+        <FullAutoPanel
+          onBuild={handleFullAutoGenerate}
+          disabled={workspace.systemPaused || studioGenerating}
+          disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
+        />
+      </Suspense>
+
       {/* AUTO THEME PLANNER (Research-backed 15-rule step wired into ThemePicker + Run Settings) */}
-      <AutoThemePanel
-        acceptedThemeId={selectedThemeId}
-        autoThemeAccepted={autoThemeAccepted}
-        isConfirmed={themeConfirmed}
-        onAcceptSuggestion={handleAcceptAutoTheme}
-      />
+      <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading Auto Theme…</p>}>
+        <AutoThemePanel
+          acceptedThemeId={selectedThemeId}
+          autoThemeAccepted={autoThemeAccepted}
+          isConfirmed={themeConfirmed}
+          onAcceptSuggestion={handleAcceptAutoTheme}
+        />
+      </Suspense>
 
       {/* REQUIRED THEME PICKER (No silent default; generation blocked until confirmed) */}
       <ThemePicker
@@ -895,7 +1008,10 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         onThemeSelected={(id, cust) => {
           if (cust) setCustomTheme(cust);
           setThemeWorkflow((prev) => {
-            const next = applyManualThemeSelection(prev, id, cust);
+            const next = mergeHeldTopicIntoWorkflow(
+              applyManualThemeSelection(prev, id, cust),
+              createTopic,
+            );
             if (next.runSettings) {
               setKaraokeStyle(next.runSettings.karaokeStyle);
             }
@@ -1170,7 +1286,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           <p className="text-[11px] font-mono text-[#6B7280]">
             Mix: {runSettings.musicMixNote} · Caption spec: {runSettings.captionRulesSummary}
             {!pipelineUnlocked ? ' · Click "Confirm Theme & Enable Pipeline" above to unlock generation.' : ''}
-            {!hasReelTopic(themeWorkflow) ? ' · Add a Reel Topic above — generation stays disabled without one.' : ''}
+            {!hasCreateTopic(createTopic, runSettings?.sourceTopic) ? ' · Add a Reel Topic above — generation stays disabled without one.' : ''}
           </p>
 
           {/* REEL RECIPE — one coherent strategy combination per reel (Round 12 §2.3).
@@ -1218,7 +1334,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         title="Knowledge book"
         summary="Saved editing patterns, animations and sources — open when you need them."
       >
-        <KnowledgeBookPanel />
+        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading the knowledge book…</p>}>
+          <KnowledgeBookPanel />
+        </Suspense>
       </CollapsiblePanel>
 
       <CollapsiblePanel
@@ -1229,7 +1347,9 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
             : 'All 41 editing techniques with manual controls — recorded as a recipe node, not yet applied to rendering.'
         }
       >
-        <EffectPresetPanel initialNode={manualTechnique} onRecipeChange={handleManualTechnique} />
+        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading technique controls…</p>}>
+          <EffectPresetPanel initialNode={manualTechnique} onRecipeChange={handleManualTechnique} />
+        </Suspense>
       </CollapsiblePanel>
 
       {!selectedRun ? (
@@ -1287,13 +1407,15 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
           {/* LEFT COLUMN: Voice Recording Pipeline Step, Playable Video, Cover, Approval & Manual Handover */}
           <div className="lg:col-span-5 space-y-5">
             {/* Record Your Voice Pipeline Step (Human Voice Track) */}
-            <VoiceRecorder
-              projectId={workspace.id}
-              scriptLines={voiceoverScriptLines}
-              initialTake={humanVoiceTake}
-              activeVoiceLabel={voiceSelection.displayVoiceLabel}
-              onTakeChange={(take) => setHumanVoiceTake(take)}
-            />
+            <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading the voice recorder…</p>}>
+              <VoiceRecorder
+                projectId={workspace.id}
+                scriptLines={voiceoverScriptLines}
+                initialTake={humanVoiceTake}
+                activeVoiceLabel={voiceSelection.displayVoiceLabel}
+                onTakeChange={(take) => setHumanVoiceTake(take)}
+              />
+            </Suspense>
 
             {/* Learn from Video (Round 16): learn editing by watching a reference video */}
             <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
@@ -1474,19 +1596,21 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 </div>
               )}
 
-              <ReelCanvasPlayer
-                run={selectedRun}
-                materials={workspace.materials}
-                creatorHandle={workspace.handle}
-                brandKit={selectedRun.brandKitSnapshot ?? activeBrandKit}
-                karaokeStyle={karaokeStyle}
-                selectedThumbnailId={selectedRun.selectedThumbnailId}
-                humanVoiceTake={humanVoiceTake}
-                onKaraokeStyleChange={handleKaraokeStyleChange}
-                onCoverReady={setLatestCoverUrl}
-                onSelectThumbnail={handleSelectThumbnail}
-                onThumbnailsCaptured={handleThumbnailsCaptured}
-              />
+              <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading the reel preview…</p>}>
+                <ReelCanvasPlayer
+                  run={selectedRun}
+                  materials={workspace.materials}
+                  creatorHandle={workspace.handle}
+                  brandKit={selectedRun.brandKitSnapshot ?? activeBrandKit}
+                  karaokeStyle={karaokeStyle}
+                  selectedThumbnailId={selectedRun.selectedThumbnailId}
+                  humanVoiceTake={humanVoiceTake}
+                  onKaraokeStyleChange={handleKaraokeStyleChange}
+                  onCoverReady={setLatestCoverUrl}
+                  onSelectThumbnail={handleSelectThumbnail}
+                  onThumbnailsCaptured={handleThumbnailsCaptured}
+                />
+              </Suspense>
             </div>
 
             {/* First-3s Hook Score & Plain Retention Read (Estimate) */}
@@ -1672,7 +1796,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                     type="button"
                     onClick={handleReworkFailedRun}
                     disabled={
-                      reworkBusy || workspace.systemPaused || !pipelineUnlocked || !hasReelTopic(themeWorkflow)
+                      reworkBusy || workspace.systemPaused || !pipelineUnlocked || !hasCreateTopic(createTopic, runSettings?.sourceTopic)
                     }
                     aria-describedby="rework-hint"
                     className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
@@ -1689,7 +1813,7 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                         ? 'Rework is paused with the system. Resume (top bar) to rework.'
                         : !pipelineUnlocked
                           ? 'Confirm a theme above first — rework uses the confirmed theme and run settings.'
-                          : !hasReelTopic(themeWorkflow)
+                          : !hasCreateTopic(createTopic, runSettings?.sourceTopic)
                             ? 'Add a reel topic in Your reel settings above first — rework needs one.'
                             : 'Creates a new version from the critique notes at the pacing shown above. This run stays blocked; nothing posts automatically.'}
                   </p>

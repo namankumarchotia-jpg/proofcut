@@ -33,3 +33,36 @@ test('normalizeAndLintCaption trims stacked hashtags down to 1', () => {
   assert.equal(opt.lintPassed, true);
   assert.equal((opt.text.match(/#/g) ?? []).length, 1);
 });
+
+test('normalizeAndLintCaption repairs numbered lists, colon headings and banned hype, labelled', () => {
+  const opt = normalizeAndLintCaption(
+    'c2',
+    'quiet_11pm',
+    'Quiet 11 PM',
+    'Lesson: unlock your quiet routine\n1. phone across the room\n2. ten minutes of nothing\nfollow for more'
+  );
+  assert.equal(opt.lintPassed, true, opt.lintIssues.join('; '));
+  assert.ok(!/unlock|follow for more|Lesson:/i.test(opt.text));
+  assert.ok(!/^\d+[.)]/m.test(opt.text));
+  assert.ok((opt.repairNotes ?? []).length >= 3);
+});
+
+test('normalizeAndLintCaption truncates over-long captions at a boundary, labelled', () => {
+  const long = Array.from({ length: 60 }, (_, i) => `quiet line number ${i} at midnight`).join('\n');
+  const opt = normalizeAndLintCaption('c3', 'quiet_11pm', 'Quiet 11 PM', long);
+  assert.ok(opt.text.length <= 420);
+  assert.ok((opt.repairNotes ?? []).some((n) => n.includes('Truncated')));
+});
+
+test('normalizeAndLintCaption leaves a clean caption untouched with no repair notes', () => {
+  const opt = normalizeAndLintCaption('c4', 'quiet_11pm', 'Quiet 11 PM', 'posted at 12:40 am.\nstill showed up.');
+  assert.equal(opt.lintPassed, true);
+  assert.equal(opt.repairNotes, undefined);
+});
+
+test('normalizeAndLintCaption with repair:false keeps user-authored rule breaks visible', () => {
+  const opt = normalizeAndLintCaption('c5', 'quiet_11pm', 'Post caption', 'transform your mornings', { repair: false });
+  assert.equal(opt.lintPassed, false);
+  assert.equal(opt.text, 'transform your mornings');
+  assert.equal(opt.repairNotes, undefined);
+});

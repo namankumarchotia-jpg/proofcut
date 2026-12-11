@@ -173,3 +173,45 @@ summary {
     border-color var(--motion-fast) var(--motion-ease),
     color var(--motion-fast) var(--motion-ease);
 }
+
+/*
+ * Taste pass (v4, 11 Dec 2026): type/spacing/colour refinement tokens.
+ * Same light/indigo identity — calmer hierarchy, readable measure,
+ * consistent rhythm. Unlayered so it wins over utility defaults
+ * only where it sets base properties utilities rarely override.
+ */
+:root {
+  --text-caption: 0.75rem;
+  --text-body: 0.9375rem;
+  --text-title: 1.25rem;
+  --leading-body: 1.55;
+  --leading-tight: 1.25;
+  --measure: 65ch;
+  --space-section: 2rem;
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04);
+  --accent-ring: rgb(79 70 229 / 0.35);
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink-primary);
+}
+
+section {
+  box-shadow: var(--shadow-card);
+}

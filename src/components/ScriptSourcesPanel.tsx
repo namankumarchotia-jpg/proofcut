@@ -347,7 +347,7 @@ export function ScriptSourcesPanel({
                   ? 'Notion Page or Database ID (requires Notion integration)'
                   : 'Descript project ID or prompt (requires Descript key/sign-in)'
               }
-              className="flex-1 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#9CA3AF] font-mono focus:outline-none focus:border-[#4F46E5]"
+              className="flex-1 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] font-mono focus:outline-none focus:border-[#4F46E5]"
             />
             <button
               type="button"
@@ -426,7 +426,7 @@ export function ScriptSourcesPanel({
       )}
 
       {notice && (
-        <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 font-mono text-[11px] text-[#1F2937]">
+        <div role="status" className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 font-mono text-[11px] text-[#1F2937]">
           {notice}
         </div>
       )}

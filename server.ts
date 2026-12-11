@@ -5,6 +5,7 @@ import fs from 'fs';
 import { createHash } from 'crypto';
 import { issueApprovalToken, verifyApprovalToken } from './server/agencyApprovalToken';
 import { buildAssetRegistry } from './src/lib/assetRegistry';
+import { buildCompletedTrace } from './src/lib/processPanel';
 import { execSync } from 'child_process';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -63,6 +64,7 @@ import {
 } from './server/providers';
 import { burnCaptionsIntoClip, reframeUploadedMediaFileTo916, reframeUploadedMediaTo916, MAX_UPLOAD_BYTES } from './server/videoReframe';
 import { generateProviderCopy } from './server/qualityCopy';
+import { generateHookVariants } from './server/hookVariants';
 import { getLiveEngineRegistry } from './server/engineRegistry';
 import { runRealEyesAndEarsOnRun } from './server/eyesAndEars';
 import { hasRealEyesAndEarsEvidence } from './src/lib/eyesAndEars';
@@ -1861,7 +1863,11 @@ const app = express();
         retryAfterSec: parsed.retryAfterSec,
       } };
         }
-      }, { idempotencyKey, provenance: jobProvenance });
+      }, {
+        idempotencyKey,
+        provenance: jobProvenance,
+        kind: req.body?.jobKind === 'full-auto' ? 'full-auto' : req.body?.reworkFromRunId ? 'rework' : 'generation',
+      });
       res.status(202).json(serializeMakeReelJob(job));
     } catch (err) {
       if (err instanceof MakeReelJobBusyError) {
@@ -2118,6 +2124,37 @@ const app = express();
       res.json({ run, workspace: ws, summary: 'Hook updated' });
     } catch (err) {
       sendPlainError(res, 500, err, 'Hook update failed');
+    }
+  });
+
+  // v4 hook variants: provider-written when a provider is configured,
+  // labelled templates otherwise (keyless / provider failure). Explicit
+  // creator click only — this can spend provider quota, so it never runs
+  // on page load. Nothing is saved; picking a hook goes via hook-select.
+  app.post('/api/creators/:id/reels/:runId/hook-variants', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      if (ws.systemPaused) {
+        res.status(423).json({ error: 'System is PAUSED. Resume before asking a provider for hooks.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const result = await generateHookVariants({
+        hook: run.hook,
+        title: run.title,
+        topic: typeof req.body?.topic === 'string' ? req.body.topic.slice(0, 240) : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Hook variants failed');
     }
   });
 
@@ -3505,6 +3542,7 @@ const app = express();
   // deterministic pacing/caption draft -> human approval gate. The media
   // is not AI-analysed; the draft labels that honestly. Auto-publish off.
   app.post('/api/creators/:id/upload-reel', async (req, res) => {
+    const processStartedAt = Date.now();
     try {
       const ws = loadCreatorWorkspace(req.params.id);
       if (!ws) {
@@ -3623,7 +3661,20 @@ const app = express();
         costInr: 0,
       });
       saveCreatorWorkspace(ws);
-      res.status(201).json({ uploadReel: record, workspace: ws });
+      res.status(201).json({
+        uploadReel: record,
+        workspace: ws,
+        // Synchronous route (one request, no polling): completed trace only,
+        // labelled not-live so the panel never implies streaming.
+        processLive: false,
+        processEvents: buildCompletedTrace([
+          { stageLabel: 'Upload to Reel — reframe', narration: `Reframed your ${isImage ? 'image' : 'video'} to 9:16 and found the scene cuts.` },
+          { stageLabel: 'Scenes & Pacing Plan', narration: `Split it into ${record.scenes.length} scenes (${record.totalDurationSec}s total).` },
+          { stageLabel: 'Hook & captions copy', narration: copySource === 'provider' ? 'A provider wrote the hook and captions; they passed the caption guard.' : 'Template hook and captions were used (no provider copy). This is labelled on the draft.' },
+          { stageLabel: 'Checks', narration: record.lintPassed ? 'Caption and pacing checks passed.' : 'Some checks need your eye — see the draft notes.' },
+          { stageLabel: 'Draft ready', narration: 'Draft saved for your approval. Nothing posts automatically.' },
+        ], processStartedAt, Date.now()),
+      });
     } catch (err) {
       res.status(400).json({
         error:
@@ -4289,6 +4340,7 @@ const app = express();
         height: rendered.qa.height,
         durationSec: rendered.qa.durationSec,
         measuredLufs: rendered.qa.measuredLufs,
+        measuredTruePeakDb: rendered.qa.measuredTruePeakDb,
         hasAudio: rendered.qa.hasAudio,
         sizeBytes: rendered.sizeBytes,
         renderedAt: run.serverRenderedAt,
@@ -4302,7 +4354,15 @@ const app = express();
         costInr: 0,
       });
       saveCreatorWorkspace(ws);
-      res.status(201).json({ ...rendered, exportPreset: preset, run, workspace: ws });
+      res.status(201).json({
+        ...rendered, exportPreset: preset, run, workspace: ws,
+        processLive: false,
+        processEvents: buildCompletedTrace([
+          { stageLabel: 'Server FFmpeg Render', narration: `Encoded the reel at ${rendered.qa.width}x${rendered.qa.height} with transitions and burned-in captions.` },
+          { stageLabel: 'Checks', narration: `Export QA measured ${rendered.qa.durationSec}s${rendered.qa.measuredLufs != null ? ` at ${rendered.qa.measuredLufs} LUFS` : ''}.` },
+          { stageLabel: 'Draft ready', narration: 'Rendered file is ready to download. Approval and posting stay manual.' },
+        ], Date.now(), Date.now()),
+      });
     } catch (err) {
       sendPlainError(res, 422, err, 'Server FFmpeg .webm render failed.');
     }

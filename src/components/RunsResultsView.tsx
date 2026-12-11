@@ -420,7 +420,7 @@ export function RunsResultsView({
             >
               Reset Defaults
             </button>
-            {capMsg && <span className="font-mono text-[#4F46E5]">{capMsg}</span>}
+            {capMsg && <span role="status" className="font-mono text-[#4F46E5]">{capMsg}</span>}
           </div>
           {capErr && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {capErr}</p>}
           {!preflightCheck.allowed && (
@@ -431,6 +431,11 @@ export function RunsResultsView({
         </form>
 
         <div className="space-y-3">
+          {workspace.reelRuns.length === 0 && (
+            <p role="status" className="border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-4 text-sm text-[#4B5563]">
+              No reel attempts yet. Make your first draft from Home or Create — it will appear here with its checks and cost.
+            </p>
+          )}
           {workspace.reelRuns.map((run) => (
             <div key={run.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-3.5 space-y-2 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -855,7 +860,7 @@ export function RunsResultsView({
         </form>
 
         {workspace.outcomes.length === 0 ? (
-          <p className="text-xs text-[#6B7280] font-mono">
+          <p role="status" className="text-sm text-[#4B5563]">
             No published post results logged yet. (Baseline from {workspace.baseline.measuredDate}: {workspace.baseline.followers} followers, {workspace.baseline.carouselPosts} carousels, {workspace.baseline.reelsPublished} Reels, {workspace.baseline.views28d} views in 28d.)
           </p>
         ) : (

@@ -20,6 +20,7 @@ import {
 } from '../src/lib/eyesAndEars';
 import { sanitizeUntrustedText } from '../src/lib/inboxTriage';
 import { VISION_SKIPPED_LABEL } from '../src/lib/generationQuality';
+import { parseModelJsonObject } from '../src/lib/providerOutputRepair';
 import { callMultiLlmChain, resolveGoogleKeyPrimary, resolveGoogleKeySecondary } from './multiLlm';
 import { getLiveEngineRegistry } from './engineRegistry';
 
@@ -108,15 +109,13 @@ function extractFrameToSmallJpegBase64(inputPath: string, seekSec = 0): string |
 }
 
 function extractJsonFromText<T>(raw: string): T {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  const first = candidate.indexOf('{');
-  const last = candidate.lastIndexOf('}');
-  if (first === -1 || last === -1) {
-    throw new Error('Model response did not contain JSON.');
+  // Same syntax repair as the generation stages (v4 guard audit); the
+  // caller already degrades to "vision unavailable — skipped" on throw.
+  const parsed = parseModelJsonObject<T>(raw ?? '');
+  if (!parsed.ok || parsed.value === undefined) {
+    throw new Error(parsed.error ?? 'Model response did not contain JSON.');
   }
-  return JSON.parse(candidate.slice(first, last + 1)) as T;
+  return parsed.value;
 }
 
 function decodePcm16FromFileViaFfmpeg(filePath: string): Int16Array | null {

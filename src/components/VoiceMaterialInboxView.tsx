@@ -366,6 +366,11 @@ export function VoiceMaterialInboxView({
         )}
 
         <div className="space-y-3">
+          {workspace.inbox.length === 0 && (
+            <p role="status" className="border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-4 text-sm text-[#4B5563]">
+              No messages to check yet. Paste an audience message above and ProofCut drafts a safe reply for your approval — nothing is sent for you.
+            </p>
+          )}
           {workspace.inbox.map((item) => {
             const replyVal = draftEdits[item.id] ?? item.creatorEditedReply ?? item.draftedReply ?? '';
             const liveAsciCheck =
@@ -581,6 +586,11 @@ export function VoiceMaterialInboxView({
           </form>
 
           <div className="divide-y divide-[#E5E7EB]">
+            {workspace.materials.length === 0 && (
+              <p role="status" className="border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-4 text-sm text-[#4B5563]">
+                No material saved yet. Add your own clips, photos or notes above — only material you have the rights to use.
+              </p>
+            )}
             {workspace.materials.map((m) => (
               <div key={m.id} className="py-3 space-y-1.5 text-xs">
                 {editingId === m.id ? (
@@ -817,7 +827,7 @@ export function VoiceMaterialInboxView({
             >
               Save Voice Rules
             </button>
-            {voiceMsg && <p className="font-mono text-[#4F46E5]">{voiceMsg}</p>}
+            {voiceMsg && <p role="status" className="font-mono text-[#4F46E5]">{voiceMsg}</p>}
           </form>
 
           {/* Voice Rollback History (Section 21) */}

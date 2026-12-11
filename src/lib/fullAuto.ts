@@ -31,6 +31,7 @@ import { listDistilledStyles } from './distilledStyles';
 import { THEME_PACKS, type ThemeId } from './themeSystem';
 import type { LearnedEditingStyle } from './videoLearning';
 import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
+import { tastePromptBlock } from './tasteGuidelines';
 
 export type FullAutoMode = 'trend-following' | 'trendsetter-experiment';
 export type BrainSuggestionKind = 'effect' | 'transition' | 'caption' | 'loop-ending' | 'niche-remix';
@@ -635,6 +636,7 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
     'Evidence labels (internal measured data, not live trends): ' +
       evidence.map((e) => `${e.source}${e.sampleSize ? ` (n=${e.sampleSize})` : ''}`).join('; ') +
       '.',
+    tastePromptBlock(),
     'Draft only: human approval required before publishing; auto-publish OFF. Credit is attribution, not permission.',
   ].filter(Boolean).join('\n');
 
@@ -693,5 +695,6 @@ export function fullAutoMakeReelPayload(concept: FullAutoConcept) {
     captionAnimationOverride: concept.captionAnimation,
     learnedStyleId: concept.learnedStyleId,
     themeId: concept.themeId,
+    jobKind: 'full-auto' as const,
   };
 }

@@ -639,6 +639,8 @@ export async function sourceRealVisualsForScenes(params: {
   sceneVisualRecords: SceneVisualRecord[];
   /** Scene numbers that fell back to a text card (no footage). */
   textCardScenes: number[];
+  /** Labelled visual fallbacks for generationRepairs disclosure (v4). */
+  visualFallbackNotes: string[];
 }> {
   const { workspace, scenes, reelTitle, recipe } = params;
   const textCardAllowed = recipe ? recipe.visual.textCardAllowed : true;
@@ -650,7 +652,7 @@ export async function sourceRealVisualsForScenes(params: {
   const textCardScenes: number[] = [];
 
   const resolvedScenes: ReelScene[] = [];
-  const sceneErrors: string[] = [];
+  const visualFallbackNotes: string[] = [];
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -711,7 +713,7 @@ export async function sourceRealVisualsForScenes(params: {
     const errorsForScene: string[] = [];
     const candidateLog: NonNullable<ReelScene['candidateLog']> = [];
     // A scene the script marked as a text card is not searched at all.
-    const wantsTextCard = textCardAllowed && sc.visualIntent === 'textCard';
+    const wantsTextCard = sc.visualIntent === 'textCard';
 
     for (let qi = 0; !wantsTextCard && qi < queries.length; qi++) {
       const q = queries[qi];
@@ -789,26 +791,27 @@ export async function sourceRealVisualsForScenes(params: {
     }
 
     if (!cachedAsset) {
-      // Fallback ladder, last rung: a text card. The caption itself becomes kinetic
-      // typography on a plain background in the recipe's caption style — an honest
-      // result, not irrelevant stock. Text-card scenes skip the loud-fail below.
-      if (textCardAllowed) {
-        textCardScenes.push(sceneNumber);
-        resolvedScenes.push({
-          ...sc,
-          visualSourceType: 'text_card',
-          visualAssetId: undefined,
-          fallbackRung: 'text_card',
-          candidateLog,
-        });
-        continue;
-      }
-      sceneErrors.push(
-        `Scene ${sceneNumber} ("${primaryQuery}"): ${
-          errorsForScene.slice(0, 3).join('; ') ||
-          'No downloadable visual returned by Pixabay or Openverse'
-        }`
+      // Fallback ladder, last rung: a text card. The caption itself becomes
+      // kinetic typography on a plain background — an honest result, not
+      // irrelevant stock and never a black screen. v4 guard audit: this
+      // rung applies even when the recipe disallows text cards. A recipe
+      // preference must not terminally kill a generation whose script,
+      // voice and critique can still be judged; the fallback is labelled
+      // in visualFallbackNotes/generationRepairs and approval stays gated.
+      textCardScenes.push(sceneNumber);
+      visualFallbackNotes.push(
+        wantsTextCard
+          ? `Scene ${sceneNumber}: script marked this scene as a text card; no stock search was run${textCardAllowed ? '' : ' (recipe disallows text cards — fallback disclosed, approval still gated)'}.`
+          : `Scene ${sceneNumber}: no verified visual could be sourced (${errorsForScene.slice(0, 2).join('; ') || 'no downloadable visual returned'}); fell back to a labelled text card${textCardAllowed ? '' : ' (recipe disallows text cards — fallback disclosed, approval still gated)'}.`
       );
+      resolvedScenes.push({
+        ...sc,
+        visualSourceType: 'text_card',
+        visualAssetId: undefined,
+        visualIntent: 'textCard',
+        fallbackRung: 'text_card',
+        candidateLog,
+      });
       continue;
     }
 
@@ -823,39 +826,41 @@ export async function sourceRealVisualsForScenes(params: {
     });
   }
 
-  // Final hard verification: NEVER return scenes without verified local visuals,
-  // except text-card scenes (which have no file by design).
-  if (sceneErrors.length > 0 || resolvedScenes.length !== scenes.length) {
-    throw new Error(
-      `Could not fetch real visuals for all scenes (black screen prevented). ${sceneErrors.join(' | ')}`
-    );
-  }
-
-  for (const sc of resolvedScenes) {
-    if (sc.visualSourceType === 'text_card') continue;
+  // Final verification: a scene whose recorded asset no longer verifies
+  // on disk becomes a labelled text card instead of terminally failing
+  // the whole generation (v4 guard audit). A black screen is still
+  // impossible: every returned scene has either a verified file or is
+  // an explicit text card.
+  const verifiedScenes = resolvedScenes.map((sc) => {
+    if (sc.visualSourceType === 'text_card') return sc;
     const asset = workspace.materials.find((m) => m.id === sc.visualAssetId);
-    if (!asset) {
-      throw new Error(
-        `Visual asset verification failed on Scene ${sc.sceneNumber}: no recorded asset.`
-      );
-    }
-    const verification = verifyAssetRecord(
-      workspace.id,
-      asset.mediaUrl,
-      asset.mediaKind === 'image' ? 'image' : 'video'
+    const verification = asset
+      ? verifyAssetRecord(
+          workspace.id,
+          asset.mediaUrl,
+          asset.mediaKind === 'image' ? 'image' : 'video'
+        )
+      : null;
+    if (asset && verification?.ok) return sc;
+    if (!textCardScenes.includes(sc.sceneNumber)) textCardScenes.push(sc.sceneNumber);
+    visualFallbackNotes.push(
+      `Scene ${sc.sceneNumber}: sourced visual failed final on-disk verification (${asset ? verification?.reason ?? 'unverified' : 'no recorded asset'}); fell back to a labelled text card.`
     );
-    if (!verification.ok) {
-      throw new Error(
-        `Visual asset verification failed on Scene ${sc.sceneNumber}: file ${verification.reason} on disk.`
-      );
-    }
-  }
+    return {
+      ...sc,
+      visualSourceType: 'text_card' as const,
+      visualAssetId: undefined,
+      visualIntent: 'textCard' as const,
+      fallbackRung: 'text_card' as const,
+    };
+  });
 
   return {
-    scenes: resolvedScenes,
+    scenes: verifiedScenes,
     fetchedAssets,
     providersUsed: Array.from(providersUsed),
     sceneVisualRecords,
     textCardScenes,
+    visualFallbackNotes,
   };
 }

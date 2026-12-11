@@ -225,3 +225,38 @@ describe('persistent jobs: restart, cap, cancel, idempotency (Round 2)', () => {
     assert.deepEqual(new MakeReelJobStore({ dir }).get('creator-a', job.id)?.provenance, out.provenance);
   });
 });
+
+describe('makeReelJobs process events (v4 behind-the-scenes)', () => {
+  it('poll payload carries sanitised timeline events: queued, stage, provider fallback, repair, done', async () => {
+    const job = startMakeReelJob('creator-events', async (report) => {
+      report({ stage: '1. Market Radar (US Trends)', progress: 8, costUsd: 0 });
+      report({ stage: '2. Orchestrator, Council & Script', progress: 25 });
+      report({ providerAttempt: { stage: 'Script', provider: 'meta', model: 'm1', status: 402, ms: 100 } });
+      report({ providerAttempt: { stage: 'Script', provider: 'groq', model: 'm2', status: 'ok', ms: 900 } });
+      report({ repairs: ['Hook repaired: trimmed to 8 words (api_key=FAKESECRETVALUE123456)'] });
+      return { statusCode: 201, body: { run: { id: 'r-ev', generationRepairs: ['Caption scene 2 repaired.'] } } };
+    }, { kind: 'full-auto' });
+    await tick();
+    const payload = serializeMakeReelJob(job, job.createdAt + 10_000);
+    assert.equal(payload.jobKind, 'full-auto');
+    const events = payload.processEvents as { kind: string; stageId: string | null; narration: string; fallback?: boolean }[];
+    assert.deepEqual(events.map((e) => e.kind), ['stage', 'stage', 'stage', 'provider', 'provider', 'repair', 'repair', 'done']);
+    assert.equal(events[1].stageId, 'hook');
+    assert.equal(events[4].fallback, true);
+    assert.equal(events[7].stageId, 'draft');
+    assert.ok(!JSON.stringify(payload).includes('FAKESECRET'), 'secret must not reach poll payload');
+  });
+
+  it('failed job ends with an error event naming the stage', async () => {
+    const job = startMakeReelJob('creator-events-err', async (report) => {
+      report({ stage: '3. Voice Chain', progress: 62 });
+      return { statusCode: 502, body: { error: 'Voice provider unavailable.', stage: '3. Voice Chain' } };
+    });
+    await tick();
+    const events = serializeMakeReelJob(job).processEvents as { kind: string; stageId: string | null; narration: string }[];
+    const last = events[events.length - 1];
+    assert.equal(last.kind, 'error');
+    assert.equal(last.stageId, 'captions');
+    assert.match(last.narration, /Voice provider unavailable/);
+  });
+});

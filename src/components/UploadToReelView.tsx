@@ -460,7 +460,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
               {phase === 'building' ? 'Building your reel…' : file ? 'Make my reel draft' : 'Choose a file first'}
             </button>
             {notice && (
-              <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">{notice}</p>
+              <p role="status" className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">{notice}</p>
             )}
             {error && (
               <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-[#111827]">

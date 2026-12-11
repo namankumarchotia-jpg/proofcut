@@ -185,6 +185,8 @@ export interface CaptionOption {
   text: string;
   lintPassed: boolean;
   lintIssues: string[];
+  /** Deterministic caption repairs applied before linting (v4 guard audit). */
+  repairNotes?: string[];
 }
 
 export interface ScreenVoiceMoment {
@@ -422,6 +424,7 @@ export interface ReelRun {
     height: number;
     durationSec: number | null;
     measuredLufs: number | null;
+    measuredTruePeakDb?: number | null;
     hasAudio: boolean;
     sizeBytes: number;
     renderedAt: string;
