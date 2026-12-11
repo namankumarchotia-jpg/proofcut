@@ -5,6 +5,7 @@ import {
   buildTimeline,
   formatElapsed,
   formatProcessCost,
+  plainProcessSummary,
   processLogLines,
   summarizeProcess,
   type ProcessEvent,
@@ -46,6 +47,10 @@ export function BehindTheScenesPanel({
       className="pc-glass pc-neon-process p-4 space-y-3"
     >
       <SlateStrip fields={[['Process', kindLabel], ['State', status], ['Gate', 'Approval after draft']]} />
+      {/* Plain summary first; technical detail below it. */}
+      <p className="text-sm font-medium text-[#171A2E]" aria-live="polite">
+        {plainProcessSummary(events, status, progress)}
+      </p>
       {/* Familiar tool layout: step graph | live preview | run details */}
       <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
         {/* Left: stage checklist / step graph (GitHub Actions style) */}

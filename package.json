@@ -17,7 +17,8 @@
     "desktop:dist": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder",
     "desktop:dist:win-arm64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --publish never",
     "desktop:dist:win-x64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --x64 --publish never",
-    "desktop:release:win": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --x64 --publish always"
+    "desktop:release:win": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --x64 --publish always",
+    "qa:visual": "tsx scripts/visual-qa/run.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

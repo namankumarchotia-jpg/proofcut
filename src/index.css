@@ -482,7 +482,7 @@ p {
  */
 :root {
   --glass-fill: rgb(255 255 255 / 0.62);
-  --glass-fill-dark: rgb(23 20 43 / 0.55);
+  --glass-fill-dark: rgb(23 20 43 / 0.88); /* 0.55 over a light backdrop = ~3.3:1 for paper text; 0.88 keeps AA worst-case (contrast.test.ts) */
   --glass-border: rgb(255 255 255 / 0.85);
   --glass-blur: 18px;
   --neon-indigo: #6d5cff;

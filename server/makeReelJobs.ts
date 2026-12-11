@@ -117,7 +117,12 @@ export interface StartMakeReelJobOptions {
   idempotencyKey?: string;
   provenance?: CostProvenance;
   maxConcurrentPerCreator?: number;
+  /** Watchdog: a job still running after this is failed cleanly (JOB_TIMEOUT), never left 'running' forever. */
+  maxJobMs?: number;
 }
+
+/** Generous ceiling over the 180s pipeline deadline + render/queue slack. */
+export const DEFAULT_MAX_JOB_MS = 10 * 60_000;
 
 export class MakeReelJobBusyError extends Error {
   readonly code = 'JOB_ALREADY_RUNNING';
@@ -146,10 +151,13 @@ export class MakeReelJobStore {
   private readonly now: () => number;
   private readonly defaultMaxConcurrent: number;
 
-  constructor(opts: { dir?: string | null; now?: () => number; maxConcurrentPerCreator?: number } = {}) {
+  private readonly defaultMaxJobMs: number;
+
+  constructor(opts: { dir?: string | null; now?: () => number; maxConcurrentPerCreator?: number; maxJobMs?: number } = {}) {
     this.dir = opts.dir ?? null;
     this.now = opts.now ?? Date.now;
     this.defaultMaxConcurrent = opts.maxConcurrentPerCreator ?? 1;
+    this.defaultMaxJobMs = opts.maxJobMs ?? DEFAULT_MAX_JOB_MS;
     if (this.dir) this.loadFromDisk();
   }
 
@@ -354,8 +362,10 @@ export class MakeReelJobStore {
       this.persist(job);
     };
 
+    let watchdog: NodeJS.Timeout | undefined;
     const finish = (result: MakeReelJobResult) => {
-      if (job.status === 'cancelled') return; // discarded; cancel already persisted
+      if (job.status !== 'running') return; // cancelled/timed out: late result discarded
+      if (watchdog) clearTimeout(watchdog);
       job.result = result;
       job.status = result.statusCode >= 200 && result.statusCode < 300 ? 'done' : 'error';
       if (job.status === 'done') job.progress = { ...job.progress, stage: 'Done', progress: 100, updatedAt: this.now() };
@@ -378,6 +388,27 @@ export class MakeReelJobStore {
       this.persist(job);
       this.prune();
     };
+
+    // Watchdog: a hung executor (provider socket never answering, dead
+    // render) must fail cleanly and labelled, not poll as 'running'
+    // forever. Cooperative abort first; the late result is discarded
+    // by the finish() guard above.
+    const maxJobMs = opts.maxJobMs ?? this.defaultMaxJobMs;
+    if (Number.isFinite(maxJobMs) && maxJobMs > 0) {
+      watchdog = setTimeout(() => {
+        if (job.status !== 'running') return;
+        aborter.abort();
+        finish({
+          statusCode: 504,
+          body: {
+            error: `Generation took longer than ${Math.round(maxJobMs / 1000)}s and was stopped. No draft was saved from this job — generate again.`,
+            stage: job.progress.stage,
+            code: 'JOB_TIMEOUT',
+          },
+        });
+      }, maxJobMs);
+      watchdog.unref?.();
+    }
 
     // Never let a job rejection crash the server or hang the poller.
     Promise.resolve()

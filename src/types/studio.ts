@@ -887,6 +887,11 @@ export interface AgencyAuthorization {
   expiresAt: string;
   attestedAt: string;
   note?: string;
+  /** ISO timestamp the creator/agency revoked this authorization.
+   *  Revocation blocks clipping, approval and clip export immediately,
+   *  ahead of expiry. The record is kept (not deleted) for audit. */
+  revokedAt?: string;
+  revokedBy?: string;
 }
 
 export interface AgencyClientRecord {

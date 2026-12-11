@@ -5,6 +5,7 @@ import {
   buildTimeline,
   formatElapsed,
   mapStageToProcessStage,
+  plainProcessSummary,
   processLogLines,
   providerNarration,
   redactSecrets,
@@ -122,5 +123,31 @@ describe('processPanel narration + timeline logic', () => {
     assert.equal(trace[1].kind, 'done');
     assert.equal(trace[1].progress, 100);
     assert.equal(trace[1].elapsedMs, 2000);
+  });
+});
+
+describe('plain summary layer above technical detail', () => {
+  it('running: plain stage + progress + approval gate, one short paragraph', () => {
+    const out = plainProcessSummary([ev({ stageId: 'script' })], 'running', 42);
+    assert.match(out, /Writing the hook/);
+    assert.match(out, /42% through/);
+    assert.match(out, /wait for your approval/);
+    assert.ok(!/Orchestrator|Council/.test(out), 'no technical labels in the plain layer');
+  });
+  it('done/error/cancelled state the gate and the saved/not-saved truth', () => {
+    assert.match(plainProcessSummary([], 'done'), /ready and waiting for your approval — nothing has been posted/);
+    const err = plainProcessSummary(
+      [ev({ kind: 'error', stageLabel: 'Visuals', narration: 'boom' })], 'error');
+    assert.match(err, /stopped at the Visuals step and no draft was saved/);
+    assert.match(plainProcessSummary([], 'cancelled'), /cancelled and no draft was saved/);
+  });
+  it('fallback and repairs are mentioned only when events record them', () => {
+    const withFallback = plainProcessSummary(
+      [ev({ kind: 'provider', fallback: true }), ev({ kind: 'repair', narration: 'Hook trimmed.' })],
+      'done');
+    assert.match(withFallback, /backup provider finished one step/);
+    assert.match(withFallback, /One fix was applied/);
+    const plain = plainProcessSummary([ev({})], 'done');
+    assert.ok(!/backup provider|fix was/.test(plain));
   });
 });

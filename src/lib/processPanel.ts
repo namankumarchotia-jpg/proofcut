@@ -264,3 +264,53 @@ export function buildCompletedTrace(
     )
   );
 }
+
+
+/**
+ * One-sentence plain summary shown ABOVE the technical detail.
+ * Built only from recorded events/status — it never claims a stage
+ * ran that has no event, and it always states the approval gate.
+ */
+export function plainProcessSummary(
+  events: ProcessEvent[],
+  status: 'running' | 'done' | 'error' | 'cancelled',
+  progress?: number
+): string {
+  const summary = summarizeProcess(events);
+  const fallbackNote =
+    summary.fallbacks > 0
+      ? ` A backup provider finished ${summary.fallbacks === 1 ? 'one step' : `${summary.fallbacks} steps`} after the first choice failed.`
+      : '';
+  const repairNote =
+    summary.repairs > 0
+      ? ` ${summary.repairs === 1 ? 'One fix was' : `${summary.repairs} fixes were`} applied along the way.`
+      : '';
+  if (status === 'done') {
+    return sanitizeProcessText(
+      `Your draft is ready and waiting for your approval — nothing has been posted.${fallbackNote}${repairNote}`,
+      320
+    );
+  }
+  if (status === 'error') {
+    const where = [...events].reverse().find((e) => e.kind === 'error')?.stageLabel;
+    return sanitizeProcessText(
+      `Generation stopped${where ? ` at the ${where} step` : ''} and no draft was saved — you can generate again.${fallbackNote}`,
+      320
+    );
+  }
+  if (status === 'cancelled') {
+    return 'Generation was cancelled and no draft was saved from this job.';
+  }
+  const current = [...events].reverse().find((e) => e.stageId);
+  const stagePlain = current?.stageId
+    ? PROCESS_STAGES.find((s) => s.id === current.stageId)?.plain
+    : undefined;
+  const pct =
+    progress !== undefined && Number.isFinite(progress)
+      ? ` (${Math.min(100, Math.max(0, Math.round(progress)))}% through)`
+      : '';
+  return sanitizeProcessText(
+    `${stagePlain ?? 'Working on your reel.'}${pct}${fallbackNote} The draft will wait for your approval when it is ready.`,
+    320
+  );
+}

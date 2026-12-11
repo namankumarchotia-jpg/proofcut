@@ -19,7 +19,7 @@ import type {
 } from '../types/studio';
 import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
-import { checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
+import { auditCsvFilename, auditLogToCsv, checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { AGENCY_STEPS, agencyStep, plainError } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
@@ -238,6 +238,41 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
       setNotice('Decision recorded. Approval unlocks download/manual posting only — nothing publishes automatically.');
     });
 
+  const downloadAuditCsv = () => {
+    const csv = auditLogToCsv(workspace.auditLog ?? []);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = auditCsvFilename(workspace.id, new Date().toISOString());
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice('Audit log downloaded as CSV. It stays available even after a permission is revoked — that is the point of an audit trail.');
+  };
+
+  const revokeAuthorization = (client: AgencyClientRecord) =>
+    run(async () => {
+      if (!client.authorization) throw new Error('No permission on file to revoke.');
+      const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
+        `/api/creators/${workspace.id}/agency/clients/${client.id}`,
+        {
+          method: 'PUT',
+          body: {
+            name: client.name,
+            youtubeChannel: client.youtubeChannel,
+            instagramHandle: client.instagramHandle,
+            campaignName: client.campaignName,
+            authorization: {
+              ...client.authorization,
+              revokedAt: new Date().toISOString(),
+              revokedBy: client.authorization.authorisedBy,
+            },
+          },
+        }
+      );
+      onWorkspaceUpdated(data.workspace);
+      setNotice(`Permission for "${client.name}" revoked. Clipping, approval and clip export are blocked immediately; the audit log remains exportable.`);
+    });
+
   const onClipFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -268,6 +303,9 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           first, then the client. Nothing posts automatically, and ProofCut never scrapes or
           downloads from YouTube/Instagram.
         </p>
+        <button type="button" className={ghostBtn} onClick={downloadAuditCsv}>
+          Download audit log (CSV)
+        </button>
         <StepIndicator
           steps={AGENCY_STEPS}
           current={agencyStep({ clientCount: clients.length, libraryCount: library.length, clipCount: clips.length })}
@@ -397,6 +435,11 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                   <button type="button" className={ghostBtn} onClick={() => startEdit(client)}>
                     Edit / renew
                   </button>
+                  {client.authorization && !client.authorization.revokedAt && (
+                    <button type="button" className={ghostBtn} disabled={busy} onClick={() => revokeAuthorization(client)}>
+                      Revoke permission now
+                    </button>
+                  )}
                 </div>
               );
             })}
