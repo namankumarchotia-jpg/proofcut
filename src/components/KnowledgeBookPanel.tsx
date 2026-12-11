@@ -38,38 +38,38 @@ export function KnowledgeBookPanel() {
   return (
     <section
       aria-label="Creator Knowledge Book"
-      className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-3 text-xs text-[#1A1611]"
+      className="border border-[#C6CCE4] bg-[#FFFFFF] p-4 space-y-3 text-xs text-[#171A2E]"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#C6CCE4] pb-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#1A1611] inline-flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-[#171A2E] inline-flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#B92C14]" />
             Knowledge Book ({KNOWLEDGE_BOOK_ENTRIES.length} curated entries · @__dead_deeds__ saved posts)
           </h3>
-          <p className="text-[11px] text-[#5C554B] mt-0.5">
+          <p className="text-[11px] text-[#454B66] mt-0.5">
             Search 18 caption animations, 6-prompt repurposing, viral script rules &amp; motion repos by name, type, or keyword.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowLookupOrder((v) => !v)}
-          className="px-2.5 py-1 text-[11px] font-mono border border-[#A99B84] bg-[#F7ECD9] text-[#B92C14] hover:border-[#B92C14] shrink-0 cursor-pointer"
+          className="px-2.5 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#B92C14] hover:border-[#B92C14] shrink-0 cursor-pointer"
         >
           {showLookupOrder ? 'Hide Lookup Order' : 'Show Pipeline Lookup Order'}
         </button>
       </div>
 
       {showLookupOrder && (
-        <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 space-y-2 text-[11px] font-mono">
+        <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 space-y-2 text-[11px] font-mono">
           <p className="font-semibold text-[#B92C14]">
             Documented Pipeline Lookup Order (Primary Live Search -&gt; Curated Book Fallback):
           </p>
           {(Object.entries(LOOKUP_ORDER) as Array<[KnowledgeEntryType, (typeof LOOKUP_ORDER)[KnowledgeEntryType]]>).map(
             ([kind, rule]) => (
-              <div key={kind} className="border-t border-[#A99B84] pt-1.5 space-y-0.5">
-                <p className="text-[#1A1611] font-semibold uppercase">{kind.replace(/_/g, ' ')}</p>
-                <p className="text-[#5C554B]">Primary: {rule.primary}</p>
-                <p className="text-[#5C554B]">Fallback: {rule.fallback}</p>
+              <div key={kind} className="border-t border-[#8B93B8] pt-1.5 space-y-0.5">
+                <p className="text-[#171A2E] font-semibold uppercase">{kind.replace(/_/g, ' ')}</p>
+                <p className="text-[#454B66]">Primary: {rule.primary}</p>
+                <p className="text-[#454B66]">Fallback: {rule.fallback}</p>
               </div>
             )
           )}
@@ -79,14 +79,14 @@ export function KnowledgeBookPanel() {
       {/* Search Bar & Category Filter */}
       <div className="flex flex-col md:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-[#655C50] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#4E5570] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             aria-label="Search Knowledge Book"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, type, keyword, @handle, or reel ID (e.g. typewriter, yarn.co, aura farming, DgoQJnxt4pA)..."
-            className="w-full pl-8 pr-3 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs placeholder-[#655C50] focus:outline-none focus:border-[#B92C14]"
+            className="w-full pl-8 pr-3 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs placeholder-[#4E5570] focus:outline-none focus:border-[#B92C14]"
           />
         </div>
         <div className="flex flex-wrap gap-1">
@@ -100,7 +100,7 @@ export function KnowledgeBookPanel() {
                 className={`px-2.5 py-1.5 font-mono text-[11px] border cursor-pointer ${
                   active
                     ? 'border-[#B92C14] bg-[#FFF3D6] text-[#B92C14] font-semibold'
-                    : 'border-[#A99B84] bg-[#FFF6E9] text-[#5C554B] hover:border-[#B92C14] hover:text-[#1A1611]'
+                    : 'border-[#8B93B8] bg-[#E7EAF6] text-[#454B66] hover:border-[#B92C14] hover:text-[#171A2E]'
                 }`}
               >
                 {f.label}
@@ -111,7 +111,7 @@ export function KnowledgeBookPanel() {
       </div>
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-[11px] font-mono text-[#655C50]">
+      <div className="flex items-center justify-between text-[11px] font-mono text-[#4E5570]">
         <span>
           Showing {displayed.length} of {matches.length} matching entries
           {!showAll && !query.trim() && typeFilter === 'all' && matches.length > displayed.length ? (
@@ -146,37 +146,37 @@ export function KnowledgeBookPanel() {
       </div>
 
       {displayed.length === 0 ? (
-        <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-4 text-center font-mono text-[#655C50]">
-          No Knowledge Book entries matched &quot;{query}&quot;. Try keywords like <strong className="text-[#1A1611]">split flap</strong>,{' '}
-          <strong className="text-[#1A1611]">yarn</strong>, <strong className="text-[#1A1611]">anupama</strong>, or{' '}
-          <strong className="text-[#1A1611]">librosa</strong>.
+        <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-4 text-center font-mono text-[#4E5570]">
+          No Knowledge Book entries matched &quot;{query}&quot;. Try keywords like <strong className="text-[#171A2E]">split flap</strong>,{' '}
+          <strong className="text-[#171A2E]">yarn</strong>, <strong className="text-[#171A2E]">anupama</strong>, or{' '}
+          <strong className="text-[#171A2E]">librosa</strong>.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1">
           {displayed.map((entry) => (
             <article
               key={entry.id}
-              className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 space-y-1.5"
+              className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 space-y-1.5"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h4 className="font-semibold text-[#1A1611] text-xs">
+                  <h4 className="font-semibold text-[#171A2E] text-xs">
                     {entry.name}
                     {entry.artist ? (
-                      <span className="font-normal text-[#5C554B]"> — by {entry.artist}</span>
+                      <span className="font-normal text-[#454B66]"> — by {entry.artist}</span>
                     ) : null}
                   </h4>
-                  <p className="text-[11px] font-mono text-[#655C50]">{entry.category}</p>
+                  <p className="text-[11px] font-mono text-[#4E5570]">{entry.category}</p>
                 </div>
                 <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 border border-[#B92C14] text-[#B92C14] shrink-0">
                   {formatTypeBadge(entry.entryType)}
                 </span>
               </div>
 
-              <p className="text-[11px] text-[#2E2820] leading-relaxed">{entry.whatItDoes}</p>
+              <p className="text-[11px] text-[#20243A] leading-relaxed">{entry.whatItDoes}</p>
 
-              <p className="text-[11px] text-[#5C554B]">
-                <strong className="text-[#1A1611]">When to use:</strong> {entry.whenToUseIt}
+              <p className="text-[11px] text-[#454B66]">
+                <strong className="text-[#171A2E]">When to use:</strong> {entry.whenToUseIt}
               </p>
 
               {entry.slangTerms && entry.slangTerms.length > 0 && (
@@ -186,14 +186,14 @@ export function KnowledgeBookPanel() {
               )}
 
               {entry.patternRules && entry.patternRules.length > 0 && (
-                <p className="text-[11px] font-mono text-[#5C554B]">
+                <p className="text-[11px] font-mono text-[#454B66]">
                   Rules: {entry.patternRules.join(' · ')}
                 </p>
               )}
 
-              <div className="pt-1 border-t border-[#A99B84] text-[10px] font-mono text-[#655C50] flex flex-wrap items-center justify-between gap-1">
+              <div className="pt-1 border-t border-[#8B93B8] text-[10px] font-mono text-[#4E5570] flex flex-wrap items-center justify-between gap-1">
                 <span>
-                  Source: <span className="text-[#2E2820]">{entry.whereItComesFrom}</span> · Licence:{' '}
+                  Source: <span className="text-[#20243A]">{entry.whereItComesFrom}</span> · Licence:{' '}
                   <span className="text-[#B92C14]">{entry.licence}</span>
                 </span>
                 {entry.sourceUrl && (

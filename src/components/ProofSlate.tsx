@@ -22,11 +22,11 @@ export function ProofSlateMark({ size = 32, label }: { size?: number; label?: st
       aria-hidden={label ? undefined : true}
       className="shrink-0"
     >
-      <rect x="1" y="1" width="30" height="30" rx="4" fill="#1A1611" />
+      <rect x="1" y="1" width="30" height="30" rx="4" fill="#171A2E" />
       <line x1="3" y1="19" x2="29" y2="30" stroke="#FF5A3C" strokeWidth="4" strokeLinecap="round" />
-      <rect x="5" y="24" width="2" height="5" fill="#FFF6E9" />
-      <rect x="10" y="24" width="2" height="5" fill="#FFF6E9" />
-      <rect x="15" y="24" width="2" height="5" fill="#FFF6E9" />
+      <rect x="5" y="24" width="2" height="5" fill="#E7EAF6" />
+      <rect x="10" y="24" width="2" height="5" fill="#E7EAF6" />
+      <rect x="15" y="24" width="2" height="5" fill="#E7EAF6" />
     </svg>
   );
 }
@@ -48,7 +48,7 @@ export function PacingTicks({
         <span
           key={i}
           aria-hidden="true"
-          className={`w-[2px] ${i % 5 === 4 ? 'h-3.5 bg-[#B92C14]' : 'h-2.5 bg-[#8A7F70]'}`}
+          className={`w-[2px] ${i % 5 === 4 ? 'h-3.5 bg-[#B92C14]' : 'h-2.5 bg-[#6E7699]'}`}
         />
       ))}
     </span>
@@ -61,7 +61,7 @@ export function CutDivider({ label }: { label?: string }) {
     <div className="flex items-center gap-3" aria-hidden={label ? undefined : true}>
       <span className="tick-ruler h-2.5 flex-1" aria-hidden="true" />
       <span className="font-evidence text-sm font-semibold text-[#B92C14]" aria-hidden="true">/</span>
-      {label && <span className="font-evidence text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5C554B]">{label}</span>}
+      {label && <span className="font-evidence text-[11px] font-semibold uppercase tracking-[0.14em] text-[#454B66]">{label}</span>}
       <span className="tick-ruler h-2.5 flex-1" aria-hidden="true" />
     </div>
   );
@@ -72,7 +72,7 @@ const SEAL_STYLES: Record<ProofSealVariant, string> = {
   approved: 'border-[#0E6647] bg-[#E6F2EC] text-[#0E6647]',
   blocked: 'border-[#991B1B] bg-[#FDECEA] text-[#991B1B]',
   evidence: 'border-[#3D2BC2] bg-[#E9E6FB] text-[#3D2BC2]',
-  hypothesis: 'border-dashed border-[#7A4D00] bg-[#FFC24B] text-[#1A1611]',
+  hypothesis: 'border-dashed border-[#7A4D00] bg-[#FFC24B] text-[#171A2E]',
 };
 
 /**
@@ -113,11 +113,11 @@ export function EvidenceChip({ sampleSize, children }: { sampleSize?: number; ch
  */
 export function SlateStrip({ fields }: { fields: readonly (readonly [string, string])[] }) {
   return (
-    <p className="slate-strip font-evidence flex flex-wrap gap-x-4 gap-y-1 border-b-[1.5px] border-[#1A1611] pb-1.5 text-[11px] uppercase tracking-[0.12em] text-[#5C554B]">
+    <p className="slate-strip font-evidence flex flex-wrap gap-x-4 gap-y-1 border-b-[1.5px] border-[#171A2E] pb-1.5 text-[11px] uppercase tracking-[0.12em] text-[#454B66]">
       {fields.map(([label, value]) => (
         <span key={label}>
           <span className="font-semibold text-[#B92C14]">{label}</span>{' '}
-          <span className="text-[#1A1611]">{value}</span>
+          <span className="text-[#171A2E]">{value}</span>
         </span>
       ))}
     </p>
@@ -142,7 +142,7 @@ export function StageFrame({
     <div
       role={label ? 'img' : undefined}
       aria-label={label}
-      className={`relative bg-[#14100D] text-[#FFF6E9] ${className}`}
+      className={`relative bg-[#14100D] text-[#E7EAF6] ${className}`}
     >
       <span aria-hidden="true" className={`${corner} left-1.5 top-1.5 border-l-2 border-t-2`} />
       <span aria-hidden="true" className={`${corner} right-1.5 top-1.5 border-r-2 border-t-2`} />

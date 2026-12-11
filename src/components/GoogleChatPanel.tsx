@@ -327,22 +327,22 @@ export function GoogleChatPanel({
   return (
     <div className="space-y-6">
       {/* Header & Optional Integration Disclosure */}
-      <section className="border border-[#E8DCC8] bg-[#FFFEFA] p-5 space-y-4">
+      <section className="border border-[#C6CCE4] bg-[#FFFFFF] p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#1A1611]">
+              <h2 className="text-base font-semibold text-[#171A2E]">
                 Optional Integration: Google Chat (Workspace Team Review)
               </h2>
-              <span className="text-xs font-mono font-semibold text-[#5C554B]">
+              <span className="text-xs font-mono font-semibold text-[#454B66]">
                 [OPTIONAL]
               </span>
             </div>
-            <p className="text-sm text-[#5C554B]">
-              <strong className="text-[#1A1611]">Requires a Business or Enterprise Google Workspace account</strong> (does not work on consumer{' '}
-              <code className="font-mono text-[#1A1611]">@gmail.com</code> accounts) and is <strong className="text-[#1A1611]">not needed for any core feature</strong> — Setup, Reel generation, Stranger Critique, Manual Handover, and Inbox Triage all work fully without it.
+            <p className="text-sm text-[#454B66]">
+              <strong className="text-[#171A2E]">Requires a Business or Enterprise Google Workspace account</strong> (does not work on consumer{' '}
+              <code className="font-mono text-[#171A2E]">@gmail.com</code> accounts) and is <strong className="text-[#171A2E]">not needed for any core feature</strong> — Setup, Reel generation, Stranger Critique, Manual Handover, and Inbox Triage all work fully without it.
             </p>
-            <p className="text-xs text-[#655C50]">
+            <p className="text-xs text-[#4E5570]">
               If your team uses Google Workspace, you can optionally connect below to share Reel approval digests to Chat spaces and import team replies into local Inbox triage. Every send, space creation, or delete requires explicit confirmation.
             </p>
           </div>
@@ -352,7 +352,7 @@ export function GoogleChatPanel({
               type="button"
               onClick={handleSignIn}
               disabled={authBusy}
-              className="inline-flex items-center justify-center gap-2.5 px-4 py-2 text-sm font-medium bg-[#F7ECD9] text-[#1A1611] border border-[#A99B84] hover:border-[#B92C14] disabled:opacity-50 shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2.5 px-4 py-2 text-sm font-medium bg-[#DDE2F2] text-[#171A2E] border border-[#8B93B8] hover:border-[#B92C14] disabled:opacity-50 shrink-0 cursor-pointer"
             >
               {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <GoogleLogoSvg />}
               <span>{authBusy ? 'Signing in...' : 'Connect Google Workspace Chat'}</span>
@@ -364,7 +364,7 @@ export function GoogleChatPanel({
                   type="button"
                   onClick={handleSignIn}
                   disabled={authBusy}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E]"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E]"
                 >
                   {authBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   Reconnect Chat Token
@@ -374,7 +374,7 @@ export function GoogleChatPanel({
                 type="button"
                 onClick={handleSignOut}
                 disabled={authBusy}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14]"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
@@ -384,10 +384,10 @@ export function GoogleChatPanel({
         </div>
 
         {/* Account Status Strip */}
-        <div className="border-t border-[#E8DCC8] pt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5C554B]">
+        <div className="border-t border-[#C6CCE4] pt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#454B66]">
           <span>
             Status:{' '}
-            <strong className={!chatUser ? 'text-[#655C50]' : tokenActive ? 'text-[#B92C14]' : 'text-[#1A1611]'}>
+            <strong className={!chatUser ? 'text-[#4E5570]' : tokenActive ? 'text-[#B92C14]' : 'text-[#171A2E]'}>
               {!chatUser
                 ? '[Optional / Not connected]'
                 : tokenActive
@@ -399,16 +399,16 @@ export function GoogleChatPanel({
         </div>
 
         {/* Collapsible Workspace Admin Setup Notes (only relevant if opting in) */}
-        <details className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 text-xs text-[#2E2820]">
-          <summary className="cursor-pointer font-medium text-[#1A1611]">
+        <details className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 text-xs text-[#20243A]">
+          <summary className="cursor-pointer font-medium text-[#171A2E]">
             Optional Workspace setup notes (Business/Enterprise accounts only)
           </summary>
-          <ol className="list-decimal pl-4 pt-2 space-y-1 text-[#5C554B]">
+          <ol className="list-decimal pl-4 pt-2 space-y-1 text-[#454B66]">
             <li>
-              <strong className="text-[#1A1611]">Business or Enterprise Google Workspace account required:</strong> Google Chat API user authentication does not support consumer <code className="font-mono text-[#1A1611]">@gmail.com</code> accounts.
+              <strong className="text-[#171A2E]">Business or Enterprise Google Workspace account required:</strong> Google Chat API user authentication does not support consumer <code className="font-mono text-[#171A2E]">@gmail.com</code> accounts.
             </li>
             <li>
-              <strong className="text-[#1A1611]">One-time Google Cloud Console Chat App setup:</strong> Configure Application Info (App name, Avatar URL, Description) under <strong className="text-[#1A1611]">Google Chat API &gt; Configuration</strong> for project <code className="font-mono text-[#1A1611]">{CHAT_PROJECT_ID}</code>:{' '}
+              <strong className="text-[#171A2E]">One-time Google Cloud Console Chat App setup:</strong> Configure Application Info (App name, Avatar URL, Description) under <strong className="text-[#171A2E]">Google Chat API &gt; Configuration</strong> for project <code className="font-mono text-[#171A2E]">{CHAT_PROJECT_ID}</code>:{' '}
               <a
                 href={CHAT_CONSOLE_CONFIG_URL}
                 target="_blank"
@@ -425,25 +425,25 @@ export function GoogleChatPanel({
 
       {/* Actionable API Error Banner (especially HTTP 404 Chat App Not Configured) */}
       {apiError && (
-        <div role="alert" className="border border-[#B92C14] bg-[#F7ECD9] p-4 space-y-2 text-xs">
+        <div role="alert" className="border border-[#B92C14] bg-[#DDE2F2] p-4 space-y-2 text-xs">
           <p className="font-mono font-semibold text-[#B92C14]">
             [GOOGLE CHAT API ERROR · HTTP {apiError.status}]
           </p>
-          <p className="text-[#1A1611] leading-relaxed">{apiError.message}</p>
+          <p className="text-[#171A2E] leading-relaxed">{apiError.message}</p>
 
           {apiError.isChatAppNotConfigured && apiError.consoleConfigUrl && (
-            <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 space-y-1.5">
-              <p className="font-semibold text-[#1A1611]">
+            <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 space-y-1.5">
+              <p className="font-semibold text-[#171A2E]">
                 One-time Cloud Console step required (not an app bug):
               </p>
-              <p className="text-[#5C554B]">
+              <p className="text-[#454B66]">
                 Google requires setting an App name, Avatar URL, and Description on the Google Chat API Configuration page before any space or message call succeeds.
               </p>
               <a
                 href={apiError.consoleConfigUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E]"
               >
                 Configure Chat App in Google Cloud Console
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -452,7 +452,7 @@ export function GoogleChatPanel({
           )}
 
           {apiError.isWorkspaceAccountRequired && (
-            <p className="font-mono text-[#5C554B]">
+            <p className="font-mono text-[#454B66]">
               Note: Consumer @gmail.com accounts cannot call chat.googleapis.com. Sign out and sign in with a Business or Enterprise Google Workspace account.
             </p>
           )}
@@ -461,7 +461,7 @@ export function GoogleChatPanel({
             <button
               type="button"
               onClick={handleSignIn}
-              className="px-3 py-1.5 font-semibold border border-[#B92C14] bg-[#F7ECD9] text-[#B92C14] hover:bg-[#B92C14] hover:text-[#FFFEFA]"
+              className="px-3 py-1.5 font-semibold border border-[#B92C14] bg-[#DDE2F2] text-[#B92C14] hover:bg-[#B92C14] hover:text-[#FFFFFF]"
             >
               Re-authenticate with Google
             </button>
@@ -470,13 +470,13 @@ export function GoogleChatPanel({
       )}
 
       {generalError && (
-        <div role="alert" className="border border-[#B92C14] bg-[#F7ECD9] p-3 text-xs font-mono text-[#1A1611]">
+        <div role="alert" className="border border-[#B92C14] bg-[#DDE2F2] p-3 text-xs font-mono text-[#171A2E]">
           Something went wrong: {generalError}
         </div>
       )}
 
       {statusNotice && (
-        <div role="status" className="border border-[#E8DCC8] bg-[#F7ECD9] px-3 py-2 text-xs font-mono text-[#1A1611] flex items-center justify-between gap-2">
+        <div role="status" className="border border-[#C6CCE4] bg-[#DDE2F2] px-3 py-2 text-xs font-mono text-[#171A2E] flex items-center justify-between gap-2">
           <span>{statusNotice}</span>
           {statusNotice.includes('Inbox') && (
             <button
@@ -494,14 +494,14 @@ export function GoogleChatPanel({
       {chatUser && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Spaces */}
-          <section className="lg:col-span-4 border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2">
-              <h3 className="text-sm font-semibold text-[#1A1611]">Spaces</h3>
+          <section className="lg:col-span-4 border border-[#C6CCE4] bg-[#FFFFFF] p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#C6CCE4] pb-2">
+              <h3 className="text-sm font-semibold text-[#171A2E]">Spaces</h3>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowNewSpaceRow((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14]"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14]"
                 >
                   <Plus className="w-3 h-3" /> New
                 </button>
@@ -509,7 +509,7 @@ export function GoogleChatPanel({
                   type="button"
                   onClick={loadSpaces}
                   disabled={loadingSpaces}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
                 >
                   {loadingSpaces ? (
                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -522,8 +522,8 @@ export function GoogleChatPanel({
             </div>
 
             {showNewSpaceRow && (
-              <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-2 text-xs">
-                <label htmlFor="new-chat-space" className="block font-medium text-[#1A1611]">
+              <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2.5 space-y-2 text-xs">
+                <label htmlFor="new-chat-space" className="block font-medium text-[#171A2E]">
                   New Space Display Name
                 </label>
                 <input
@@ -532,13 +532,13 @@ export function GoogleChatPanel({
                   value={newSpaceName}
                   onChange={(e) => setNewSpaceName(e.target.value)}
                   placeholder="e.g., dead_deeds Reel Approvals"
-                  className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowNewSpaceRow(false)}
-                    className="px-2.5 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611]"
+                    className="px-2.5 py-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
                   >
                     Cancel
                   </button>
@@ -546,7 +546,7 @@ export function GoogleChatPanel({
                     type="button"
                     onClick={requestCreateSpace}
                     disabled={!newSpaceName.trim()}
-                    className="px-3 py-1 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] disabled:opacity-40"
+                    className="px-3 py-1 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] disabled:opacity-40"
                   >
                     Review & Create
                   </button>
@@ -555,13 +555,13 @@ export function GoogleChatPanel({
             )}
 
             {loadingSpaces ? (
-              <p className="text-xs font-mono text-[#655C50] py-4">Loading spaces...</p>
+              <p className="text-xs font-mono text-[#4E5570] py-4">Loading spaces...</p>
             ) : spaces.length === 0 ? (
-              <p className="text-xs text-[#5C554B] py-2 leading-relaxed">
-                No spaces loaded yet. Click <strong className="text-[#1A1611]">Refresh</strong> above after signing in with a Google Workspace account and configuring your Chat app in Cloud Console.
+              <p className="text-xs text-[#454B66] py-2 leading-relaxed">
+                No spaces loaded yet. Click <strong className="text-[#171A2E]">Refresh</strong> above after signing in with a Google Workspace account and configuring your Chat app in Cloud Console.
               </p>
             ) : (
-              <ul className="divide-y divide-[#E8DCC8] border border-[#E8DCC8]">
+              <ul className="divide-y divide-[#C6CCE4] border border-[#C6CCE4]">
                 {spaces.map((space) => {
                   const active = space.name === selectedSpaceName;
                   return (
@@ -571,14 +571,14 @@ export function GoogleChatPanel({
                         onClick={() => setSelectedSpaceName(space.name)}
                         className={`w-full text-left px-3 py-2.5 text-xs transition-colors ${
                           active
-                            ? 'bg-[#B92C14] text-[#FFFEFA]'
-                            : 'bg-[#FFF6E9] text-[#1A1611] hover:bg-[#F7ECD9]'
+                            ? 'bg-[#B92C14] text-[#FFFFFF]'
+                            : 'bg-[#E7EAF6] text-[#171A2E] hover:bg-[#DDE2F2]'
                         }`}
                       >
                         <div className="font-semibold truncate">{formatSpaceLabel(space)}</div>
                         <div
                           className={`font-mono text-[11px] truncate ${
-                            active ? 'text-[#FFFEFA]/80' : 'text-[#655C50]'
+                            active ? 'text-[#FFFFFF]/80' : 'text-[#4E5570]'
                           }`}
                         >
                           {space.spaceType ?? 'SPACE'} · {space.name}
@@ -592,14 +592,14 @@ export function GoogleChatPanel({
           </section>
 
           {/* Right Column: Messages + Handover Composer */}
-          <section className="lg:col-span-8 border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2">
+          <section className="lg:col-span-8 border border-[#C6CCE4] bg-[#FFFFFF] p-4 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#C6CCE4] pb-2">
               <div>
-                <h3 className="text-sm font-semibold text-[#1A1611]">
+                <h3 className="text-sm font-semibold text-[#171A2E]">
                   {selectedSpace ? formatSpaceLabel(selectedSpace) : 'Select a Space'}
                 </h3>
                 {selectedSpace && (
-                  <p className="text-[11px] font-mono text-[#655C50]">{selectedSpace.name}</p>
+                  <p className="text-[11px] font-mono text-[#4E5570]">{selectedSpace.name}</p>
                 )}
               </div>
               {selectedSpace && (
@@ -607,7 +607,7 @@ export function GoogleChatPanel({
                   type="button"
                   onClick={() => loadMessages(selectedSpace.name)}
                   disabled={loadingMessages}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
                 >
                   {loadingMessages ? (
                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -620,17 +620,17 @@ export function GoogleChatPanel({
             </div>
 
             {/* Composer: Pre-fill Reel Handover or Write Custom Note */}
-            <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3.5 space-y-3">
+            <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3.5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-end gap-2">
                 <div className="flex-1">
-                  <label htmlFor="chat-digest-run" className="block text-xs font-medium text-[#1A1611] mb-1">
+                  <label htmlFor="chat-digest-run" className="block text-xs font-medium text-[#171A2E] mb-1">
                     Pre-fill Reel Review Digest from {workspace.handle}
                   </label>
                   <select
                     id="chat-digest-run"
                     value={selectedRunIdForDigest}
                     onChange={(e) => setSelectedRunIdForDigest(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                    className="w-full px-2.5 py-1.5 text-xs border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                   >
                     {workspace.reelRuns.length === 0 ? (
                       <option value="">No runs available yet</option>
@@ -647,14 +647,14 @@ export function GoogleChatPanel({
                   type="button"
                   onClick={handleAttachReelDigest}
                   disabled={workspace.reelRuns.length === 0}
-                  className="px-3 py-1.5 text-xs font-medium border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40 shrink-0"
+                  className="px-3 py-1.5 text-xs font-medium border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40 shrink-0"
                 >
                   Insert Reel Digest
                 </button>
               </div>
 
               <div>
-                <label htmlFor="chat-composer" className="block text-xs font-medium text-[#1A1611] mb-1">
+                <label htmlFor="chat-composer" className="block text-xs font-medium text-[#171A2E] mb-1">
                   Message to send {selectedSpace ? `to "${formatSpaceLabel(selectedSpace)}"` : '(select a space first)'}
                 </label>
                 <textarea
@@ -663,19 +663,19 @@ export function GoogleChatPanel({
                   value={composerText}
                   onChange={(e) => setComposerText(e.target.value)}
                   placeholder="Write a team approval note or click Insert Reel Digest above..."
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
                 />
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-[#655C50]">
+                <span className="text-[11px] font-mono text-[#4E5570]">
                   Confirmation dialog required before sending.
                 </span>
                 <button
                   type="button"
                   onClick={requestSendMessage}
                   disabled={!selectedSpace || !composerText.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Review & Send
@@ -685,35 +685,35 @@ export function GoogleChatPanel({
 
             {/* Recent Messages List */}
             <div className="space-y-2">
-              <p className="text-xs font-mono uppercase tracking-wider text-[#655C50]">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#4E5570]">
                 Recent Messages ({messages.length})
               </p>
               {!selectedSpace ? (
-                <p className="text-xs text-[#655C50] py-4">Select a space on the left to inspect messages.</p>
+                <p className="text-xs text-[#4E5570] py-4">Select a space on the left to inspect messages.</p>
               ) : loadingMessages ? (
-                <p className="text-xs font-mono text-[#655C50] py-4">Loading messages...</p>
+                <p className="text-xs font-mono text-[#4E5570] py-4">Loading messages...</p>
               ) : messages.length === 0 ? (
-                <p className="text-xs text-[#655C50] py-4">No messages returned for this space.</p>
+                <p className="text-xs text-[#4E5570] py-4">No messages returned for this space.</p>
               ) : (
                 <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
                   {messages.map((msg) => (
-                    <div key={msg.name} className="border border-[#E8DCC8] p-3 space-y-2 bg-[#FFF6E9]">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#655C50]">
-                        <span className="font-semibold text-[#1A1611]">
+                    <div key={msg.name} className="border border-[#C6CCE4] p-3 space-y-2 bg-[#E7EAF6]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#4E5570]">
+                        <span className="font-semibold text-[#171A2E]">
                           {msg.sender?.displayName || msg.sender?.name || 'Unknown sender'}
                         </span>
                         <span>{formatTimestamp(msg.createTime)}</span>
                       </div>
-                      <p className="text-xs text-[#2E2820] whitespace-pre-wrap leading-relaxed">
+                      <p className="text-xs text-[#20243A] whitespace-pre-wrap leading-relaxed">
                         {msg.text || '(Attachment or non-text message)'}
                       </p>
-                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[#E8DCC8]">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[#C6CCE4]">
                         {msg.text && (
                           <button
                             type="button"
                             onClick={() => handleImportToLocalInbox(msg)}
                             disabled={importingMessageName === msg.name}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40"
                           >
                             <Inbox className="w-3 h-3" />
                             {importingMessageName === msg.name ? 'Importing...' : 'Send to Local Inbox Triage'}
@@ -722,7 +722,7 @@ export function GoogleChatPanel({
                         <button
                           type="button"
                           onClick={() => requestDeleteMessage(msg)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14]"
                         >
                           <Trash2 className="w-3 h-3" />
                           Delete
@@ -743,11 +743,11 @@ export function GoogleChatPanel({
           role="dialog"
           aria-modal="true"
           aria-label="Confirm Google Chat action"
-          className="fixed inset-0 z-50 bg-[#FFF6E9]/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#E7EAF6]/75 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg border border-[#B92C14] bg-[#FFFEFA] p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2">
-              <h3 className="text-sm font-semibold text-[#1A1611]">
+          <div className="w-full max-w-lg border border-[#B92C14] bg-[#FFFFFF] p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#C6CCE4] pb-2">
+              <h3 className="text-sm font-semibold text-[#171A2E]">
                 {pendingMutation.kind === 'send_message'
                   ? 'Confirm Sending Google Chat Message'
                   : pendingMutation.kind === 'create_space'
@@ -759,7 +759,7 @@ export function GoogleChatPanel({
                 onClick={() => setPendingMutation(null)}
                 disabled={executingMutation}
                 aria-label="Close confirmation"
-                className="text-[#5C554B] hover:text-[#1A1611]"
+                className="text-[#454B66] hover:text-[#171A2E]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -767,11 +767,11 @@ export function GoogleChatPanel({
 
             {pendingMutation.kind === 'send_message' && (
               <div className="space-y-2 text-xs">
-                <p className="text-[#2E2820]">
+                <p className="text-[#20243A]">
                   You are about to post a real message to Google Chat space{' '}
-                  <strong className="text-[#1A1611]">{pendingMutation.spaceLabel}</strong> (<code className="text-[#B92C14]">{pendingMutation.spaceName}</code>):
+                  <strong className="text-[#171A2E]">{pendingMutation.spaceLabel}</strong> (<code className="text-[#B92C14]">{pendingMutation.spaceName}</code>):
                 </p>
-                <pre className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 whitespace-pre-wrap font-mono text-xs text-[#1A1611] max-h-60 overflow-y-auto">
+                <pre className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 whitespace-pre-wrap font-mono text-xs text-[#171A2E] max-h-60 overflow-y-auto">
                   {pendingMutation.text}
                 </pre>
               </div>
@@ -779,10 +779,10 @@ export function GoogleChatPanel({
 
             {pendingMutation.kind === 'create_space' && (
               <div className="space-y-2 text-xs">
-                <p className="text-[#2E2820]">
+                <p className="text-[#20243A]">
                   You are about to create a new Google Chat space in your Google Workspace organization named:
                 </p>
-                <p className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 font-mono font-semibold text-[#1A1611]">
+                <p className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 font-mono font-semibold text-[#171A2E]">
                   {pendingMutation.displayName}
                 </p>
               </div>
@@ -790,23 +790,23 @@ export function GoogleChatPanel({
 
             {pendingMutation.kind === 'delete_message' && (
               <div className="space-y-2 text-xs">
-                <p className="text-[#2E2820]">
+                <p className="text-[#20243A]">
                   You are about to permanently delete a message from{' '}
-                  <strong className="text-[#1A1611]">{pendingMutation.spaceLabel}</strong>:
+                  <strong className="text-[#171A2E]">{pendingMutation.spaceLabel}</strong>:
                 </p>
-                <p className="font-mono text-[11px] text-[#655C50]">{pendingMutation.messageName}</p>
-                <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 font-mono text-xs text-[#1A1611]">
+                <p className="font-mono text-[11px] text-[#4E5570]">{pendingMutation.messageName}</p>
+                <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 font-mono text-xs text-[#171A2E]">
                   {pendingMutation.textPreview}
                 </div>
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E8DCC8] text-xs">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#C6CCE4] text-xs">
               <button
                 type="button"
                 onClick={() => setPendingMutation(null)}
                 disabled={executingMutation}
-                className="px-3.5 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14]"
+                className="px-3.5 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14]"
               >
                 Cancel
               </button>
@@ -814,7 +814,7 @@ export function GoogleChatPanel({
                 type="button"
                 onClick={handleConfirmMutation}
                 disabled={executingMutation}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40"
               >
                 {executingMutation && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {pendingMutation.kind === 'send_message'

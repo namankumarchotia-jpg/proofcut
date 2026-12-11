@@ -276,22 +276,22 @@ export default function App() {
   ];
 
   return (
-    <div className="pc-bg flex min-h-screen flex-col text-[#1A1611] lg:flex-row">
+    <div className="pc-bg flex min-h-screen flex-col text-[#171A2E] lg:flex-row">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#B92C14] focus:bg-[#FFFEFA] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#B92C14]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#B92C14] focus:bg-[#FFFFFF] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#B92C14]"
       >
         Skip to main content
       </a>
       {/* Left sidebar (top bar on phones) */}
-      <header className={`shrink-0 pc-sidebar-bg border-b border-[#E8DCC8] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
+      <header className={`shrink-0 pc-sidebar-bg border-b border-[#C6CCE4] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
         <div className="space-y-4 px-4 py-4 sm:px-5 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto">
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <ProofCutMark size={42} />
-                  <h1 className={`text-xl font-bold tracking-tight text-[#1A1611] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+                  <h1 className={`text-xl font-bold tracking-tight text-[#171A2E] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
                     Proof<span className="text-[#B92C14]">Cut</span>
                   </h1>
                 </div>
@@ -301,12 +301,12 @@ export default function App() {
                   aria-expanded={!sidebarCollapsed}
                   aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                   title={`${sidebarCollapsed ? 'Expand' : 'Collapse'} sidebar  [`}
-                  className="hidden min-h-11 min-w-11 items-center justify-center border border-[#A99B84] bg-[#FFFEFA] text-[#5C554B] hover:border-[#B92C14] lg:inline-flex"
+                  className="hidden min-h-11 min-w-11 items-center justify-center border border-[#8B93B8] bg-[#FFFFFF] text-[#454B66] hover:border-[#B92C14] lg:inline-flex"
                 >
                   <PanelLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              <p className={`text-sm text-[#5C554B] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+              <p className={`text-sm text-[#454B66] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                 Drafts with receipts. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
               <div className={`mt-2 flex flex-wrap items-center gap-1.5 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
@@ -314,14 +314,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={(e) => { paletteOpenerRef.current = e.currentTarget; setPaletteOpen(true); }}
-                  className="inline-flex min-h-11 items-center gap-2 border border-[#A99B84] bg-[#FFF6E9] px-3 py-1.5 text-xs font-medium text-[#5C554B] hover:border-[#B92C14] hover:text-[#1A1611]"
+                  className="inline-flex min-h-11 items-center gap-2 border border-[#8B93B8] bg-[#E7EAF6] px-3 py-1.5 text-xs font-medium text-[#454B66] hover:border-[#B92C14] hover:text-[#171A2E]"
                 >
                   What do you want to do?
-                  <kbd className="border border-[#E8DCC8] bg-[#FFFEFA] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
+                  <kbd className="border border-[#C6CCE4] bg-[#FFFFFF] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
                 </button>
               </div>
-              <button type="button" onClick={(e) => { shortcutsOpenerRef.current = e.currentTarget; setShortcutsOpen(true); }} title="Keyboard shortcuts  ?" className="mt-2 hidden min-h-11 items-center gap-2 text-xs font-medium text-[#5C554B] hover:text-[#1A1611] lg:inline-flex">
-                  Keyboard shortcuts <kbd className="border border-[#E8DCC8] bg-[#FFF6E9] px-1.5 py-0.5 text-[11px]">?</kbd>
+              <button type="button" onClick={(e) => { shortcutsOpenerRef.current = e.currentTarget; setShortcutsOpen(true); }} title="Keyboard shortcuts  ?" className="mt-2 hidden min-h-11 items-center gap-2 text-xs font-medium text-[#454B66] hover:text-[#171A2E] lg:inline-flex">
+                  Keyboard shortcuts <kbd className="border border-[#C6CCE4] bg-[#E7EAF6] px-1.5 py-0.5 text-[11px]">?</kbd>
                 </button>
               <DesktopUpdateBanner />
             </div>
@@ -334,7 +334,7 @@ export default function App() {
                   setActiveCreatorId(e.target.value);
                   setFocusedRunId(undefined);
                 }}
-                className="min-h-11 w-full px-2.5 py-1.5 text-sm border border-[#A99B84] bg-[#FFFEFA] text-[#1A1611]"
+                className="min-h-11 w-full px-2.5 py-1.5 text-sm border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E]"
               >
                 {creators.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -346,7 +346,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={(e) => { modalOpenerRef.current = e.currentTarget; setShowNewModal(true); }}
-                className="inline-flex min-h-11 items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-11 items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-[#B92C14]" /> Add creator
               </button>
@@ -358,8 +358,8 @@ export default function App() {
                   disabled={pauseBusy}
                   className={`inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     workspace.systemPaused
-                      ? 'bg-[#B92C14] text-[#FFFEFA] border-[#B92C14] hover:bg-[#8F210E]'
-                      : 'bg-[#F7ECD9] text-[#1A1611] border-[#A99B84] hover:border-[#B92C14]'
+                      ? 'bg-[#B92C14] text-[#FFFFFF] border-[#B92C14] hover:bg-[#8F210E]'
+                      : 'bg-[#DDE2F2] text-[#171A2E] border-[#8B93B8] hover:border-[#B92C14]'
                   }`}
                 >
                   {workspace.systemPaused ? (
@@ -383,7 +383,7 @@ export default function App() {
           )}
 
           {/* Plain-language navigation: label + what it does + approval badge */}
-          <nav aria-label="Primary navigation" className="hidden gap-1 border-t border-[#E8DCC8] pt-3 pb-1 lg:flex lg:flex-col lg:border-t-0 lg:pt-0">
+          <nav aria-label="Primary navigation" className="hidden gap-1 border-t border-[#C6CCE4] pt-3 pb-1 lg:flex lg:flex-col lg:border-t-0 lg:pt-0">
             {NAV_TABS.map((tab) => {
               const active = activeTab === tab.id;
               const badge =
@@ -403,14 +403,14 @@ export default function App() {
                   className={`relative min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${sidebarCollapsed ? 'lg:px-0 lg:text-center' : ''} ${
                     active
                       ? 'slate-active border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#8F210E]'
-                      : 'border-transparent text-[#5C554B] hover:bg-[#FFF6E9] hover:text-[#1A1611]'
+                      : 'border-transparent text-[#454B66] hover:bg-[#E7EAF6] hover:text-[#171A2E]'
                   }`}
                 >
                   {(() => { const Icon = NAV_ICONS[tab.id]; return <Icon className={`h-4 w-4 ${sidebarCollapsed ? 'mx-auto' : 'mb-0.5'}`} aria-hidden="true" />; })()}
                   <span className={`block whitespace-nowrap text-[13px] ${active ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
                     {tab.label}
                     {badge > 0 && (
-                      <span className={`ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFEFA] ${sidebarCollapsed ? 'lg:absolute lg:right-1 lg:top-1 lg:ml-0' : ''}`}>
+                      <span className={`ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFFFF] ${sidebarCollapsed ? 'lg:absolute lg:right-1 lg:top-1 lg:ml-0' : ''}`}>
                         {badge}
                         <span className="sr-only">
                           {tab.id === 'voice' ? ' safety alerts' : ' drafts waiting for approval'}
@@ -418,7 +418,7 @@ export default function App() {
                       </span>
                     )}
                   </span>
-                  <span className={`hidden text-[11px] leading-snug text-[#655C50] ${sidebarCollapsed ? '' : 'lg:block'}`}>
+                  <span className={`hidden text-[11px] leading-snug text-[#4E5570] ${sidebarCollapsed ? '' : 'lg:block'}`}>
                     {tab.subtitle}
                   </span>
                 </button>
@@ -431,11 +431,11 @@ export default function App() {
               className={`min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${
                 showDemo
                   ? 'slate-active border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#8F210E]'
-                  : 'border-transparent text-[#5C554B] hover:bg-[#FFF6E9] hover:text-[#1A1611]'
+                  : 'border-transparent text-[#454B66] hover:bg-[#E7EAF6] hover:text-[#171A2E]'
               }`}
             >
               <span className={`block whitespace-nowrap text-[13px] ${showDemo ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>See the demo</span>
-              <span className="hidden text-[11px] leading-snug text-[#655C50] lg:block">
+              <span className="hidden text-[11px] leading-snug text-[#4E5570] lg:block">
                 Recorded samples — no keys, nothing saved
               </span>
             </button>
@@ -448,8 +448,8 @@ export default function App() {
         {showDemo ? (
           <section aria-label="Demo" className="space-y-4">
             <div>
-              <h2 className="text-xl font-semibold text-[#1A1611]">Demo — recorded samples</h2>
-              <p className="text-sm text-[#5C554B]">
+              <h2 className="text-xl font-semibold text-[#171A2E]">Demo — recorded samples</h2>
+              <p className="text-sm text-[#454B66]">
                 See a finished reel, a blocked draft and the approval gate without any AI keys.
                 Nothing here is generated live, saved, or posted.
               </p>
@@ -458,7 +458,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowDemo(false)}
-              className="min-h-11 border border-[#A99B84] bg-[#FFFEFA] px-4 py-2 text-sm font-medium text-[#1A1611] hover:border-[#B92C14]"
+              className="min-h-11 border border-[#8B93B8] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#171A2E] hover:border-[#B92C14]"
             >
               Back to {NAV_TABS.find((t) => t.id === activeTab)?.label ?? 'Home'}
             </button>
@@ -474,13 +474,13 @@ export default function App() {
             {activeTab === 'overview' && workspace.reelRuns.length === 0 && !onboardingDismissed && (
               <section aria-label="Getting started" className="mb-6 border border-[#E8A58F] bg-[#FDECE6] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#1A1611]">Getting started</h2>
+                  <h2 className="text-base font-semibold text-[#171A2E]">Getting started</h2>
                   <button type="button" className="min-h-11 px-2 text-sm font-medium text-[#B92C14] hover:underline"
                     onClick={() => { setOnboardingDismissed(true); try { window.localStorage.setItem('proofcut.onboardingDismissed', '1'); } catch { /* private mode */ } }}>
                     Dismiss
                   </button>
                 </div>
-                <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[#40382E]">
+                <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[#2B3049]">
                   <li>Check connections in <button type="button" className="min-h-11 font-semibold text-[#B92C14] hover:underline" onClick={() => setActiveTab('setup')}>Settings</button> — free providers first, no card needed.</li>
                   <li>Create a draft from a topic, your video, or a client video. It waits for your approval.</li>
                   <li>Edit it in the timeline editor, fix any flagged checks, approve, export, and post it yourself. Auto-publish is off.</li>
@@ -594,7 +594,7 @@ export default function App() {
       {/* Plain Dark Footer */}
       <footer className="mt-10">
         <div className="mx-auto w-full max-w-5xl px-4 sm:px-6"><CutDivider label="Proof / Cut" /></div>
-        <div className="font-evidence mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-4 text-[11px] uppercase tracking-[0.1em] text-[#655C50] sm:px-6">
+        <div className="font-evidence mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-4 text-[11px] uppercase tracking-[0.1em] text-[#4E5570] sm:px-6">
           <span>Your work is saved in this workspace</span>
           <span>You approve every reel · Nothing posts automatically · No voice cloning</span>
         </div>
@@ -602,15 +602,15 @@ export default function App() {
       </div>
 
       {/* Mobile bottom bar (frames 34-37): Home/Create/Drafts/More */}
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E8DCC8] bg-[#FFFEFA] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#C6CCE4] bg-[#FFFFFF] pb-[env(safe-area-inset-bottom)] lg:hidden">
         {moreOpen && (
-          <div className="grid grid-cols-2 gap-1 border-b border-[#E8DCC8] p-2">
+          <div className="grid grid-cols-2 gap-1 border-b border-[#C6CCE4] p-2">
             {MOBILE_MORE_TABS.map((id) => {
               const tab = NAV_TABS.find((t) => t.id === id)!;
               return (
                 <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
                   onClick={() => { setShowDemo(false); setActiveTab(id); setMoreOpen(false); }}
-                  className={`min-h-11 border px-3 py-2 text-left text-sm ${activeTab === id ? 'border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#B92C14]' : 'border-transparent text-[#40382E]'}`}>
+                  className={`min-h-11 border px-3 py-2 text-left text-sm ${activeTab === id ? 'border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#B92C14]' : 'border-transparent text-[#2B3049]'}`}>
                   {tab.label}
                 </button>
               );
@@ -626,11 +626,11 @@ export default function App() {
               <button key={tab.id} type="button" aria-current={active ? 'page' : undefined} aria-expanded={isMore ? moreOpen : undefined}
                 aria-label={tab.id === 'production' && draftsWaiting.total > 0 ? `Drafts, ${draftsWaiting.total} waiting for approval` : tab.label}
                 onClick={() => { if (isMore) setMoreOpen((v) => !v); else { setShowDemo(false); setMoreOpen(false); setActiveTab(tab.id as TabId); } }}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'slate-active-mobile font-semibold text-[#8F210E]' : 'text-[#5C554B]'}`}>
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'slate-active-mobile font-semibold text-[#8F210E]' : 'text-[#454B66]'}`}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 {tab.label}
                 {tab.id === 'production' && draftsWaiting.total > 0 && (
-                  <span className="absolute right-[calc(50%-22px)] top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFEFA]">{draftsWaiting.total}</span>
+                  <span className="absolute right-[calc(50%-22px)] top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFFFF]">{draftsWaiting.total}</span>
                 )}
               </button>
             );
@@ -682,21 +682,21 @@ export default function App() {
           }}
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md border border-[#A99B84] bg-[#FFFEFA] p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2">
-              <h2 id="new-creator-title" className="text-base font-semibold text-[#1A1611]">Add a creator</h2>
+          <div className="w-full max-w-md border border-[#8B93B8] bg-[#FFFFFF] p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#C6CCE4] pb-2">
+              <h2 id="new-creator-title" className="text-base font-semibold text-[#171A2E]">Add a creator</h2>
               <button
                 type="button"
                 onClick={() => setShowNewModal(false)}
                 aria-label="Close add a creator"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#5C554B] hover:text-[#1A1611]"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#454B66] hover:text-[#171A2E]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreateCreator} className="space-y-3 text-xs">
               <div>
-                <label htmlFor="new-creator-id" className="block font-medium text-[#40382E] mb-1">Workspace ID (lowercase, no spaces)</label>
+                <label htmlFor="new-creator-id" className="block font-medium text-[#2B3049] mb-1">Workspace ID (lowercase, no spaces)</label>
                 <input
                   id="new-creator-id"
                   autoFocus
@@ -705,12 +705,12 @@ export default function App() {
                   value={newId}
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="e.g., rohan_films"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="new-creator-handle" className="block font-medium text-[#40382E] mb-1">Instagram handle</label>
+                  <label htmlFor="new-creator-handle" className="block font-medium text-[#2B3049] mb-1">Instagram handle</label>
                   <input
                     id="new-creator-handle"
                     type="text"
@@ -718,23 +718,23 @@ export default function App() {
                     value={newHandle}
                     onChange={(e) => setNewHandle(e.target.value)}
                     placeholder="@rohan_films"
-                    className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
+                    className="min-h-11 w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-creator-followers" className="block font-medium text-[#40382E] mb-1">Current followers</label>
+                  <label htmlFor="new-creator-followers" className="block font-medium text-[#2B3049] mb-1">Current followers</label>
                   <input
                     id="new-creator-followers"
                     type="number"
                     min="0"
                     value={newFollowers}
                     onChange={(e) => setNewFollowers(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono tabular-nums focus:outline-none focus:border-[#B92C14]"
+                    className="w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono tabular-nums focus:outline-none focus:border-[#B92C14]"
                   />
                 </div>
               </div>
               <div>
-                <label htmlFor="new-creator-name" className="block font-medium text-[#40382E] mb-1">Display name</label>
+                <label htmlFor="new-creator-name" className="block font-medium text-[#2B3049] mb-1">Display name</label>
                 <input
                   id="new-creator-name"
                   type="text"
@@ -742,18 +742,18 @@ export default function App() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Rohan Mehta"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
               <div>
-                <label htmlFor="new-creator-niche" className="block font-medium text-[#40382E] mb-1">Niche</label>
+                <label htmlFor="new-creator-niche" className="block font-medium text-[#2B3049] mb-1">Niche</label>
                 <input
                   id="new-creator-niche"
                   type="text"
                   value={newNiche}
                   onChange={(e) => setNewNiche(e.target.value)}
                   placeholder="Late-night indie music & student life"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
               {createErr && <p className="text-sm font-medium text-[#991B1B]" role="alert">Something went wrong: {createErr}</p>}
@@ -761,14 +761,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="min-h-11 px-3 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14]"
+                  className="min-h-11 px-3 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="cut-corner min-h-11 px-4 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E]"
+                  className="cut-corner min-h-11 px-4 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E]"
                 >
                   {creating ? 'Creating…' : 'Create workspace'}
                 </button>

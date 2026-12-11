@@ -5,13 +5,15 @@ import { join } from 'node:path';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
-describe('signature background v9 — Slate Contact Sheet', () => {
+describe('signature background v11 — Evidence Slate', () => {
   it('background system classes exist in CSS, pure gradients', () => {
     const css = read('src/index.css');
     for (const cls of ['.pc-bg', '.pc-sidebar-bg', '.pc-hero-bg', '.stamp-watermark', '.pc-stage-bg']) {
       assert.match(css, new RegExp(cls.replace('.', '\\.')));
     }
-    assert.match(css, /Slate Contact Sheet/);
+    assert.match(css, /Evidence Slate/);
+    assert.match(css, /#E7EAF6|var\(--paper\)/);
+    assert.doesNotMatch(css, /#fff6e9/i);
     assert.doesNotMatch(css.slice(css.indexOf('Slate Contact Sheet')), /url\(http/);
   });
   it('shell, sidebar and Home hero use the background system', () => {

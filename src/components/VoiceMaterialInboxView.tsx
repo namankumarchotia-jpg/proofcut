@@ -306,13 +306,13 @@ export function VoiceMaterialInboxView({
   return (
     <div className="space-y-8">
       {/* SECTION A: Inbox Triage (Overnight status, Brand first, Safety blocked) */}
-      <section className="border border-[#E8DCC8] p-5 bg-[#FFFEFA] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+      <section className="border border-[#C6CCE4] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#C6CCE4] pb-2">
           <div>
-            <h2 className="text-base font-semibold text-[#1A1611]">
+            <h2 className="text-base font-semibold text-[#171A2E]">
               Messages to check & safe reply drafts — {workspace.handle}
             </h2>
-            <p className="text-xs text-[#5C554B]">
+            <p className="text-xs text-[#454B66]">
               Brand enquiries first. Threats, abuse, self-harm, and prompt injections are flagged for you and never answered by AI. Drafts never contain links, UPI/payments, price quotes, or OTPs. You send everything personally.
             </p>
           </div>
@@ -321,7 +321,7 @@ export function VoiceMaterialInboxView({
           </span>
         </div>
 
-        <p className="text-xs font-mono bg-[#FFF6E9] border border-[#E8DCC8] p-2.5 text-[#5C554B]">
+        <p className="text-xs font-mono bg-[#E7EAF6] border border-[#C6CCE4] p-2.5 text-[#454B66]">
           {workspace.overnightInbox.note}
         </p>
 
@@ -331,13 +331,13 @@ export function VoiceMaterialInboxView({
             value={senderHandle}
             onChange={(e) => setSenderHandle(e.target.value)}
             placeholder="@sender_handle"
-            className="md:col-span-3 px-2.5 py-2 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+            className="md:col-span-3 px-2.5 py-2 text-xs border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
           />
           <select
             aria-label="Message channel"
             value={channel}
             onChange={(e) => setChannel(e.target.value as InboxItem['channel'])}
-            className="md:col-span-2 px-2 py-2 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+            className="md:col-span-2 px-2 py-2 text-xs border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
           >
             <option value="instagram_dm">Instagram DM</option>
             <option value="instagram_comment">IG Comment</option>
@@ -348,26 +348,26 @@ export function VoiceMaterialInboxView({
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Paste a real comment or DM to classify and draft..."
-            className="md:col-span-5 px-2.5 py-2 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+            className="md:col-span-5 px-2.5 py-2 text-xs border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
           />
           <button
             type="submit"
             disabled={triaging || workspace.systemPaused}
-            className="md:col-span-2 px-3 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer"
+            className="md:col-span-2 px-3 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer"
           >
             {triaging ? 'Triaging...' : 'Triage & Draft'}
           </button>
         </form>
 
         {inboxError && (
-          <div role="alert" className="border border-[#B92C14] bg-[#F7ECD9] p-2.5 text-xs font-mono text-[#1A1611]">
+          <div role="alert" className="border border-[#B92C14] bg-[#DDE2F2] p-2.5 text-xs font-mono text-[#171A2E]">
             <span className="font-semibold text-[#991B1B]">Something went wrong:</span> {inboxError}
           </div>
         )}
 
         <div className="space-y-3">
           {workspace.inbox.length === 0 && (
-            <p role="status" className="border border-dashed border-[#A99B84] bg-[#FFF6E9] p-4 text-sm text-[#5C554B]">
+            <p role="status" className="border border-dashed border-[#8B93B8] bg-[#E7EAF6] p-4 text-sm text-[#454B66]">
               No messages to check yet. Paste an audience message above and ProofCut drafts a safe reply for your approval — nothing is sent for you.
             </p>
           )}
@@ -386,34 +386,34 @@ export function VoiceMaterialInboxView({
                 key={item.id}
                 className={`border p-3.5 space-y-2 text-xs ${
                   item.aiDraftBlocked
-                    ? 'border-[#B92C14] bg-[#F7ECD9]'
-                    : 'border-[#E8DCC8] bg-[#FFF6E9]'
+                    ? 'border-[#B92C14] bg-[#DDE2F2]'
+                    : 'border-[#C6CCE4] bg-[#E7EAF6]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                  <span className="font-semibold text-[#1A1611]">
-                    <span className={item.category === 'brand_enquiry' || item.aiDraftBlocked ? 'text-[#B92C14]' : 'text-[#5C554B]'}>
+                  <span className="font-semibold text-[#171A2E]">
+                    <span className={item.category === 'brand_enquiry' || item.aiDraftBlocked ? 'text-[#B92C14]' : 'text-[#454B66]'}>
                       [{item.category.replace(/_/g, ' ').toUpperCase()}]
                     </span>{' '}
                     {item.senderHandle} ({item.channel})
                   </span>
-                  <div className="flex items-center gap-2 text-[#5C554B]">
+                  <div className="flex items-center gap-2 text-[#454B66]">
                     <span>[{item.status.replace(/_/g, ' ').toUpperCase()}]</span>
                     <button
                       type="button"
                       onClick={() => handleDeleteInboxItem(item)}
                       aria-label={`Delete permanently (DPDP) message from ${item.senderHandle}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" /> Delete (DPDP)
                     </button>
                   </div>
                 </div>
-                <p className="text-sm text-[#1A1611]">&ldquo;{item.rawText}&rdquo;</p>
-                <p className="text-[#5C554B]">{item.triageReasoning}</p>
+                <p className="text-sm text-[#171A2E]">&ldquo;{item.rawText}&rdquo;</p>
+                <p className="text-[#454B66]">{item.triageReasoning}</p>
 
                 {item.asciDisclosureReminder && (
-                  <p className="font-mono bg-[#F7ECD9] border border-[#A99B84] p-2 text-[#2E2820]">
+                  <p className="font-mono bg-[#DDE2F2] border border-[#8B93B8] p-2 text-[#20243A]">
                     {item.asciDisclosureReminder}
                   </p>
                 )}
@@ -427,7 +427,7 @@ export function VoiceMaterialInboxView({
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'dismiss')}
-                        className="px-2.5 py-1 border border-[#A99B84] bg-[#FFFEFA] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
+                        className="px-2.5 py-1 border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                       >
                         Mark Handled
                       </button>
@@ -440,20 +440,20 @@ export function VoiceMaterialInboxView({
                       rows={2}
                       value={replyVal}
                       onChange={(e) => setDraftEdits((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      className="w-full p-2 text-xs border border-[#A99B84] bg-[#FFFEFA] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                      className="w-full p-2 text-xs border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                     />
                     {!liveAsciCheck.hasDisclosure && liveAsciCheck.warning && (
-                      <p role="alert" className="font-mono text-[#1A1611] bg-[#F7ECD9] border border-[#B92C14] p-1.5">
+                      <p role="alert" className="font-mono text-[#171A2E] bg-[#DDE2F2] border border-[#B92C14] p-1.5">
                         <span className="text-[#B92C14]">[ASCI WARNING]</span> {liveAsciCheck.warning}
                       </p>
                     )}
                     {liveSafetyCheck.warnings.length > 0 && (
-                      <p role="alert" className="font-mono text-[#1A1611] bg-[#F7ECD9] border border-[#B92C14] p-1.5">
+                      <p role="alert" className="font-mono text-[#171A2E] bg-[#DDE2F2] border border-[#B92C14] p-1.5">
                         <span className="text-[#B92C14]">[SAFETY GUARD]</span> {liveSafetyCheck.warnings.join(' ')}
                       </p>
                     )}
                     {item.draftGuardWarnings && item.draftGuardWarnings.length > 0 && (
-                      <p className="font-mono text-[#2E2820] bg-[#F7ECD9] border border-[#A99B84] p-1.5">
+                      <p className="font-mono text-[#20243A] bg-[#DDE2F2] border border-[#8B93B8] p-1.5">
                         Post-draft guard: {item.draftGuardWarnings.join(' ')}
                       </p>
                     )}
@@ -461,7 +461,7 @@ export function VoiceMaterialInboxView({
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
                       >
                         {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedId === item.id ? 'Approved & Copied' : 'Approve & Copy (You Send Personally)'}
@@ -469,7 +469,7 @@ export function VoiceMaterialInboxView({
                       <button
                         type="button"
                         onClick={() => handleInboxAction(item, 'dismiss')}
-                        className="px-2.5 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
+                        className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -485,30 +485,30 @@ export function VoiceMaterialInboxView({
       {/* SECTION B: Material Library + Voice Rules (2-column clean split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Material Provenance Library */}
-        <section className="lg:col-span-7 border border-[#E8DCC8] p-5 bg-[#FFFEFA] space-y-4">
-          <div className="border-b border-[#E8DCC8] pb-2">
-            <h2 className="text-base font-semibold text-[#1A1611]">
+        <section className="lg:col-span-7 border border-[#C6CCE4] p-5 bg-[#FFFFFF] space-y-4">
+          <div className="border-b border-[#C6CCE4] pb-2">
+            <h2 className="text-base font-semibold text-[#171A2E]">
               Your material & where it came from ({workspace.materials.length})
             </h2>
-            <p className="text-xs text-[#5C554B]">
+            <p className="text-xs text-[#454B66]">
               Your own footage, carousels and transcripts come first. Every item needs its source and licence recorded.
             </p>
           </div>
 
-          <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-[#E8DCC8] p-3.5 bg-[#FFF6E9] text-xs">
+          <form onSubmit={handleAddMaterial} className="space-y-2.5 border border-[#C6CCE4] p-3.5 bg-[#E7EAF6] text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input aria-label="Material title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Asset title (e.g., Midnight Desk Clip #1)"
-                className="px-2.5 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
               />
               <select
                 aria-label="Asset origin"
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value as AssetOrigin)}
-                className="px-2 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
               >
                 <option value="creator_original">Creator Original (Priority #1)</option>
                 <option value="licensed_stock">Licensed Stock (Flagged Originality Risk)</option>
@@ -521,7 +521,7 @@ export function VoiceMaterialInboxView({
               value={contentText}
               onChange={(e) => setContentText(e.target.value)}
               placeholder="Paste creator notes, carousel copy, or long-video transcript..."
-              className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+              className="w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input aria-label="Material source"
@@ -529,25 +529,25 @@ export function VoiceMaterialInboxView({
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="Source"
-                className="px-2 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
               />
               <input aria-label="Creator credit"
                 type="text"
                 value={creatorCredit}
                 onChange={(e) => setCreatorCredit(e.target.value)}
                 placeholder="Creator credit"
-                className="px-2 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
               />
               <input aria-label="Licence"
                 type="text"
                 value={licence}
                 onChange={(e) => setLicence(e.target.value)}
                 placeholder="Commercial licence"
-                className="px-2 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] placeholder:text-[#4E5570] focus:outline-none focus:border-[#B92C14]"
               />
             </div>
 
-            <label className="flex items-start gap-2 pt-0.5 text-xs text-[#2E2820] cursor-pointer">
+            <label className="flex items-start gap-2 pt-0.5 text-xs text-[#20243A] cursor-pointer">
               <input
                 type="checkbox"
                 checked={commercialAllowed}
@@ -555,12 +555,12 @@ export function VoiceMaterialInboxView({
                 className="mt-0.5"
               />
               <span>
-                <strong className="text-[#1A1611]">Commercial Rights Confirmed</strong> — required before this asset can be used in generated Reels (unchecked assets are stored as reference only and excluded from generation).
+                <strong className="text-[#171A2E]">Commercial Rights Confirmed</strong> — required before this asset can be used in generated Reels (unchecked assets are stored as reference only and excluded from generation).
               </span>
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] cursor-pointer hover:border-[#B92C14] hover:text-[#B92C14]">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] cursor-pointer hover:border-[#B92C14] hover:text-[#B92C14]">
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import Image / Script (.fountain/.fdx/.txt/.srt) / Music (.mp3/.wav)</span>
                 <input aria-label="Upload material file"
@@ -573,52 +573,52 @@ export function VoiceMaterialInboxView({
               <button
                 type="submit"
                 disabled={matBusy}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Asset
               </button>
             </div>
             {matError && (
-              <p role="alert" className="font-mono text-[#1A1611] bg-[#F7ECD9] border border-[#B92C14] p-2">
+              <p role="alert" className="font-mono text-[#171A2E] bg-[#DDE2F2] border border-[#B92C14] p-2">
                 <span className="font-semibold text-[#991B1B]">Something went wrong:</span> {matError}
               </p>
             )}
           </form>
 
-          <div className="divide-y divide-[#E8DCC8]">
+          <div className="divide-y divide-[#C6CCE4]">
             {workspace.materials.length === 0 && (
-              <p role="status" className="border border-dashed border-[#A99B84] bg-[#FFF6E9] p-4 text-sm text-[#5C554B]">
+              <p role="status" className="border border-dashed border-[#8B93B8] bg-[#E7EAF6] p-4 text-sm text-[#454B66]">
                 No material saved yet. Add your own clips, photos or notes above — only material you have the rights to use.
               </p>
             )}
             {workspace.materials.map((m) => (
               <div key={m.id} className="py-3 space-y-1.5 text-xs">
                 {editingId === m.id ? (
-                  <div className="space-y-2 bg-[#FFF6E9] border border-[#B92C14] p-2.5">
+                  <div className="space-y-2 bg-[#E7EAF6] border border-[#B92C14] p-2.5">
                     <input aria-label="Edit material title"
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      className="w-full px-2 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                      className="w-full px-2 py-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                     />
                     <textarea aria-label="Edit material text"
                       rows={3}
                       value={editText}
                       onChange={(e) => setEditText(e.target.value)}
-                      className="w-full px-2 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                      className="w-full px-2 py-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleSaveMaterialEdit(m.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#B92C14] text-[#FFFEFA] font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#B92C14] text-[#FFFFFF] font-semibold cursor-pointer"
                       >
                         <Save className="w-3 h-3" /> Save
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] cursor-pointer"
                       >
                         <X className="w-3 h-3" /> Cancel
                       </button>
@@ -629,7 +629,7 @@ export function VoiceMaterialInboxView({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="font-mono font-semibold mr-2 text-[#B92C14]">[{m.origin}]</span>
-                        <strong className="text-[#1A1611]">{m.title}</strong>
+                        <strong className="text-[#171A2E]">{m.title}</strong>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -640,7 +640,7 @@ export function VoiceMaterialInboxView({
                             setEditTitle(m.title);
                             setEditText(m.contentText ?? '');
                           }}
-                          className="p-1 border border-[#A99B84] bg-[#F7ECD9] text-[#5C554B] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
+                          className="p-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#454B66] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -648,17 +648,17 @@ export function VoiceMaterialInboxView({
                           type="button"
                           title="Delete material"
                           onClick={() => handleDeleteMaterial(m.id)}
-                          className="p-1 border border-[#A99B84] bg-[#F7ECD9] text-[#5C554B] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
+                          className="p-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#454B66] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
-                    {m.contentText && <p className="text-[#5C554B] leading-relaxed">{m.contentText}</p>}
+                    {m.contentText && <p className="text-[#454B66] leading-relaxed">{m.contentText}</p>}
                     {m.kind === 'licensed_music_track' && m.mediaUrl && (
                       <div className="space-y-1 pt-1">
                         <audio controls preload="none" src={m.mediaUrl} className="w-full h-8" />
-                        <p className="font-mono text-[11px] text-[#2E2820]">
+                        <p className="font-mono text-[11px] text-[#20243A]">
                           BPM: <strong className="text-[#B92C14]">{m.bpm ? `${m.bpm} BPM` : 'Not detected (timed cuts)'}</strong>
                           {m.durationSec ? ` · Duration: ${m.durationSec}s` : ''}
                           {m.sourcePageUrl && (
@@ -677,7 +677,7 @@ export function VoiceMaterialInboxView({
                         </p>
                       </div>
                     )}
-                    <p className="font-mono text-[11px] text-[#655C50]">
+                    <p className="font-mono text-[11px] text-[#4E5570]">
                       Source: {m.source || 'Unknown'} · Credit: {m.creatorCredit || 'Unknown'} · Licence:{' '}
                       <span className="text-[#B92C14]">{m.licence?.trim() ? m.licence : 'licence unknown'}</span>
                       {m.sourcePageUrl && (
@@ -702,38 +702,38 @@ export function VoiceMaterialInboxView({
         </section>
 
         {/* Voice Profile, Explicit Proposals & Rollback */}
-        <section className="lg:col-span-5 border border-[#E8DCC8] p-5 bg-[#FFFEFA] space-y-4">
-          <div className="border-b border-[#E8DCC8] pb-2">
-            <h2 className="text-base font-semibold text-[#1A1611]">
+        <section className="lg:col-span-5 border border-[#C6CCE4] p-5 bg-[#FFFFFF] space-y-4">
+          <div className="border-b border-[#C6CCE4] pb-2">
+            <h2 className="text-base font-semibold text-[#171A2E]">
               How you sound & topics to avoid
             </h2>
-            <p className="text-xs text-[#5C554B]">
+            <p className="text-xs text-[#454B66]">
               {PLAIN_COPY.voice} {PLAIN_COPY.voiceNoClone} Your edits never change these rules silently — ProofCut asks for your yes or no first, and keeps old versions so you can undo.
             </p>
           </div>
 
           {/* Pending Voice Proposals (Section 4 & 10) */}
           {pendingProposals.length > 0 && (
-            <div className="border border-[#B92C14] p-3 bg-[#F7ECD9] space-y-2.5 text-xs">
+            <div className="border border-[#B92C14] p-3 bg-[#DDE2F2] space-y-2.5 text-xs">
               <p className="font-semibold text-[#B92C14]">
                 Suggested voice changes ({pendingProposals.length}) — confirm before applying:
               </p>
               {pendingProposals.map((p) => (
-                <div key={p.id} className="border border-[#A99B84] bg-[#FFF6E9] p-2.5 space-y-1.5">
-                  <p className="text-[#1A1611] font-medium">{p.proposedValue}</p>
-                  <p className="text-[#655C50]">{p.reason}</p>
+                <div key={p.id} className="border border-[#8B93B8] bg-[#E7EAF6] p-2.5 space-y-1.5">
+                  <p className="text-[#171A2E] font-medium">{p.proposedValue}</p>
+                  <p className="text-[#4E5570]">{p.reason}</p>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => handleProposalDecision(p.id, 'approve')}
-                      className="px-2.5 py-1 font-semibold bg-[#B92C14] text-[#FFFEFA] cursor-pointer"
+                      className="px-2.5 py-1 font-semibold bg-[#B92C14] text-[#FFFFFF] cursor-pointer"
                     >
                       Yes, Update Voice Rules
                     </button>
                     <button
                       type="button"
                       onClick={() => handleProposalDecision(p.id, 'reject')}
-                      className="px-2.5 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] cursor-pointer"
+                      className="px-2.5 py-1 border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] hover:border-[#B92C14] cursor-pointer"
                     >
                       No, Keep One-Off
                     </button>
@@ -745,30 +745,30 @@ export function VoiceMaterialInboxView({
 
           <form onSubmit={handleSaveVoice} className="space-y-3 text-xs">
             <div>
-              <label htmlFor="voicematerialinboxview-tone" className="block font-medium text-[#5C554B] mb-1">Tone & Rhythm</label>
+              <label htmlFor="voicematerialinboxview-tone" className="block font-medium text-[#454B66] mb-1">Tone & Rhythm</label>
               <textarea id="voicematerialinboxview-tone"
                 rows={2}
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
-                className="w-full p-2 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                className="w-full p-2 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="voicematerialinboxview-languagemix" className="block font-medium text-[#5C554B] mb-1">Language Mix</label>
+                <label htmlFor="voicematerialinboxview-languagemix" className="block font-medium text-[#454B66] mb-1">Language Mix</label>
                 <input id="voicematerialinboxview-languagemix"
                   type="text"
                   value={languageMix}
                   onChange={(e) => setLanguageMix(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                 />
               </div>
               <div>
-                <label htmlFor="voicematerialinboxview-ttsvoicename" className="block font-medium text-[#5C554B] mb-1">Pick a voice (never cloned)</label>
+                <label htmlFor="voicematerialinboxview-ttsvoicename" className="block font-medium text-[#454B66] mb-1">Pick a voice (never cloned)</label>
                 <select id="voicematerialinboxview-ttsvoicename"
                   value={ttsVoiceName}
                   onChange={(e) => setTtsVoiceName(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                 >
                   {GEMINI_TTS_VOICES.map((v) => (
                     <option key={v.name} value={v.name}>
@@ -780,11 +780,11 @@ export function VoiceMaterialInboxView({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="voicematerialinboxview-safetylevel" className="block font-medium text-[#5C554B] mb-1">Safety / Edgy Setting</label>
+                <label htmlFor="voicematerialinboxview-safetylevel" className="block font-medium text-[#454B66] mb-1">Safety / Edgy Setting</label>
                 <select id="voicematerialinboxview-safetylevel"
                   value={safetyLevel}
                   onChange={(e) => setSafetyLevel(e.target.value as 'cautious' | 'balanced' | 'direct')}
-                  className="w-full px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
                 >
                   <option value="cautious">Cautious</option>
                   <option value="balanced">Balanced</option>
@@ -792,38 +792,38 @@ export function VoiceMaterialInboxView({
                 </select>
               </div>
               <div>
-                <label htmlFor="voicematerialinboxview-weeklytargetreels" className="block font-medium text-[#5C554B] mb-1">Weekly Cadence Target</label>
+                <label htmlFor="voicematerialinboxview-weeklytargetreels" className="block font-medium text-[#454B66] mb-1">Weekly Cadence Target</label>
                 <input id="voicematerialinboxview-weeklytargetreels"
                   type="number"
                   min={1}
                   max={14}
                   value={weeklyTargetReels}
                   onChange={(e) => setWeeklyTargetReels(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] tabular-nums focus:outline-none focus:border-[#B92C14]"
+                  className="w-full px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] tabular-nums focus:outline-none focus:border-[#B92C14]"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="voicematerialinboxview-offlimitstext" className="block font-medium text-[#5C554B] mb-1">Off-Limits Topics (Never Touched)</label>
+              <label htmlFor="voicematerialinboxview-offlimitstext" className="block font-medium text-[#454B66] mb-1">Off-Limits Topics (Never Touched)</label>
               <textarea id="voicematerialinboxview-offlimitstext"
                 rows={3}
                 value={offLimitsText}
                 onChange={(e) => setOffLimitsText(e.target.value)}
-                className="w-full p-2 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                className="w-full p-2 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
               />
             </div>
             <div>
-              <label htmlFor="voicematerialinboxview-dontstext" className="block font-medium text-[#5C554B] mb-1">Forbidden Clichés & Boundaries</label>
+              <label htmlFor="voicematerialinboxview-dontstext" className="block font-medium text-[#454B66] mb-1">Forbidden Clichés & Boundaries</label>
               <textarea id="voicematerialinboxview-dontstext"
                 rows={3}
                 value={dontsText}
                 onChange={(e) => setDontsText(e.target.value)}
-                className="w-full p-2 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
+                className="w-full p-2 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] focus:outline-none focus:border-[#B92C14]"
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
+              className="px-4 py-2 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
             >
               Save Voice Rules
             </button>
@@ -832,13 +832,13 @@ export function VoiceMaterialInboxView({
 
           {/* Voice Rollback History (Section 21) */}
           {workspace.voiceProfile.historySnapshots.length > 0 && (
-            <div className="pt-3 border-t border-[#E8DCC8] space-y-1.5 text-xs">
-              <p className="font-semibold text-[#1A1611] inline-flex items-center gap-1">
+            <div className="pt-3 border-t border-[#C6CCE4] space-y-1.5 text-xs">
+              <p className="font-semibold text-[#171A2E] inline-flex items-center gap-1">
                 <RotateCcw className="w-3.5 h-3.5 text-[#B92C14]" /> Voice Profile Rollback Snapshots
               </p>
               {workspace.voiceProfile.historySnapshots.slice(0, 4).map((snap) => (
                 <div key={snap.id} className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                  <span className="text-[#5C554B] truncate">
+                  <span className="text-[#454B66] truncate">
                     {snap.savedAt.slice(0, 16)} · {snap.reason}
                   </span>
                   <button
