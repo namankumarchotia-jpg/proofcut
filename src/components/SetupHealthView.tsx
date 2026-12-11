@@ -12,6 +12,7 @@ import type {
 } from '../types/studio';
 import { GoogleChatPanel } from './GoogleChatPanel';
 import { plainSetupSummary } from '../lib/uxNav';
+import { PricingTbdCard } from './FigmaUi';
 import { apiFetchJson, formatApiErrorForUi } from '../lib/apiClient';
 import {
   PROVIDER_GROUP_LABELS,
@@ -384,6 +385,19 @@ export function SetupHealthView({
           ))}
         </div>
       </section>
+
+      {/* Figma frames 14-15: first-run checklist + pricing layout (TBD) */}
+      <section aria-label="Getting started" className="border border-[#E5E7EB] bg-[#FFFFFF] p-5">
+        <h2 className="text-base font-semibold text-[#111827]">Getting started</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[#374151]">
+          <li>Add a free AI key in AI Studio Secrets (you create it — never paste it in chat).</li>
+          <li>Make a draft from a topic, or turn your own video into a reel.</li>
+          <li>Check the evidence badges and approval checks, then approve it yourself.</li>
+          <li>Download and post it yourself — auto-publish stays off.</li>
+        </ol>
+      </section>
+
+      <PricingTbdCard />
 
       {/* SECTION 1: Workspace Cost Caps & Spend Monitor */}
       <section className="border border-[#E5E7EB] p-5 bg-[#FFFFFF] space-y-4">

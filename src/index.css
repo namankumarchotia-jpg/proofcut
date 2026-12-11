@@ -153,3 +153,23 @@ textarea:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Figma design layer (11 Dec 2026, frames 01-23): calm motion tokens.
+ * 120-180ms ease-out micro-interactions; reduced-motion block above
+ * already neutralises animation/transition durations.
+ */
+:root {
+  --motion-fast: 140ms;
+  --motion-panel: 260ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+button,
+a,
+summary {
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
+}

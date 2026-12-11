@@ -16,6 +16,8 @@ import { DemoModePanel } from './DemoModePanel';
 import { FullAutoPanel } from './FullAutoPanel';
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
+import { DraftWall, EvidenceBadge } from './FigmaUi';
+import { evidenceBadge, sortDraftWall, type DraftWallItem } from '../lib/figmaUi';
 
 interface OverviewViewProps {
   workspace: CreatorWorkspace;
@@ -38,6 +40,13 @@ function formatShortTime(iso?: string): string {
   })}`;
 }
 
+function liveRunsForWall(workspace: CreatorWorkspace) {
+  return workspace.reelRuns.filter(
+    (r) => r.id !== 'run-calibration-fail' &&
+      (r.approvalStatus === 'pending_creator_approval' || r.approvalStatus.startsWith('blocked')),
+  );
+}
+
 export function OverviewView({
   workspace,
   setupChecks,
@@ -52,6 +61,38 @@ export function OverviewView({
   const [runError, setRunError] = useState<string | null>(null);
 
   const draftsWaiting = countDraftsWaiting(workspace);
+  // Draft wall (Figma frame 18): real pending/blocked drafts only,
+  // exceptions first. No sample cards, no invented metrics.
+  const draftWallItems: DraftWallItem[] = sortDraftWall([
+    ...liveRunsForWall(workspace).map((r) => ({
+      id: `run:${r.id}`,
+      title: r.title,
+      kind: 'Topic reel',
+      statusLabel: r.approvalStatus.replace(/_/g, ' '),
+      blocked: r.approvalStatus.startsWith('blocked'),
+      evidence: evidenceBadge({ pending: r.approvalStatus === 'pending_creator_approval' }),
+    })),
+    ...(workspace.uploadReels ?? [])
+      .filter((r) => r.status === 'pending_approval')
+      .map((r) => ({
+        id: `upload:${r.id}`,
+        title: r.title,
+        kind: 'Your video',
+        statusLabel: r.lintPassed ? 'Checks passing · pending approval' : 'Blocked by checks',
+        blocked: !r.lintPassed,
+        evidence: evidenceBadge({ licenceUnknown: /not verified|unknown/i.test(r.licenceNote) }),
+      })),
+    ...(workspace.agencyClipDrafts ?? [])
+      .filter((c) => c.status === 'pending_internal_approval' || c.status === 'pending_client_approval')
+      .map((c) => ({
+        id: `agency:${c.id}`,
+        title: c.topic || c.sourceTitle,
+        kind: 'Agency clip',
+        statusLabel: c.status === 'pending_client_approval' ? 'Client stage' : 'Internal stage',
+        blocked: false,
+        evidence: evidenceBadge({ pending: true }),
+      })),
+  ]);
   const liveRuns = workspace.reelRuns.filter((r) => r.id !== 'run-calibration-fail');
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;
   const latestRun: ReelRun | undefined = liveRuns[0];
@@ -313,6 +354,23 @@ export function OverviewView({
         disabled={workspace.systemPaused}
         disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
       />
+
+      <DraftWall
+        items={draftWallItems}
+        onOpen={(item) => {
+          if (item.id.startsWith('run:')) onNavigate('studio', item.id.slice(4));
+          else if (item.id.startsWith('agency:')) onNavigate('production', undefined, 'agency');
+          else onNavigate('production', undefined, 'upload');
+        }}
+      />
+
+      <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#D1D5DB] bg-[#FFFFFF] p-4">
+        <p className="text-sm font-semibold text-[#111827]">Before / after time saved</p>
+        <EvidenceBadge badge={evidenceBadge({ tbd: true })} />
+        <p className="w-full text-xs text-[#4B5563]">
+          Measured after pilot. No invented claim — this fills in only from real timed runs.
+        </p>
+      </section>
 
       {(workspace.systemPaused || safetyAlertsCount > 0 || blockedRun || pendingVoiceProps > 0) && (
       <section className="border border-[#4F46E5]/60 p-5 bg-[#FFFFFF]">

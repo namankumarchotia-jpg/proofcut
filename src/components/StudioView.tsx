@@ -51,6 +51,8 @@ import { FullAutoPanel } from './FullAutoPanel';
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
 import { CollapsiblePanel } from './UxHelpers';
+import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
+import { evidenceBadge } from '../lib/figmaUi';
 import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
 import { VoiceRecorder } from './VoiceRecorder';
 import {
@@ -1038,6 +1040,29 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 <p className="text-xs font-mono text-[#4F46E5]">{preview.label}</p>
               ) : null;
             })()}
+            {/* Figma frame 19: preview the recipe before spending quota */}
+            <div className="space-y-3 border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+              <PacingVisualiser
+                secondsPerShot={effectivePacing.seconds}
+                targetSeconds={25}
+                styleLabel={selectedLearnedStyle ? selectedLearnedStyle.sourceLabel : 'Theme pacing'}
+                evidence={evidenceBadge({ sampleSize: selectedLearnedStyle ? 1 : null })}
+              />
+              <ReelRecipeChips
+                chips={[
+                  'Hook ≤9 words',
+                  'Captions: safe zone',
+                  `Music: ${runSettings.musicMood} (direction)`,
+                  'Credit: small font',
+                  'Draft only — approval required',
+                ]}
+              />
+              <p className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+                Provider + estimated cost are shown in the generation progress and cost
+                breakdown; spending limits stop a run before it overspends.
+                <EvidenceBadge badge={evidenceBadge({ pending: true })} />
+              </p>
+            </div>
             {(studioGenerating || reworkBusy) && (
               <div role="status" aria-label="Generation progress" className="border-t border-[#E5E7EB] pt-2 space-y-1">
                 <p className="text-[11px] font-mono text-[#4B5563]">
