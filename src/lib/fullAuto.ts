@@ -32,6 +32,7 @@ import { THEME_PACKS, type ThemeId } from './themeSystem';
 import type { LearnedEditingStyle } from './videoLearning';
 import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
 import { tastePromptBlock } from './tasteGuidelines';
+import type { PowerhouseInfo } from './powerhouse';
 
 export type FullAutoMode = 'trend-following' | 'trendsetter-experiment';
 export type BrainSuggestionKind = 'effect' | 'transition' | 'caption' | 'loop-ending' | 'niche-remix';
@@ -93,6 +94,8 @@ export interface FullAutoConcept {
   };
   /** Directive sent to generation as focusPrompt. */
   directive: string;
+  /** Creative Powerhouse fresh-mind selection info, when selected via Powerhouse. */
+  powerhouse?: PowerhouseInfo;
 }
 
 export interface NicheSignal {
@@ -696,5 +699,7 @@ export function fullAutoMakeReelPayload(concept: FullAutoConcept) {
     learnedStyleId: concept.learnedStyleId,
     themeId: concept.themeId,
     jobKind: 'full-auto' as const,
+    powerhouse: concept.powerhouse,
+    instructions: concept.powerhouse?.instructions || undefined,
   };
 }

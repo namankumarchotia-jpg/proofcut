@@ -1,26 +1,45 @@
 import { useMemo, useState } from 'react';
 import { Loader2, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
+import { type FullAutoConcept } from '../lib/fullAuto';
 import {
-  chooseFullAutoConcept,
-  nextFullAutoConcept,
-  type FullAutoConcept,
-} from '../lib/fullAuto';
+  historyEntryFromConcept,
+  nextPowerhouseConcept,
+  selectPowerhouseConcept,
+  type PowerhouseHistoryEntry,
+  type PowerhouseLevel,
+} from '../lib/powerhouse';
+
+const HISTORY_KEY = 'proofcut-powerhouse-history';
+function loadLocalHistory(): PowerhouseHistoryEntry[] {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]'); } catch { return []; }
+}
+function saveLocalHistory(entries: PowerhouseHistoryEntry[]) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, 30))); } catch { /* private mode */ }
+}
 
 interface FullAutoPanelProps {
-  /** Build a draft from the chosen concept. Draft only — approval unchanged. */
   onBuild: (concept: FullAutoConcept) => Promise<void>;
   disabled?: boolean;
   disabledReason?: string;
+  /** Diversity memory from the workspace (server-persisted). */
+  history?: PowerhouseHistoryEntry[];
 }
 
 /**
  * Full Auto: one click and ProofCut decides what to build.
  * Shows the AI-chosen concept and why (evidence labels) before building.
  */
-export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPanelProps) {
+export function FullAutoPanel({ onBuild, disabled, disabledReason, history: workspaceHistory }: FullAutoPanelProps) {
   const [goal, setGoal] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [level, setLevel] = useState<PowerhouseLevel>('fresh');
+  const [localHistory, setLocalHistory] = useState<PowerhouseHistoryEntry[]>(loadLocalHistory);
+  const history = useMemo(
+    () => [...(workspaceHistory ?? []), ...localHistory].slice(0, 30),
+    [workspaceHistory, localHistory],
+  );
   const [concept, setConcept] = useState<FullAutoConcept>(() =>
-    chooseFullAutoConcept({ seed: Math.floor(Date.now() / 1000) })
+    selectPowerhouseConcept({ seed: Math.floor(Date.now() / 1000), history: loadLocalHistory() })
   );
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,22 +52,48 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
     [concept.mode]
   );
 
+  function remember(c: FullAutoConcept) {
+    setLocalHistory((prev) => {
+      const next = [historyEntryFromConcept(c), ...prev].slice(0, 30);
+      saveLocalHistory(next);
+      return next;
+    });
+  }
   function regenerate() {
     setError(null);
-    setConcept((prev) => nextFullAutoConcept(prev, goal.trim() || undefined));
+    setConcept((prev) => {
+      remember(prev);
+      return nextPowerhouseConcept(prev, {
+        goal: goal.trim() || undefined,
+        instructions: instructions.trim() || undefined,
+        level, history,
+      });
+    });
   }
-
   function applyGoal() {
     setError(null);
     setConcept((prev) =>
-      chooseFullAutoConcept({ seed: `${prev.seed}-goal`, goal: goal.trim() || undefined })
+      selectPowerhouseConcept({
+        seed: `${prev.seed}-${Date.now()}`,
+        goal: goal.trim() || undefined,
+        instructions: instructions.trim() || undefined,
+        level, history,
+      })
     );
+  }
+  function changeLevel(next: PowerhouseLevel) {
+    setLevel(next);
+    setConcept((prev) => selectPowerhouseConcept({
+      seed: `${prev.seed}-${next}`, goal: goal.trim() || undefined,
+      instructions: instructions.trim() || undefined, level: next, history,
+    }));
   }
 
   async function build() {
     setBuilding(true);
     setError(null);
     try {
+      remember(concept);
       await onBuild(concept);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Full Auto build failed.');
@@ -59,19 +104,20 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
 
   return (
     <section
-      aria-label="Full Auto — let ProofCut decide"
+      aria-label="Full Auto + Powerhouse — fresh mind, every time"
       className="space-y-4 border border-[#4F46E5] bg-[#FFFFFF] p-5 text-sm text-[#111827]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-[#111827]">
             <Wand2 className="h-5 w-5 text-[#4F46E5]" />
-            Full Auto — let ProofCut decide
+            Full Auto + Powerhouse — fresh mind, every time
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4B5563]">
-            One click. ProofCut picks the niche, topic, hook, style, pacing, effects,
-            captions and music from its measured creator profiles — and sometimes tries a
-            new format meant to set a trend. You approve the draft; nothing posts automatically.
+            Powerhouse remembers your recent videos and deliberately thinks differently —
+            new archetype, structure, hook and visuals, no default format allowed to repeat.
+            Add instructions only if you want to steer; blank means a free mind.
+            You approve the draft; nothing posts automatically.
           </p>
         </div>
         <span className="inline-flex min-h-11 items-center border border-[#4F46E5] bg-[#EEF2FF] px-3 text-xs font-semibold text-[#4F46E5]">
@@ -100,6 +146,30 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
         </button>
       </div>
 
+      <div>
+        <label htmlFor="full-auto-instructions" className="block text-sm font-semibold text-[#111827]">
+          Instructions <span className="font-normal text-[#4B5563]">(optional)</span>
+        </label>
+        <textarea
+          id="full-auto-instructions"
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          rows={2}
+          placeholder="Leave blank for a fresh mind — or steer: “make it a challenge, avoid list format, Hinglish captions”"
+          className="mt-1 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none"
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Powerhouse freshness level">
+          <span className="text-sm font-medium text-[#111827]">Powerhouse:</span>
+          {(['balanced', 'fresh', 'wild'] as PowerhouseLevel[]).map((l) => (
+            <button key={l} type="button" onClick={() => changeLevel(l)} aria-pressed={level === l}
+              className={`inline-flex min-h-11 items-center border px-3 text-sm font-medium capitalize ${level === l ? 'border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF]' : 'border-[#D1D5DB] bg-[#FFFFFF] text-[#111827] hover:border-[#4F46E5]'}`}>
+              {l}
+            </button>
+          ))}
+          <span className="text-xs text-[#6B7280]">Wild = maximum distance from your recent videos.</span>
+        </div>
+      </div>
+
       <div className="space-y-3 border border-[#E5E7EB] bg-[#F7F7F8] p-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-[#4F46E5]">
@@ -110,6 +180,41 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
             Hook: “{concept.hook}” — {concept.hookDirection}
           </p>
         </div>
+        {concept.powerhouse && (
+          <div className="border border-[#4F46E5] bg-[#EEF2FF] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-[#111827]">
+                {concept.powerhouse.archetypeName} · {concept.powerhouse.structure}
+              </p>
+              <p className="text-sm font-semibold text-[#4F46E5]">
+                Diversity {concept.powerhouse.noveltyScore}/100
+              </p>
+            </div>
+            <div className="mt-2 h-2 w-full bg-[#FFFFFF]" role="meter" aria-label={concept.powerhouse.noveltyLabel} aria-valuenow={concept.powerhouse.noveltyScore} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-2 bg-[#4F46E5]" style={{ width: `${concept.powerhouse.noveltyScore}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-[#4B5563]">{concept.powerhouse.noveltyLabel}. Scored {concept.powerhouse.candidateCount} candidates.</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#374151]">
+              {concept.powerhouse.whyFresh.map((w) => <li key={w}>{w}</li>)}
+              {concept.powerhouse.differsFrom.map((d) => <li key={d}>{d}</li>)}
+            </ul>
+            {concept.powerhouse.repetition.verdict !== 'fresh' && (
+              <p role="status" className="mt-2 text-sm text-[#92400E]">{concept.powerhouse.repetition.advisory}</p>
+            )}
+          </div>
+        )}
+        {history.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5563]">Powerhouse memory — recent videos it is avoiding repeating</p>
+            <ul className="mt-1 flex flex-wrap gap-1">
+              {history.slice(0, 6).map((h, i) => (
+                <li key={`${h.fingerprint}-${i}`} className="border border-[#D1D5DB] bg-[#FFFFFF] px-2 py-1 text-xs text-[#374151]">
+                  {h.archetype} · {h.topic.slice(0, 42)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <dl className="grid grid-cols-1 gap-2 text-sm text-[#374151] sm:grid-cols-2">
           <div><dt className="font-semibold text-[#111827]">Style</dt><dd>{concept.learnedStyleLabel} · {concept.themeName}</dd></div>

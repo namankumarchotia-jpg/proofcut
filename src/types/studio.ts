@@ -438,6 +438,9 @@ export interface ReelRun {
   pacingAcceptance?: import('../lib/generationQuality').PacingAcceptance;
   /** Declarative edit-plan recipe nodes for this run's scenes (W7 DSL). */
   editPlan?: import('../lib/editPlan').EditPlan;
+  /** Creative Powerhouse selection + user instructions used for this draft. */
+  powerhouse?: import('../lib/powerhouse').PowerhouseInfo;
+  instructions?: string;
 }
 
 export type InboxCategory =
@@ -602,6 +605,8 @@ export interface CreatorWorkspace {
   agencyLibrary?: AgencyLibraryItemRecord[];
   agencyClipDrafts?: AgencyClipDraftRecord[];
   scheduledPosts?: ScheduledPostItem[];
+  /** Powerhouse diversity memory: recent concept fingerprints. */
+  conceptHistory?: import('../lib/powerhouse').PowerhouseHistoryEntry[];
 }
 
 export interface CreatorSummary {
