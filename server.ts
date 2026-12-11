@@ -32,9 +32,9 @@ import {
   serializeMakeReelJob,
   startMakeReelJob,
 } from './server/makeReelJobs';
-import { checkApiToken, constantTimeTokenEqual } from './server/apiAuth';
+import { apiTokenBootMessage, apiTokenEnvInput, checkApiToken, constantTimeTokenEqual } from './server/apiAuth';
 import { captionQc } from './src/lib/specialists';
-import { deliveryGate } from './server/deliveryAuth';
+import { deliveryGate, resolveDeliveryFile } from './server/deliveryAuth';
 import { buildExportManifest, finalizeExportManifest, manifestGate } from './server/exportManifest';
 import { parseIdentityConfig, authorizeIdentity, identityConfigured, workspacesFor, roleFor } from './server/workspaceIdentity';
 import { creatorReviewGate, invalidateClientApprovalTokens } from './server/creatorReviewGate';
@@ -211,17 +211,12 @@ async function startServer() {
   });
   if (bind.warning) console.warn(`[desktop] ${bind.warning}`);
   const bootTokenVerdict = checkApiToken({
-    bindHost: bind.host,
-    desktopMode: process.env.PROOFCUT_DESKTOP === '1',
-    apiToken: process.env.PROOFCUT_API_TOKEN,
-    requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
-    allowUnauthenticated: process.env.PROOFCUT_ALLOW_UNAUTHENTICATED_API === '1',
+    ...apiTokenEnvInput(process.env, bind.host),
     method: 'GET',
     path: '/api/creators',
   });
-  if (bootTokenVerdict.allowed && bootTokenVerdict.warning) {
-    console.warn(`[security] ${bootTokenVerdict.warning}`);
-  }
+  const bootTokenMessage = apiTokenBootMessage(bootTokenVerdict, bind.host);
+  if (bootTokenMessage) console.warn(bootTokenMessage);
   
 /** Burn captions into the export and refresh the draft check. */
 async function finalizeDraftBurn(
@@ -425,6 +420,24 @@ const app = express();
   };
 
   const rateLimiter = new RateLimiter();
+
+  // Claude Fix 1C: one delivery-gate path for /audio, /media, /videos.
+  // Unreadable/missing workspace fails closed (503 WORKSPACE_UNREADABLE);
+  // every blocked response carries Cache-Control: no-store so a 409
+  // can never be cached and replayed after approval state changes.
+  const passDeliveryGate = (res: any, creatorId: string, filename: string, filePath: string): boolean => {
+    let gateWs: any = null;
+    try { gateWs = loadCreatorWorkspace(creatorId); } catch { gateWs = null; }
+    const gateManifest = gateWs ? findExportManifest(gateWs, filename) : null;
+    const gate = deliveryGate(gateWs, filename, new Date(),
+      gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(filePath)).digest('hex') } : {});
+    res.setHeader('Cache-Control', gate.cacheControl);
+    if (!gate.ok) {
+      res.status(gate.status ?? 409).json({ error: gate.error, code: gate.code });
+      return false;
+    }
+    return true;
+  };
   app.disable('x-powered-by');
   const bootAt = Date.now();
   app.use((req, res, next) => {
@@ -473,10 +486,7 @@ const app = express();
     // Non-loopback API token (PROOFCUT_API_TOKEN); desktop token flow
     // above is unaffected. Token value is never logged or returned.
     const apiTokenVerdict = checkApiToken({
-      bindHost: bind.host,
-      desktopMode: process.env.PROOFCUT_DESKTOP === '1',
-      apiToken: process.env.PROOFCUT_API_TOKEN,
-      requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
+      ...apiTokenEnvInput(process.env, bind.host),
       method: req.method,
       path: req.path,
       authorization: req.headers.authorization,
@@ -820,29 +830,25 @@ const app = express();
     try {
       const creatorId = req.params.id;
       const filename = req.params.filename;
-      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(mp3|wav|ogg|flac)$/i.test(filename)) {
+      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(mp3|wav|ogg|flac)\.*$/i.test(filename)) {
         res.status(400).json({ error: 'Invalid creator ID or audio filename.' });
         return;
       }
       const audioDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'audio');
-      const fullPath = path.resolve(audioDir, filename);
-      if (!fullPath.startsWith(audioDir + path.sep) || !fs.existsSync(fullPath)) {
+      const fullPath = resolveDeliveryFile(audioDir, filename);
+      if (!fullPath) {
         res.status(404).json({ error: 'Audio file not found.' });
         return;
       }
-      const ext = path.extname(filename).toLowerCase();
+      const ext = path.extname(filename.replace(/\.+$/, '')).toLowerCase();
       const mimeMap: Record<string, string> = {
         '.mp3': 'audio/mpeg',
         '.wav': 'audio/wav',
         '.ogg': 'audio/ogg',
         '.flac': 'audio/flac',
       };
-      const gateWs = loadCreatorWorkspace(creatorId);
-      const gateManifest = findExportManifest(gateWs, filename);
-      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex') } : {});
-      if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
+      if (!passDeliveryGate(res, creatorId, filename, fullPath)) return;
       res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
-      res.setHeader('Cache-Control', gate.cacheControl);
       res.sendFile(fullPath);
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to stream audio file');
@@ -854,23 +860,20 @@ const app = express();
     try {
       const creatorId = req.params.id;
       const filename = req.params.filename;
-      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|mp4|webm|mov)$/i.test(filename)) {
+      if (!isValidCreatorId(creatorId) || !/^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp|mp4|webm|mov)\.*$/i.test(filename)) {
         res.status(400).json({ error: 'Invalid creator ID or media filename.' });
         return;
       }
       const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
-      const fullPath = path.resolve(mediaDir, filename);
-      if (!fullPath.startsWith(mediaDir + path.sep) || !fs.existsSync(fullPath)) {
+      const fullPath = resolveDeliveryFile(mediaDir, filename);
+      if (!fullPath) {
         res.status(404).json({ error: 'Media file not found.' });
         return;
       }
       // Central delivery authorization (PR58): same gate on
       // /media, /videos and /audio; agency files never cached.
-      const gateWs = loadCreatorWorkspace(creatorId);
-      const gateManifest = findExportManifest(gateWs, filename);
-      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex') } : {});
-      if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
-      const ext = path.extname(filename).toLowerCase();
+      if (!passDeliveryGate(res, creatorId, filename, fullPath)) return;
+      const ext = path.extname(filename.replace(/\.+$/, '')).toLowerCase();
       const mimeMap: Record<string, string> = {
         '.jpg': 'image/jpeg',
         '.jpeg': 'image/jpeg',
@@ -881,7 +884,6 @@ const app = express();
         '.mov': 'video/quicktime',
       };
       res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
-      res.setHeader('Cache-Control', gate.cacheControl);
       res.sendFile(fullPath);
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to serve media file');
@@ -3211,16 +3213,12 @@ const app = express();
         return;
       }
       const videosDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'videos');
-      const filePath = path.resolve(videosDir, filename);
-      if (!filePath.startsWith(videosDir + path.sep) || !fs.existsSync(filePath)) {
+      const filePath = resolveDeliveryFile(videosDir, filename);
+      if (!filePath) {
         res.status(404).json({ error: 'Reframed media file not found.' });
         return;
       }
-      const gateWs = loadCreatorWorkspace(creatorId);
-      const gateManifest = findExportManifest(gateWs, filename);
-      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(filePath)).digest('hex') } : {});
-      if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
-      res.setHeader('Cache-Control', gate.cacheControl);
+      if (!passDeliveryGate(res, creatorId, filename, filePath)) return;
       res.sendFile(filePath);
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to serve reframed clip');

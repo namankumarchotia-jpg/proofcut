@@ -47,5 +47,22 @@ if (/not yet applied/i.test(desktopDoc) && electronMajor !== '33') {
   fail('docs/desktop-app.md still says Electron bump not yet applied');
 }
 
+// Claude Fix 6B: stale test counts and undocumented auth env vars
+// must not creep back into docs/.env.example.
+for (const doc of ['docs/RELEASE_READINESS.md', 'docs/HOW_TO_RUN.md']) {
+  const text = readFileSync(doc, 'utf8');
+  for (const stale of ['568 unit tests', '389 passing']) {
+    if (text.includes(stale)) fail(`${doc} still quotes stale count: ${stale}`);
+  }
+}
+const envExample = readFileSync('.env.example', 'utf8');
+for (const name of ['PROOFCUT_API_TOKEN', 'PROOFCUT_REQUIRE_API_TOKEN', 'PROOFCUT_ALLOW_UNAUTHENTICATED_API']) {
+  if (!envExample.includes(name + '=')) fail(`.env.example missing ${name}`);
+}
+const howToRun = readFileSync('docs/HOW_TO_RUN.md', 'utf8');
+for (const name of ['PROOFCUT_API_TOKEN', 'PROOFCUT_REQUIRE_API_TOKEN', 'PROOFCUT_ALLOW_UNAUTHENTICATED_API', 'HOST=127.0.0.1']) {
+  if (!howToRun.includes(name)) fail(`docs/HOW_TO_RUN.md missing ${name}`);
+}
+
 if (failed) process.exit(1);
 console.log(`claims ok: ${PROFILE_COUNTS.inRepo} in-repo, ${PROFILE_COUNTS.measuredLocally} measured locally, target ${PROFILE_COUNTS.target}; approval wording, auto-publish, Electron ${electronMajor} verified`);
