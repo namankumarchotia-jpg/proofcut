@@ -319,7 +319,7 @@ export function OverviewView({
   return (
     <div className="space-y-8">
       {/* Home: the jobs, one click each */}
-      <section aria-label="What do you want to make?" className="cut-in space-y-3">
+      <section aria-label="What do you want to make?" className="pc-hero-bg stamp-watermark cut-in space-y-3 p-4 sm:p-5" data-stamp="PROOF · n=MEASURED">
         <SlateStrip fields={[['ProofCut', 'Home'], ['Gate', 'Your approval'], ['Auto-publish', 'Off']]} />
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-[#1A1611]">What do you want to make<span className="text-[#B92C14]">?</span></h2>
