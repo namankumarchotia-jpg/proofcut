@@ -71,7 +71,7 @@ function ControlRow({
   const label = `${control.param}${control.unit ? ` (${control.unit})` : ''}${control.isDefault ? ' — default' : ''}`;
   if (control.widget === 'toggle') {
     return (
-      <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-sm font-medium text-[#111827]">
+      <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-sm font-medium text-[#1A1611]">
         <input
           id={id}
           type="checkbox"
@@ -86,12 +86,12 @@ function ControlRow({
   if (control.widget === 'select') {
     return (
       <div className="space-y-1">
-        <label htmlFor={id} className="block text-sm font-medium text-[#111827]">{label}</label>
+        <label htmlFor={id} className="block text-sm font-medium text-[#1A1611]">{label}</label>
         <select
           id={id}
           value={String(control.value)}
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827]"
+          className="min-h-11 w-full border border-[#A99B84] bg-[#FFFEFA] px-3 py-2 text-sm text-[#1A1611]"
         >
           {(control.options ?? []).map((o) => (
             <option key={o} value={o}>{o}</option>
@@ -105,9 +105,9 @@ function ControlRow({
   const step = max - min <= 2 ? 0.05 : max - min <= 20 ? 0.1 : 1;
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-[#111827]">
+      <label htmlFor={id} className="block text-sm font-medium text-[#1A1611]">
         {label}:{' '}
-        <span className="tabular-nums text-[#4F46E5]">
+        <span className="tabular-nums text-[#B92C14]">
           {control.value}
           {control.unit && control.unit !== '0-1' ? control.unit : ''}
         </span>
@@ -173,22 +173,22 @@ export function EffectPresetPanel({
 
   return (
     <div className="space-y-4">
-      <h3 className="text-base font-semibold text-[#111827]">Technique you control by hand</h3>
-      <p className="text-sm text-[#4B5563]">
+      <h3 className="text-base font-semibold text-[#1A1611]">Technique you control by hand</h3>
+      <p className="text-sm text-[#5C554B]">
         Pick any of the {EDITING_TECHNIQUES.length} editing techniques and adjust it the way you
         would in a video editor. Your settings become the exact recipe node the code method uses
         ({'{'}techniqueId, params{'}'}), shown below. Techniques marked “not yet executable” are
         recorded only — ProofCut cannot render them yet, and it will not pretend otherwise.
       </p>
       <div className="space-y-1">
-        <label htmlFor="fx-technique" className="block text-sm font-medium text-[#111827]">
+        <label htmlFor="fx-technique" className="block text-sm font-medium text-[#1A1611]">
           Technique
         </label>
         <select
           id="fx-technique"
           value={techniqueId}
           onChange={(e) => pickTechnique(e.target.value)}
-          className="min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#111827]"
+          className="min-h-11 w-full border border-[#A99B84] bg-[#FFFEFA] px-3 py-2 text-sm text-[#1A1611]"
         >
           {domains.map(([domain, techniques]) => (
             <optgroup key={domain} label={DOMAIN_LABELS[domain]}>
@@ -203,16 +203,16 @@ export function EffectPresetPanel({
         </select>
       </div>
 
-      <div className="space-y-1 border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-sm text-[#4B5563]">
+      <div className="space-y-1 border border-[#E8DCC8] bg-[#FFF6E9] p-3 text-sm text-[#5C554B]">
         <p>
-          <strong className="text-[#111827]">{technique.name}.</strong> {technique.what}{' '}
+          <strong className="text-[#1A1611]">{technique.name}.</strong> {technique.what}{' '}
           {technique.whenProsUseIt}
         </p>
         <p>
-          <strong className="text-[#111827]">Evidence:</strong> {evidenceLabel(techniqueId)}
+          <strong className="text-[#1A1611]">Evidence:</strong> {evidenceLabel(techniqueId)}
         </p>
         <p>
-          <strong className="text-[#111827]">{EXECUTION_LABELS[technique.execution.status]}:</strong>{' '}
+          <strong className="text-[#1A1611]">{EXECUTION_LABELS[technique.execution.status]}:</strong>{' '}
           {technique.execution.via}
         </p>
       </div>
@@ -224,25 +224,25 @@ export function EffectPresetPanel({
           ))}
         </div>
       ) : (
-        <p className="text-sm text-[#4B5563]">
+        <p className="text-sm text-[#5C554B]">
           This technique has no settings — choosing it is the whole control.
         </p>
       )}
 
-      <div className="border border-[#E5E7EB] bg-[#F7F7F8] px-3 py-2">
-        <p className="text-sm font-medium text-[#111827]">
-          Your recipe step: <span className="text-[#4F46E5]">{techniqueSummary(node)}</span>
+      <div className="border border-[#E8DCC8] bg-[#FFF6E9] px-3 py-2">
+        <p className="text-sm font-medium text-[#1A1611]">
+          Your recipe step: <span className="text-[#B92C14]">{techniqueSummary(node)}</span>
         </p>
         <details>
-          <summary className="min-h-11 cursor-pointer text-sm font-medium text-[#111827]">
+          <summary className="min-h-11 cursor-pointer text-sm font-medium text-[#1A1611]">
             Exact recipe node (for checking)
           </summary>
-          <pre className="overflow-x-auto pb-2 text-xs text-[#4B5563]">
+          <pre className="overflow-x-auto pb-2 text-xs text-[#5C554B]">
             {JSON.stringify(node, null, 2)}
           </pre>
         </details>
       </div>
-      <p className="text-xs text-[#4B5563]">
+      <p className="text-xs text-[#5C554B]">
         Techniques never change approval: you still approve every reel, captions stay separate
         from voiceover, and nothing posts automatically.
       </p>

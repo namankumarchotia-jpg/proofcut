@@ -32,7 +32,7 @@ export function DesktopUpdateBanner() {
   if (!show) {
     // Quiet footer line so users can see version + check manually.
     return (
-      <div className="flex items-center justify-between gap-2 text-xs text-[#4B5563]">
+      <div className="flex items-center justify-between gap-2 text-xs text-[#5C554B]">
         <span>
           Desktop app {state.currentVersion}
           {state.phase === 'disabled' ? ' · updates off in dev build' : ''}
@@ -40,7 +40,7 @@ export function DesktopUpdateBanner() {
         {state.phase !== 'disabled' && (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-1 px-2 font-medium text-[#4F46E5] hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 px-2 font-medium text-[#B92C14] hover:underline"
             onClick={() => void bridge.checkForUpdates().then(setState).catch(() => undefined)}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Check for updates
@@ -53,29 +53,29 @@ export function DesktopUpdateBanner() {
   return (
     <div
       role="status"
-      className="space-y-2 border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-2 text-xs text-[#111827]"
+      className="space-y-2 border border-[#E8A58F] bg-[#FDECE6] px-3 py-2 text-xs text-[#1A1611]"
     >
       <p className="flex items-start gap-1.5">
-        <Download className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
+        <Download className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B92C14]" />
         <span>{state.message}</span>
       </p>
       {state.phase === 'downloading' && state.percent !== null && (
-        <div className="h-1.5 w-full bg-[#FFFFFF]" aria-label={`Download ${state.percent}%`}>
-          <div className="h-full bg-[#4F46E5]" style={{ width: `${state.percent}%` }} />
+        <div className="h-1.5 w-full bg-[#FFFEFA]" aria-label={`Download ${state.percent}%`}>
+          <div className="h-full bg-[#B92C14]" style={{ width: `${state.percent}%` }} />
         </div>
       )}
       {state.canRestartToUpdate && (
         <div className="flex gap-2">
           <button
             type="button"
-            className="min-h-11 bg-[#4F46E5] px-3 font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+            className="min-h-11 bg-[#B92C14] px-3 font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
             onClick={() => void bridge.installUpdate()}
           >
             Restart to update
           </button>
           <button
             type="button"
-            className="min-h-11 border border-[#D1D5DB] bg-[#FFFFFF] px-3 font-medium"
+            className="min-h-11 border border-[#A99B84] bg-[#FFFEFA] px-3 font-medium"
             onClick={() => setDismissed(true)}
           >
             Later — installs when I quit

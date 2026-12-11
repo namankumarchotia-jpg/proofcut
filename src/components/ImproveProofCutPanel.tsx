@@ -76,13 +76,13 @@ export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Pro
   }
 
   return (
-    <section aria-label="Improve ProofCut suggestions" className="space-y-3 border border-[#E5E7EB] bg-[#FFFFFF] p-5">
+    <section aria-label="Improve ProofCut suggestions" className="space-y-3 border border-[#E8DCC8] bg-[#FFFEFA] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="inline-flex items-center gap-2 text-base font-semibold text-[#111827]">
-            <Lightbulb className="h-4 w-4 text-[#4F46E5]" /> Improve ProofCut
+          <h2 className="inline-flex items-center gap-2 text-base font-semibold text-[#1A1611]">
+            <Lightbulb className="h-4 w-4 text-[#B92C14]" /> Improve ProofCut
           </h2>
-          <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-[#4B5563]">
+          <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-[#5C554B]">
             Suggestions from your real drafts, checks and exports — nothing invented.
             Accepting opens the right screen; it never approves or posts anything.
           </p>
@@ -91,7 +91,7 @@ export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Pro
           <button
             type="button"
             onClick={restoreAll}
-            className="inline-flex min-h-11 items-center gap-1.5 border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#4B5563] hover:border-[#4F46E5] hover:text-[#4F46E5]"
+            className="inline-flex min-h-11 items-center gap-1.5 border border-[#A99B84] bg-[#FFFEFA] px-3 py-1.5 text-xs font-medium text-[#5C554B] hover:border-[#B92C14] hover:text-[#B92C14]"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Restore {handledCount} handled
           </button>
@@ -99,27 +99,27 @@ export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Pro
       </div>
 
       {suggestions.length === 0 ? (
-        <p className="border border-dashed border-[#D1D5DB] bg-[#F7F7F8] px-4 py-3 text-sm text-[#4B5563]">
+        <p className="border border-dashed border-[#A99B84] bg-[#FFF6E9] px-4 py-3 text-sm text-[#5C554B]">
           Nothing to improve right now — no blocked drafts, failing checks or export problems
           on record. New suggestions appear here as real signals come in.
         </p>
       ) : (
         <ul className="space-y-2">
           {suggestions.map((s) => (
-            <li key={s.id} className="space-y-1.5 border border-[#E5E7EB] bg-[#F7F7F8] px-4 py-3">
+            <li key={s.id} className="space-y-1.5 border border-[#E8DCC8] bg-[#FFF6E9] px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`px-2 py-0.5 text-[11px] font-semibold ${
                     s.severity === 'needs_you'
-                      ? 'bg-[#EEF2FF] text-[#4338CA]'
-                      : 'bg-[#F1F1F4] text-[#4B5563]'
+                      ? 'bg-[#FDECE6] text-[#8F210E]'
+                      : 'bg-[#F7ECD9] text-[#5C554B]'
                   }`}
                 >
                   {SEVERITY_LABEL[s.severity]}
                 </span>
-                <p className="text-sm font-semibold text-[#111827]">{s.title}</p>
+                <p className="text-sm font-semibold text-[#1A1611]">{s.title}</p>
               </div>
-              <p className="max-w-prose text-sm leading-relaxed text-[#4B5563]">{s.why}</p>
+              <p className="max-w-prose text-sm leading-relaxed text-[#5C554B]">{s.why}</p>
               <div className="flex flex-wrap gap-2 pt-0.5">
                 <button
                   type="button"
@@ -127,7 +127,7 @@ export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Pro
                     decide(s.id, 'accepted');
                     onNavigate(s.action.tab, s.action.runId, s.action.subTab);
                   }}
-                  className="inline-flex min-h-11 items-center gap-1.5 border border-[#4F46E5] bg-[#4F46E5] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+                  className="inline-flex min-h-11 items-center gap-1.5 border border-[#B92C14] bg-[#B92C14] px-3 py-1.5 text-xs font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
                 >
                   <Check className="h-3.5 w-3.5" /> {s.action.label} <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -135,7 +135,7 @@ export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Pro
                   type="button"
                   onClick={() => decide(s.id, 'dismissed')}
                   aria-label={`Dismiss suggestion: ${s.title}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#4B5563] hover:border-[#4F46E5] hover:text-[#4F46E5]"
+                  className="inline-flex min-h-11 items-center gap-1.5 border border-[#A99B84] bg-[#FFFEFA] px-3 py-1.5 text-xs font-medium text-[#5C554B] hover:border-[#B92C14] hover:text-[#B92C14]"
                 >
                   <X className="h-3.5 w-3.5" /> Dismiss
                 </button>

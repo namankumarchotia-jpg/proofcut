@@ -185,12 +185,12 @@ export function VoiceRecorder({
   const isTakePlayable = Boolean(activeTake && isValidHumanVoiceTake(activeTake));
 
   return (
-    <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-4">
+    <section className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-4">
       {/* Header & Status Indicator */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8DCC8] pb-3">
         <div className="flex items-center gap-2">
-          <Mic className={`w-4 h-4 ${keptTake ? 'text-[#4F46E5]' : 'text-[#6B7280]'}`} />
-          <h3 className="text-sm font-semibold text-[#111827]">
+          <Mic className={`w-4 h-4 ${keptTake ? 'text-[#B92C14]' : 'text-[#655C50]'}`} />
+          <h3 className="text-sm font-semibold text-[#1A1611]">
             Record Your Voice (Pipeline Step · Human Voice Track)
           </h3>
         </div>
@@ -198,8 +198,8 @@ export function VoiceRecorder({
           <span
             className={`px-2 py-0.5 border ${
               keptTake
-                ? 'border-[#4F46E5] text-[#4F46E5] bg-[#FFFBEB]'
-                : 'border-[#D1D5DB] text-[#6B7280] bg-[#F7F7F8]'
+                ? 'border-[#B92C14] text-[#B92C14] bg-[#FFF3D6]'
+                : 'border-[#A99B84] text-[#655C50] bg-[#FFF6E9]'
             }`}
           >
             {formatHumanVoiceStatus(keptTake)}
@@ -211,12 +211,12 @@ export function VoiceRecorder({
       {micError && (
         <div
           role="alert"
-          className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs font-mono text-[#111827] flex items-start gap-2.5"
+          className="border border-[#B92C14] bg-[#F7ECD9] p-3 text-xs font-mono text-[#1A1611] flex items-start gap-2.5"
         >
-          <AlertTriangle className="w-4 h-4 text-[#4F46E5] shrink-0 mt-0.5" />
+          <AlertTriangle className="w-4 h-4 text-[#B92C14] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-semibold text-[#4F46E5]">{MIC_UNAVAILABLE_MESSAGE}</p>
-            <p className="text-[#4B5563]">
+            <p className="font-semibold text-[#B92C14]">{MIC_UNAVAILABLE_MESSAGE}</p>
+            <p className="text-[#5C554B]">
               Microphone access was denied, not found, or unsupported in this browser. The pipeline continues seamlessly with AI voiceover.
             </p>
           </div>
@@ -225,8 +225,8 @@ export function VoiceRecorder({
 
       {/* Status Notice */}
       {statusNotice && (
-        <div role="status" className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 text-xs font-mono text-[#111827] flex items-center gap-2">
-          <Check className="w-3.5 h-3.5 text-[#4F46E5] shrink-0" />
+        <div role="status" className="border border-[#A99B84] bg-[#F7ECD9] p-2.5 text-xs font-mono text-[#1A1611] flex items-center gap-2">
+          <Check className="w-3.5 h-3.5 text-[#B92C14] shrink-0" />
           <span>{statusNotice}</span>
         </div>
       )}
@@ -234,12 +234,12 @@ export function VoiceRecorder({
       {/* Voiceover Script Teleprompter */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#111827]">Voiceover Script Lines to Read Aloud:</span>
-          <span className="font-mono text-[11px] text-[#6B7280]">
+          <span className="font-semibold text-[#1A1611]">Voiceover Script Lines to Read Aloud:</span>
+          <span className="font-mono text-[11px] text-[#655C50]">
             Script only (no digits, no captions read aloud)
           </span>
         </div>
-        <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3.5 space-y-2 text-xs leading-relaxed text-[#111827] select-text">
+        <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3.5 space-y-2 text-xs leading-relaxed text-[#1A1611] select-text">
           {scriptLines.length > 0 ? (
             scriptLines.map((line, idx) => (
               <p key={idx} className="font-medium">
@@ -247,7 +247,7 @@ export function VoiceRecorder({
               </p>
             ))
           ) : (
-            <p className="text-[#6B7280] italic">No voiceover script lines defined for this reel yet.</p>
+            <p className="text-[#655C50] italic">No voiceover script lines defined for this reel yet.</p>
           )}
         </div>
       </div>
@@ -259,7 +259,7 @@ export function VoiceRecorder({
             type="button"
             onClick={handleStartRecording}
             disabled={Boolean(micError)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 disabled:hover:bg-[#4F46E5] cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 disabled:hover:bg-[#B92C14] cursor-pointer"
           >
             <Mic className="w-3.5 h-3.5" />
             {keptTake ? 'Record New Take' : 'Record'}
@@ -268,7 +268,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={handleStopRecording}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[#d94141] text-[#111827] border border-[#d94141] hover:bg-[#e55454] cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[#d94141] text-[#1A1611] border border-[#d94141] hover:bg-[#e55454] cursor-pointer"
           >
             <Square className="w-3.5 h-3.5 fill-current" />
             Stop Recording
@@ -277,7 +277,7 @@ export function VoiceRecorder({
 
         {/* Live Recording Indicator */}
         {isRecording && (
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#d94141] bg-[#FEF2F2] text-[#d94141] font-mono text-xs">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#d94141] bg-[#FDECEA] text-[#d94141] font-mono text-xs">
             <span className="w-2 h-2 rounded-full bg-[#d94141] animate-ping" />
             <span>Recording: {formatTimer(recordingSeconds)}</span>
           </div>
@@ -288,7 +288,7 @@ export function VoiceRecorder({
           type="button"
           onClick={handleKeepTake}
           disabled={!pendingTake || isRecording}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-30 disabled:hover:border-[#D1D5DB] disabled:hover:text-[#111827] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-30 disabled:hover:border-[#A99B84] disabled:hover:text-[#1A1611] cursor-pointer"
         >
           <Check className="w-3.5 h-3.5" />
           Keep Take
@@ -299,7 +299,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={handleRerecord}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Re-record
@@ -311,7 +311,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={handleDiscardKeptTake}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#6B7280] hover:text-[#d94141] hover:border-[#d94141] cursor-pointer ml-auto"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#A99B84] bg-[#F7ECD9] text-[#655C50] hover:text-[#d94141] hover:border-[#d94141] cursor-pointer ml-auto"
             title="Delete kept human take and revert to AI voice fallback"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -323,7 +323,7 @@ export function VoiceRecorder({
       {/* Audio Playback Element */}
       <div className="space-y-1.5 pt-1">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#4B5563] font-mono">
+          <span className="text-[#5C554B] font-mono">
             {pendingTake
               ? `Preview Unsaved Take (${Math.round(pendingTake.durationSeconds)}s):`
               : keptTake
@@ -331,7 +331,7 @@ export function VoiceRecorder({
               : 'Playback (disabled until take is recorded):'}
           </span>
           {activeVoiceLabel && (
-            <span className="font-mono text-[11px] text-[#4F46E5] font-semibold">
+            <span className="font-mono text-[11px] text-[#B92C14] font-semibold">
               {activeVoiceLabel}
             </span>
           )}
@@ -341,10 +341,10 @@ export function VoiceRecorder({
           <audio
             controls
             src={activeTake.audioDataUrl}
-            className="w-full h-9 border border-[#D1D5DB] bg-[#F7F7F8]"
+            className="w-full h-9 border border-[#A99B84] bg-[#FFF6E9]"
           />
         ) : (
-          <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 text-xs font-mono text-[#6B7280] flex items-center gap-2">
+          <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2 text-xs font-mono text-[#655C50] flex items-center gap-2">
             <Volume2 className="w-3.5 h-3.5" />
             <span>Audio player disabled — tap Record to capture a human voice take.</span>
           </div>

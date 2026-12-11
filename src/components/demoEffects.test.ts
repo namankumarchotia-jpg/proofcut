@@ -74,9 +74,9 @@ describe('manual technique panel renders the taxonomy (manual<->code parity)', (
 });
 
 describe('round 2 shell fixes', () => {
-  it('index.html is light with plain meta', () => {
+  it('index.html is Proof Slate cream with plain meta', () => {
     const html = read('index.html');
-    assert.match(html, /<body class="bg-\[#F7F7F8\] text-\[#111827\]/);
+    assert.match(html, /<body class="bg-\[#FFF6E9\] text-\[#1A1611\]/);
     assert.doesNotMatch(html, /#0a0a0b|provenance tracking/);
     assert.match(html, /never posts without your approval/);
   });

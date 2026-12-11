@@ -74,7 +74,7 @@ describe('navigation, headings, lazy views', () => {
   });
   it('Studio has a screen-level h2; run title is h3', () => {
     const studio = read('src/components/StudioView.tsx');
-    assert.match(studio, /<h2 className="text-xl font-semibold text-\[#111827\]">Create from a topic<\/h2>/);
-    assert.match(studio, /<h3 className="text-lg font-semibold text-\[#111827\]">\{selectedRun\.title\}<\/h3>/);
+    assert.match(studio, /<h2 className="text-xl font-semibold text-\[#1A1611\]">Create from a topic<\/h2>/);
+    assert.match(studio, /<h3 className="text-lg font-semibold text-\[#1A1611\]">\{selectedRun\.title\}<\/h3>/);
   });
 });

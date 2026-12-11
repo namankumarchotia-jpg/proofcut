@@ -64,11 +64,11 @@ export function DesktopLocalVideo() {
   }
 
   return (
-    <section className="border border-[#E5E7EB] rounded-xl bg-white p-5 space-y-3">
-      <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-2">
-        <Clapperboard className="w-4 h-4 text-[#4F46E5]" /> Desktop: open a local video
+    <section className="border border-[#E8DCC8] rounded-xl bg-[#FFFEFA] p-5 space-y-3">
+      <h3 className="text-sm font-semibold text-[#1A1611] flex items-center gap-2">
+        <Clapperboard className="w-4 h-4 text-[#B92C14]" /> Desktop: open a local video
       </h3>
-      <p className="text-sm text-[#4B5563]">
+      <p className="text-sm text-[#5C554B]">
         Pick a video already on this computer — even a multi-GB file. It stays on your disk;
         nothing is uploaded.
         {encoder ? ` Export encoder: ${encoder.label}.` : ''}
@@ -76,12 +76,12 @@ export function DesktopLocalVideo() {
       <button
         type="button"
         onClick={open}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#4F46E5] text-white text-sm font-medium min-h-[44px]"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#B92C14] text-white text-sm font-medium min-h-[44px]"
       >
         <FolderOpen className="w-4 h-4" /> Open local video
       </button>
       {file && (
-        <p className="text-sm text-[#111827]">
+        <p className="text-sm text-[#1A1611]">
           {file.name} · {formatFileSize(file.sizeBytes)}
           {probe?.durationSec
             ? ` · ${Math.round(probe.durationSec)}s · ${probe.width ?? '?'}×${probe.height ?? '?'} · ${probe.videoCodec ?? 'unknown codec'}`
@@ -91,37 +91,37 @@ export function DesktopLocalVideo() {
       {file && (
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="space-y-1">
-            <span className="block text-[#4B5563]">Start (seconds)</span>
+            <span className="block text-[#5C554B]">Start (seconds)</span>
             <input
               type="number"
               min={0}
               value={startSec}
               onChange={(e) => setStartSec(Number(e.target.value))}
-              className="border border-[#D1D5DB] rounded-[10px] px-3 py-2 w-28"
+              className="border border-[#A99B84] rounded-[10px] px-3 py-2 w-28"
             />
           </label>
           <label className="space-y-1">
-            <span className="block text-[#4B5563]">End (seconds)</span>
+            <span className="block text-[#5C554B]">End (seconds)</span>
             <input
               type="number"
               min={1}
               value={endSec}
               onChange={(e) => setEndSec(Number(e.target.value))}
-              className="border border-[#D1D5DB] rounded-[10px] px-3 py-2 w-28"
+              className="border border-[#A99B84] rounded-[10px] px-3 py-2 w-28"
             />
           </label>
           <button
             type="button"
             disabled={busy}
             onClick={extract}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-[#4F46E5] text-[#4F46E5] font-medium min-h-[44px] disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-[#B92C14] text-[#B92C14] font-medium min-h-[44px] disabled:opacity-50"
           >
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
             Extract vertical segment
           </button>
         </div>
       )}
-      {notice && <p role="status" className="text-sm text-[#065F46]">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-[#0E6647]">{notice}</p>}
       {error && (
         <p role="alert" className="text-sm text-[#991B1B]">
           {error}
