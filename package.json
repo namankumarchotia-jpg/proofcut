@@ -26,18 +26,18 @@
     "qa:playwright": "playwright test"
   },
   "dependencies": {
-    "@google/genai": "^3.7.0",
+    "@google/genai": "^3.8.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
     "electron-updater": "^6.3.9",
     "express": "^4.21.2",
     "firebase": "^13.4.0",
-    "lucide-react": "^0.546.0",
+    "lucide-react": "^0.577.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "vite": "^8.4.2"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
