@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { issueApprovalToken, verifyApprovalToken } from './server/agencyApprovalToken';
 import { buildAssetRegistry } from './src/lib/assetRegistry';
 import { buildCompletedTrace } from './src/lib/processPanel';
+import { conceptFingerprint, parseInstructions, type PowerhouseInfo } from './src/lib/powerhouse';
 import { execSync } from 'child_process';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -1681,7 +1682,25 @@ const app = express();
       const job = startMakeReelJob(req.params.id, async (report, signal) => {
         try {
 
-      const focusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
+      const userInstructions = typeof req.body?.instructions === 'string' ? req.body.instructions.trim().slice(0, 2000) : '';
+      const powerhouseInfo = (req.body?.powerhouse && typeof req.body.powerhouse === 'object')
+        ? (req.body.powerhouse as PowerhouseInfo) : undefined;
+      const parsedInstructions = parseInstructions(userInstructions);
+      const baseFocusPrompt = typeof req.body?.focusPrompt === 'string' ? req.body.focusPrompt : undefined;
+      // User instructions are the highest creative constraint.
+      const focusPrompt = [
+        parsedInstructions.hasInstructions
+          ? `USER INSTRUCTIONS (highest creative constraint — follow over every default; only law, honesty and human approval outrank them): ${parsedInstructions.raw}` +
+            (parsedInstructions.avoidTerms.length ? `\nAvoid: ${parsedInstructions.avoidTerms.join(', ')}.` : '')
+          : '',
+        powerhouseInfo
+          ? `POWERHOUSE ${powerhouseInfo.level}: ${powerhouseInfo.archetypeName} — ${powerhouseInfo.structure}. Internal diversity ${powerhouseInfo.noveltyScore}/100 vs recent videos (not an engagement prediction). Make hook, structure and visuals materially different from recent drafts.`
+          : '',
+        baseFocusPrompt ?? '',
+      ].filter(Boolean).join('\n') || undefined;
+      report({ stage: 'Powerhouse fresh-mind selection', progress: 4, message: powerhouseInfo
+        ? `Powerhouse picked ${powerhouseInfo.archetypeName} (internal diversity ${powerhouseInfo.noveltyScore}/100 vs ${powerhouseInfo.historyCount} remembered). ${parsedInstructions.hasInstructions ? 'Your instructions lead.' : 'No instructions — free mind.'}`
+        : (parsedInstructions.hasInstructions ? 'Your instructions lead this generation.' : undefined) });
       const topic =
         typeof req.body?.topic === 'string' && req.body.topic.trim()
           ? req.body.topic.trim().slice(0, 500)
@@ -1795,7 +1814,33 @@ const app = express();
       if (signal.aborted) {
         return { statusCode: 499, body: { error: 'Generation cancelled.', stage: 'Make Reel Job', code: 'JOB_CANCELLED' } };
       }
+      if (powerhouseInfo) {
+        run.powerhouse = powerhouseInfo;
+        if (powerhouseInfo.repetition && powerhouseInfo.repetition.verdict !== 'fresh') {
+          run.generationRepairs = [...(run.generationRepairs ?? []),
+            `Powerhouse repetition check (${powerhouseInfo.repetition.verdict}): ${powerhouseInfo.repetition.advisory}`];
+        }
+      }
+      if (userInstructions) run.instructions = userInstructions;
       const mergedWs = mergeGeneratedRun(freshWs, ws, run);
+      // Powerhouse diversity memory: remember this concept so the next
+      // video is pushed away from it.
+      {
+        const entryBase = {
+          niche: powerhouseInfo?.archetypeName ?? 'topic draft',
+          topic: topic ?? run.title,
+          hook: run.hook,
+          archetype: powerhouseInfo?.archetype ?? 'unspecified',
+          formatId: run.recommendedFormat,
+          structure: powerhouseInfo?.structure ?? 'unspecified',
+          pacingSecondsPerScene: targetPacingSec ?? run.targetPacingSec ?? 3,
+          visualGrammar: powerhouseInfo?.visualGrammar ?? 'unspecified',
+          captionStyle: karaokeStyle ?? run.karaokeStyle ?? 'unspecified',
+          musicDirection: run.audioTrackNote ?? 'unspecified',
+        };
+        const entry = { ...entryBase, createdAt: new Date().toISOString(), fingerprint: conceptFingerprint(entryBase) };
+        mergedWs.conceptHistory = [entry, ...(mergedWs.conceptHistory ?? [])].slice(0, 60);
+      }
 
       appendAuditEvent(mergedWs, {
         stage: 'Agent Team Run',

@@ -216,6 +216,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
   // settings exist), editable, and merged into run settings when a theme
   // is picked/accepted so a suggestion never overwrites the creator's words.
   const [createTopic, setCreateTopic] = useState(() => normalizeComposerTopic(initialTopic));
+  const [createInstructions, setCreateInstructions] = useState('');
   const lastEmittedTopicRef = useRef<string | null>(null);
   useEffect(() => {
     if (initialTopic === undefined || initialTopic === lastEmittedTopicRef.current) return;
@@ -462,6 +463,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             captionAnimationOverride: runSettings?.captionAnimationDefault,
             focusPrompt: directive,
             topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
+            instructions: createInstructions.trim() || undefined,
             // Distilled styles travel by id (server resolves the bundled
             // profile); custom styles still send the full object.
             ...(selectedLearnedStyle && isDistilledStyleId(selectedLearnedStyle.id)
@@ -517,6 +519,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
         {
             focusPrompt: directive,
             topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
+            instructions: createInstructions.trim() || undefined,
             strictPassCheck: false,
             includeVoiceover: true,
             karaokeStyle,
@@ -862,6 +865,18 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             ? 'Topic saved for this draft. Nothing generates until you confirm a theme and press make.'
             : 'Add a topic to continue — generation stays disabled without one.'}
         </p>
+        <label htmlFor="create-instructions" className="mt-4 block text-sm font-semibold text-[#111827]">
+          Instructions <span className="font-normal text-[#4B5563]">(optional — leave blank and Powerhouse thinks fresh)</span>
+        </label>
+        <textarea
+          id="create-instructions"
+          value={createInstructions}
+          onChange={(e) => setCreateInstructions(e.target.value)}
+          rows={3}
+          placeholder="e.g. Make it a confession, avoid list format, keep it funny but no slang"
+          className="mt-2 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
+        />
+        <p className="mt-1 text-xs text-[#4B5563]">Your instructions lead; Powerhouse fills every gap you leave open. “Avoid …” is honoured.</p>
       </div>
       <section aria-label="Your recipe — check before you generate" className="border border-[#151923] bg-[#151923] p-4 text-[#FFFFFF] lg:sticky lg:top-4 lg:z-10">
         <h3 className="text-sm font-semibold text-[#FFFFFF]">Your recipe — check before you generate</h3>
@@ -983,6 +998,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       {/* FULL AUTO: AI decides what to build; draft waits for approval */}
       <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading Full Auto…</p>}>
         <FullAutoPanel
+          history={workspace.conceptHistory}
           onBuild={handleFullAutoGenerate}
           disabled={workspace.systemPaused || studioGenerating}
           disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}

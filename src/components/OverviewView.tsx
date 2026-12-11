@@ -364,6 +364,7 @@ export function OverviewView({
       </section>
 
       <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading Full Auto…</p>}><FullAutoPanel
+        history={workspace.conceptHistory}
         onBuild={handleFullAutoBuild}
         disabled={workspace.systemPaused}
         disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
