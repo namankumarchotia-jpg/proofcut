@@ -22,6 +22,7 @@
  */
 import type {
   AgencyAuthorization,
+  AuditEvent,
   AgencyClientRecord,
   AgencyClipDraftRecord,
   AgencyClipStatus,
@@ -81,6 +82,8 @@ export function validateAgencyClientInput(
       campaignName?: unknown;
       expiresAt?: unknown;
       note?: unknown;
+      revokedAt?: unknown;
+      revokedBy?: unknown;
     } | null;
   },
   nowIso: string
@@ -125,6 +128,14 @@ export function validateAgencyClientInput(
         expiresAt,
         attestedAt: nowIso,
         note: clean(input.authorization.note, 300) || undefined,
+        // Revocation round-trips through the existing client PUT: a
+        // revoked record stays on file for audit and blocks at once.
+        ...(clean(input.authorization.revokedAt, 40)
+          ? {
+              revokedAt: clean(input.authorization.revokedAt, 40),
+              revokedBy: clean(input.authorization.revokedBy, 90) || undefined,
+            }
+          : {}),
       };
     }
   }
@@ -136,7 +147,7 @@ export function validateAgencyClientInput(
   };
 }
 
-export type AuthorizationState = 'active' | 'missing' | 'expired' | 'platform_not_covered';
+export type AuthorizationState = 'active' | 'missing' | 'expired' | 'platform_not_covered' | 'revoked';
 
 export interface AuthorizationVerdict {
   state: AuthorizationState;
@@ -161,6 +172,14 @@ export function checkAuthorization(
       state: 'missing',
       ok: false,
       error: `No authorization on file for ${client.name}. Record who authorised the agency, the platforms in scope, and an expiry date before clipping client content.`,
+    };
+  }
+  if (auth.revokedAt) {
+    return {
+      state: 'revoked',
+      ok: false,
+      expiresAt: auth.expiresAt,
+      error: `Authorization for ${client.name} was revoked${auth.revokedBy ? ` by ${auth.revokedBy}` : ''} on ${auth.revokedAt.slice(0, 10)}. Clipping, approval and clip export are blocked until the creator authorises the agency again.`,
     };
   }
   const expiryEnd = Date.parse(`${auth.expiresAt}T23:59:59.999Z`);
@@ -394,4 +413,69 @@ export function authorizationSnapshot(
     expiresAt: auth?.expiresAt ?? 'not recorded',
     campaignName: auth?.campaignName ?? client.campaignName ?? undefined,
   };
+}
+
+
+// ── Clip export gate + audit-log CSV export (review-fix round) ─────
+
+/**
+ * Download / manual-posting gate for an agency clip. Approval alone
+ * is not enough: authorization is re-checked at export time, so a
+ * revocation (or expiry) after approval blocks export immediately.
+ * The audit-log CSV below is deliberately NOT gated this way — the
+ * audit trail is needed most after a revocation.
+ */
+export function agencyClipExportGate(
+  clip: Pick<AgencyClipDraftRecord, 'status' | 'platform'>,
+  client: Pick<AgencyClientRecord, 'name' | 'authorization'> | null,
+  now: Date = new Date()
+): { ok: boolean; error?: string } {
+  if (clip.status !== 'approved') {
+    return {
+      ok: false,
+      error: 'This clip is not approved by agency and client yet, so it cannot be exported or posted.',
+    };
+  }
+  if (!client) {
+    return {
+      ok: false,
+      error: 'The agency client record for this clip no longer exists, so authorization cannot be verified. Export is blocked.',
+    };
+  }
+  const verdict = checkAuthorization(client, clip.platform, now);
+  if (!verdict.ok) return { ok: false, error: `${verdict.error} Export is blocked.` };
+  return { ok: true };
+}
+
+export const AUDIT_CSV_COLUMNS = [
+  'timestamp', 'stage', 'action', 'why', 'evidence', 'model', 'cost_usd', 'cost_inr',
+] as const;
+
+function csvCell(value: unknown): string {
+  let text = String(value ?? '');
+  // Spreadsheet formula-injection guard: a cell starting with = + - @
+  // (or tab/CR before one) must open as text, never as a formula.
+  if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * Audit log as CSV (RFC 4180 quoting, CRLF rows, oldest first so the
+ * file reads chronologically). Pure: the UI downloads this directly
+ * and the server endpoint serves the same string.
+ */
+export function auditLogToCsv(events: AuditEvent[]): string {
+  const rows = [...events]
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .map((e) =>
+      [e.timestamp, e.stage, e.action, e.why, e.evidence, e.model ?? '', e.costUsd, e.costInr]
+        .map(csvCell)
+        .join(',')
+    );
+  return [AUDIT_CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
+export function auditCsvFilename(workspaceId: string, dateIso: string): string {
+  const safe = workspaceId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || 'workspace';
+  return `proofcut-audit-${safe}-${dateIso.slice(0, 10)}.csv`;
 }

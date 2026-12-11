@@ -7,6 +7,7 @@ import {
   type KnowledgeBookEntry,
   type KnowledgeEntryType,
 } from '../data/knowledgeBook';
+import { evidenceForEntry } from '../lib/knowledgeEvidence';
 
 const TYPE_FILTERS: Array<{ id: KnowledgeEntryType | 'all'; label: string }> = [
   { id: 'all', label: 'All Entries' },
@@ -187,8 +188,14 @@ export function KnowledgeBookPanel() {
 
               {entry.patternRules && entry.patternRules.length > 0 && (
                 <p className="text-[11px] font-mono text-[#454B66]">
-                  Rules: {entry.patternRules.join(' · ')}
+                  {evidenceForEntry(entry).strength === 'suggestion'
+                    ? `Suggestions (${evidenceForEntry(entry).label}): `
+                    : 'Rules: '}
+                  {entry.patternRules.join(' · ')}
                 </p>
+              )}
+              {evidenceForEntry(entry).n !== null && (
+                <p className="text-[11px] font-mono text-[#B92C14]">{evidenceForEntry(entry).label}</p>
               )}
 
               <div className="pt-1 border-t border-[#8B93B8] text-[10px] font-mono text-[#4E5570] flex flex-wrap items-center justify-between gap-1">

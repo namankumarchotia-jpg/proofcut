@@ -444,6 +444,15 @@ export async function runStageWithFallbackChain<T>(
           continue;
         }
         opts.onAttempt?.(a);
+        if (cls === 'timeout') {
+          // A hung seat likely means the provider is stalled; trying
+          // its sibling models burns the whole stage deadline and
+          // starves the next provider (chaos test, review-fix round).
+          blockedProviders.set(
+            step.provider,
+            'timed out on an earlier model of the same provider; skipped so the next provider gets the remaining budget'
+          );
+        }
         if ([401, 402, 403].includes(info.status)) {
           blockedProviders.set(
             step.provider,

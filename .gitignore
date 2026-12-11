@@ -14,3 +14,6 @@ release/
 
 resources/ffmpeg/
 desktop-dist/
+
+# Visual QA harness captures (repo-local fallback dir)
+snapshots/
