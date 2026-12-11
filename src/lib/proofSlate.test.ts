@@ -105,7 +105,7 @@ describe('Proof Slate is wired into the app', () => {
     for (const name of ['ProofSlateMark', 'PacingTicks', 'CutDivider', 'ProofSeal', 'EvidenceChip', 'SlateStrip', 'StageFrame']) {
       assert.match(slate, new RegExp(`export function ${name}`));
     }
-    assert.match(read('src/App.tsx'), /ProofSlateMark/);
+    assert.match(read('src/App.tsx'), /ProofCutMark/);
     assert.match(read('src/App.tsx'), /Drafts with receipts/);
     assert.match(read('src/components/OverviewView.tsx'), /SlateStrip/);
     assert.match(read('src/components/FullAutoPanel.tsx'), /variant="hypothesis"/);

@@ -10,6 +10,7 @@ import {
   type ProcessEvent,
 } from '../lib/processPanel';
 import { SlateStrip } from './ProofSlate';
+import { ScissorsProcessVisual } from './ScissorsProcessVisual';
 
 /**
  * Behind the scenes: live backend process for a generation job.
@@ -59,6 +60,10 @@ export function BehindTheScenesPanel({
         </p>
       </div>
 
+      <ScissorsProcessVisual
+        stage={timeline.find((s) => s.state === 'current' || s.state === 'error')?.id ?? (status === 'done' ? 'draft' : null)}
+        status={status}
+      />
       <div
         role="progressbar"
         aria-valuenow={progress}
