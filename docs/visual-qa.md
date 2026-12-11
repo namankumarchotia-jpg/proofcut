@@ -78,3 +78,14 @@ design, and a screen must not be signed off from another screen's shot.
 - `scripts/visual-qa/harness.ts` — orchestration with injected deps (failure modes unit-tested)
 - `scripts/visual-qa/run.ts` — CLI wiring
 - `scripts/visual-qa/visualQa.test.ts` — `bun test scripts/visual-qa/visualQa.test.ts`
+
+## Playwright + axe (V13)
+
+`npm run qa:playwright` (install browsers once:
+`npx playwright install chromium`) runs `e2e/visual-qa.spec.ts` at
+1440×900 and 390×844 with Personal Mode seeded: no horizontal
+overflow, at most one "Needs you first", Review & Quick-Repair
+visible, Create shows provider+cost before generating, and zero
+axe serious/critical violations. Screenshots land in `snapshots/`
+(gitignored); use seeded/demo data only — no client media in
+public artifacts, 7-day retention.

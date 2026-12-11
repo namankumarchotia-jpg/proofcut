@@ -22,7 +22,8 @@
     "test": "bun test src server desktop",
     "typecheck": "tsc --noEmit",
     "ci": "npm run typecheck && npm run check:claims && npm test && npm run build",
-    "check:claims": "tsx scripts/check-claims.ts"
+    "check:claims": "tsx scripts/check-claims.ts",
+    "qa:playwright": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -49,7 +50,9 @@
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@playwright/test": "^1.49.1",
+    "@axe-core/playwright": "^4.10.1"
   },
   "description": "ProofCut \u2014 AI reel studio for creators and PR agencies",
   "main": "desktop/dist/main.cjs",

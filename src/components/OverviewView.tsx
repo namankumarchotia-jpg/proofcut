@@ -22,6 +22,8 @@ import { CutDivider, ProofSeal, SlateStrip } from './ProofSlate';
 import { StatePanel } from './StateLibrary';
 import { ImproveProofCutPanel } from './ImproveProofCutPanel';
 import { evidenceBadge, sortDraftWall, type DraftWallItem } from '../lib/figmaUi';
+import { ReviewRepairPanel } from './ReviewRepairPanel';
+import type { ProofCutMode } from '../lib/personalMode';
 
 interface OverviewViewProps {
   workspace: CreatorWorkspace;
@@ -30,6 +32,7 @@ interface OverviewViewProps {
   onNavigate: (tab: TabId, runId?: string, subTab?: ProductionSubTabId) => void;
   /** Carry the composer topic into the Create wizard (editable there). */
   onOpenCreateWithTopic: (topic: string) => void;
+  mode?: ProofCutMode;
 }
 
 function isOlderThan24h(iso?: string): boolean {
@@ -59,6 +62,7 @@ export function OverviewView({
   onWorkspaceUpdated,
   onNavigate,
   onOpenCreateWithTopic,
+  mode = 'agency',
 }: OverviewViewProps) {
   const [focusPrompt, setFocusPrompt] = useState('');
   const [strictPassCheck, setStrictPassCheck] = useState(false);
@@ -413,6 +417,11 @@ export function OverviewView({
       />
       )}
 
+      <ReviewRepairPanel mode={mode}
+        draftTitle={liveRunsForWall(workspace)[0]?.title ?? null}
+        hook={liveRunsForWall(workspace)[0]?.hook ?? null}
+        onApproveExport={() => onNavigate('production', undefined, 'upload')}
+        onRepairAgain={() => onNavigate('studio')} />
       <ImproveProofCutPanel workspace={workspace} setupChecks={setupChecks} onNavigate={onNavigate} />
 
       <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#8B93B8] bg-[#FFFFFF] p-4">
