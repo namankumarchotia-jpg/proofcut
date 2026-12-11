@@ -83,6 +83,7 @@ import { recipeRail } from '../lib/timelineEditor';
 import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
 import { ProofSeal, SlateStrip } from './ProofSlate';
 import { evidenceBadge } from '../lib/figmaUi';
+import { preRunCost, evidenceChip } from '../lib/v13Review';
 import { techniqueSummary } from '../lib/techniqueSummary';
 import type { TechniqueNode } from '../lib/editPlan';
 import {
@@ -898,6 +899,11 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               <span className={row.ok ? 'text-[#C9CEDA]' : 'font-medium text-[#FBBF24]'}>{row.value}</span>
             </li>
           ))}
+          {(() => { const c = preRunCost({}); return (<>
+          <li className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
+            <span className="font-medium text-[#FFFFFF]">Provider &amp; cost</span>
+            <span className="text-[#C9CEDA]">{c.providerLabel} · {c.estimateLabel} · {c.capLabel}</span>
+          </li></>); })()}
           <li className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
             <span className="font-medium text-[#FFFFFF]">What happens next</span>
             <span className="text-[#C9CEDA]">{generateState.hint}</span>
@@ -1246,11 +1252,11 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   'Draft only — approval required',
                 ]}
               />
-              <p className="flex flex-wrap items-center gap-2 text-xs text-[#454B66]">
-                Provider + estimated cost are shown in the generation progress and cost
-                breakdown; spending limits stop a run before it overspends.
-                <EvidenceBadge badge={evidenceBadge({ pending: true })} />
-              </p>
+              {(() => { const c = preRunCost({}); return (
+              <p className="flex flex-wrap items-center gap-2 text-xs text-[#454B66]" role="status">
+                <span>{c.providerLabel}</span><span>{c.estimateLabel}</span><span>{c.capLabel}</span>
+                <span className="font-mono text-[11px]">{evidenceChip({ sampleSize: selectedLearnedStyle ? 1 : null }).label}</span>
+              </p>); })()}
             </div>
             {(studioGenerating || reworkBusy) && (
               <div role="status" aria-label="Generation progress" className="border-t border-[#C6CCE4] pt-2 space-y-1">

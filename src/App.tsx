@@ -405,7 +405,6 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  aria-label={badge > 0 ? `${tab.label}, ${badge} waiting` : tab.label}
                   title={`${tab.label} — ${tab.subtitle}`}
                   onClick={() => { setShowDemo(false); setActiveTab(tab.id); }}
                   className={`relative min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${sidebarCollapsed ? 'lg:px-0 lg:text-center' : ''} ${
@@ -453,7 +452,7 @@ export default function App() {
 
       <div className="min-w-0 flex-1">
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 lg:pb-6">
-        <section aria-label="Mode" className="mb-4 flex flex-wrap items-center gap-3 border border-[#C6CCE4] bg-[#FFFFFF] px-3 py-2">
+        <section aria-label="Mode" className={`mb-4 flex flex-wrap items-center gap-3 border px-3 py-2 ${mode === 'personal' ? 'border-[#FFC24B] bg-[#FFC24B] text-[#171A2E]' : 'border-[#C6CCE4] bg-[#FFFFFF]'}`}>
           <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-[#171A2E]">{modePolicy(mode).label}</span>
           <span className="min-w-0 flex-1 text-xs text-[#454B66]">{modePolicy(mode).banner}</span>
           <label className="flex items-center gap-2 text-xs font-medium text-[#171A2E]">
@@ -509,6 +508,7 @@ export default function App() {
             )}
             {activeTab === 'overview' && (
               <OverviewView
+                mode={mode}
                 key={workspace.id}
                 workspace={workspace}
                 setupChecks={setupChecks}
