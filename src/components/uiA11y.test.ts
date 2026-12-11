@@ -6,8 +6,8 @@ import { join } from 'node:path';
 /**
  * Source-level guards for the UI accessibility floor (9 Dec 2026, worker 3).
  * These pin regressions a mechanical recolour/copy pass already caused once:
- * dark text on the black video overlay, the indigo accent used as the error
- * colour, and gold-era naming surviving the light/indigo redesign.
+ * dark text on the black video overlay, the accent used as the error
+ * colour, and gold-era naming surviving the Proof Slate redesign.
  */
 const root = join(import.meta.dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -39,20 +39,20 @@ describe('accessibility floor in index.css', () => {
   });
 
   it('defines status colours separate from the accent', () => {
-    assert.match(css, /--status-error:\s*#b91c1c/);
-    assert.match(css, /--status-success:\s*#065f46/);
+    assert.match(css, /--status-error:\s*#991b1b/);
+    assert.match(css, /--status-success:\s*#0e6647/);
   });
 });
 
 describe('no dark-on-dark or accent-as-error regressions', () => {
   it('never puts dark or accent text on a black overlay', () => {
-    assert.doesNotMatch(allUi, /text-\[#111827\][^"]*bg-black/);
-    assert.doesNotMatch(allUi, /text-\[#4F46E5\][^"]*bg-black/);
+    assert.doesNotMatch(allUi, /text-\[#1A1611\][^"]*bg-black/);
+    assert.doesNotMatch(allUi, /text-\[#B92C14\][^"]*bg-black/);
   });
 
-  it('errors say so in words and use the error colour, not [ERROR] in indigo', () => {
+  it('errors say so in words and use the error colour, not [ERROR] in coral', () => {
     assert.doesNotMatch(allUi, /\[ERROR\]/);
-    assert.match(read('src/components/StudioView.tsx'), /border-\[#B91C1C\] bg-\[#FEF2F2\]/);
+    assert.match(read('src/components/StudioView.tsx'), /border-\[#991B1B\] bg-\[#FDECEA\]/);
   });
 
   it('no gold-era naming or copy survives in the UI', () => {

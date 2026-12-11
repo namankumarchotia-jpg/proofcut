@@ -18,6 +18,7 @@ const FullAutoPanel = lazy(() => import('./FullAutoPanel').then((m) => ({ defaul
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 import { DraftWall, EvidenceBadge } from './FigmaUi';
+import { CutDivider, ProofSeal, SlateStrip } from './ProofSlate';
 import { StatePanel } from './StateLibrary';
 import { ImproveProofCutPanel } from './ImproveProofCutPanel';
 import { evidenceBadge, sortDraftWall, type DraftWallItem } from '../lib/figmaUi';
@@ -318,20 +319,21 @@ export function OverviewView({
   return (
     <div className="space-y-8">
       {/* Home: the jobs, one click each */}
-      <section aria-label="What do you want to make?" className="space-y-3">
+      <section aria-label="What do you want to make?" className="cut-in space-y-3">
+        <SlateStrip fields={[['ProofCut', 'Home'], ['Gate', 'Your approval'], ['Auto-publish', 'Off']]} />
         <div>
-          <h2 className="text-xl font-semibold text-[#111827]">What do you want to make?</h2>
-          <p className="text-sm text-[#4B5563]">Pick one. Every draft waits for your approval — nothing posts automatically.</p>
+          <h2 className="text-3xl font-bold tracking-tight text-[#1A1611]">What do you want to make<span className="text-[#B92C14]">?</span></h2>
+          <p className="mt-1 text-sm text-[#5C554B]">Drafts with receipts. Pick one — every draft waits for your approval, nothing posts automatically.</p>
         </div>
         {draftsWaiting.total > 0 && (
           <button
             type="button"
             onClick={() => onNavigate(draftsWaiting.target.tab, undefined, draftsWaiting.target.subTab)}
-            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border border-[#4F46E5] bg-[#EEF2FF] px-4 py-3 text-left hover:bg-[#E0E7FF]"
+            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border border-[#B92C14] bg-[#FDECE6] px-4 py-3 text-left hover:bg-[#FBE3D8]"
           >
-            <span className="text-sm font-semibold text-[#111827]">
+            <span className="text-sm font-semibold text-[#1A1611]">
               Needs you first: {draftsWaiting.total} draft{draftsWaiting.total === 1 ? '' : 's'} waiting for your approval
-              <span className="block text-xs font-normal text-[#4B5563]">
+              <span className="block text-xs font-normal text-[#5C554B]">
                 {[
                   draftsWaiting.topicReels ? `${draftsWaiting.topicReels} from a topic` : '',
                   draftsWaiting.uploads ? `${draftsWaiting.uploads} from your uploads` : '',
@@ -340,36 +342,38 @@ export function OverviewView({
                 {' '}— download unlocks after you approve.
               </span>
             </span>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#4F46E5]">Review now <ArrowRight className="h-4 w-4" /></span>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#8F210E]"><ProofSeal variant="decision" /> Review now <ArrowRight className="h-4 w-4" /></span>
           </button>
         )}
-        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading demo…</p>}><DemoModePanel /></Suspense>
+        <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading demo…</p>}><DemoModePanel /></Suspense>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {HOME_ACTIONS.map((action) => (
+          {HOME_ACTIONS.map((action, actionIndex) => (
             <button
               key={action.id}
               type="button"
               onClick={() => onNavigate(action.tab, undefined, action.subTab)}
-              className="min-h-11 space-y-1.5 border border-[#D1D5DB] bg-[#FFFFFF] p-4 text-left hover:border-[#4F46E5]"
+              className="cut-corner min-h-11 space-y-1.5 border border-[#8A7F70] bg-[#FFFEFA] p-4 text-left hover:border-[#B92C14]"
             >
-              <span className="flex items-center justify-between gap-2 text-base font-semibold text-[#111827]">
+              <span className="font-evidence block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B92C14]">Take 0{actionIndex + 1} /</span>
+              <span className="flex items-center justify-between gap-2 text-base font-semibold text-[#1A1611]">
                 {action.title}
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#4F46E5]" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#B92C14]" />
               </span>
-              <span className="block text-sm leading-relaxed text-[#4B5563]">{action.detail}</span>
-              <span className="block text-xs text-[#6B7280]">{action.example}</span>
+              <span className="block text-sm leading-relaxed text-[#5C554B]">{action.detail}</span>
+              <span className="block text-xs text-[#655C50]">{action.example}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading Full Auto…</p>}><FullAutoPanel
+      <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading Full Auto…</p>}><FullAutoPanel
         history={workspace.conceptHistory}
         onBuild={handleFullAutoBuild}
         disabled={workspace.systemPaused}
         disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
       /></Suspense>
 
+      <CutDivider label="Drafts / proof" />
       {draftWallItems.length === 0 ? (
         <StatePanel kind="empty" subject="drafts waiting" actionLabel="Make your first reel" onAction={() => onNavigate('studio')} />
       ) : (
@@ -385,28 +389,28 @@ export function OverviewView({
 
       <ImproveProofCutPanel workspace={workspace} setupChecks={setupChecks} onNavigate={onNavigate} />
 
-      <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#D1D5DB] bg-[#FFFFFF] p-4">
-        <p className="text-sm font-semibold text-[#111827]">Before / after time saved</p>
+      <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#A99B84] bg-[#FFFEFA] p-4">
+        <p className="text-sm font-semibold text-[#1A1611]">Before / after time saved</p>
         <EvidenceBadge badge={evidenceBadge({ tbd: true })} />
-        <p className="w-full text-xs text-[#4B5563]">
+        <p className="w-full text-xs text-[#5C554B]">
           Measured after pilot. No invented claim — this fills in only from real timed runs.
         </p>
       </section>
 
       {(workspace.systemPaused || safetyAlertsCount > 0 || blockedRun || pendingVoiceProps > 0) && (
-      <section className="border border-[#4F46E5]/60 p-5 bg-[#FFFFFF]">
+      <section className="border border-[#B92C14]/60 p-5 bg-[#FFFEFA]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-xs font-mono tracking-wider text-[#4F46E5]">
+            <p className="text-xs font-mono tracking-wider text-[#B92C14]">
               Next Step
             </p>
-            <h2 className="text-lg font-semibold text-[#111827]">{nextStep.label}</h2>
-            <p className="text-sm text-[#4B5563]">{nextStep.detail}</p>
+            <h2 className="text-lg font-semibold text-[#1A1611]">{nextStep.label}</h2>
+            <p className="text-sm text-[#5C554B]">{nextStep.detail}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate(nextStep.targetTab, nextStep.runId)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-[#4F46E5] bg-[#F1F1F4] text-[#4F46E5] hover:bg-[#E0E7FF] transition-colors shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-[#B92C14] bg-[#F7ECD9] text-[#B92C14] hover:bg-[#FBE3D8] transition-colors shrink-0 whitespace-nowrap"
           >
             {nextStep.cta}
             <ArrowRight className="w-4 h-4" />
@@ -416,10 +420,10 @@ export function OverviewView({
       )}
 
       {/* Start bar: one obvious way in */}
-      <section className="space-y-3 border border-[#E5E7EB] bg-[#FFFFFF] p-5">
+      <section className="space-y-3 border border-[#E8DCC8] bg-[#FFFEFA] p-5">
         <div>
-          <h2 className="text-base font-semibold text-[#111827]">Start with a topic</h2>
-          <p className="mt-0.5 text-sm text-[#4B5563]">
+          <h2 className="text-base font-semibold text-[#1A1611]">Start with a topic</h2>
+          <p className="mt-0.5 text-sm text-[#5C554B]">
             Type an idea, or leave it blank to use your own material. You approve the draft before anything is posted.
           </p>
         </div>
@@ -438,12 +442,12 @@ export function OverviewView({
             value={focusPrompt}
             onChange={(e) => setFocusPrompt(e.target.value)}
             placeholder="What should the reel be about? e.g. index funds for beginners"
-            className="min-h-12 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none"
+            className="min-h-12 flex-1 border border-[#A99B84] bg-[#FFFEFA] px-4 py-3 text-base text-[#1A1611] placeholder:text-[#655C50] focus:border-[#B92C14] focus:outline-none"
           />
           <button
             type="submit"
             disabled={running || workspace.systemPaused}
-            className="inline-flex min-h-12 items-center justify-center gap-2 border border-[#4F46E5] bg-[#4F46E5] px-5 py-3 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:opacity-40"
+            className="cut-corner inline-flex min-h-12 items-center justify-center gap-2 border border-[#B92C14] bg-[#B92C14] px-5 py-3 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E] disabled:opacity-40"
           >
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
             {running ? 'Making your reel…' : 'Make my reel'}
@@ -452,24 +456,24 @@ export function OverviewView({
             type="button"
             disabled={running}
             onClick={() => onOpenCreateWithTopic(focusPrompt)}
-            className="inline-flex min-h-12 items-center justify-center border border-[#4F46E5] bg-[#EEF2FF] px-5 py-3 text-sm font-semibold text-[#4F46E5] hover:bg-[#E0E7FF] disabled:opacity-40"
+            className="inline-flex min-h-12 items-center justify-center border border-[#B92C14] bg-[#FDECE6] px-5 py-3 text-sm font-semibold text-[#B92C14] hover:bg-[#FBE3D8] disabled:opacity-40"
           >
             Continue in Create
           </button>
           <button
             type="button"
             onClick={() => onNavigate('production', undefined, 'upload')}
-            className="inline-flex min-h-12 items-center justify-center border border-[#D1D5DB] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]"
+            className="inline-flex min-h-12 items-center justify-center border border-[#A99B84] bg-[#FFFEFA] px-5 py-3 text-sm font-medium text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14]"
           >
             Use my video instead
           </button>
         </form>
-        <details className="border border-[#E5E7EB] bg-[#F7F7F8] px-3">
-          <summary className="text-sm font-medium text-[#111827]">More options (voice, quality)</summary>
+        <details className="border border-[#E8DCC8] bg-[#FFF6E9] px-3">
+          <summary className="text-sm font-medium text-[#1A1611]">More options (voice, quality)</summary>
           <div className="pb-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
           <div className="md:col-span-2">
-            <label htmlFor="overview-voice" className="block text-xs font-medium text-[#4B5563] mb-1">
+            <label htmlFor="overview-voice" className="block text-xs font-medium text-[#5C554B] mb-1">
               Voiceover voice
             </label>
             <select
@@ -477,7 +481,7 @@ export function OverviewView({
               value={ttsVoiceName}
               disabled={!includeVoiceover}
               onChange={(e) => setTtsVoiceName(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] disabled:opacity-40"
+              className="w-full px-2.5 py-1.5 text-sm border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] disabled:opacity-40"
             >
               {GEMINI_TTS_VOICES.map((v) => (
                 <option key={v.name} value={v.name}>
@@ -487,7 +491,7 @@ export function OverviewView({
             </select>
           </div>
 
-          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-[#111827]">
+          <div className="md:col-span-2 flex flex-col justify-end gap-1.5 text-xs text-[#1A1611]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -509,13 +513,13 @@ export function OverviewView({
           </div>
         </details>
 
-        <p className="text-xs text-[#6B7280] tabular-nums">
+        <p className="text-xs text-[#655C50] tabular-nums">
           Spending limits (estimates, not a payment): max {formatUsd(workspace.costLimits.maxPerReelUsd)}/reel · max{' '}
           {formatUsd(workspace.costLimits.maxDailyUsd)}/day · max {formatUsd(workspace.costLimits.maxMonthlyUsd)}/month · MTD:{' '}
           {formatUsd(spendTotals.monthSpentUsd)} · Key: {getKeySourceDisplayLabel(workspace.geminiKeySource)} · Auto-publish: OFF
         </p>
 
-        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading script sources…</p>}><ScriptSourcesPanel
+        <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading script sources…</p>}><ScriptSourcesPanel
           workspace={workspace}
           currentScriptPrompt={focusPrompt}
           latestRun={latestRun}
@@ -524,8 +528,8 @@ export function OverviewView({
         /></Suspense>
 
         {!preflightCap.allowed && (
-          <div role="alert" className="border border-[#4F46E5] bg-[#F7F7F8] p-3 text-xs font-mono text-[#111827] space-y-2">
-            <p className="font-semibold text-[#4F46E5]">
+          <div role="alert" className="border border-[#B92C14] bg-[#FFF6E9] p-3 text-xs font-mono text-[#1A1611] space-y-2">
+            <p className="font-semibold text-[#B92C14]">
               [PRE-RUN CAP WARNING — GENERATION WILL STOP BEFORE SPENDING]
             </p>
             <p>{preflightCap.reason}</p>
@@ -533,14 +537,14 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('setup')}
-                className="px-2.5 py-1 border border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF] font-semibold"
+                className="px-2.5 py-1 border border-[#B92C14] bg-[#B92C14] text-[#FFFEFA] font-semibold"
               >
                 Adjust limits in Settings
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('runs')}
-                className="px-2.5 py-1 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827]"
+                className="px-2.5 py-1 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611]"
               >
                 Open Results
               </button>
@@ -549,27 +553,27 @@ export function OverviewView({
         )}
 
         {running && (
-          <p role="status" className="text-sm text-[#4B5563]">
+          <p role="status" className="text-sm text-[#5C554B]">
             Making your reel — this can take a minute. The draft will wait for your approval.
           </p>
         )}
         {runError && (
-          <div role="alert" className="border border-[#4F46E5]/70 bg-[#F7F7F8] p-3 text-sm text-[#111827] font-mono">
+          <div role="alert" className="border border-[#B92C14]/70 bg-[#FFF6E9] p-3 text-sm text-[#1A1611] font-mono">
             {plainError(runError)}
           </div>
         )}
       </section>
 
       {/* Detail, tucked away until wanted */}
-      <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-4">
-        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#111827]">
+      <details className="border border-[#E8DCC8] bg-[#FFF6E9] p-4">
+        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#1A1611]">
           Behind the scenes — status, baseline and account detail
         </summary>
         <div className="mt-4 space-y-8">
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-          <h2 className="text-base font-semibold text-[#111827]">How each part is doing</h2>
-          <span className="text-xs font-mono text-[#6B7280]">
+        <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+          <h2 className="text-base font-semibold text-[#1A1611]">How each part is doing</h2>
+          <span className="text-xs font-mono text-[#655C50]">
             Real state from local disk · Old data (&gt;24h) is labelled [Old data]
           </span>
         </div>
@@ -581,31 +585,31 @@ export function OverviewView({
             return (
               <div
                 key={area.name}
-                className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] flex flex-col justify-between gap-3"
+                className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#111827]">{area.name}</h3>
+                    <h3 className="text-sm font-semibold text-[#1A1611]">{area.name}</h3>
                     <span
                       className={`text-xs font-mono font-semibold whitespace-nowrap ${
-                        isWorking ? 'text-[#4F46E5]' : 'text-[#4B5563]'
+                        isWorking ? 'text-[#B92C14]' : 'text-[#5C554B]'
                       }`}
                     >
                       [{area.status}]
                     </span>
                   </div>
-                  <p className="text-xs text-[#6B7280]">{area.role}</p>
-                  <p className="text-xs text-[#1F2937] leading-relaxed">{area.lastAction}</p>
+                  <p className="text-xs text-[#655C50]">{area.role}</p>
+                  <p className="text-xs text-[#2E2820] leading-relaxed">{area.lastAction}</p>
                 </div>
 
-                <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-xs font-mono text-[#6B7280]">
+                <div className="pt-2 border-t border-[#E8DCC8] flex items-center justify-between text-xs font-mono text-[#655C50]">
                   <span>
                     {formatShortTime(area.lastWhen)} {old ? '[Old data]' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={() => onNavigate(area.targetTab)}
-                    className="underline text-[#4F46E5] hover:text-[#111827]"
+                    className="underline text-[#B92C14] hover:text-[#1A1611]"
                   >
                     Open
                   </button>
@@ -618,42 +622,42 @@ export function OverviewView({
 
       {/* Baseline & First-30-Days Reality Check */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-3">
-          <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-            <h2 className="text-sm font-semibold text-[#111827]">
+        <div className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-3">
+          <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+            <h2 className="text-sm font-semibold text-[#1A1611]">
               Recorded Baseline — {workspace.handle}
             </h2>
-            <span className="text-xs font-mono text-[#6B7280]">
+            <span className="text-xs font-mono text-[#655C50]">
               Typed {workspace.baseline.measuredDate} (Not live API)
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm tabular-nums">
             <div>
-              <p className="text-xs text-[#6B7280]">Followers</p>
-              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.followers}</p>
+              <p className="text-xs text-[#655C50]">Followers</p>
+              <p className="text-xl font-semibold text-[#1A1611]">{workspace.baseline.followers}</p>
             </div>
             <div>
-              <p className="text-xs text-[#6B7280]">Carousels</p>
-              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.carouselPosts}</p>
+              <p className="text-xs text-[#655C50]">Carousels</p>
+              <p className="text-xl font-semibold text-[#1A1611]">{workspace.baseline.carouselPosts}</p>
             </div>
             <div>
-              <p className="text-xs text-[#6B7280]">Reels</p>
-              <p className="text-xl font-semibold text-[#111827]">{workspace.baseline.reelsPublished}</p>
+              <p className="text-xs text-[#655C50]">Reels</p>
+              <p className="text-xl font-semibold text-[#1A1611]">{workspace.baseline.reelsPublished}</p>
             </div>
             <div>
-              <p className="text-xs text-[#6B7280]">Views (28d)</p>
-              <p className="text-xl font-semibold text-[#4F46E5]">{workspace.baseline.views28d}</p>
+              <p className="text-xs text-[#655C50]">Views (28d)</p>
+              <p className="text-xl font-semibold text-[#B92C14]">{workspace.baseline.views28d}</p>
             </div>
           </div>
-          <p className="text-xs text-[#4B5563]">{workspace.baseline.sourceNote}</p>
+          <p className="text-xs text-[#5C554B]">{workspace.baseline.sourceNote}</p>
         </div>
 
-        <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-2.5">
-          <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-            <h2 className="text-sm font-semibold text-[#111827]">First 30 Days & Account Status</h2>
-            <span className="text-xs font-mono text-[#4F46E5]">Milestone: 200 followers</span>
+        <div className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-2.5">
+          <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+            <h2 className="text-sm font-semibold text-[#1A1611]">First 30 Days & Account Status</h2>
+            <span className="text-xs font-mono text-[#B92C14]">Milestone: 200 followers</span>
           </div>
-          <ul className="text-xs text-[#1F2937] space-y-1.5 list-disc pl-4">
+          <ul className="text-xs text-[#2E2820] space-y-1.5 list-disc pl-4">
             <li>
               <strong>Cadence test:</strong> Start modest ({workspace.voiceProfile.weeklyTargetReels} posts/week) and test{' '}
               <strong>10:30 PM IST</strong> vs <strong>12:30 AM IST</strong>.

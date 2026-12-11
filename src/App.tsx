@@ -19,6 +19,7 @@ const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').th
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 const DemoModePanel = lazy(() => import('./components/DemoModePanel').then((m) => ({ default: m.DemoModePanel })));
 import { CommandPalette, EvidenceBadge, ScreenSkeleton, ShortcutsOverlay } from './components/FigmaUi';
+import { CutDivider, ProofSlateMark } from './components/ProofSlate';
 import { StatePanel } from './components/StateLibrary';
 import { MOBILE_MORE_TABS, MOBILE_TABS, SIDEBAR_STORAGE_KEY, isTypingTarget, parseSidebarCollapsed, shortcutAction } from './lib/uiV2';
 import type { CommandItem } from './lib/figmaUi';
@@ -274,49 +275,52 @@ export default function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F7F8] text-[#111827] lg:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#FFF6E9] text-[#1A1611] lg:flex-row">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#4F46E5] focus:bg-[#FFFFFF] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#4F46E5]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:border focus:border-[#B92C14] focus:bg-[#FFFEFA] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#B92C14]"
       >
         Skip to main content
       </a>
       {/* Left sidebar (top bar on phones) */}
-      <header className={`shrink-0 border-b border-[#E5E7EB] bg-[#FFFFFF] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
+      <header className={`shrink-0 border-b border-[#E8DCC8] bg-[#F7ECD9] motion-safe:transition-[width] motion-safe:duration-200 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r ${sidebarCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
         <div className="space-y-4 px-4 py-4 sm:px-5 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto">
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h1 className={`text-xl font-bold tracking-tight text-[#111827] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
-                  ProofCut
-                </h1>
+                <div className="flex items-center gap-2.5">
+                  <ProofSlateMark size={34} label="ProofCut slate mark" />
+                  <h1 className={`text-xl font-bold tracking-tight text-[#1A1611] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+                    Proof<span className="text-[#B92C14]">/</span>Cut
+                  </h1>
+                </div>
                 <button
                   type="button"
                   onClick={toggleSidebar}
                   aria-expanded={!sidebarCollapsed}
                   aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                   title={`${sidebarCollapsed ? 'Expand' : 'Collapse'} sidebar  [`}
-                  className="hidden min-h-11 min-w-11 items-center justify-center border border-[#D1D5DB] bg-[#FFFFFF] text-[#4B5563] hover:border-[#4F46E5] lg:inline-flex"
+                  className="hidden min-h-11 min-w-11 items-center justify-center border border-[#A99B84] bg-[#FFFEFA] text-[#5C554B] hover:border-[#B92C14] lg:inline-flex"
                 >
                   <PanelLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              <p className={`text-sm text-[#4B5563] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-                Reels, with proof. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
+              <p className={`text-sm text-[#5C554B] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                Drafts with receipts. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
               <div className={`mt-2 flex flex-wrap items-center gap-1.5 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                 <EvidenceBadge badge={{ kind: 'pending', label: 'Auto-publish off' }} />
                 <button
                   type="button"
                   onClick={(e) => { paletteOpenerRef.current = e.currentTarget; setPaletteOpen(true); }}
-                  className="inline-flex min-h-11 items-center gap-2 border border-[#D1D5DB] bg-[#F7F7F8] px-3 py-1.5 text-xs font-medium text-[#4B5563] hover:border-[#4F46E5] hover:text-[#111827]"
+                  className="inline-flex min-h-11 items-center gap-2 border border-[#A99B84] bg-[#FFF6E9] px-3 py-1.5 text-xs font-medium text-[#5C554B] hover:border-[#B92C14] hover:text-[#1A1611]"
                 >
                   What do you want to do?
-                  <kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
+                  <kbd className="border border-[#E8DCC8] bg-[#FFFEFA] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
                 </button>
               </div>
-              <button type="button" onClick={(e) => { shortcutsOpenerRef.current = e.currentTarget; setShortcutsOpen(true); }} title="Keyboard shortcuts  ?" className="mt-2 hidden min-h-11 items-center gap-2 text-xs font-medium text-[#4B5563] hover:text-[#111827] lg:inline-flex">
-                  Keyboard shortcuts <kbd className="border border-[#E5E7EB] bg-[#F7F7F8] px-1.5 py-0.5 text-[11px]">?</kbd>
+              <button type="button" onClick={(e) => { shortcutsOpenerRef.current = e.currentTarget; setShortcutsOpen(true); }} title="Keyboard shortcuts  ?" className="mt-2 hidden min-h-11 items-center gap-2 text-xs font-medium text-[#5C554B] hover:text-[#1A1611] lg:inline-flex">
+                  Keyboard shortcuts <kbd className="border border-[#E8DCC8] bg-[#FFF6E9] px-1.5 py-0.5 text-[11px]">?</kbd>
                 </button>
               <DesktopUpdateBanner />
             </div>
@@ -329,7 +333,7 @@ export default function App() {
                   setActiveCreatorId(e.target.value);
                   setFocusedRunId(undefined);
                 }}
-                className="min-h-11 w-full px-2.5 py-1.5 text-sm border border-[#D1D5DB] bg-[#FFFFFF] text-[#111827]"
+                className="min-h-11 w-full px-2.5 py-1.5 text-sm border border-[#A99B84] bg-[#FFFEFA] text-[#1A1611]"
               >
                 {creators.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -341,9 +345,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={(e) => { modalOpenerRef.current = e.currentTarget; setShowNewModal(true); }}
-                className="inline-flex min-h-11 items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-11 items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="w-3.5 h-3.5 text-[#4F46E5]" /> Add creator
+                <Plus className="w-3.5 h-3.5 text-[#B92C14]" /> Add creator
               </button>
 
               {workspace && (
@@ -353,8 +357,8 @@ export default function App() {
                   disabled={pauseBusy}
                   className={`inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     workspace.systemPaused
-                      ? 'bg-[#4F46E5] text-[#FFFFFF] border-[#4F46E5] hover:bg-[#4338CA]'
-                      : 'bg-[#F1F1F4] text-[#111827] border-[#D1D5DB] hover:border-[#4F46E5]'
+                      ? 'bg-[#B92C14] text-[#FFFEFA] border-[#B92C14] hover:bg-[#8F210E]'
+                      : 'bg-[#F7ECD9] text-[#1A1611] border-[#A99B84] hover:border-[#B92C14]'
                   }`}
                 >
                   {workspace.systemPaused ? (
@@ -372,13 +376,13 @@ export default function App() {
           </div>
 
           {workspace?.systemPaused && (
-            <div role="alert" className="border border-[#4F46E5] bg-[#EEF2FF] px-3 py-2 text-xs font-mono font-semibold text-[#4F46E5]">
+            <div role="alert" className="border border-[#B92C14] bg-[#FDECE6] px-3 py-2 text-xs font-mono font-semibold text-[#B92C14]">
               Paused: nothing new will be generated or drafted until you click Resume.
             </div>
           )}
 
           {/* Plain-language navigation: label + what it does + approval badge */}
-          <nav aria-label="Primary navigation" className="hidden gap-1 border-t border-[#E5E7EB] pt-3 pb-1 lg:flex lg:flex-col lg:border-t-0 lg:pt-0">
+          <nav aria-label="Primary navigation" className="hidden gap-1 border-t border-[#E8DCC8] pt-3 pb-1 lg:flex lg:flex-col lg:border-t-0 lg:pt-0">
             {NAV_TABS.map((tab) => {
               const active = activeTab === tab.id;
               const badge =
@@ -397,15 +401,15 @@ export default function App() {
                   onClick={() => { setShowDemo(false); setActiveTab(tab.id); }}
                   className={`relative min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${sidebarCollapsed ? 'lg:px-0 lg:text-center' : ''} ${
                     active
-                      ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]'
-                      : 'border-transparent text-[#4B5563] hover:bg-[#F7F7F8] hover:text-[#111827]'
+                      ? 'slate-active border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#8F210E]'
+                      : 'border-transparent text-[#5C554B] hover:bg-[#FFF6E9] hover:text-[#1A1611]'
                   }`}
                 >
                   {(() => { const Icon = NAV_ICONS[tab.id]; return <Icon className={`h-4 w-4 ${sidebarCollapsed ? 'mx-auto' : 'mb-0.5'}`} aria-hidden="true" />; })()}
                   <span className={`block whitespace-nowrap text-[13px] ${active ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
                     {tab.label}
                     {badge > 0 && (
-                      <span className={`ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF] ${sidebarCollapsed ? 'lg:absolute lg:right-1 lg:top-1 lg:ml-0' : ''}`}>
+                      <span className={`ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFEFA] ${sidebarCollapsed ? 'lg:absolute lg:right-1 lg:top-1 lg:ml-0' : ''}`}>
                         {badge}
                         <span className="sr-only">
                           {tab.id === 'voice' ? ' safety alerts' : ' drafts waiting for approval'}
@@ -413,7 +417,7 @@ export default function App() {
                       </span>
                     )}
                   </span>
-                  <span className={`hidden text-[11px] leading-snug text-[#6B7280] ${sidebarCollapsed ? '' : 'lg:block'}`}>
+                  <span className={`hidden text-[11px] leading-snug text-[#655C50] ${sidebarCollapsed ? '' : 'lg:block'}`}>
                     {tab.subtitle}
                   </span>
                 </button>
@@ -425,12 +429,12 @@ export default function App() {
               onClick={() => setShowDemo(true)}
               className={`min-h-11 shrink-0 border px-3 py-2 text-left transition-colors ${
                 showDemo
-                  ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]'
-                  : 'border-transparent text-[#4B5563] hover:bg-[#F7F7F8] hover:text-[#111827]'
+                  ? 'slate-active border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#8F210E]'
+                  : 'border-transparent text-[#5C554B] hover:bg-[#FFF6E9] hover:text-[#1A1611]'
               }`}
             >
               <span className={`block whitespace-nowrap text-[13px] ${showDemo ? 'font-semibold' : ''} ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>See the demo</span>
-              <span className="hidden text-[11px] leading-snug text-[#6B7280] lg:block">
+              <span className="hidden text-[11px] leading-snug text-[#655C50] lg:block">
                 Recorded samples — no keys, nothing saved
               </span>
             </button>
@@ -443,8 +447,8 @@ export default function App() {
         {showDemo ? (
           <section aria-label="Demo" className="space-y-4">
             <div>
-              <h2 className="text-xl font-semibold text-[#111827]">Demo — recorded samples</h2>
-              <p className="text-sm text-[#4B5563]">
+              <h2 className="text-xl font-semibold text-[#1A1611]">Demo — recorded samples</h2>
+              <p className="text-sm text-[#5C554B]">
                 See a finished reel, a blocked draft and the approval gate without any AI keys.
                 Nothing here is generated live, saved, or posted.
               </p>
@@ -453,7 +457,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowDemo(false)}
-              className="min-h-11 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#111827] hover:border-[#4F46E5]"
+              className="min-h-11 border border-[#A99B84] bg-[#FFFEFA] px-4 py-2 text-sm font-medium text-[#1A1611] hover:border-[#B92C14]"
             >
               Back to {NAV_TABS.find((t) => t.id === activeTab)?.label ?? 'Home'}
             </button>
@@ -467,16 +471,16 @@ export default function App() {
         ) : (
           <Suspense fallback={<ScreenSkeleton label="Loading this screen…" />}>
             {activeTab === 'overview' && workspace.reelRuns.length === 0 && !onboardingDismissed && (
-              <section aria-label="Getting started" className="mb-6 border border-[#C7D2FE] bg-[#EEF2FF] p-4">
+              <section aria-label="Getting started" className="mb-6 border border-[#E8A58F] bg-[#FDECE6] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#111827]">Getting started</h2>
-                  <button type="button" className="min-h-11 px-2 text-sm font-medium text-[#4F46E5] hover:underline"
+                  <h2 className="text-base font-semibold text-[#1A1611]">Getting started</h2>
+                  <button type="button" className="min-h-11 px-2 text-sm font-medium text-[#B92C14] hover:underline"
                     onClick={() => { setOnboardingDismissed(true); try { window.localStorage.setItem('proofcut.onboardingDismissed', '1'); } catch { /* private mode */ } }}>
                     Dismiss
                   </button>
                 </div>
-                <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[#374151]">
-                  <li>Check connections in <button type="button" className="min-h-11 font-semibold text-[#4F46E5] hover:underline" onClick={() => setActiveTab('setup')}>Settings</button> — free providers first, no card needed.</li>
+                <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[#40382E]">
+                  <li>Check connections in <button type="button" className="min-h-11 font-semibold text-[#B92C14] hover:underline" onClick={() => setActiveTab('setup')}>Settings</button> — free providers first, no card needed.</li>
                   <li>Create a draft from a topic, your video, or a client video. It waits for your approval.</li>
                   <li>Edit it in the timeline editor, fix any flagged checks, approve, export, and post it yourself. Auto-publish is off.</li>
                 </ol>
@@ -587,8 +591,9 @@ export default function App() {
       </main>
 
       {/* Plain Dark Footer */}
-      <footer className="border-t border-[#E5E7EB] mt-10">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-[#6B7280] sm:px-6">
+      <footer className="mt-10">
+        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6"><CutDivider label="Proof / Cut" /></div>
+        <div className="font-evidence mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-4 text-[11px] uppercase tracking-[0.1em] text-[#655C50] sm:px-6">
           <span>Your work is saved in this workspace</span>
           <span>You approve every reel · Nothing posts automatically · No voice cloning</span>
         </div>
@@ -596,15 +601,15 @@ export default function App() {
       </div>
 
       {/* Mobile bottom bar (frames 34-37): Home/Create/Drafts/More */}
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E7EB] bg-[#FFFFFF] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E8DCC8] bg-[#FFFEFA] pb-[env(safe-area-inset-bottom)] lg:hidden">
         {moreOpen && (
-          <div className="grid grid-cols-2 gap-1 border-b border-[#E5E7EB] p-2">
+          <div className="grid grid-cols-2 gap-1 border-b border-[#E8DCC8] p-2">
             {MOBILE_MORE_TABS.map((id) => {
               const tab = NAV_TABS.find((t) => t.id === id)!;
               return (
                 <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
                   onClick={() => { setShowDemo(false); setActiveTab(id); setMoreOpen(false); }}
-                  className={`min-h-11 border px-3 py-2 text-left text-sm ${activeTab === id ? 'border-[#C7D2FE] bg-[#EEF2FF] font-semibold text-[#4F46E5]' : 'border-transparent text-[#374151]'}`}>
+                  className={`min-h-11 border px-3 py-2 text-left text-sm ${activeTab === id ? 'border-[#E8A58F] bg-[#FDECE6] font-semibold text-[#B92C14]' : 'border-transparent text-[#40382E]'}`}>
                   {tab.label}
                 </button>
               );
@@ -620,11 +625,11 @@ export default function App() {
               <button key={tab.id} type="button" aria-current={active ? 'page' : undefined} aria-expanded={isMore ? moreOpen : undefined}
                 aria-label={tab.id === 'production' && draftsWaiting.total > 0 ? `Drafts, ${draftsWaiting.total} waiting for approval` : tab.label}
                 onClick={() => { if (isMore) setMoreOpen((v) => !v); else { setShowDemo(false); setMoreOpen(false); setActiveTab(tab.id as TabId); } }}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-semibold text-[#4F46E5]' : 'text-[#4B5563]'}`}>
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'slate-active-mobile font-semibold text-[#8F210E]' : 'text-[#5C554B]'}`}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 {tab.label}
                 {tab.id === 'production' && draftsWaiting.total > 0 && (
-                  <span className="absolute right-[calc(50%-22px)] top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[11px] font-bold text-[#FFFFFF]">{draftsWaiting.total}</span>
+                  <span className="absolute right-[calc(50%-22px)] top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B92C14] px-1 text-[11px] font-bold text-[#FFFEFA]">{draftsWaiting.total}</span>
                 )}
               </button>
             );
@@ -676,21 +681,21 @@ export default function App() {
           }}
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h2 id="new-creator-title" className="text-base font-semibold text-[#111827]">Add a creator</h2>
+          <div className="w-full max-w-md border border-[#A99B84] bg-[#FFFEFA] p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2">
+              <h2 id="new-creator-title" className="text-base font-semibold text-[#1A1611]">Add a creator</h2>
               <button
                 type="button"
                 onClick={() => setShowNewModal(false)}
                 aria-label="Close add a creator"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#4B5563] hover:text-[#111827]"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#5C554B] hover:text-[#1A1611]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreateCreator} className="space-y-3 text-xs">
               <div>
-                <label htmlFor="new-creator-id" className="block font-medium text-[#374151] mb-1">Workspace ID (lowercase, no spaces)</label>
+                <label htmlFor="new-creator-id" className="block font-medium text-[#40382E] mb-1">Workspace ID (lowercase, no spaces)</label>
                 <input
                   id="new-creator-id"
                   autoFocus
@@ -699,12 +704,12 @@ export default function App() {
                   value={newId}
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="e.g., rohan_films"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="new-creator-handle" className="block font-medium text-[#374151] mb-1">Instagram handle</label>
+                  <label htmlFor="new-creator-handle" className="block font-medium text-[#40382E] mb-1">Instagram handle</label>
                   <input
                     id="new-creator-handle"
                     type="text"
@@ -712,23 +717,23 @@ export default function App() {
                     value={newHandle}
                     onChange={(e) => setNewHandle(e.target.value)}
                     placeholder="@rohan_films"
-                    className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
+                    className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="new-creator-followers" className="block font-medium text-[#374151] mb-1">Current followers</label>
+                  <label htmlFor="new-creator-followers" className="block font-medium text-[#40382E] mb-1">Current followers</label>
                   <input
                     id="new-creator-followers"
                     type="number"
                     min="0"
                     value={newFollowers}
                     onChange={(e) => setNewFollowers(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono tabular-nums focus:outline-none focus:border-[#4F46E5]"
+                    className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono tabular-nums focus:outline-none focus:border-[#B92C14]"
                   />
                 </div>
               </div>
               <div>
-                <label htmlFor="new-creator-name" className="block font-medium text-[#374151] mb-1">Display name</label>
+                <label htmlFor="new-creator-name" className="block font-medium text-[#40382E] mb-1">Display name</label>
                 <input
                   id="new-creator-name"
                   type="text"
@@ -736,33 +741,33 @@ export default function App() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Rohan Mehta"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
               <div>
-                <label htmlFor="new-creator-niche" className="block font-medium text-[#374151] mb-1">Niche</label>
+                <label htmlFor="new-creator-niche" className="block font-medium text-[#40382E] mb-1">Niche</label>
                 <input
                   id="new-creator-niche"
                   type="text"
                   value={newNiche}
                   onChange={(e) => setNewNiche(e.target.value)}
                   placeholder="Late-night indie music & student life"
-                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14] focus:ring-2 focus:ring-[#E8A58F]"
                 />
               </div>
-              {createErr && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {createErr}</p>}
+              {createErr && <p className="text-sm font-medium text-[#991B1B]" role="alert">Something went wrong: {createErr}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="min-h-11 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5]"
+                  className="min-h-11 px-3 py-1.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="min-h-11 px-4 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA]"
+                  className="cut-corner min-h-11 px-4 py-1.5 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E]"
                 >
                   {creating ? 'Creating…' : 'Create workspace'}
                 </button>

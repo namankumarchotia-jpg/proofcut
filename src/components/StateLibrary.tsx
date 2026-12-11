@@ -19,15 +19,15 @@ export function StatePanel({
   return (
     <div
       role={kind === 'error' ? 'alert' : 'status'}
-      className="space-y-2 border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-5"
+      className="space-y-2 border border-dashed border-[#A99B84] bg-[#FFF6E9] p-5"
     >
-      <h3 className="text-sm font-semibold text-[#111827]">{copy.title}</h3>
-      <p className="max-w-2xl text-sm leading-relaxed text-[#4B5563]">{detail ?? copy.detail}</p>
+      <h3 className="text-sm font-semibold text-[#1A1611]">{copy.title}</h3>
+      <p className="max-w-2xl text-sm leading-relaxed text-[#5C554B]">{detail ?? copy.detail}</p>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex min-h-11 items-center gap-2 border border-[#4F46E5] bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+          className="inline-flex min-h-11 items-center gap-2 border border-[#B92C14] bg-[#B92C14] px-4 py-2 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
         >
           {actionLabel}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -42,11 +42,11 @@ export function ReelCardSkeleton({ label = 'Loading drafts…' }: { label?: stri
   return (
     <div role="status" aria-label={label} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} aria-hidden="true" className="space-y-2 border border-[#E5E7EB] bg-[#FFFFFF] p-2 motion-safe:animate-pulse">
-          <div className="aspect-[9/16] bg-[#E5E7EB]" />
-          <div className="h-4 w-3/4 bg-[#E5E7EB]" />
-          <div className="h-3 w-1/2 bg-[#E5E7EB]" />
-          <div className="h-9 w-full bg-[#EEF2FF]" />
+        <div key={i} aria-hidden="true" className="space-y-2 border border-[#E8DCC8] bg-[#FFFEFA] p-2 motion-safe:animate-pulse">
+          <div className="aspect-[9/16] bg-[#E8DCC8]" />
+          <div className="h-4 w-3/4 bg-[#E8DCC8]" />
+          <div className="h-3 w-1/2 bg-[#E8DCC8]" />
+          <div className="h-9 w-full bg-[#FDECE6]" />
         </div>
       ))}
       <span className="sr-only">{label}</span>

@@ -81,6 +81,7 @@ import {
 } from '../lib/composerHandoff';
 import { recipeRail } from '../lib/timelineEditor';
 import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
+import { ProofSeal, SlateStrip } from './ProofSlate';
 import { evidenceBadge } from '../lib/figmaUi';
 import { techniqueSummary } from '../lib/techniqueSummary';
 import type { TechniqueNode } from '../lib/editPlan';
@@ -290,7 +291,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
   const [customTheme, setCustomTheme] = useState<CustomThemeInput>({
     name: 'Custom Theme',
-    primaryColor: '#4F46E5',
+    primaryColor: '#B92C14',
     accentColor: '#818CF8',
     bgHex: '#0a0a0b',
     musicMood: 'Custom ambient groove',
@@ -816,9 +817,10 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
   return (
     <div className="space-y-6">
+      <SlateStrip fields={[['Create', 'Topic reel'], ['Evidence', 'Labelled n='], ['Gate', 'Your approval']]} />
       <div>
-        <h2 className="text-xl font-semibold text-[#111827]">Create from a topic</h2>
-        <p className="text-sm text-[#4B5563]">
+        <h2 className="text-xl font-semibold text-[#1A1611]">Create from a topic</h2>
+        <p className="text-sm text-[#5C554B]">
           {PLAIN_COPY.brief} {PLAIN_COPY.briefExample}
         </p>
       </div>
@@ -827,26 +829,26 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={wizardStep === 1}
           onClick={() => setWizardStep((v) => (v > 1 ? ((v - 1) as 1 | 2 | 3) : v))}
-          className="inline-flex min-h-11 items-center border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-1.5 text-sm font-medium text-[#111827] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-50">
+          className="inline-flex min-h-11 items-center border border-[#A99B84] bg-[#FFFEFA] px-4 py-1.5 text-sm font-medium text-[#1A1611] hover:border-[#B92C14] disabled:cursor-not-allowed disabled:opacity-50">
           Back
         </button>
         <button type="button" disabled={wizardStep === 3 || !wizardCanContinue}
           onClick={() => setWizardStep((v) => (v < 3 ? ((v + 1) as 1 | 2 | 3) : v))}
-          className="inline-flex min-h-11 items-center border border-[#4F46E5] bg-[#4F46E5] px-4 py-1.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50">
+          className="inline-flex min-h-11 items-center border border-[#B92C14] bg-[#B92C14] px-4 py-1.5 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E] disabled:cursor-not-allowed disabled:opacity-50">
           Continue
         </button>
-        <span role="status" className="text-sm text-[#4B5563]">
+        <span role="status" className="text-sm text-[#5C554B]">
           Step {wizardStep} of 3: {CREATE_STEPS[wizardStep - 1]}
           {wizardStep < 3 && !wizardCanContinue
             ? wizardStep === 1 ? ' — add a topic below to continue.' : ' — confirm the theme below to continue.'
             : ''}
         </span>
       </div>
-      <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-4">
-        <label htmlFor="create-topic" className="block text-sm font-semibold text-[#111827]">
+      <div className="border border-[#E8DCC8] bg-[#FFFEFA] p-4">
+        <label htmlFor="create-topic" className="block text-sm font-semibold text-[#1A1611]">
           Topic for this reel
         </label>
-        <p className="mt-0.5 text-sm text-[#4B5563]">
+        <p className="mt-0.5 text-sm text-[#5C554B]">
           {initialTopic?.trim()
             ? 'Carried over from Home — edit it here if you like. Picking a theme below will not overwrite it.'
             : 'Type the idea here, or start from Home. The opening line is written for this topic.'}
@@ -858,15 +860,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           onChange={(e) => handleCreateTopicChange(e.target.value)}
           placeholder="What should the reel be about? e.g. index funds for beginners"
           aria-describedby="create-topic-hint"
-          className="mt-2 min-h-12 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
+          className="mt-2 min-h-12 w-full border border-[#A99B84] bg-[#FFFEFA] px-4 py-3 text-base text-[#1A1611] placeholder:text-[#655C50] focus:border-[#B92C14] focus:outline-none focus:ring-2 focus:ring-[#E8A58F]"
         />
-        <p id="create-topic-hint" role="status" className="mt-1 text-xs text-[#4B5563]">
+        <p id="create-topic-hint" role="status" className="mt-1 text-xs text-[#5C554B]">
           {createTopic.trim()
             ? 'Topic saved for this draft. Nothing generates until you confirm a theme and press make.'
             : 'Add a topic to continue — generation stays disabled without one.'}
         </p>
-        <label htmlFor="create-instructions" className="mt-4 block text-sm font-semibold text-[#111827]">
-          Instructions <span className="font-normal text-[#4B5563]">(optional — leave blank and Powerhouse thinks fresh)</span>
+        <label htmlFor="create-instructions" className="mt-4 block text-sm font-semibold text-[#1A1611]">
+          Instructions <span className="font-normal text-[#5C554B]">(optional — leave blank and Powerhouse thinks fresh)</span>
         </label>
         <textarea
           id="create-instructions"
@@ -874,12 +876,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           onChange={(e) => setCreateInstructions(e.target.value)}
           rows={3}
           placeholder="e.g. Make it a confession, avoid list format, keep it funny but no slang"
-          className="mt-2 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
+          className="mt-2 w-full border border-[#A99B84] bg-[#FFFEFA] px-4 py-3 text-base text-[#1A1611] placeholder:text-[#655C50] focus:border-[#B92C14] focus:outline-none focus:ring-2 focus:ring-[#E8A58F]"
         />
-        <p className="mt-1 text-xs text-[#4B5563]">Your instructions lead; Powerhouse fills every gap you leave open. “Avoid …” is honoured.</p>
+        <p className="mt-1 text-xs text-[#5C554B]">Your instructions lead; Powerhouse fills every gap you leave open. “Avoid …” is honoured.</p>
       </div>
-      <section aria-label="Your recipe — check before you generate" className="border border-[#151923] bg-[#151923] p-4 text-[#FFFFFF] lg:sticky lg:top-4 lg:z-10">
-        <h3 className="text-sm font-semibold text-[#FFFFFF]">Your recipe — check before you generate</h3>
+      <section aria-label="Your recipe — check before you generate" className="border border-[#151923] bg-[#151923] p-4 text-[#FFFEFA] lg:sticky lg:top-4 lg:z-10">
+        <h3 className="text-sm font-semibold text-[#FFFEFA]">Your recipe — check before you generate</h3>
         <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
           {recipeRail({
             topic: effectiveCreateTopic(createTopic, runSettings?.sourceTopic),
@@ -892,34 +894,34 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             systemPaused: workspace.systemPaused,
           }).map((row) => (
             <li key={row.label} className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
-              <span className="font-medium text-[#FFFFFF]">{row.label}</span>
+              <span className="font-medium text-[#FFFEFA]">{row.label}</span>
               <span className={row.ok ? 'text-[#C9CEDA]' : 'font-medium text-[#FBBF24]'}>{row.value}</span>
             </li>
           ))}
           <li className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
-            <span className="font-medium text-[#FFFFFF]">What happens next</span>
+            <span className="font-medium text-[#FFFEFA]">What happens next</span>
             <span className="text-[#C9CEDA]">{generateState.hint}</span>
           </li>
         </ul>
       </section>
       {/* Run Selector Strip */}
       {selectedRun && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E8DCC8] pb-3">
           <div>
-            <p className="text-sm text-[#4B5563]">
+            <p className="text-sm text-[#5C554B]">
               Selected draft · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
               {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
             </p>
-            <p className="text-xs text-[#4B5563]">
+            <p className="text-xs text-[#5C554B]">
               Key source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
               {summarizeRunModels(selectedRun.costBreakdown)}
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <h3 className="text-lg font-semibold text-[#111827]">{selectedRun.title}</h3>
-              <span className="text-xs font-mono font-semibold px-2 py-0.5 border border-[#4F46E5] text-[#4F46E5] bg-[#FFFBEB]">
+              <h3 className="text-lg font-semibold text-[#1A1611]">{selectedRun.title}</h3>
+              <span className="text-xs font-mono font-semibold px-2 py-0.5 border border-[#B92C14] text-[#B92C14] bg-[#FFF3D6]">
                 {voiceSelection.displayVoiceLabel}
               </span>
-              <span className="text-xs font-mono px-2 py-0.5 border border-[#D1D5DB] text-[#6B7280] bg-[#F7F7F8]">
+              <span className="text-xs font-mono px-2 py-0.5 border border-[#A99B84] text-[#655C50] bg-[#FFF6E9]">
                 {formatHumanVoiceStatus(humanVoiceTake)}
               </span>
             </div>
@@ -930,7 +932,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       {/* Preview-first draft cards: pick a reel by looking at it, not by id */}
       {workspace.reelRuns.length > 1 && (
         <section aria-label="Your reel drafts" className="space-y-2">
-          <h3 className="text-sm font-semibold text-[#111827]">Your drafts ({workspace.reelRuns.length})</h3>
+          <h3 className="text-sm font-semibold text-[#1A1611]">Your drafts ({workspace.reelRuns.length})</h3>
           <ul className="flex gap-3 overflow-x-auto pb-2">
             {workspace.reelRuns.map((r) => {
               const thumb = r.thumbnailOptions?.find((t) => t.imageDataUrl)?.imageDataUrl;
@@ -948,21 +950,21 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     aria-pressed={active}
                     aria-label={`Open draft: ${r.title}. ${status}`}
                     onClick={() => setSelectedRunId(r.id)}
-                    className={`block w-36 border bg-[#FFFFFF] p-2 text-left ${
-                      active ? 'border-[#4F46E5] ring-2 ring-[#4F46E5]' : 'border-[#D1D5DB] hover:border-[#4F46E5]'
+                    className={`block w-36 border bg-[#FFFEFA] p-2 text-left ${
+                      active ? 'border-[#B92C14] ring-2 ring-[#B92C14]' : 'border-[#A99B84] hover:border-[#B92C14]'
                     }`}
                   >
-                    <span className="relative block aspect-[9/16] overflow-hidden bg-[#111827]">
+                    <span className="relative block aspect-[9/16] overflow-hidden bg-[#1A1611]">
                       {thumb ? (
                         <img src={thumb} alt="" className="absolute inset-0 h-full w-full object-cover" />
                       ) : (
-                        <span className="absolute inset-0 flex items-center p-2 text-center text-xs font-semibold leading-snug text-[#FFFFFF]">
+                        <span className="absolute inset-0 flex items-center p-2 text-center text-xs font-semibold leading-snug text-[#FFFEFA]">
                           {r.hook}
                         </span>
                       )}
                     </span>
-                    <span className="mt-2 block line-clamp-2 text-sm font-medium text-[#111827]">{r.title}</span>
-                    <span className="block text-xs text-[#4B5563]">
+                    <span className="mt-2 block line-clamp-2 text-sm font-medium text-[#1A1611]">{r.title}</span>
+                    <span className="block text-xs text-[#5C554B]">
                       {status}
                       {r.critique ? ` · quality ${r.critique.overallScore}/10` : ''}
                     </span>
@@ -975,12 +977,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       )}
 
       {errorMsg && (
-        <div role="alert" className="border border-[#B91C1C] bg-[#FEF2F2] p-3 text-sm text-[#111827]">
-          <span className="font-semibold text-[#B91C1C]">Something went wrong:</span> {errorMsg}
+        <div role="alert" className="border border-[#991B1B] bg-[#FDECEA] p-3 text-sm text-[#1A1611]">
+          <span className="font-semibold text-[#991B1B]">Something went wrong:</span> {errorMsg}
         </div>
       )}
       {statusNotice && (
-        <div role="status" className="border border-[#D1D5DB] bg-[#F1F1F4] p-3 text-sm text-[#111827]">
+        <div role="status" className="border border-[#A99B84] bg-[#F7ECD9] p-3 text-sm text-[#1A1611]">
           {statusNotice}
         </div>
       )}
@@ -996,7 +998,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       />
 
       {/* FULL AUTO: AI decides what to build; draft waits for approval */}
-      <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading Full Auto…</p>}>
+      <Suspense fallback={<p role="status" className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 text-sm text-[#5C554B]">Loading Full Auto…</p>}>
         <FullAutoPanel
           history={workspace.conceptHistory}
           onBuild={handleFullAutoGenerate}
@@ -1006,7 +1008,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       </Suspense>
 
       {/* AUTO THEME PLANNER (Research-backed 15-rule step wired into ThemePicker + Run Settings) */}
-      <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading Auto Theme…</p>}>
+      <Suspense fallback={<p role="status" className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 text-sm text-[#5C554B]">Loading Auto Theme…</p>}>
         <AutoThemePanel
           acceptedThemeId={selectedThemeId}
           autoThemeAccepted={autoThemeAccepted}
@@ -1046,17 +1048,17 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       {runSettings && (
         <section
           aria-label="Active Run Settings"
-          className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 space-y-3 text-sm text-[#111827]"
+          className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 space-y-3 text-sm text-[#1A1611]"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8DCC8] pb-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#111827]">
+              <h3 className="text-sm font-semibold text-[#1A1611]">
                 Your reel settings{' '}
-                <span className="font-mono text-[11px] text-[#4F46E5]">
+                <span className="font-mono text-[11px] text-[#B92C14]">
                   ({runSettings.acceptedFromAutoTheme ? 'From Auto Theme — Editable' : 'Manual Pack Defaults — Editable'})
                 </span>
               </h3>
-              <p className="text-sm text-[#4B5563]">
+              <p className="text-sm text-[#5C554B]">
                 Check the topic, cut speed, captions and music, then make the draft. It waits for your approval.
               </p>
             </div>
@@ -1066,12 +1068,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 onClick={handleGenerateWithConfirmedTheme}
                 disabled={generateState.disabled}
                 aria-describedby="generate-hint"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 {studioGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 {generateState.label}
               </button>
-              <p id="generate-hint" role="status" className="text-sm text-[#4B5563] mt-1.5 max-w-xs">
+              <p id="generate-hint" role="status" className="text-sm text-[#5C554B] mt-1.5 max-w-xs">
                 {generateState.hint}
               </p>
             </div>
@@ -1079,7 +1081,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label htmlFor="run-setting-topic" className="block text-sm font-medium text-[#374151] mb-1">
+              <label htmlFor="run-setting-topic" className="block text-sm font-medium text-[#40382E] mb-1">
                 Topic (required — the opening line is written for this)
               </label>
               <input
@@ -1088,12 +1090,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 value={runSettings.sourceTopic ?? ''}
                 onChange={(e) => handleRunSettingEdit('sourceTopic', e.target.value)}
                 placeholder="e.g. Index fund returns 2015–2025"
-                className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
               />
             </div>
 
             <div>
-              <label htmlFor="run-setting-hook" className="block text-sm font-medium text-[#374151] mb-1">
+              <label htmlFor="run-setting-hook" className="block text-sm font-medium text-[#40382E] mb-1">
                 Hook Style
               </label>
               <input
@@ -1101,14 +1103,14 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 type="text"
                 value={runSettings.hookStyle}
                 onChange={(e) => handleRunSettingEdit('hookStyle', e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
               />
             </div>
 
             <div>
-              <label htmlFor="run-setting-pacing" className="block text-sm font-medium text-[#374151] mb-1">
+              <label htmlFor="run-setting-pacing" className="block text-sm font-medium text-[#40382E] mb-1">
                 Cut speed (seconds per scene) —{' '}
-                <span className="text-[#4F46E5]">{effectivePacing.sourceLabel}</span> &amp; Length
+                <span className="text-[#B92C14]">{effectivePacing.sourceLabel}</span> &amp; Length
               </label>
               <div className="flex gap-1.5">
                 <input
@@ -1128,34 +1130,34 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   onChange={(e) =>
                     handleRunSettingEdit('pacingSecondsPerScene', Math.max(1.5, Number(e.target.value) || 3.0))
                   }
-                  className="w-20 px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="w-20 px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono disabled:opacity-70 disabled:cursor-not-allowed"
                 />
                 <input
                   aria-label="Target clip length"
                   type="text"
                   value={runSettings.targetLengthLabel}
                   onChange={(e) => handleRunSettingEdit('targetLengthLabel', e.target.value)}
-                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="run-setting-caption" className="block text-sm font-medium text-[#374151] mb-1">
+              <label htmlFor="run-setting-caption" className="block text-sm font-medium text-[#40382E] mb-1">
                 Caption Style &amp; Density
               </label>
               <select
                 id="run-setting-caption"
                 value={runSettings.karaokeStyle}
                 onChange={(e) => handleRunSettingEdit('karaokeStyle', e.target.value as KaraokeCaptionStyleId)}
-                className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
               >
                 <option value="bold_pop">Bold Pop (Hormozi High-Contrast)</option>
                 <option value="quiet_11pm">Quiet 11 PM (Subtle Editorial)</option>
                 <option value="minimal">Minimal (Clean Sensory Labels)</option>
                 <option value="hinglish">Hinglish Punch</option>
               </select>
-              <label htmlFor="run-setting-anim" className="block text-[10px] font-mono text-[#6B7280] mt-1.5 mb-0.5">
+              <label htmlFor="run-setting-anim" className="block text-[10px] font-mono text-[#655C50] mt-1.5 mb-0.5">
                 Text Animation Default (18 Styles)
               </label>
               <select
@@ -1164,7 +1166,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 onChange={(e) =>
                   handleRunSettingEdit('captionAnimationDefault', e.target.value as CaptionAnimationStyleId)
                 }
-                className="w-full px-2 py-1 text-[11px] font-mono border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                className="w-full px-2 py-1 text-[11px] font-mono border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
               >
                 {CAPTION_ANIMATION_SPECS.map((sp) => (
                   <option key={sp.id} value={sp.id}>
@@ -1175,7 +1177,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             </div>
 
             <div>
-              <label htmlFor="run-setting-music" className="block text-sm font-medium text-[#374151] mb-1">
+              <label htmlFor="run-setting-music" className="block text-sm font-medium text-[#40382E] mb-1">
                 Music Mood &amp; Ending
               </label>
               <div className="flex gap-1.5">
@@ -1184,7 +1186,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   type="text"
                   value={runSettings.musicMood}
                   onChange={(e) => handleRunSettingEdit('musicMood', e.target.value)}
-                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827]"
+                  className="flex-1 min-w-0 px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
                 />
                 <select
                   aria-label="Loop strategy"
@@ -1192,7 +1194,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   onChange={(e) =>
                     handleRunSettingEdit('loopStrategy', e.target.value as 'seamless_loop' | 'clean_payoff_end')
                   }
-                  className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono text-[11px]"
+                  className="px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] font-mono text-[11px]"
                 >
                   <option value="seamless_loop">Loop</option>
                   <option value="clean_payoff_end">Clean End</option>
@@ -1201,15 +1203,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             </div>
           </div>
 
-          <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 space-y-1.5">
-            <label htmlFor="run-setting-learned-style" className="block text-[11px] font-mono text-[#4B5563]">
+          <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 space-y-1.5">
+            <label htmlFor="run-setting-learned-style" className="block text-[11px] font-mono text-[#5C554B]">
               Cut-speed style from a real video (optional — measured from 1 video, n=1)
             </label>
             <select
               id="run-setting-learned-style"
               value={selectedLearnedStyleId ?? ''}
               onChange={(e) => setSelectedLearnedStyleId(e.target.value || null)}
-              className="w-full sm:w-auto max-w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#FFFFFF] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
+              className="w-full sm:w-auto max-w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFFEFA] text-[#1A1611] text-xs focus:outline-none focus:border-[#B92C14]"
             >
               <option value="">No style — use the cut speed above ({runSettings.pacingSecondsPerScene}s/scene)</option>
               {learnedStyles.map((style) => (
@@ -1218,17 +1220,17 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 </option>
               ))}
             </select>
-            <p id="pacing-effective-note" role="status" className="text-[11px] text-[#4B5563]">
+            <p id="pacing-effective-note" role="status" className="text-[11px] text-[#5C554B]">
               {effectivePacing.detail}
             </p>
             {(() => {
               const preview = pacingPreview(effectivePacing.seconds, runSettings.targetLengthLabel);
               return preview ? (
-                <p className="text-xs font-mono text-[#4F46E5]">{preview.label}</p>
+                <p className="text-xs font-mono text-[#B92C14]">{preview.label}</p>
               ) : null;
             })()}
             {/* Figma frame 19: preview the recipe before spending quota */}
-            <div className="space-y-3 border border-[#E5E7EB] bg-[#F7F7F8] p-3">
+            <div className="space-y-3 border border-[#E8DCC8] bg-[#FFF6E9] p-3">
               <PacingVisualiser
                 secondsPerShot={effectivePacing.seconds}
                 targetSeconds={25}
@@ -1244,15 +1246,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   'Draft only — approval required',
                 ]}
               />
-              <p className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+              <p className="flex flex-wrap items-center gap-2 text-xs text-[#5C554B]">
                 Provider + estimated cost are shown in the generation progress and cost
                 breakdown; spending limits stop a run before it overspends.
                 <EvidenceBadge badge={evidenceBadge({ pending: true })} />
               </p>
             </div>
             {(studioGenerating || reworkBusy) && (
-              <div role="status" aria-label="Generation progress" className="border-t border-[#E5E7EB] pt-2 space-y-1">
-                <p className="text-[11px] font-mono text-[#4B5563]">
+              <div role="status" aria-label="Generation progress" className="border-t border-[#E8DCC8] pt-2 space-y-1">
+                <p className="text-[11px] font-mono text-[#5C554B]">
                   Making your reel — {generationElapsedSec}s elapsed
                   {generationStage ? ` · now: ${generationStage}` : ''}
                 </p>
@@ -1265,10 +1267,10 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                         key={stage.id}
                         className={
                           state === 'now'
-                            ? 'text-[#4F46E5] font-semibold'
+                            ? 'text-[#B92C14] font-semibold'
                             : state === 'done'
-                              ? 'text-[#111827]'
-                              : 'text-[#6B7280]'
+                              ? 'text-[#1A1611]'
+                              : 'text-[#655C50]'
                         }
                       >
                         {state === 'done' ? '✓ ' : state === 'now' ? '● ' : '○ '}
@@ -1277,29 +1279,29 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     );
                   })}
                 </ol>
-                <p className="text-[11px] text-[#6B7280]">
+                <p className="text-[11px] text-[#655C50]">
                   Keep this tab open. The finished reel lands in the approval queue — auto-publish is off.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
-            <p className="text-[11px] font-mono text-[#4B5563] mb-1">
+          <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3">
+            <p className="text-[11px] font-mono text-[#5C554B] mb-1">
               Hook direction (examples, not your hook) — {runSettings.hookAngle || 'no angle set'}
             </p>
             {runSettings.hookStyleExemplars && runSettings.hookStyleExemplars.length > 0 ? (
-              <ul className="list-disc list-inside text-[11px] text-[#6B7280] space-y-0.5">
+              <ul className="list-disc list-inside text-[11px] text-[#655C50] space-y-0.5">
                 {runSettings.hookStyleExemplars.map((ex, i) => (
                   <li key={i}>{ex}</li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[11px] font-mono text-[#6B7280]">No style exemplars for this theme.</p>
+              <p className="text-[11px] font-mono text-[#655C50]">No style exemplars for this theme.</p>
             )}
           </div>
 
-          <p className="text-[11px] font-mono text-[#6B7280]">
+          <p className="text-[11px] font-mono text-[#655C50]">
             Mix: {runSettings.musicMixNote} · Caption spec: {runSettings.captionRulesSummary}
             {!pipelineUnlocked ? ' · Click "Confirm Theme & Enable Pipeline" above to unlock generation.' : ''}
             {!hasCreateTopic(createTopic, runSettings?.sourceTopic) ? ' · Add a Reel Topic above — generation stays disabled without one.' : ''}
@@ -1308,8 +1310,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           {/* REEL RECIPE — one coherent strategy combination per reel (Round 12 §2.3).
               Auto Theme suggests a preset; the creator can override it before
               generation (the override is logged with the run). */}
-          <div className="border-t border-[#E5E7EB] pt-3">
-            <label htmlFor="run-setting-recipe" className="block text-sm font-medium text-[#374151] mb-1">
+          <div className="border-t border-[#E8DCC8] pt-3">
+            <label htmlFor="run-setting-recipe" className="block text-sm font-medium text-[#40382E] mb-1">
               Reel Recipe — caption, transitions, effects, music &amp; mood, chosen once
             </label>
             <select
@@ -1324,7 +1326,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   setRecipeTouched(true);
                 }
               }}
-              className="w-full sm:w-auto px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs font-mono"
+              className="w-full sm:w-auto px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs font-mono"
             >
               <option value="auto">
                 Auto — suggested: {RECIPE_PRESET_LABELS[suggestedRecipe.presetId]}
@@ -1335,7 +1337,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 </option>
               ))}
             </select>
-            <p className="text-[11px] font-mono text-[#6B7280] mt-1">
+            <p className="text-[11px] font-mono text-[#655C50] mt-1">
               Suggested: {suggestedRecipe.reason}
               {recipeTouched && recipePresetId
                 ? ` · Override: ${RECIPE_PRESET_LABELS[recipePresetId]} (logged as a human choice).`
@@ -1350,7 +1352,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
         title="Knowledge book"
         summary="Saved editing patterns, animations and sources — open when you need them."
       >
-        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading the knowledge book…</p>}>
+        <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading the knowledge book…</p>}>
           <KnowledgeBookPanel />
         </Suspense>
       </CollapsiblePanel>
@@ -1363,58 +1365,58 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             : 'All 41 editing techniques with manual controls — recorded as a recipe node, not yet applied to rendering.'
         }
       >
-        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading technique controls…</p>}>
+        <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading technique controls…</p>}>
           <EffectPresetPanel initialNode={manualTechnique} onRecipeChange={handleManualTechnique} />
         </Suspense>
       </CollapsiblePanel>
 
       {!selectedRun ? (
-        <div className="border border-[#E5E7EB] bg-[#FFFFFF] p-6 text-sm text-[#111827] space-y-3">
+        <div className="border border-[#E8DCC8] bg-[#FFFEFA] p-6 text-sm text-[#1A1611] space-y-3">
           <h3 className="text-base font-semibold">No reels yet for {workspace.handle}</h3>
-          <ol className="list-decimal list-inside space-y-1 text-[#4B5563]">
+          <ol className="list-decimal list-inside space-y-1 text-[#5C554B]">
             <li>Pick a theme above (or accept the Auto Theme suggestion) and confirm it.</li>
             <li>Add a reel topic, and optionally a learned style — the cut speed shown is the one that will apply.</li>
-            <li>Click <strong className="text-[#4F46E5]">Make my reel draft</strong>. The result waits here for your approval; nothing posts without you.</li>
+            <li>Click <strong className="text-[#B92C14]">Make my reel draft</strong>. The result waits here for your approval; nothing posts without you.</li>
           </ol>
-          <p className="text-xs text-[#6B7280]">
+          <p className="text-xs text-[#655C50]">
             Prefer the one-button route? Or go to Home and press{' '}
-            <strong className="text-[#4F46E5]">Make my reel</strong>.
+            <strong className="text-[#B92C14]">Make my reel</strong>.
           </p>
         </div>
       ) : isPassedToday ? (
-        <div className="border border-[#4F46E5] p-5 bg-[#FFFFFF] space-y-4">
+        <div className="border border-[#B92C14] p-5 bg-[#FFFEFA] space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#4F46E5]">
+            <h3 className="text-base font-semibold text-[#B92C14]">
               [{selectedRun.approvalStatus === 'stopped_cost_limit' ? 'STOPPED — COST LIMIT' : 'NOTHING WORTH MAKING TODAY'}]
             </h3>
-            <span className="text-xs font-mono text-[#4B5563]">
+            <span className="text-xs font-mono text-[#5C554B]">
               Cost: {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
             </span>
           </div>
-          <p className="text-sm text-[#111827]">{selectedRun.nothingWorthMakingReason}</p>
-          <p className="text-xs font-mono text-[#6B7280]">{selectedRun.trendFreshnessNote}</p>
+          <p className="text-sm text-[#1A1611]">{selectedRun.nothingWorthMakingReason}</p>
+          <p className="text-xs font-mono text-[#655C50]">{selectedRun.trendFreshnessNote}</p>
 
           {selectedRun.council.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
               {selectedRun.council.map((c, idx) => (
-                <div key={idx} className="border border-[#D1D5DB] bg-[#F1F1F4] p-3 space-y-1">
-                  <div className="flex justify-between text-xs font-mono font-semibold text-[#111827]">
+                <div key={idx} className="border border-[#A99B84] bg-[#F7ECD9] p-3 space-y-1">
+                  <div className="flex justify-between text-xs font-mono font-semibold text-[#1A1611]">
                     <span>{c.role}</span>
-                    <span className="text-[#4F46E5]">[{c.stance.toUpperCase()}]</span>
+                    <span className="text-[#B92C14]">[{c.stance.toUpperCase()}]</span>
                   </div>
-                  <p className="text-xs text-[#1F2937] leading-relaxed">{c.argument}</p>
-                  <p className="text-xs text-[#6B7280]">Risk: {c.keyRisk}</p>
+                  <p className="text-xs text-[#2E2820] leading-relaxed">{c.argument}</p>
+                  <p className="text-xs text-[#655C50]">Risk: {c.keyRisk}</p>
                 </div>
               ))}
             </div>
           )}
         </div>
       ) : !pipelineUnlocked ? (
-        <div className="border border-[#4F46E5] bg-[#F1F1F4] p-6 text-center space-y-3 font-mono">
-          <p className="text-sm font-semibold text-[#4F46E5]">
+        <div className="border border-[#B92C14] bg-[#F7ECD9] p-6 text-center space-y-3 font-mono">
+          <p className="text-sm font-semibold text-[#B92C14]">
             [THEME SELECTION REQUIRED]
           </p>
-          <p className="text-xs text-[#111827]">
+          <p className="text-xs text-[#1A1611]">
             ProofCut has no silent default theme. Use Auto Theme above (then click Accept Suggestion) or pick a theme pack, review your run settings, and click &quot;Confirm Theme &amp; Enable Pipeline&quot; to unlock generation and review outputs.
           </p>
         </div>
@@ -1423,7 +1425,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           {/* LEFT COLUMN: Voice Recording Pipeline Step, Playable Video, Cover, Approval & Manual Handover */}
           <div className="lg:col-span-5 space-y-5">
             {/* Record Your Voice Pipeline Step (Human Voice Track) */}
-            <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading the voice recorder…</p>}>
+            <Suspense fallback={<p role="status" className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 text-sm text-[#5C554B]">Loading the voice recorder…</p>}>
               <VoiceRecorder
                 projectId={workspace.id}
                 scriptLines={voiceoverScriptLines}
@@ -1434,9 +1436,9 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             </Suspense>
 
             {/* Learn from Video (Round 16): learn editing by watching a reference video */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-              <h3 className="text-sm font-semibold text-[#111827]">Learn from Video</h3>
-              <p className="text-xs text-[#4B5563]">
+            <section className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-3">
+              <h3 className="text-sm font-semibold text-[#1A1611]">Learn from Video</h3>
+              <p className="text-xs text-[#5C554B]">
                 Paste a YouTube link to a reel you like. ProofCut watches how it is
                 edited — cut speed, transitions, captions, music sync — and saves
                 that editing style so your next reel can copy it.
@@ -1447,20 +1449,20 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   value={learnVideoUrl}
                   onChange={(e) => setLearnVideoUrl(e.target.value)}
                   placeholder="YouTube URL, e.g. https://www.youtube.com/watch?v=..."
-                  className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
+                  className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs focus:outline-none focus:border-[#B92C14]"
                 />
                 <input aria-label="Name for this learned style"
                   type="text"
                   value={learnVideoLabel}
                   onChange={(e) => setLearnVideoLabel(e.target.value)}
                   placeholder="Label for this style (optional)"
-                  className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
+                  className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs focus:outline-none focus:border-[#B92C14]"
                 />
                 <button
                   type="button"
                   onClick={handleAnalyzeVideo}
                   disabled={analyzingVideo || !learnVideoUrl.trim()}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {analyzingVideo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                   {analyzingVideo ? 'Analyzing video…' : 'Analyze video'}
@@ -1469,10 +1471,10 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               {learnedStyles.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#111827]">
+                    <p className="text-xs font-semibold text-[#1A1611]">
                       Style library ({learnedStyles.length})
                     </p>
-                    <p className="text-[11px] font-mono text-[#6B7280]">each measured from one video (n=1)</p>
+                    <p className="text-[11px] font-mono text-[#655C50]">each measured from one video (n=1)</p>
                   </div>
                   <div className="flex gap-1.5">
                     <input
@@ -1481,13 +1483,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       onChange={(e) => setStyleQuery(e.target.value)}
                       placeholder="Search creator or niche…"
                       aria-label="Search style library"
-                      className="flex-1 min-w-0 px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs focus:outline-none focus:border-[#B92C14]"
                     />
                     <select
                       value={stylePacingBand}
                       onChange={(e) => setStylePacingBand(e.target.value as typeof stylePacingBand)}
                       aria-label="Filter styles by pacing"
-                      className="px-2 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] text-xs focus:outline-none focus:border-[#4F46E5]"
+                      className="px-2 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] text-xs focus:outline-none focus:border-[#B92C14]"
                     >
                       <option value="all">All pacing</option>
                       <option value="fast">Fast</option>
@@ -1503,7 +1505,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     );
                     if (cards.length === 0) {
                       return (
-                        <p className="text-xs text-[#4B5563]">
+                        <p className="text-xs text-[#5C554B]">
                           No styles match that search. Clear the search or pick another pacing band.
                         </p>
                       );
@@ -1516,28 +1518,28 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                             <article
                               key={card.id}
                               className={`border p-3 space-y-1.5 ${
-                                selected ? 'border-[#4F46E5] bg-[#F1F1F4]' : 'border-[#D1D5DB] bg-[#F7F7F8]'
+                                selected ? 'border-[#B92C14] bg-[#F7ECD9]' : 'border-[#A99B84] bg-[#FFF6E9]'
                               }`}
                             >
                               <div className="flex items-baseline justify-between gap-2">
-                                <h4 className="text-xs font-semibold text-[#111827]">{card.creator}</h4>
-                                <span className="text-[11px] font-mono text-[#6B7280] shrink-0">
+                                <h4 className="text-xs font-semibold text-[#1A1611]">{card.creator}</h4>
+                                <span className="text-[11px] font-mono text-[#655C50] shrink-0">
                                   {card.isDistilled ? 'Distilled' : 'Your style'} · {card.sampleLabel}
                                 </span>
                               </div>
-                              {card.niche && <p className="text-[11px] text-[#4B5563]">{card.niche}</p>}
-                              <p className="text-[11px] font-mono text-[#4B5563]">
+                              {card.niche && <p className="text-[11px] text-[#5C554B]">{card.niche}</p>}
+                              <p className="text-[11px] font-mono text-[#5C554B]">
                                 ~{card.pacingSec}s/shot · {card.cutsPerMinute} cuts/min · {card.pacingLabel} pacing
                               </p>
-                              <p className="text-[11px] text-[#6B7280] line-clamp-2">Captions: {card.captionStyle}</p>
+                              <p className="text-[11px] text-[#655C50] line-clamp-2">Captions: {card.captionStyle}</p>
                               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedLearnedStyleId(selected ? null : card.id)}
                                   className={`px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
                                     selected
-                                      ? 'bg-[#4F46E5] text-[#FFFFFF] border-[#4F46E5]'
-                                      : 'border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5]'
+                                      ? 'bg-[#B92C14] text-[#FFFEFA] border-[#B92C14]'
+                                      : 'border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14]'
                                   }`}
                                 >
                                   {selected ? 'Selected for next reel' : 'Use on next reel'}
@@ -1547,7 +1549,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                                     href={card.sourceUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="text-[11px] underline text-[#4B5563] hover:text-[#4F46E5]"
+                                    className="text-[11px] underline text-[#5C554B] hover:text-[#B92C14]"
                                   >
                                     Source video
                                   </a>
@@ -1560,7 +1562,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                                       setLearnedStyles(listAllLearnedStyles());
                                       if (selectedLearnedStyleId === card.id) setSelectedLearnedStyleId(null);
                                     }}
-                                    className="text-[11px] font-mono text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                                    className="text-[11px] font-mono text-[#655C50] hover:text-[#1A1611] cursor-pointer"
                                   >
                                     Delete
                                   </button>
@@ -1573,7 +1575,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     );
                   })()}
                   {selectedLearnedStyle && (
-                    <p className="text-xs text-[#4B5563]">
+                    <p className="text-xs text-[#5C554B]">
                       {effectivePacing.detail} Transitions{' '}
                       {selectedLearnedStyle.patterns.transitions.join(', ') || 'none noted'},
                       captions {selectedLearnedStyle.patterns.captionStyle}.
@@ -1597,22 +1599,22 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               )}
             </section>
 
-            <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-4">
-              <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2 text-xs font-mono text-[#4B5563]">
+            <div className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-4">
+              <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-2 text-xs font-mono text-[#5C554B]">
                 <span>FORMAT: {selectedRun.recommendedFormat.toUpperCase()}</span>
-                <span className={isApproved ? 'text-[#4F46E5] font-semibold' : 'text-[#111827]'}>
+                <span className={isApproved ? 'text-[#B92C14] font-semibold' : 'text-[#1A1611]'}>
                   STATE: [{selectedRun.approvalStatus.replace(/_/g, ' ').toUpperCase()}]
                 </span>
               </div>
 
               {selectedRun.recommendedFormat !== 'reel' && (
-                <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 text-xs text-[#111827]">
-                  <strong className="text-[#4F46E5]">Format note:</strong> Orchestrator recommends a{' '}
+                <div className="border border-[#A99B84] bg-[#F7ECD9] p-2.5 text-xs text-[#1A1611]">
+                  <strong className="text-[#B92C14]">Format note:</strong> Orchestrator recommends a{' '}
                   <strong>{selectedRun.recommendedFormat}</strong> rather than forcing a Reel: {selectedRun.formatReason}
                 </div>
               )}
 
-              <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading the reel preview…</p>}>
+              <Suspense fallback={<p role="status" className="text-sm text-[#5C554B]">Loading the reel preview…</p>}>
                 <ReelCanvasPlayer
                   run={selectedRun}
                   materials={workspace.materials}
@@ -1631,64 +1633,64 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
             {/* First-3s Hook Score & Plain Retention Read (Estimate) */}
             {activeHookScore && activeRetentionRead && (
-              <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-                <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-                  <h3 className="text-sm font-semibold text-[#111827]">
+              <div className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-3">
+                <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+                  <h3 className="text-sm font-semibold text-[#1A1611]">
                     First-3s Hook Score &amp; Retention Read
                   </h3>
-                  <span className="text-xs font-mono font-semibold text-[#4F46E5] tabular-nums">
+                  <span className="text-xs font-mono font-semibold text-[#B92C14] tabular-nums">
                     {activeHookScore.score}/10
                   </span>
                 </div>
 
-                <div className="text-[11px] font-mono text-[#4B5563] flex flex-wrap gap-3">
+                <div className="text-[11px] font-mono text-[#5C554B] flex flex-wrap gap-3">
                   <span>
                     Hook in 0–3s:{' '}
-                    <strong className="text-[#111827]">
+                    <strong className="text-[#1A1611]">
                       {activeHookScore.hookAppearsInFirst3Sec ? 'YES' : 'NO'}
                     </strong>
                   </span>
                   <span>
                     Transcript:{' '}
-                    <strong className="text-[#111827]">
+                    <strong className="text-[#1A1611]">
                       {activeHookScore.transcriptAvailable ? 'Available' : 'Empty'}
                     </strong>
                   </span>
-                  <span className="text-[#6B7280]">Separate from Stranger 2s Hook</span>
+                  <span className="text-[#655C50]">Separate from Stranger 2s Hook</span>
                 </div>
 
                 <div className="space-y-1.5 text-xs">
                   {activeHookScore.reasons.map((r) => (
-                    <div key={r.factor} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 space-y-0.5">
+                    <div key={r.factor} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2 space-y-0.5">
                       <div className="flex items-center justify-between font-mono text-[11px]">
-                        <strong className="text-[#111827]">{r.label}</strong>
-                        <span className="text-[#4F46E5] tabular-nums">
+                        <strong className="text-[#1A1611]">{r.label}</strong>
+                        <span className="text-[#B92C14] tabular-nums">
                           {r.points}/{r.maxPoints}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#4B5563]">{r.evidence}</p>
+                      <p className="text-[11px] text-[#5C554B]">{r.evidence}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="border-t border-[#E5E7EB] pt-2.5 space-y-1.5 text-xs">
+                <div className="border-t border-[#E8DCC8] pt-2.5 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-semibold text-[#111827]">Retention Read</h4>
-                    <span className="text-[10px] font-mono text-[#4F46E5]">ESTIMATE ONLY</span>
+                    <h4 className="text-xs font-semibold text-[#1A1611]">Retention Read</h4>
+                    <span className="text-[10px] font-mono text-[#B92C14]">ESTIMATE ONLY</span>
                   </div>
-                  <p className="text-[10px] font-mono text-[#6B7280]">
+                  <p className="text-[10px] font-mono text-[#655C50]">
                     {activeRetentionRead.disclaimer}
                   </p>
                   <div className="space-y-1">
                     {activeRetentionRead.points.map((pt) => (
-                      <div key={pt.stage} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 text-[11px]">
+                      <div key={pt.stage} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2 text-[11px]">
                         <div className="flex items-center justify-between font-mono">
-                          <strong className="text-[#111827]">
+                          <strong className="text-[#1A1611]">
                             {pt.label} ({pt.timeRangeSec})
                           </strong>
-                          <span className="text-[#4F46E5]">[{pt.risk.toUpperCase()} RISK]</span>
+                          <span className="text-[#B92C14]">[{pt.risk.toUpperCase()} RISK]</span>
                         </div>
-                        <p className="text-[#4B5563] mt-0.5">{pt.reason}</p>
+                        <p className="text-[#5C554B] mt-0.5">{pt.reason}</p>
                       </div>
                     ))}
                   </div>
@@ -1697,18 +1699,19 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             )}
 
             {/* Creator Approval Gate */}
-            <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-              <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-                <h3 className="text-sm font-semibold text-[#111827]">Your approval</h3>
-                <span className="text-xs font-mono font-semibold text-[#4F46E5]">Auto-publish: OFF — you approve &amp; post</span>
+            <div className="approval-card border border-[#8A7F70] p-4 bg-[#FFFEFA] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+                <h3 className="text-sm font-semibold text-[#1A1611]">Your approval</h3>
+                <ProofSeal variant={isApproved ? 'approved' : 'decision'} />
+                <span className="text-xs font-mono font-semibold text-[#B92C14]">Auto-publish: OFF — you approve &amp; post</span>
               </div>
 
-              <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 space-y-2 text-xs">
+              <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 space-y-2 text-xs">
                 <p>
-                  <span className="font-mono text-[#4B5563]">Hook: </span>
-                  <strong className="text-[#111827]">{selectedRun.hook || 'No hook recorded'}</strong>
+                  <span className="font-mono text-[#5C554B]">Hook: </span>
+                  <strong className="text-[#1A1611]">{selectedRun.hook || 'No hook recorded'}</strong>
                 </p>
-                <p className="font-mono text-[11px] text-[#4B5563]">
+                <p className="font-mono text-[11px] text-[#5C554B]">
                   {selectedRun.scenes.length} scenes ·{' '}
                   {selectedRun.scenes.reduce((sum, sc) => sum + sc.durationSec, 0).toFixed(1)}s total
                   {selectedRun.targetPacingSec ? ` · target pacing ${selectedRun.targetPacingSec}s/scene` : ''}
@@ -1719,34 +1722,34 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 <ol className="space-y-1">
                   {selectedRun.scenes.map((sc) => (
                     <li key={sc.sceneNumber} className="flex gap-2">
-                      <span className="font-mono text-[#4F46E5] shrink-0">
+                      <span className="font-mono text-[#B92C14] shrink-0">
                         {sc.sceneNumber}. {sc.durationSec.toFixed(1)}s
                       </span>
-                      <span className="text-[#4B5563]">{sc.onScreenCaption}</span>
+                      <span className="text-[#5C554B]">{sc.onScreenCaption}</span>
                     </li>
                   ))}
                 </ol>
                 <p>
-                  <span className="font-mono text-[#4B5563]">Chosen caption: </span>
-                  <span className="text-[#1F2937]">{editedCaption || selectedRun.caption || 'None picked yet'}</span>
+                  <span className="font-mono text-[#5C554B]">Chosen caption: </span>
+                  <span className="text-[#2E2820]">{editedCaption || selectedRun.caption || 'None picked yet'}</span>
                 </p>
                 {(() => {
                   const assets = buildApprovalAssets(selectedRun, workspace.materials);
                   return assets.length > 0 ? (
                     <div>
-                      <p className="font-mono text-[11px] text-[#4B5563] mb-1">Assets &amp; licences</p>
+                      <p className="font-mono text-[11px] text-[#5C554B] mb-1">Assets &amp; licences</p>
                       <ul className="space-y-1">
                         {assets.map((a, idx) => (
-                          <li key={idx} className="text-[#4B5563]">
-                            <span className="text-[#111827]">{a.role}:</span> {a.title} — {a.licence}
+                          <li key={idx} className="text-[#5C554B]">
+                            <span className="text-[#1A1611]">{a.role}:</span> {a.title} — {a.licence}
                             {a.credit ? ` · credit ${a.credit}` : ''}
                             {a.licenceUnknown ? (
-                              <span className="text-[#4F46E5]"> · check licence before commercial use</span>
+                              <span className="text-[#B92C14]"> · check licence before commercial use</span>
                             ) : null}
                             {a.sourceUrl ? (
                               <>
                                 {' · '}
-                                <a href={a.sourceUrl} target="_blank" rel="noreferrer" className="underline hover:text-[#4F46E5]">
+                                <a href={a.sourceUrl} target="_blank" rel="noreferrer" className="underline hover:text-[#B92C14]">
                                   source
                                 </a>
                               </>
@@ -1756,7 +1759,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       </ul>
                     </div>
                   ) : (
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-[11px] text-[#655C50]">
                       No third-party asset licences recorded for this run.
                     </p>
                   );
@@ -1768,11 +1771,11 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   role="status"
                   className={`border p-3 space-y-2 ${
                     approvalState.state === 'blocked' || approvalState.state === 'waiting'
-                      ? 'border-[#4F46E5] bg-[#F1F1F4]'
-                      : 'border-[#E5E7EB] bg-[#F7F7F8]'
+                      ? 'border-[#B92C14] bg-[#F7ECD9]'
+                      : 'border-[#E8DCC8] bg-[#FFF6E9]'
                   }`}
                 >
-                  <p className="text-sm font-semibold text-[#111827]">
+                  <p className="text-sm font-semibold text-[#1A1611]">
                     {approvalState.headline}
                     {selectedRun.critique
                       ? ` · Stranger Critique ${selectedRun.critique.overallScore}/10 (${selectedRun.critique.verdict})`
@@ -1785,8 +1788,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   </p>
                   {approvalState.reasons.length > 0 && (
                     <div>
-                      <p className="text-[11px] font-mono text-[#4B5563] mb-1">Why it cannot be approved yet</p>
-                      <ul className="list-disc list-inside text-xs text-[#1F2937] space-y-0.5">
+                      <p className="text-[11px] font-mono text-[#5C554B] mb-1">Why it cannot be approved yet</p>
+                      <ul className="list-disc list-inside text-xs text-[#2E2820] space-y-0.5">
                         {approvalState.reasons.map((r, idx) => (
                           <li key={idx}>{r}</li>
                         ))}
@@ -1795,8 +1798,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   )}
                   {approvalState.fixes.length > 0 && (
                     <div>
-                      <p className="text-[11px] font-mono text-[#4B5563] mb-1">What to do next</p>
-                      <ul className="list-disc list-inside text-xs text-[#4B5563] space-y-0.5">
+                      <p className="text-[11px] font-mono text-[#5C554B] mb-1">What to do next</p>
+                      <ul className="list-disc list-inside text-xs text-[#5C554B] space-y-0.5">
                         {approvalState.fixes.map((f, idx) => (
                           <li key={idx}>{f}</li>
                         ))}
@@ -1815,14 +1818,14 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       reworkBusy || workspace.systemPaused || !pipelineUnlocked || !hasCreateTopic(createTopic, runSettings?.sourceTopic)
                     }
                     aria-describedby="rework-hint"
-                    className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                   >
                     {reworkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                     {reworkBusy
                       ? `Reworking…${generationElapsedSec > 0 ? ` (${generationElapsedSec}s so far)` : ''}`
                       : 'Rework using critique feedback'}
                   </button>
-                  <p id="rework-hint" className="text-[11px] text-[#4B5563]">
+                  <p id="rework-hint" className="text-[11px] text-[#5C554B]">
                     {reworkBusy
                       ? 'Making a new version that answers the critique notes. Keep this tab open; it will land back here for approval.'
                       : workspace.systemPaused
@@ -1838,7 +1841,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
               {!isFailedCritique && (
                 <>
-                  <div className="text-xs text-[#4B5563] space-y-1 font-mono bg-[#F7F7F8] border border-[#E5E7EB] p-2.5">
+                  <div className="text-xs text-[#5C554B] space-y-1 font-mono bg-[#FFF6E9] border border-[#E8DCC8] p-2.5">
                     <p>Suggested time: {selectedRun.suggestedPostTimeIst}</p>
                     <p>{selectedRun.aiDisclosure.disclosureText}</p>
                     {selectedRun.aiDisclosure.platformFlags.map((f, i) => (
@@ -1856,7 +1859,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                           ? approvalGate.reason
                           : undefined
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                     >
                       <Check className="w-3.5 h-3.5" />
                       {isApproved ? 'Approved by Creator' : 'Approve for Manual Posting'}
@@ -1865,7 +1868,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       type="button"
                       onClick={() => handleDecision('reject')}
                       disabled={approvalBusy}
-                      className="inline-flex items-center gap-1 px-3 py-2 text-xs border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-2 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       Reject
@@ -1880,7 +1883,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                         `${editedCaption}\n\n[${selectedRun.aiDisclosure.disclosureText}]\n[Suggested time: ${selectedRun.suggestedPostTimeIst}]`
                       )
                     }
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedId === 'ig-handover' ? 'Copied Instagram Handover' : 'Copy Caption + AI Disclosure'}
@@ -1888,8 +1891,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
                   {/* Paste-Back Live Post URL after manual posting */}
                   {isApproved && (
-                    <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
-                      <p className="text-xs font-semibold text-[#111827]">
+                    <div className="pt-3 border-t border-[#E8DCC8] space-y-2">
+                      <p className="text-xs font-semibold text-[#1A1611]">
                         After you post manually, paste back the link:
                       </p>
                       <div className="flex gap-2">
@@ -1898,13 +1901,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                           value={postedUrl}
                           onChange={(e) => setPostedUrl(e.target.value)}
                           placeholder="https://www.instagram.com/reel/..."
-                          className="flex-1 px-2.5 py-1.5 text-xs border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
+                          className="flex-1 px-2.5 py-1.5 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
                         />
                         <select
                           aria-label="Posting time slot"
                           value={postedSlot}
                           onChange={(e) => setPostedSlot(e.target.value as '10:30 PM IST' | '12:30 AM IST' | 'Other')}
-                          className="px-2 py-1.5 text-xs border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                          className="px-2 py-1.5 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
                         >
                           <option value="10:30 PM IST">10:30 PM IST</option>
                           <option value="12:30 AM IST">12:30 AM IST</option>
@@ -1915,7 +1918,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                         type="button"
                         onClick={handleLogPostedUrl}
                         disabled={postingBusy}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                         {selectedRun.approvalStatus === 'posted_manually'
@@ -1930,9 +1933,9 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
             {/* YouTube Shorts Handover (Section 4) */}
             {selectedRun.youtubeHandover && (
-              <div className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-2">
-                <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-1.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#111827]">
+              <div className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-2">
+                <div className="flex items-center justify-between border-b border-[#E8DCC8] pb-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1A1611]">
                     YouTube Shorts Handover (Manual)
                   </h3>
                   <button
@@ -1943,20 +1946,20 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                         `Title: ${selectedRun.youtubeHandover!.title}\n\n${selectedRun.youtubeHandover!.description}\n\nAltered or synthetic content: ${selectedRun.youtubeHandover!.alteredOrSyntheticAnswer}`
                       )
                     }
-                    className="text-xs underline text-[#4F46E5] hover:text-[#4338CA] cursor-pointer"
+                    className="text-xs underline text-[#B92C14] hover:text-[#8F210E] cursor-pointer"
                   >
                     {copiedId === 'yt-handover' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
-                <p className="text-xs text-[#111827]">
+                <p className="text-xs text-[#1A1611]">
                   <strong>Title:</strong> {selectedRun.youtubeHandover.title}
                 </p>
-                <p className="text-xs whitespace-pre-line text-[#4B5563]">
+                <p className="text-xs whitespace-pre-line text-[#5C554B]">
                   {selectedRun.youtubeHandover.description}
                 </p>
-                <p className="text-xs font-mono border border-[#E5E7EB] bg-[#F7F7F8] text-[#1F2937] p-2">
+                <p className="text-xs font-mono border border-[#E8DCC8] bg-[#FFF6E9] text-[#2E2820] p-2">
                   Altered / synthetic content answer:{' '}
-                  <strong className="text-[#4F46E5]">{selectedRun.youtubeHandover.alteredOrSyntheticAnswer}</strong> (
+                  <strong className="text-[#B92C14]">{selectedRun.youtubeHandover.alteredOrSyntheticAnswer}</strong> (
                   {selectedRun.youtubeHandover.disclosureReason})
                 </p>
               </div>
@@ -1966,12 +1969,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           {/* RIGHT COLUMN: 3 Captions, Beat-Sync Waveform Timeline, 1-Sentence Edit, Critique, Measurable Checks, Council */}
           <div className="lg:col-span-7 space-y-5">
             {/* Three Captions in Different Styles (Section 4 & 13) */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-              <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-                <h3 className="text-sm font-semibold text-[#111827]">
+            <section className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-3">
+              <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+                <h3 className="text-sm font-semibold text-[#1A1611]">
                   Caption choices (pick one, or edit)
                 </h3>
-                <span className="text-xs font-mono text-[#6B7280]">Pick one or edit below</span>
+                <span className="text-xs font-mono text-[#655C50]">Pick one or edit below</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1984,19 +1987,19 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       onClick={() => handleSelectCaptionOption(opt.id)}
                       className={`text-left p-3 border text-xs space-y-1.5 cursor-pointer transition-colors ${
                         chosen
-                          ? 'border-[#4F46E5] bg-[#F1F1F4]'
-                          : 'border-[#E5E7EB] bg-[#F7F7F8] hover:border-[#9CA3AF]'
+                          ? 'border-[#B92C14] bg-[#F7ECD9]'
+                          : 'border-[#E8DCC8] bg-[#FFF6E9] hover:border-[#776B5C]'
                       }`}
                     >
-                      <div className="flex items-center justify-between font-mono font-semibold text-[#111827]">
-                        <span className={chosen ? 'text-[#4F46E5]' : ''}>{opt.label}</span>
-                        <span className={opt.lintPassed ? 'text-[#4F46E5]' : 'text-[#4B5563]'}>
+                      <div className="flex items-center justify-between font-mono font-semibold text-[#1A1611]">
+                        <span className={chosen ? 'text-[#B92C14]' : ''}>{opt.label}</span>
+                        <span className={opt.lintPassed ? 'text-[#B92C14]' : 'text-[#5C554B]'}>
                           [{opt.lintPassed ? 'LINT OK' : 'CHECK'}]
                         </span>
                       </div>
-                      <p className="whitespace-pre-line text-[#1F2937] leading-relaxed">{opt.text}</p>
+                      <p className="whitespace-pre-line text-[#2E2820] leading-relaxed">{opt.text}</p>
                       {opt.lintIssues.length > 0 && (
-                        <p className="font-mono text-[11px] text-[#4B5563]">
+                        <p className="font-mono text-[11px] text-[#5C554B]">
                           Flags: {opt.lintIssues.join(' ')}
                         </p>
                       )}
@@ -2006,7 +2009,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               </div>
 
               <div>
-                <label htmlFor="chosen-caption-edit" className="block text-xs font-medium text-[#4B5563] mb-1">
+                <label htmlFor="chosen-caption-edit" className="block text-xs font-medium text-[#5C554B] mb-1">
                   Final caption for handover (editing asks before updating your Voice Profile):
                 </label>
                 <textarea
@@ -2014,7 +2017,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   rows={3}
                   value={editedCaption}
                   onChange={(e) => setEditedCaption(e.target.value)}
-                  className="w-full p-2.5 text-sm border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                  className="w-full p-2.5 text-sm border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
                 />
               </div>
 
@@ -2022,13 +2025,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               {(() => {
                 const hashPack = buildSafeHashtagPack(selectedRun, workspace.handle);
                 return (
-                  <div className="border-t border-[#E5E7EB] pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="border-t border-[#E8DCC8] pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="space-y-1">
-                      <p className="font-semibold text-[#111827]">
+                      <p className="font-semibold text-[#1A1611]">
                         Hashtag Pack (Max 1 Hashtag · Zero Hype Words):{' '}
-                        <span className="font-mono underline text-[#4F46E5]">{hashPack.primaryRecommendedTag}</span>
+                        <span className="font-mono underline text-[#B92C14]">{hashPack.primaryRecommendedTag}</span>
                       </p>
-                      <p className="font-mono text-[11px] text-[#6B7280]">
+                      <p className="font-mono text-[11px] text-[#655C50]">
                         Single-pick alternatives: {hashPack.optionalSinglePickAlternatives.join(' · ')} — {hashPack.ruleNote}
                       </p>
                     </div>
@@ -2036,15 +2039,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       <button
                         type="button"
                         onClick={handleExportRunFountain}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                       >
-                        <Download className="w-3.5 h-3.5 text-[#4F46E5]" />
+                        <Download className="w-3.5 h-3.5 text-[#B92C14]" />
                         Export .fountain
                       </button>
                       <button
                         type="button"
                         onClick={handleDownloadClipPack}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         Download Clip Pack
@@ -2056,7 +2059,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             </section>
 
             {selectedRun.scenes.length > 0 && (
-              <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading the timeline editor…</p>}>
+              <Suspense fallback={<p role="status" className="border border-[#E8DCC8] bg-[#FFFEFA] p-4 text-sm text-[#5C554B]">Loading the timeline editor…</p>}>
                 <TimelineEditorPanel
                   key={selectedRun.id}
                   workspaceId={workspace.id}
@@ -2067,12 +2070,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             )}
 
             {/* One-Sentence Targeted Change + Version History (Section 4 & 12) */}
-            <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
+            <section className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-3">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-sm font-semibold text-[#111827]">
+                <h3 className="text-sm font-semibold text-[#1A1611]">
                   One-Sentence Targeted Change (Redoes Only the Affected Part)
                 </h3>
-                <span className="text-xs font-mono text-[#6B7280]">
+                <span className="text-xs font-mono text-[#655C50]">
                   {selectedRun.versions.length} version(s) kept
                 </span>
               </div>
@@ -2081,7 +2084,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   aria-label="Target part to redo"
                   value={editPart}
                   onChange={(e) => setEditPart(e.target.value as 'hook' | 'captions' | 'scenes')}
-                  className="px-2.5 py-2 text-xs font-mono border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                  className="px-2.5 py-2 text-xs font-mono border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] focus:outline-none focus:border-[#B92C14]"
                 >
                   <option value="hook">Hook only</option>
                   <option value="captions">3 Captions only</option>
@@ -2092,13 +2095,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   value={editSentence}
                   onChange={(e) => setEditSentence(e.target.value)}
                   placeholder='e.g., "make the hook more natural Hinglish" or "cut scene 2 to 6 words"'
-                  className="flex-1 px-3 py-2 text-xs border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F46E5]"
+                  className="flex-1 px-3 py-2 text-xs border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611] placeholder:text-[#655C50] focus:outline-none focus:border-[#B92C14]"
                 />
                 <button
                   type="button"
                   onClick={handleTargetedEdit}
                   disabled={targetedBusy || !editSentence.trim() || workspace.systemPaused}
-                  className="px-3.5 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                  className="px-3.5 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 whitespace-nowrap cursor-pointer"
                 >
                   {targetedBusy ? 'Updating...' : 'Apply 1-Part Edit'}
                 </button>
@@ -2106,7 +2109,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
               {selectedRun.versions.length > 1 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono">
-                  <span className="inline-flex items-center gap-1 text-[#6B7280]">
+                  <span className="inline-flex items-center gap-1 text-[#655C50]">
                     <History className="w-3.5 h-3.5" /> Restore prior version:
                   </span>
                   {selectedRun.versions.map((v) => (
@@ -2114,7 +2117,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       key={v.version}
                       type="button"
                       onClick={() => handleRestoreVersion(v.version)}
-                      className="px-2 py-0.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                      className="px-2 py-0.5 border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] cursor-pointer"
                       title={v.changeRequest}
                     >
                       v{v.version} ({v.affectedPart})
@@ -2125,7 +2128,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             </section>
 
             {(selectedRun.grounding || selectedRun.stageResilience) && (
-              <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs text-[#111827] space-y-1">
+              <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 text-xs text-[#1A1611] space-y-1">
                 {selectedRun.stageResilience?.map((r) => (
                   <p key={r.stage}>
                     {describeStageRecord(r)}
@@ -2153,7 +2156,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 )}
                 {selectedRun.grounding?.factsNotSearchVerified && (
                   <>
-                    <p className="text-[#4F46E5]">
+                    <p className="text-[#B92C14]">
                       {FACTS_NOT_VERIFIED_LABEL}: {selectedRun.grounding.reason}
                     </p>
                     {selectedRun.unverifiedClaims?.map((c, i) => (
@@ -2168,13 +2171,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
             {/* Independent Stranger Critique (Picture & Sound Separately + Together) */}
             {selectedRun.critique && (
-              <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                  <h3 className="text-sm font-semibold text-[#111827]">
+              <section className="border border-[#E8DCC8] p-4 bg-[#FFFEFA] space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+                  <h3 className="text-sm font-semibold text-[#1A1611]">
                     Independent Stranger Critique —{' '}
-                    <span className="text-[#4F46E5]">[{selectedRun.critique.verdict}]</span> ({selectedRun.critique.overallScore}/10)
+                    <span className="text-[#B92C14]">[{selectedRun.critique.verdict}]</span> ({selectedRun.critique.overallScore}/10)
                   </h3>
-                  <span className="text-xs font-mono text-[#6B7280]">
+                  <span className="text-xs font-mono text-[#655C50]">
                     Reviewer: {selectedRun.critique.reviewerModel}
                   </span>
                 </div>
@@ -2185,38 +2188,38 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     .find((r) => r.critique);
                   const note = previous?.critique ? describeJudgeChange(selectedRun.critique, previous.critique) : null;
                   return note ? (
-                    <p className="text-xs text-[#4F46E5]">Compared with “{previous!.title}”: {note}</p>
+                    <p className="text-xs text-[#B92C14]">Compared with “{previous!.title}”: {note}</p>
                   ) : null;
                 })()}
-                <p className="text-xs font-mono text-[#4B5563] bg-[#F7F7F8] border border-[#E5E7EB] p-2">
+                <p className="text-xs font-mono text-[#5C554B] bg-[#FFF6E9] border border-[#E8DCC8] p-2">
                   {selectedRun.critique.singleProviderNotice}
                 </p>
 
-                <p className="text-sm text-[#111827]">{selectedRun.critique.strangerSummary}</p>
+                <p className="text-sm text-[#1A1611]">{selectedRun.critique.strangerSummary}</p>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono tabular-nums text-[#1F2937]">
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">2s Hook: {selectedRun.critique.hook2SecScore}/10</div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">Sound-Off: {selectedRun.critique.soundOffReadabilityScore}/10</div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">Voice: {selectedRun.critique.voiceAuthenticityScore}/10</div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">Originality: {selectedRun.critique.originalityVsSlopScore}/10</div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">Sound Match: {selectedRun.critique.audioMatchScore}/10</div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2">Night Comfort: {selectedRun.critique.nightComfortScore}/10</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono tabular-nums text-[#2E2820]">
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">2s Hook: {selectedRun.critique.hook2SecScore}/10</div>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">Sound-Off: {selectedRun.critique.soundOffReadabilityScore}/10</div>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">Voice: {selectedRun.critique.voiceAuthenticityScore}/10</div>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">Originality: {selectedRun.critique.originalityVsSlopScore}/10</div>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">Sound Match: {selectedRun.critique.audioMatchScore}/10</div>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2">Night Comfort: {selectedRun.critique.nightComfortScore}/10</div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5">
-                    <p className="font-semibold text-[#111827] mb-1">Picture Review</p>
-                    <p className="text-[#4B5563]">{selectedRun.critique.pictureReview}</p>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5">
+                    <p className="font-semibold text-[#1A1611] mb-1">Picture Review</p>
+                    <p className="text-[#5C554B]">{selectedRun.critique.pictureReview}</p>
                   </div>
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5">
-                    <p className="font-semibold text-[#111827] mb-1">Sound Review</p>
-                    <p className="text-[#4B5563]">{selectedRun.critique.soundReview}</p>
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5">
+                    <p className="font-semibold text-[#1A1611] mb-1">Sound Review</p>
+                    <p className="text-[#5C554B]">{selectedRun.critique.soundReview}</p>
                   </div>
                 </div>
 
                 {selectedRun.critique.failedReasons.length > 0 && (
-                  <div className="border border-[#4F46E5] bg-[#F1F1F4] p-3 text-xs space-y-1 text-[#111827]">
-                    <p className="font-semibold text-[#4F46E5]">Blocking Failure Reasons:</p>
+                  <div className="border border-[#B92C14] bg-[#F7ECD9] p-3 text-xs space-y-1 text-[#1A1611]">
+                    <p className="font-semibold text-[#B92C14]">Blocking Failure Reasons:</p>
                     <ul className="list-disc pl-4 space-y-0.5">
                       {selectedRun.critique.failedReasons.map((r, i) => (
                         <li key={i}>{r}</li>
@@ -2225,8 +2228,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   </div>
                 )}
 
-                <p className="text-xs text-[#4B5563]">
-                  <strong className="text-[#111827]">Suggested fix:</strong> {selectedRun.critique.suggestedFix}
+                <p className="text-xs text-[#5C554B]">
+                  <strong className="text-[#1A1611]">Suggested fix:</strong> {selectedRun.critique.suggestedFix}
                 </p>
 
                 {/* Per-Scene Retention Curve Estimate (Feature 6 — Honest Estimate, 7.2/10 Bar) */}
@@ -2234,31 +2237,31 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   const curve = computeClipRetentionCurve(selectedRun);
                   if (curve.points.length === 0) return null;
                   return (
-                    <div className="border-t border-[#E5E7EB] pt-3 space-y-2 text-xs">
+                    <div className="border-t border-[#E8DCC8] pt-3 space-y-2 text-xs">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-semibold text-[#111827]">
+                        <p className="font-semibold text-[#1A1611]">
                           Retention Curve Estimate per Scene (Est. Completion: {curve.estimatedCompletionPct}%)
                         </p>
-                        <span className={`font-mono text-[11px] font-semibold ${curve.meetsReleaseBar ? 'text-[#4F46E5]' : 'text-[#4B5563]'}`}>
+                        <span className={`font-mono text-[11px] font-semibold ${curve.meetsReleaseBar ? 'text-[#B92C14]' : 'text-[#5C554B]'}`}>
                           Release Bar 7.2/10: [{curve.meetsReleaseBar ? 'PASS' : 'BLOCKED'}]
                         </span>
                       </div>
-                      <p className="text-[11px] font-mono text-[#6B7280]">
+                      <p className="text-[11px] font-mono text-[#655C50]">
                         Derived locally from Stranger Critique scores, scene duration & beat-sync — NOT real Instagram Insights.
                       </p>
                       <div className="space-y-1.5">
                         {curve.points.map((pt) => (
                           <div key={pt.sceneNumber} className="space-y-0.5">
-                            <div className="flex items-center justify-between font-mono text-[11px] text-[#1F2937]">
+                            <div className="flex items-center justify-between font-mono text-[11px] text-[#2E2820]">
                               <span>
                                 Scene {pt.sceneNumber} ({pt.startSec}s–{pt.endSec}s) · [{pt.dropRisk.toUpperCase()} DROP RISK]
                               </span>
-                              <strong className="text-[#4F46E5]">{pt.estimatedRetentionPct}%</strong>
+                              <strong className="text-[#B92C14]">{pt.estimatedRetentionPct}%</strong>
                             </div>
-                            <div className="w-full h-2 border border-[#D1D5DB] bg-[#F7F7F8]">
-                              <div className="h-full bg-[#4F46E5]" style={{ width: `${pt.estimatedRetentionPct}%` }} />
+                            <div className="w-full h-2 border border-[#A99B84] bg-[#FFF6E9]">
+                              <div className="h-full bg-[#B92C14]" style={{ width: `${pt.estimatedRetentionPct}%` }} />
                             </div>
-                            <p className="text-[11px] text-[#4B5563]">{pt.reason}</p>
+                            <p className="text-[11px] text-[#5C554B]">{pt.reason}</p>
                           </div>
                         ))}
                       </div>
@@ -2282,17 +2285,17 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 }
               >
               <section className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                  <h3 className="text-sm font-semibold text-[#111827]">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+                  <h3 className="text-sm font-semibold text-[#1A1611]">
                     Caption–picture check
                   </h3>
                   <span
                     className={`text-xs font-mono ${
                       selectedRun.coherenceLint
                         ? selectedRun.coherenceLint.allPassed
-                          ? 'text-[#4F46E5]'
-                          : 'text-[#111827] underline underline-offset-2'
-                        : 'text-[#4B5563]'
+                          ? 'text-[#B92C14]'
+                          : 'text-[#1A1611] underline underline-offset-2'
+                        : 'text-[#5C554B]'
                     }`}
                   >
                     [
@@ -2304,13 +2307,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     ]
                   </span>
                 </div>
-                <p className="text-xs font-mono text-[#4B5563]">
+                <p className="text-xs font-mono text-[#5C554B]">
                   Recipe: {RECIPE_PRESET_LABELS[selectedRun.recipe.presetId] ?? selectedRun.recipe.presetId} ·{' '}
                   {selectedRun.recipe.chosenBy === 'human' ? 'Chosen by creator' : 'Suggested by Auto Theme'} ·{' '}
                   {selectedRun.recipe.reason}
                 </p>
                 {selectedRun.voiceTimingSource && (
-                  <p className="text-[11px] font-mono text-[#6B7280]">
+                  <p className="text-[11px] font-mono text-[#655C50]">
                     Voice timings:{' '}
                     {selectedRun.voiceTimingSource === 'measured_stt'
                       ? 'measured from the spoken audio (STT lines)'
@@ -2320,11 +2323,11 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   </p>
                 )}
                 {selectedRun.generationRepairs && selectedRun.generationRepairs.length > 0 && (
-                  <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
-                    <p className="text-xs font-mono font-semibold text-[#111827]">
+                  <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-1">
+                    <p className="text-xs font-mono font-semibold text-[#1A1611]">
                       Generation repairs (deterministic, applied once — no extra LLM call)
                     </p>
-                    <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#4B5563]">
+                    <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#5C554B]">
                       {selectedRun.generationRepairs.map((note, idx) => (
                         <li key={idx}>{note}</li>
                       ))}
@@ -2334,19 +2337,19 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 {selectedRun.coherenceLint ? (
                   <div className="space-y-2">
                     {selectedRun.coherenceLint.scenes.map((sceneLint) => (
-                      <div key={sceneLint.sceneNumber} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
-                        <p className="text-xs font-mono font-semibold text-[#111827]">
+                      <div key={sceneLint.sceneNumber} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-1">
+                        <p className="text-xs font-mono font-semibold text-[#1A1611]">
                           Scene {sceneLint.sceneNumber} —{' '}
-                          <span className={sceneLint.passed ? 'text-[#4F46E5]' : 'text-[#111827] underline underline-offset-2'}>
+                          <span className={sceneLint.passed ? 'text-[#B92C14]' : 'text-[#1A1611] underline underline-offset-2'}>
                             {sceneLint.passed ? 'PASS' : 'FAIL'}
                           </span>
                           {selectedRun.scenes.find((s) => s.sceneNumber === sceneLint.sceneNumber)?.fallbackRung ===
                             'text_card' && ' · text card (no footage — caption is the scene)'}
                         </p>
-                        <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#4B5563]">
+                        <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#5C554B]">
                           {sceneLint.results.map((r) => (
                             <li key={r.rule}>
-                              <span className={r.passed ? 'text-[#4F46E5]' : 'text-[#111827] underline underline-offset-2'}>
+                              <span className={r.passed ? 'text-[#B92C14]' : 'text-[#1A1611] underline underline-offset-2'}>
                                 [{r.passed ? 'PASS' : 'FAIL'}]
                               </span>{' '}
                               {r.rule}: {r.reason}
@@ -2357,7 +2360,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#6B7280]">
+                  <p className="text-xs text-[#655C50]">
                     This run was made before the coherence lint existed, so no lint result is stored.
                   </p>
                 )}
@@ -2376,55 +2379,55 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 }
               >
               <section className="space-y-3">
-                <div className="flex items-baseline justify-between border-b border-[#E5E7EB] pb-2">
-                  <h3 className="text-sm font-semibold text-[#111827]">
+                <div className="flex items-baseline justify-between border-b border-[#E8DCC8] pb-2">
+                  <h3 className="text-sm font-semibold text-[#1A1611]">
                     Measured checks (picture vs sound)
                   </h3>
-                  <span className={`text-xs font-mono ${selectedRun.technicalChecks.overallPassed ? 'text-[#4F46E5]' : 'text-[#4B5563]'}`}>
+                  <span className={`text-xs font-mono ${selectedRun.technicalChecks.overallPassed ? 'text-[#B92C14]' : 'text-[#5C554B]'}`}>
                     [{selectedRun.technicalChecks.overallPassed ? 'MEASURED OK' : 'CHECK NEEDED'}]
                   </span>
                 </div>
 
-                <div className="divide-y divide-[#E5E7EB] text-xs">
+                <div className="divide-y divide-[#E8DCC8] text-xs">
                   {selectedRun.technicalChecks.checks.map((c) => (
                     <div key={c.id} className="py-2 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <span className={`font-mono font-semibold mr-2 ${c.status === 'pass' ? 'text-[#4F46E5]' : 'text-[#4B5563]'}`}>
+                        <span className={`font-mono font-semibold mr-2 ${c.status === 'pass' ? 'text-[#B92C14]' : 'text-[#5C554B]'}`}>
                           [{c.status.toUpperCase()}]
                         </span>
-                        <strong className="text-[#111827]">{c.label}:</strong>{' '}
-                        <span className="text-[#4B5563]">{c.detail}</span>
+                        <strong className="text-[#1A1611]">{c.label}:</strong>{' '}
+                        <span className="text-[#5C554B]">{c.detail}</span>
                       </div>
-                      <span className="font-mono text-[#1F2937] sm:text-right sm:max-w-[42%] break-words">{c.measuredValue}</span>
+                      <span className="font-mono text-[#2E2820] sm:text-right sm:max-w-[42%] break-words">{c.measuredValue}</span>
                     </div>
                   ))}
                 </div>
 
                 <div className="pt-2">
-                  <p className="text-xs font-semibold text-[#111827] mb-1.5">
+                  <p className="text-xs font-semibold text-[#1A1611] mb-1.5">
                     Moment-by-Moment Check (What Is On Screen vs Heard{selectedRun.musicTrack?.beatSynced ? ` · Beat-Synced at ${selectedRun.musicTrack.bpm} BPM` : ''}):
                   </p>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs border-collapse border border-[#E5E7EB]">
+                    <table className="w-full text-xs border-collapse border border-[#E8DCC8]">
                       <thead>
-                        <tr className="bg-[#F1F1F4] text-left font-mono text-[#4B5563]">
-                          <th className="border border-[#E5E7EB] px-2 py-1">Time</th>
-                          <th className="border border-[#E5E7EB] px-2 py-1">On Screen</th>
-                          <th className="border border-[#E5E7EB] px-2 py-1">Spoken / Heard</th>
-                          <th className="border border-[#E5E7EB] px-2 py-1">Sync / Match</th>
+                        <tr className="bg-[#F7ECD9] text-left font-mono text-[#5C554B]">
+                          <th className="border border-[#E8DCC8] px-2 py-1">Time</th>
+                          <th className="border border-[#E8DCC8] px-2 py-1">On Screen</th>
+                          <th className="border border-[#E8DCC8] px-2 py-1">Spoken / Heard</th>
+                          <th className="border border-[#E8DCC8] px-2 py-1">Sync / Match</th>
                         </tr>
                       </thead>
                       <tbody>
                         {selectedRun.technicalChecks.moments.map((m, idx) => (
                           <tr key={idx}>
-                            <td className="border border-[#E5E7EB] px-2 py-1 font-mono whitespace-nowrap text-[#4F46E5]">
+                            <td className="border border-[#E8DCC8] px-2 py-1 font-mono whitespace-nowrap text-[#B92C14]">
                               {m.timestampSec}s
                             </td>
-                            <td className="border border-[#E5E7EB] px-2 py-1 text-[#111827]">{m.onScreenText}</td>
-                            <td className="border border-[#E5E7EB] px-2 py-1 text-[#4B5563]">{m.spokenOrHeard}</td>
-                            <td className="border border-[#E5E7EB] px-2 py-1 font-mono">
-                              <div className={m.aligned ? 'text-[#4F46E5]' : 'text-[#4B5563]'}>{m.aligned ? 'OK' : 'CHECK'}</div>
-                              <div className="text-[11px] text-[#6B7280]">{m.note}</div>
+                            <td className="border border-[#E8DCC8] px-2 py-1 text-[#1A1611]">{m.onScreenText}</td>
+                            <td className="border border-[#E8DCC8] px-2 py-1 text-[#5C554B]">{m.spokenOrHeard}</td>
+                            <td className="border border-[#E8DCC8] px-2 py-1 font-mono">
+                              <div className={m.aligned ? 'text-[#B92C14]' : 'text-[#5C554B]'}>{m.aligned ? 'OK' : 'CHECK'}</div>
+                              <div className="text-[11px] text-[#655C50]">{m.note}</div>
                             </td>
                           </tr>
                         ))}
@@ -2442,12 +2445,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               summary="Sampled frames, transcript, beat and loudness — only what was measured, nothing invented."
             >
             <section className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8DCC8] pb-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#111827]">
+                  <h3 className="text-sm font-semibold text-[#1A1611]">
                     What was actually seen and heard
                   </h3>
-                  <p className="text-[11px] font-mono text-[#6B7280]">
+                  <p className="text-[11px] font-mono text-[#655C50]">
                     Every score cites observed pixels, spoken lines, BPM, or loudness DSP — unavailable checks never invent numbers.
                   </p>
                 </div>
@@ -2455,7 +2458,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   type="button"
                   onClick={handleRunEyesAndEars}
                   disabled={eyesBusy || workspace.systemPaused}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#A99B84] bg-[#F7ECD9] text-[#1A1611] hover:border-[#B92C14] hover:text-[#B92C14] disabled:opacity-40 shrink-0 cursor-pointer"
                 >
                   {eyesBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   {eyesBusy
@@ -2467,9 +2470,9 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               </div>
 
               {!selectedRun.eyesAndEars ? (
-                <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-xs font-mono text-[#4B5563]">
+                <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 text-xs font-mono text-[#5C554B]">
                   [NOT INSPECTED YET] This run predates automatic Eyes & Ears inspection. Click{' '}
-                  <strong className="text-[#4F46E5]">Run Eyes & Ears</strong> to inspect its frames and audio waveform.
+                  <strong className="text-[#B92C14]">Run Eyes & Ears</strong> to inspect its frames and audio waveform.
                 </div>
               ) : (() => {
                 const ee = selectedRun.eyesAndEars;
@@ -2482,44 +2485,44 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
                 return (
                   <div className="space-y-3 text-xs">
-                    <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 flex flex-wrap items-center justify-between gap-2 font-mono">
-                      <span className="font-semibold text-[#111827]">
-                        <span className={hasReal ? 'text-[#4F46E5]' : 'text-[#4B5563]'}>[{statusTag}]</span>{' '}
+                    <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 flex flex-wrap items-center justify-between gap-2 font-mono">
+                      <span className="font-semibold text-[#1A1611]">
+                        <span className={hasReal ? 'text-[#B92C14]' : 'text-[#5C554B]'}>[{statusTag}]</span>{' '}
                         {hasReal
                           ? `Traceable Clip Score: ${ee.traceableOverallScore}/10`
                           : 'Real Eyes & Ears analysis unavailable (no numbers invented)'}
                       </span>
-                      <span className="text-[11px] text-[#6B7280]">
+                      <span className="text-[11px] text-[#655C50]">
                         {visionStatusLabel(ee)} · STT: {ee.sttEngineUsed}
                       </span>
                     </div>
 
                     {ee.unavailableReason && (
-                      <div className="border border-[#D1D5DB] bg-[#F1F1F4] p-2.5 font-mono text-[11px] text-[#1F2937]">
-                        <strong className="text-[#4F46E5]">Unavailable Reason:</strong> {ee.unavailableReason}
+                      <div className="border border-[#A99B84] bg-[#F7ECD9] p-2.5 font-mono text-[11px] text-[#2E2820]">
+                        <strong className="text-[#B92C14]">Unavailable Reason:</strong> {ee.unavailableReason}
                       </div>
                     )}
 
-                    <p className="text-[11px] font-mono text-[#4B5563]">
+                    <p className="text-[11px] font-mono text-[#5C554B]">
                       Engine stack: {ee.desktopEngineStatus}
                     </p>
 
                     {ee.scoreCitations.length > 0 && (
-                      <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-[#F7F7F8]">
+                      <div className="divide-y divide-[#E8DCC8] border border-[#E8DCC8] bg-[#FFF6E9]">
                         {ee.scoreCitations.map((cit, idx) => (
                           <div key={idx} className="p-2.5 space-y-1">
                             <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono">
-                              <strong className="text-[#111827]">{cit.dimension}</strong>
-                              <span className={`font-semibold ${cit.status === 'unavailable' ? 'text-[#6B7280]' : 'text-[#4F46E5]'}`}>
+                              <strong className="text-[#1A1611]">{cit.dimension}</strong>
+                              <span className={`font-semibold ${cit.status === 'unavailable' ? 'text-[#655C50]' : 'text-[#B92C14]'}`}>
                                 {cit.status === 'unavailable'
                                   ? '[UNAVAILABLE]'
                                   : `${cit.score}/10`}
                               </span>
                             </div>
-                            <p className="font-mono text-[11px] text-[#6B7280]">
+                            <p className="font-mono text-[11px] text-[#655C50]">
                               Source: {cit.evidenceSource}
                             </p>
-                            <p className="text-[#4B5563]">{cit.observedFact}</p>
+                            <p className="text-[#5C554B]">{cit.observedFact}</p>
                           </div>
                         ))}
                       </div>
@@ -2527,20 +2530,20 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
                     {ee.frames.length > 0 && (
                       <div className="space-y-1.5">
-                        <p className="font-semibold text-[#111827]">
+                        <p className="font-semibold text-[#1A1611]">
                           Sampled Visual Frames ({ee.frames.length}):
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {ee.frames.map((fr) => (
-                            <div key={fr.frameIndex} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 space-y-1.5">
+                            <div key={fr.frameIndex} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2 space-y-1.5">
                               {fr.thumbnailDataUrl && (
                                 <img
                                   src={fr.thumbnailDataUrl}
                                   alt={`Frame at ${fr.timestampSec}s`}
-                                  className="w-full h-28 object-cover border border-[#E5E7EB] bg-[#F7F7F8]"
+                                  className="w-full h-28 object-cover border border-[#E8DCC8] bg-[#FFF6E9]"
                                 />
                               )}
-                              <div className="flex justify-between font-mono text-[11px] font-semibold text-[#111827]">
+                              <div className="flex justify-between font-mono text-[11px] font-semibold text-[#1A1611]">
                                 <span>
                                   Frame {fr.frameIndex + 1} @ {fr.timestampSec}s
                                   {fr.frameIndex === ee.recommendedThumbnailFrameIndex &&
@@ -2548,14 +2551,14 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                                     ? ' [COVER PICK]'
                                     : ''}
                                 </span>
-                                <span className={fr.visionModel === 'unavailable' ? 'text-[#6B7280]' : 'text-[#4F46E5]'}>
+                                <span className={fr.visionModel === 'unavailable' ? 'text-[#655C50]' : 'text-[#B92C14]'}>
                                   {fr.visionModel === 'unavailable'
                                     ? '[UNAVAILABLE]'
                                     : `${fr.thumbnailScore}/10`}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-[#1F2937]">{fr.action}</p>
-                              <p className="text-[11px] font-mono text-[#6B7280]">
+                              <p className="text-[11px] text-[#2E2820]">{fr.action}</p>
+                              <p className="text-[11px] font-mono text-[#655C50]">
                                 Faces: {fr.facesAndEmotion} · Text: {fr.onScreenText}
                               </p>
                             </div>
@@ -2565,24 +2568,24 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px] font-mono">
-                      <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
-                        <p className="font-semibold text-[#111827]">Ears: Transcript & Speech</p>
+                      <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-1">
+                        <p className="font-semibold text-[#1A1611]">Ears: Transcript & Speech</p>
                         {ee.transcriptLines.length > 0 ? (
                           ee.transcriptLines.map((ln, i) => (
-                            <p key={i} className="text-[#4B5563]">
+                            <p key={i} className="text-[#5C554B]">
                               [{ln.startSec}s–{ln.endSec}s] {ln.text}
                             </p>
                           ))
                         ) : (
-                          <p className="text-[#6B7280]">No spoken transcript lines ({ee.sttEngineUsed}).</p>
+                          <p className="text-[#655C50]">No spoken transcript lines ({ee.sttEngineUsed}).</p>
                         )}
                       </div>
-                      <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
-                        <p className="font-semibold text-[#111827]">Ears: Audio DSP & Beat Grid</p>
-                        <p className="text-[#4B5563]">{ee.beatGridNote}</p>
-                        <p className="text-[#4B5563]">{ee.nonSpeechSummary}</p>
+                      <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-1">
+                        <p className="font-semibold text-[#1A1611]">Ears: Audio DSP & Beat Grid</p>
+                        <p className="text-[#5C554B]">{ee.beatGridNote}</p>
+                        <p className="text-[#5C554B]">{ee.nonSpeechSummary}</p>
                         {ee.loudness && (
-                          <p className="text-[#1F2937]">
+                          <p className="text-[#2E2820]">
                             RMS {ee.loudness.rmsDb} dBFS (~{ee.loudness.estimatedLufs} LUFS) · Peak{' '}
                             {ee.loudness.peakDb} dBFS · {ee.loudness.clippedSamples} clipped
                           </p>
@@ -2601,20 +2604,20 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               summary="Extra viewpoints and source/licence details — open when you want the reasoning."
             >
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-[#111827] border-b border-[#E5E7EB] pb-2">
+              <h3 className="text-sm font-semibold text-[#1A1611] border-b border-[#E8DCC8] pb-2">
                 Second opinions, trends & where assets came from
               </h3>
 
-              <p className="text-xs font-mono text-[#4B5563]">{selectedRun.trendFreshnessNote}</p>
+              <p className="text-xs font-mono text-[#5C554B]">{selectedRun.trendFreshnessNote}</p>
 
               {selectedRun.trendsChecked.length > 0 && (
                 <div className="space-y-1.5 text-xs">
                   {selectedRun.trendsChecked.map((t) => (
-                    <div key={t.id} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2 text-[#1F2937]">
-                      <strong className="text-[#111827]">{t.topic}</strong> ({t.region} · {t.platform} · Observed {t.observedDate}{' '}
-                      {t.isStale ? '[OLD DATA]' : ''}) — Fit: <span className="text-[#4F46E5] font-mono">[{t.fitVerdict.toUpperCase()}]</span>. {t.fitForAudience}{' '}
+                    <div key={t.id} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2 text-[#2E2820]">
+                      <strong className="text-[#1A1611]">{t.topic}</strong> ({t.region} · {t.platform} · Observed {t.observedDate}{' '}
+                      {t.isStale ? '[OLD DATA]' : ''}) — Fit: <span className="text-[#B92C14] font-mono">[{t.fitVerdict.toUpperCase()}]</span>. {t.fitForAudience}{' '}
                       {t.sourceUrl && (
-                        <a href={t.sourceUrl} target="_blank" rel="noreferrer" className="underline text-[#4F46E5]">
+                        <a href={t.sourceUrl} target="_blank" rel="noreferrer" className="underline text-[#B92C14]">
                           Source
                         </a>
                       )}
@@ -2625,13 +2628,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                 {selectedRun.council.map((c, idx) => (
-                  <div key={idx} className="border border-[#E5E7EB] bg-[#F7F7F8] p-2.5 space-y-1">
-                    <div className="flex justify-between font-mono font-semibold text-[#111827]">
+                  <div key={idx} className="border border-[#E8DCC8] bg-[#FFF6E9] p-2.5 space-y-1">
+                    <div className="flex justify-between font-mono font-semibold text-[#1A1611]">
                       <span>{c.role}</span>
-                      <span className="text-[#4F46E5]">[{c.stance.toUpperCase()}]</span>
+                      <span className="text-[#B92C14]">[{c.stance.toUpperCase()}]</span>
                     </div>
-                    <p className="text-[#1F2937] leading-relaxed">{c.argument}</p>
-                    <p className="text-[#6B7280]">Risk: {c.keyRisk}</p>
+                    <p className="text-[#2E2820] leading-relaxed">{c.argument}</p>
+                    <p className="text-[#655C50]">Risk: {c.keyRisk}</p>
                   </div>
                 ))}
               </div>
@@ -2649,8 +2652,8 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   )
                 );
                 return (
-                  <div className="text-xs border-t border-[#E5E7EB] pt-2 space-y-1.5">
-                    <p className="font-semibold text-[#111827]">
+                  <div className="text-xs border-t border-[#E8DCC8] pt-2 space-y-1.5">
+                    <p className="font-semibold text-[#1A1611]">
                       Provenance Record ({provenAssetIds.length} asset(s) — Source &amp; Licence):
                     </p>
                     {provenAssetIds.map((id) => {
@@ -2659,19 +2662,19 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       const licenceText =
                         asset.licence && asset.licence.trim() ? asset.licence : 'licence unknown';
                       return (
-                        <div key={id} className="font-mono text-[#4B5563] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <div key={id} className="font-mono text-[#5C554B] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span>
-                            • [{asset.origin}] <strong className="text-[#1F2937]">{asset.title}</strong> — Source:{' '}
-                            <span className="text-[#1F2937]">{asset.source || 'Unknown source'}</span> · Credit:{' '}
+                            • [{asset.origin}] <strong className="text-[#2E2820]">{asset.title}</strong> — Source:{' '}
+                            <span className="text-[#2E2820]">{asset.source || 'Unknown source'}</span> · Credit:{' '}
                             {asset.creatorCredit || 'Unknown'} · Licence:{' '}
-                            <span className="text-[#4F46E5]">{licenceText}</span>
+                            <span className="text-[#B92C14]">{licenceText}</span>
                           </span>
                           {asset.sourcePageUrl && (
                             <a
                               href={asset.sourcePageUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="underline text-[#4F46E5] hover:text-[#4338CA]"
+                              className="underline text-[#B92C14] hover:text-[#8F210E]"
                             >
                               Open Source
                             </a>
@@ -2695,51 +2698,51 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           summary="What each step cost and which model ran — open for the breakdown."
         >
         <section className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-            <h3 className="text-sm font-semibold text-[#111827]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E8DCC8] pb-2">
+            <h3 className="text-sm font-semibold text-[#1A1611]">
               Cost by step (estimate)
             </h3>
-            <span className="text-xs font-mono font-semibold text-[#4F46E5] tabular-nums">
+            <span className="text-xs font-mono font-semibold text-[#B92C14] tabular-nums">
               Total: {formatUsd(selectedRun.totalCostUsd)} ({formatInr(selectedRun.totalCostInr)})
             </span>
           </div>
-          <p className="text-[11px] font-mono text-[#4B5563]">
+          <p className="text-[11px] font-mono text-[#5C554B]">
             Key Source: {selectedRun.keySourceLabel ?? getKeySourceDisplayLabel(selectedRun.keySource)} · Models:{' '}
             {summarizeRunModels(selectedRun.costBreakdown)} · Calculated from Gemini usageMetadata token counts (estimate, not a billing charge).
           </p>
           {selectedRun.costBreakdown.length === 0 ? (
-            <p className="text-xs font-mono text-[#6B7280]">
+            <p className="text-xs font-mono text-[#655C50]">
               No billable Gemini API stages recorded on this run.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-[11px] font-mono border-collapse border border-[#E5E7EB]">
+              <table className="w-full text-[11px] font-mono border-collapse border border-[#E8DCC8]">
                 <thead>
-                  <tr className="bg-[#F1F1F4] text-left text-[#4B5563]">
-                    <th className="border border-[#E5E7EB] px-2 py-1">Stage</th>
-                    <th className="border border-[#E5E7EB] px-2 py-1">Model</th>
-                    <th className="border border-[#E5E7EB] px-2 py-1">Tokens (In/Out/Th)</th>
-                    <th className="border border-[#E5E7EB] px-2 py-1">Time</th>
-                    <th className="border border-[#E5E7EB] px-2 py-1">Cost ($ / ₹)</th>
-                    <th className="border border-[#E5E7EB] px-2 py-1">Status / Notes</th>
+                  <tr className="bg-[#F7ECD9] text-left text-[#5C554B]">
+                    <th className="border border-[#E8DCC8] px-2 py-1">Stage</th>
+                    <th className="border border-[#E8DCC8] px-2 py-1">Model</th>
+                    <th className="border border-[#E8DCC8] px-2 py-1">Tokens (In/Out/Th)</th>
+                    <th className="border border-[#E8DCC8] px-2 py-1">Time</th>
+                    <th className="border border-[#E8DCC8] px-2 py-1">Cost ($ / ₹)</th>
+                    <th className="border border-[#E8DCC8] px-2 py-1">Status / Notes</th>
                   </tr>
                 </thead>
                 <tbody>
                   {selectedRun.costBreakdown.map((st, idx) => (
-                    <tr key={idx} className="text-[#1F2937]">
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top">{st.stage}</td>
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                    <tr key={idx} className="text-[#2E2820]">
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top">{st.stage}</td>
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top whitespace-nowrap">{st.model}</td>
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                         {st.inputTokens}/{st.outputTokens}/{st.thoughtTokens}
                       </td>
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                         {st.durationMs ? `${(st.durationMs / 1000).toFixed(1)}s` : '—'}
                       </td>
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top tabular-nums whitespace-nowrap">
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top tabular-nums whitespace-nowrap">
                         {formatUsd(st.costUsd)} ({formatInr(st.costInr)})
                       </td>
-                      <td className="border border-[#E5E7EB] px-2 py-1 align-top break-words">
-                        <span className={(st.status ?? 'ok') === 'ok' ? 'text-[#4F46E5]' : 'text-[#4B5563]'}>
+                      <td className="border border-[#E8DCC8] px-2 py-1 align-top break-words">
+                        <span className={(st.status ?? 'ok') === 'ok' ? 'text-[#B92C14]' : 'text-[#5C554B]'}>
                           [{(st.status ?? 'ok').toUpperCase()}]
                         </span>{' '}
                         {st.errorMessage ?? ''}

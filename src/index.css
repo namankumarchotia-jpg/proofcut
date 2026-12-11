@@ -1,39 +1,81 @@
 @import "tailwindcss";
 
 /*
- * ProofCut design tokens (8 Dec 2026 research-led redesign).
- * Light theme, one indigo accent, status colours only for meaning.
- * Dark exists only inside the 9:16 video preview canvas.
+ * The Proof Slate — ProofCut v6 signature identity (11 Dec 2026,
+ * invented from scratch; research winner 51.5/55). A film slate
+ * re-imagined as a proof sheet: cream paper, warm ink, deep coral
+ * reserved for the cut / a human decision, indigo for evidence
+ * only, amber for hypothesis, green only for a passed gate.
+ * Dark exists only inside the 9:16 preview / timeline stage.
+ * Contrast (computed): ink/cream 16.81, muted/cream 6.87,
+ * coral/cream 5.71, white/coral 6.12, indigo/cream 8.44,
+ * approved/cream 6.51, caution/cream 6.79, ink/amber 11.20,
+ * bright-coral/preview-ink 6.11. Bright coral never carries text
+ * on cream (2.89) — decorative / on-dark only.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --bg-canvas: #f7f7f8;
-    --bg-surface: #ffffff;
-    --bg-elevated: #f1f1f4;
-    --border-subtle: #e5e7eb;
-    --border-strong: #d1d5db;
-    --ink-primary: #111827;
-    --ink-secondary: #4b5563;
-    --ink-muted: #6b7280;
-    --accent: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-soft: #eef2ff;
-    /* Status colours mean state only — never decoration, never the accent. */
-    --status-error: #b91c1c;
-    --status-error-soft: #fef2f2;
-    --status-success: #065f46;
-    --status-warning: #92400e;
-    --status-warning-soft: #fffbeb;
-    --radius-card: 12px;
-    --radius-control: 10px;
+    --paper: #fff6e9;
+    --surface: #fffefa;
+    --ink: #1a1611;
+    --muted: #5c554b;
+    --coral-deep: #b92c14;
+    --coral-hover: #8f210e;
+    --coral-bright: #ff5a3c;
+    --coral-soft: #fdece6;
+    --evidence: #3d2bc2;
+    --evidence-soft: #e9e6fb;
+    --approved: #0e6647;
+    --caution-text: #7a4d00;
+    --caution-fill: #ffc24b;
+    --preview-ink: #14100d;
+    --border-strong: #8a7f70;
+    --border-hairline: #e8dcc8;
+    /* Legacy aliases keep older components on the same tokens. */
+    --bg-canvas: var(--paper);
+    --bg-surface: var(--surface);
+    --bg-elevated: #f7ecd9;
+    --border-subtle: var(--border-hairline);
+    --ink-primary: var(--ink);
+    --ink-secondary: var(--muted);
+    --ink-muted: #655c50;
+    --accent: var(--coral-deep);
+    --accent-hover: var(--coral-hover);
+    --accent-soft: var(--coral-soft);
+    /* Status colours mean state only — never decoration. */
+    --status-error: #991b1b;
+    --status-error-soft: #fdecea;
+    --status-success: #0e6647;
+    --status-warning: #7a4d00;
+    --status-warning-soft: #fff3d6;
+    /* Slate corners: 4px cards/inputs, 8px large panels,
+       pill only for status stamps/chips (shape signals state). */
+    --radius-card: 4px;
+    --radius-panel: 8px;
+    --radius-control: 4px;
+    --motion-fast: 140ms;
+    --motion-panel: 180ms;
+    --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+    --text-caption: 0.75rem;
+    --text-body: 0.9375rem;
+    --text-title: 1.25rem;
+    --leading-body: 1.55;
+    --leading-tight: 1.25;
+    --measure: 65ch;
+    --space-section: 2rem;
+    /* Pressure, not gloss: hard offset, approval surfaces only. */
+    --shadow-stamp: 3px 3px 0 rgb(26 22 17 / 0.18);
+    --accent-ring: rgb(185 44 20 / 0.35);
   }
 
   html,
   body {
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+    /* Warm reading voice; Devanagari fallback so Hindi/Marathi
+       captions and client names render intentionally. */
+    font-family: "Inter", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
@@ -43,14 +85,18 @@
   h3,
   h4,
   .font-display {
-    font-family: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-    letter-spacing: -0.015em;
+    font-family: "Inter Tight", "Inter", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.02em;
   }
 
+  /* Mono evidence voice: timecode, n=, slate fields, spec grids.
+     Never set guidance in mono; never set evidence in display. */
   code,
   pre,
-  .font-mono {
+  .font-mono,
+  .font-evidence {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
   }
 
   .tabular-nums {
@@ -60,12 +106,11 @@
   input[type="checkbox"],
   input[type="radio"],
   input[type="range"] {
-    accent-color: var(--accent);
+    accent-color: var(--coral-deep);
   }
 
-  /* Calm geometry: soft radius, 1px borders, minimal shadow */
   section {
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-panel);
   }
 
   button,
@@ -137,7 +182,7 @@ textarea:disabled {
   cursor: not-allowed;
 }
 
-/* Placeholder text is still text: #9CA3AF on white is 2.54:1. */
+/* Placeholder text is still text. */
 ::placeholder {
   color: var(--ink-muted);
   opacity: 1;
@@ -155,16 +200,10 @@ textarea:disabled {
 }
 
 /*
- * Figma design layer (11 Dec 2026, frames 01-23): calm motion tokens.
- * 120-180ms ease-out micro-interactions; reduced-motion block above
- * already neutralises animation/transition durations.
+ * Proof Slate motion: cuts, not fades. 120–180ms snap confirms a
+ * state change (cut made, gate passed), never entertains. The
+ * approval stamp landing is the one delightful moment.
  */
-:root {
-  --motion-fast: 140ms;
-  --motion-panel: 260ms;
-  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
-}
-
 button,
 a,
 summary {
@@ -174,22 +213,75 @@ summary {
     color var(--motion-fast) var(--motion-ease);
 }
 
-/*
- * Taste pass (v4, 11 Dec 2026): type/spacing/colour refinement tokens.
- * Same light/indigo identity — calmer hierarchy, readable measure,
- * consistent rhythm. Unlayered so it wins over utility defaults
- * only where it sets base properties utilities rarely override.
- */
-:root {
-  --text-caption: 0.75rem;
-  --text-body: 0.9375rem;
-  --text-title: 1.25rem;
-  --leading-body: 1.55;
-  --leading-tight: 1.25;
-  --measure: 65ch;
-  --space-section: 2rem;
-  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04);
-  --accent-ring: rgb(79 70 229 / 0.35);
+@keyframes proof-cut-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cut-in {
+  animation: proof-cut-in 160ms var(--motion-ease);
+}
+
+@keyframes proof-seal-land {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-2deg) scale(1);
+  }
+}
+
+.proof-seal {
+  box-shadow: var(--shadow-stamp);
+  animation: proof-seal-land 180ms var(--motion-ease);
+}
+
+/* Cut corner, sparingly: primary actions and hero cards. Focus
+   removes the clip so the focus ring is never cut away. */
+.cut-corner {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+.cut-corner:focus-visible {
+  clip-path: none;
+}
+
+/* Cut-ruler: repeating ticks, every fifth taller via overlay. */
+.tick-ruler {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--border-strong) 0 2px,
+      transparent 2px 14px
+    );
+  background-size: 100% 60%;
+  background-repeat: repeat-x;
+  background-position: bottom left;
+}
+
+/* Active nav: coral cut bar on the leading edge. */
+.slate-active {
+  box-shadow: inset 4px 0 0 var(--coral-deep);
+}
+
+@media (max-width: 1023px) {
+  .slate-active-mobile {
+    box-shadow: inset 0 3px 0 var(--coral-deep);
+  }
+}
+
+/* Approval surfaces get the hard offset shadow; nothing else. */
+.approval-card {
+  box-shadow: var(--shadow-stamp);
 }
 
 body {
@@ -208,10 +300,6 @@ p {
 }
 
 ::selection {
-  background: var(--accent-soft);
-  color: var(--ink-primary);
-}
-
-section {
-  box-shadow: var(--shadow-card);
+  background: var(--coral-soft);
+  color: var(--ink);
 }

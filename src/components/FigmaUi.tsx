@@ -11,25 +11,26 @@ import {
   type EvidenceBadgeModel,
   type TimelineStep,
 } from '../lib/figmaUi';
+import { PacingTicks, ProofSeal, SlateStrip, StageFrame } from './ProofSlate';
 
 /**
- * Components from the 11 Dec 2026 Figma design
- * (ProofCut — Product Design, frames 01-23), translated into the
- * app's own stack/tokens. Light surfaces, one indigo accent, dark
- * only inside the 9:16 preview, status colour + words together.
+ * Components from the 11 Dec 2026 Figma design, restyled in the
+ * v6 Proof Slate identity: cream paper, coral for decisions,
+ * indigo for evidence only, amber hypothesis, mono stamps,
+ * dark only inside the 9:16 preview, colour + words together.
  */
 
 const BADGE_STYLES: Record<EvidenceBadgeModel['kind'], string> = {
-  measured: 'border-[#C7D2FE] bg-[#EEF2FF] text-[#3730A3]',
-  single: 'border-[#D1D5DB] bg-[#F7F7F8] text-[#374151]',
-  unknown: 'border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]',
-  pending: 'border-[#C7D2FE] bg-[#EEF2FF] text-[#3730A3]',
-  tbd: 'border-dashed border-[#D1D5DB] bg-[#FFFFFF] text-[#4B5563]',
+  measured: 'border-[#3D2BC2] bg-[#E9E6FB] text-[#3D2BC2]',
+  single: 'border-[#8A7F70] bg-[#FFF6E9] text-[#40382E]',
+  unknown: 'border-dashed border-[#7A4D00] bg-[#FFF3D6] text-[#7A4D00]',
+  pending: 'border-[#B92C14] bg-[#FDECE6] text-[#8F210E]',
+  tbd: 'border-dashed border-[#8A7F70] bg-[#FFFEFA] text-[#5C554B]',
 };
 
 export function EvidenceBadge({ badge }: { badge: EvidenceBadgeModel }) {
   const [open, setOpen] = useState(false);
-  const cls = `inline-flex min-h-6 items-center border px-2 py-0.5 text-[11px] font-semibold ${BADGE_STYLES[badge.kind]}`;
+  const cls = `font-evidence inline-flex min-h-6 items-center border px-2 py-0.5 text-[11px] font-semibold ${BADGE_STYLES[badge.kind]}`;
   if (!badge.sourceDetail) return <span className={cls}>{badge.label}</span>;
   return (
     <span className="inline-flex flex-col items-start gap-1">
@@ -42,7 +43,7 @@ export function EvidenceBadge({ badge }: { badge: EvidenceBadgeModel }) {
       >
         {badge.label}
       </button>
-      {open && <span className="max-w-64 text-[11px] font-normal leading-snug text-[#4B5563]">{badge.sourceDetail}</span>}
+      {open && <span className="max-w-64 text-[11px] font-normal leading-snug text-[#5C554B]">{badge.sourceDetail}</span>}
     </span>
   );
 }
@@ -50,9 +51,10 @@ export function EvidenceBadge({ badge }: { badge: EvidenceBadgeModel }) {
 /** Approval bar: exact effect in words, blockers first (round 2 #4). */
 export function ApprovalBar({ blocked, approved, blocker }: { blocked?: boolean; approved?: boolean; blocker?: string }) {
   return (
-    <div role="status" className={`border p-3 text-sm ${blocked ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#C7D2FE] bg-[#EEF2FF]'}`}>
-      {blocked && blocker && <p className="font-semibold text-[#B91C1C]">Blocked: {blocker}</p>}
-      <p className="text-[#111827]">{approvalEffectText({ blocked, approved })}</p>
+    <div role="status" className={`approval-card space-y-2 border p-3 text-sm ${blocked ? 'border-[#991B1B] bg-[#FDECEA]' : approved ? 'border-[#0E6647] bg-[#E6F2EC]' : 'border-[#B92C14] bg-[#FDECE6]'}`}>
+      <ProofSeal variant={blocked ? 'blocked' : approved ? 'approved' : 'decision'} />
+      {blocked && blocker && <p className="font-semibold text-[#991B1B]">Blocked: {blocker}</p>}
+      <p className="text-[#1A1611]">{approvalEffectText({ blocked, approved })}</p>
     </div>
   );
 }
@@ -64,17 +66,17 @@ export function ShortcutsOverlay({ open, onClose }: { open: boolean; onClose: ()
   if (!open) return null;
   return (
     <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]" onClick={onClose}>
-      <div className="w-full max-w-lg border border-[#D1D5DB] bg-[#FFFFFF] p-5 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      <div className="w-full max-w-lg border border-[#A99B84] bg-[#FFFEFA] p-5 shadow-xl" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[#111827]">Keyboard shortcuts</h2>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close keyboard shortcuts" className="min-h-11 min-w-11 text-[#4B5563]"><X className="mx-auto h-4 w-4" /></button>
+          <h2 className="text-base font-semibold text-[#1A1611]">Keyboard shortcuts</h2>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close keyboard shortcuts" className="min-h-11 min-w-11 text-[#5C554B]"><X className="mx-auto h-4 w-4" /></button>
         </div>
-        <p className="text-xs text-[#4B5563]">Shortcuts speed things up; every action also has a visible button. Single keys never fire while you type.</p>
-        <ul className="mt-3 divide-y divide-[#E5E7EB]">
+        <p className="text-xs text-[#5C554B]">Shortcuts speed things up; every action also has a visible button. Single keys never fire while you type.</p>
+        <ul className="mt-3 divide-y divide-[#E8DCC8]">
           {SHORTCUTS.map((sc) => (
             <li key={sc.keys} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="text-[#111827]">{sc.action}<span className="block text-xs text-[#6B7280]">{sc.guard}</span></span>
-              <kbd className="shrink-0 border border-[#E5E7EB] bg-[#F7F7F8] px-2 py-0.5 text-xs text-[#374151]">{sc.keys}</kbd>
+              <span className="text-[#1A1611]">{sc.action}<span className="block text-xs text-[#655C50]">{sc.guard}</span></span>
+              <kbd className="shrink-0 border border-[#E8DCC8] bg-[#FFF6E9] px-2 py-0.5 text-xs text-[#40382E]">{sc.keys}</kbd>
             </li>
           ))}
         </ul>
@@ -101,25 +103,26 @@ export function PacingVisualiser({
   return (
     <div className="space-y-2" aria-label={`Pacing visualiser: ${pacing.label}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-semibold text-[#111827]">Pacing visualiser</p>
+        <p className="text-sm font-semibold text-[#1A1611]">Cut ruler <span className="font-evidence text-[11px] font-semibold uppercase tracking-[0.12em] text-[#B92C14]">/ pacing</span></p>
         {evidence && <EvidenceBadge badge={evidence} />}
-        <span className="text-xs text-[#4B5563]">
+        <span className="text-xs text-[#5C554B]">
           {styleLabel ? `${styleLabel} · ` : ''}
           {secondsPerShot}s per shot · {pacing.label}
         </span>
       </div>
+      <PacingTicks secondsPerShot={secondsPerShot} targetSeconds={targetSeconds} label={`Cut ruler for ${secondsPerShot} seconds per shot`} />
       <div className="flex gap-1" aria-hidden="true">
         {pacing.blocks.map((block) => (
           <div
             key={block.index}
             style={{ flexGrow: block.share }}
-            className="flex h-10 min-w-6 items-center justify-center border border-[#C7D2FE] bg-[#EEF2FF] text-[11px] font-semibold text-[#3730A3]"
+            className="font-evidence flex h-10 min-w-6 items-center justify-center border border-[#3D2BC2] bg-[#E9E6FB] text-[11px] font-semibold text-[#3D2BC2]"
           >
             {block.index}
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-[#6B7280]">
+      <p className="text-[11px] text-[#655C50]">
         Block width = planned shot length. Long-form source pacing is not presented as a reel rule.
       </p>
     </div>
@@ -130,12 +133,12 @@ export function PacingVisualiser({
 export function ReelRecipeChips({ chips }: { chips: readonly string[] }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-sm font-semibold text-[#111827]">Reel recipe — before you generate</p>
+      <p className="text-sm font-semibold text-[#1A1611]">Reel recipe — before you generate</p>
       <ul className="flex flex-wrap gap-1.5" aria-label="Reel recipe">
         {chips.map((chip) => (
           <li
             key={chip}
-            className="border border-[#E5E7EB] bg-[#F7F7F8] px-2.5 py-1 text-xs font-medium text-[#374151]"
+            className="border border-[#E8DCC8] bg-[#FFF6E9] px-2.5 py-1 text-xs font-medium text-[#40382E]"
           >
             {chip}
           </li>
@@ -146,31 +149,32 @@ export function ReelRecipeChips({ chips }: { chips: readonly string[] }) {
 }
 
 const CONFIDENCE_ICON = {
-  Pass: <Check className="h-4 w-4 text-[#065F46]" aria-hidden="true" />,
-  Check: <CircleAlert className="h-4 w-4 text-[#92400E]" aria-hidden="true" />,
-  Blocked: <CircleX className="h-4 w-4 text-[#B91C1C]" aria-hidden="true" />,
+  Pass: <Check className="h-4 w-4 text-[#0E6647]" aria-hidden="true" />,
+  Check: <CircleAlert className="h-4 w-4 text-[#7A4D00]" aria-hidden="true" />,
+  Blocked: <CircleX className="h-4 w-4 text-[#991B1B]" aria-hidden="true" />,
 } as const;
 
 /** Approval confidence: Pass/Check/Blocked rows, not a score (frame 20). */
 export function ApprovalConfidencePanel({ rows }: { rows: readonly ConfidenceRow[] }) {
   return (
-    <section aria-label="Approval confidence" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[#111827]">Approval confidence</h3>
-        <p className="text-xs text-[#4B5563]">Checks, not a virality score.</p>
+    <section aria-label="Approval confidence" className="approval-card border border-[#8A7F70] bg-[#FFFEFA] p-4">
+      <SlateStrip fields={[['Gate', 'Approval'], ['Score', 'None — checks only']]} />
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[#1A1611]">Approval confidence</h3>
+        <p className="text-xs text-[#5C554B]">Checks, not a virality score.</p>
       </div>
-      <p role="status" className="mt-1 text-sm font-medium text-[#111827]">
+      <p role="status" className="mt-1 text-sm font-medium text-[#1A1611]">
         {confidenceSummary(rows)}
       </p>
-      <ul className="mt-3 divide-y divide-[#E5E7EB]">
+      <ul className="mt-3 divide-y divide-[#E8DCC8]">
         {rows.map((row) => (
           <li key={`${row.label}-${row.detail}`} className="flex items-start gap-2 py-2">
             {CONFIDENCE_ICON[row.state]}
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-[#111827]">{row.label}</span>
-              <span className="block text-xs text-[#4B5563]">{row.detail}</span>
+              <span className="block text-sm font-medium text-[#1A1611]">{row.label}</span>
+              <span className="block text-xs text-[#5C554B]">{row.detail}</span>
             </span>
-            <span className="text-xs font-bold text-[#111827]">{row.state}</span>
+            <span className="text-xs font-bold text-[#1A1611]">{row.state}</span>
           </li>
         ))}
       </ul>
@@ -181,36 +185,36 @@ export function ApprovalConfidencePanel({ rows }: { rows: readonly ConfidenceRow
 /** Agency authorization timeline (Figma frame 20). */
 export function AuthorizationTimeline({ steps }: { steps: readonly TimelineStep[] }) {
   return (
-    <section aria-label="Authorization timeline" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4">
-      <h3 className="text-sm font-semibold text-[#111827]">Authorization timeline</h3>
+    <section aria-label="Authorization timeline" className="border border-[#E8DCC8] bg-[#FFFEFA] p-4">
+      <h3 className="text-sm font-semibold text-[#1A1611]">Authorization timeline</h3>
       <ol className="mt-3 space-y-0">
         {steps.map((step, i) => (
           <li key={step.label} className="relative flex gap-3 pb-4 last:pb-0">
             {i < steps.length - 1 && (
-              <span aria-hidden="true" className="absolute left-[9px] top-5 h-full w-px bg-[#E5E7EB]" />
+              <span aria-hidden="true" className="absolute left-[9px] top-5 h-full w-px bg-[#E8DCC8]" />
             )}
             <span
               aria-hidden="true"
               className={`relative z-10 mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                 step.state === 'done'
-                  ? 'border-[#4F46E5] bg-[#4F46E5] text-[#FFFFFF]'
+                  ? 'border-[#0E6647] bg-[#0E6647] text-[#FFFEFA]'
                   : step.state === 'blocked'
-                    ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
+                    ? 'border-[#991B1B] bg-[#FDECEA] text-[#991B1B]'
                     : step.state === 'current'
-                      ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3]'
-                      : 'border-[#D1D5DB] bg-[#FFFFFF] text-[#6B7280]'
+                      ? 'border-[#B92C14] bg-[#FDECE6] text-[#8F210E]'
+                      : 'border-[#A99B84] bg-[#FFFEFA] text-[#655C50]'
               }`}
             >
               {step.state === 'done' ? <Check className="h-3 w-3" /> : i + 1}
             </span>
             <span>
-              <span className="block text-sm font-medium text-[#111827]">
+              <span className="block text-sm font-medium text-[#1A1611]">
                 {step.label}
-                <span className="ml-2 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
+                <span className="ml-2 text-[11px] font-semibold uppercase tracking-wide text-[#655C50]">
                   {step.state}
                 </span>
               </span>
-              <span className="block text-xs text-[#4B5563]">{step.detail}</span>
+              <span className="block text-xs text-[#5C554B]">{step.detail}</span>
             </span>
           </li>
         ))}
@@ -234,8 +238,8 @@ export function DraftWall({
   return (
     <section aria-label="Draft wall" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-[#111827]">Draft wall</h2>
-        <p className="text-xs text-[#4B5563]">Blockers first. One primary action per draft. <kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1">J</kbd>/<kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1">K</kbd> moves between cards.</p>
+        <h2 className="text-base font-semibold text-[#1A1611]">Draft wall <span className="font-evidence text-[11px] font-semibold uppercase tracking-[0.12em] text-[#B92C14]">/ contact sheet</span></h2>
+        <p className="text-xs text-[#5C554B]">Blockers first. One primary action per draft. <kbd className="border border-[#E8DCC8] bg-[#FFFEFA] px-1">J</kbd>/<kbd className="border border-[#E8DCC8] bg-[#FFFEFA] px-1">K</kbd> moves between cards.</p>
       </div>
       <div
         ref={wallRef}
@@ -252,36 +256,36 @@ export function DraftWall({
         {items.map((item) => {
           const card = draftCardAction({ blocked: item.blocked, statusLabel: item.statusLabel });
           return (
-            <article key={item.id} className="space-y-2 border border-[#E5E7EB] bg-[#FFFFFF] p-2">
+            <article key={item.id} className="cut-in space-y-2 border border-[#8A7F70] bg-[#FFFEFA] p-2">
               <button
                 type="button"
                 data-draft-card
                 onClick={() => onOpen(item)}
                 aria-label={`${card.primaryAction}: ${item.hook ?? item.title}. ${card.statusWord}. ${item.statusLabel}`}
-                className="block w-full text-left focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                className="block w-full text-left focus:outline-none focus:ring-2 focus:ring-[#B92C14]"
               >
-                <span className="flex aspect-[9/16] flex-col justify-between bg-[#111827] p-3">
+                <StageFrame className="flex aspect-[9/16] flex-col justify-between p-3">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#C7D2FE]">{item.kind}</span>
-                    <span className={`px-1.5 py-0.5 text-[11px] font-bold ${item.blocked ? 'bg-[#B91C1C] text-[#FFFFFF]' : 'bg-[#EEF2FF] text-[#3730A3]'}`}>{card.statusWord}</span>
+                    <span className="font-evidence text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FF5A3C]">{item.kind}</span>
+                    <span className={`font-evidence px-1.5 py-0.5 text-[11px] font-semibold uppercase ${item.blocked ? 'bg-[#991B1B] text-[#FFFEFA]' : 'bg-[#FFC24B] text-[#1A1611]'}`}>{card.statusWord}</span>
                   </span>
                   <span>
-                    <span className="line-clamp-2 block text-sm font-semibold leading-snug text-[#FFFFFF]">{item.hook ?? item.title}</span>
-                    <span className="mt-1 block text-[11px] text-[#D1D5DB]">{item.statusLabel}</span>
+                    <span className="line-clamp-2 block text-sm font-semibold leading-snug text-[#FFF6E9]">{item.hook ?? item.title}</span>
+                    <span className="font-evidence mt-1 block text-[11px] uppercase tracking-wide text-[#E8DCC8]">{item.statusLabel}</span>
                   </span>
-                </span>
+                </StageFrame>
               </button>
               {item.blocked && item.blocker && (
-                <p className="px-1 text-xs font-medium text-[#B91C1C]">Blocked: {item.blocker}</p>
+                <p className="px-1 text-xs font-medium text-[#991B1B]">Blocked: {item.blocker}</p>
               )}
-              {item.evidenceLine && <p className="px-1 text-xs text-[#4B5563]">{item.evidenceLine}</p>}
+              {item.evidenceLine && <p className="px-1 text-xs text-[#5C554B]">{item.evidenceLine}</p>}
               <div className="flex flex-wrap items-center gap-1.5 px-1">
                 {item.evidence && <EvidenceBadge badge={item.evidence} />}
               </div>
               <button
                 type="button"
                 onClick={() => onOpen(item)}
-                className="min-h-11 w-full border border-[#4F46E5] bg-[#4F46E5] px-3 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+                className="cut-corner min-h-11 w-full border border-[#B92C14] bg-[#B92C14] px-3 py-2 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
               >
                 {card.primaryAction}
               </button>
@@ -297,13 +301,13 @@ export function DraftWall({
 export function SafeZoneGuide() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute inset-x-[8%] top-[12%] border border-dashed border-[#A5B4FC]/80 px-1 text-[9px] font-semibold text-[#C7D2FE]">
+      <div className="absolute inset-x-[8%] top-[12%] border border-dashed border-[#FF5A3C]/80 px-1 text-[9px] font-semibold text-[#FF5A3C]">
         hook safe
       </div>
-      <div className="absolute inset-x-[8%] bottom-[18%] border border-dashed border-[#A5B4FC]/80 px-1 text-[9px] font-semibold text-[#C7D2FE]">
+      <div className="absolute inset-x-[8%] bottom-[18%] border border-dashed border-[#FF5A3C]/80 px-1 text-[9px] font-semibold text-[#FF5A3C]">
         caption safe
       </div>
-      <div className="absolute inset-x-[8%] bottom-[6%] text-[9px] font-semibold text-[#C7D2FE]">
+      <div className="absolute inset-x-[8%] bottom-[6%] text-[9px] font-semibold text-[#FF5A3C]">
         credit visible
       </div>
     </div>
@@ -313,20 +317,20 @@ export function SafeZoneGuide() {
 /** Pricing layout only — no invented prices (Figma frame 15). */
 export function PricingTbdCard() {
   return (
-    <section aria-label="Pricing" className="border border-[#E5E7EB] bg-[#FFFFFF] p-5">
+    <section aria-label="Pricing" className="border border-[#E8DCC8] bg-[#FFFEFA] p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold text-[#111827]">Pricing</h2>
+        <h2 className="text-base font-semibold text-[#1A1611]">Pricing</h2>
         <EvidenceBadge badge={{ kind: 'tbd', label: 'Pricing TBD by owner' }} />
       </div>
-      <p className="mt-1 max-w-2xl text-sm text-[#4B5563]">
+      <p className="mt-1 max-w-2xl text-sm text-[#5C554B]">
         Layout only. No price is set yet, so nothing here can be bought or charged. Free resources
         first; any paid plan is an owner decision.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {['Creator', 'Agency', 'Agency + clients'].map((tier) => (
-          <div key={tier} className="border border-dashed border-[#D1D5DB] bg-[#F7F7F8] p-4">
-            <p className="text-sm font-semibold text-[#111827]">{tier}</p>
-            <p className="mt-1 text-xs text-[#6B7280]">Price TBD · features confirmed before launch</p>
+          <div key={tier} className="border border-dashed border-[#A99B84] bg-[#FFF6E9] p-4">
+            <p className="text-sm font-semibold text-[#1A1611]">{tier}</p>
+            <p className="mt-1 text-xs text-[#655C50]">Price TBD · features confirmed before launch</p>
           </div>
         ))}
       </div>
@@ -338,11 +342,11 @@ export function PricingTbdCard() {
 export function ScreenSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label} className="space-y-3 py-2">
-      <div className="h-6 w-56 animate-pulse bg-[#E5E7EB]" />
-      <div className="h-4 w-80 max-w-full animate-pulse bg-[#E5E7EB]" />
+      <div className="h-6 w-56 animate-pulse bg-[#E8DCC8]" />
+      <div className="h-4 w-80 max-w-full animate-pulse bg-[#E8DCC8]" />
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="h-32 animate-pulse border border-[#E5E7EB] bg-[#FFFFFF]" />
-        <div className="h-32 animate-pulse border border-[#E5E7EB] bg-[#FFFFFF]" />
+        <div className="h-32 animate-pulse border border-[#E8DCC8] bg-[#FFFEFA]" />
+        <div className="h-32 animate-pulse border border-[#E8DCC8] bg-[#FFFEFA]" />
       </div>
       <span className="sr-only">{label}</span>
     </div>
@@ -391,7 +395,7 @@ export function CommandPalette({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl border border-[#D1D5DB] bg-[#FFFFFF] shadow-xl"
+        className="w-full max-w-xl border border-[#A99B84] bg-[#FFFEFA] shadow-xl"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
@@ -409,8 +413,8 @@ export function CommandPalette({
           }
         }}
       >
-        <div className="flex items-center gap-2 border-b border-[#E5E7EB] px-4">
-          <Search className="h-4 w-4 shrink-0 text-[#6B7280]" aria-hidden="true" />
+        <div className="flex items-center gap-2 border-b border-[#E8DCC8] px-4">
+          <Search className="h-4 w-4 shrink-0 text-[#655C50]" aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
@@ -420,16 +424,16 @@ export function CommandPalette({
             }}
             placeholder="What do you want to do?"
             aria-label="Search commands"
-            className="min-h-12 flex-1 bg-transparent text-base text-[#111827] outline-none placeholder:text-[#6B7280]"
+            className="min-h-12 flex-1 bg-transparent text-base text-[#1A1611] outline-none placeholder:text-[#655C50]"
           />
-          <kbd className="border border-[#E5E7EB] bg-[#F7F7F8] px-1.5 py-0.5 text-[11px] text-[#4B5563]">esc</kbd>
-          <button type="button" onClick={onClose} aria-label="Close command palette" className="text-[#4B5563]">
+          <kbd className="border border-[#E8DCC8] bg-[#FFF6E9] px-1.5 py-0.5 text-[11px] text-[#5C554B]">esc</kbd>
+          <button type="button" onClick={onClose} aria-label="Close command palette" className="text-[#5C554B]">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Commands">
           {results.length === 0 && (
-            <p className="px-3 py-4 text-sm text-[#4B5563]">
+            <p className="px-3 py-4 text-sm text-[#5C554B]">
               No command matches “{query}”. Try “create”, “approval” or “settings”.
             </p>
           )}
@@ -438,7 +442,7 @@ export function CommandPalette({
             if (groupItems.length === 0) return null;
             return (
               <div key={group}>
-                <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-[#6B7280]">
+                <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-[#655C50]">
                   {group}
                 </p>
                 {groupItems.map((item) => {
@@ -453,15 +457,15 @@ export function CommandPalette({
                       onMouseEnter={() => setActive(index)}
                       onClick={() => onRun(item)}
                       className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left ${
-                        index === active ? 'bg-[#EEF2FF]' : 'bg-[#FFFFFF]'
+                        index === active ? 'bg-[#FDECE6]' : 'bg-[#FFFEFA]'
                       }`}
                     >
                       <span>
-                        <span className="block text-sm font-medium text-[#111827]">{item.label}</span>
-                        <span className="block text-xs text-[#4B5563]">{item.hint}</span>
+                        <span className="block text-sm font-medium text-[#1A1611]">{item.label}</span>
+                        <span className="block text-xs text-[#5C554B]">{item.hint}</span>
                       </span>
                       {item.shortcut && (
-                        <kbd className="shrink-0 border border-[#E5E7EB] bg-[#F7F7F8] px-1.5 py-0.5 text-[11px] text-[#4B5563]">
+                        <kbd className="shrink-0 border border-[#E8DCC8] bg-[#FFF6E9] px-1.5 py-0.5 text-[11px] text-[#5C554B]">
                           {item.shortcut}
                         </kbd>
                       )}
@@ -472,7 +476,7 @@ export function CommandPalette({
             );
           })}
         </div>
-        <p className="border-t border-[#E5E7EB] px-4 py-2 text-[11px] text-[#6B7280]">
+        <p className="border-t border-[#E8DCC8] px-4 py-2 text-[11px] text-[#655C50]">
           Palette teaches shortcuts — every result shows its key. Mouse still works.
         </p>
       </div>

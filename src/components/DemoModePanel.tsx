@@ -67,45 +67,45 @@ function SampleCard({ sample }: { sample: DemoSample }) {
   const [rehearsed, setRehearsed] = useState(false);
   const blocked = sample.blockedReason !== null;
   return (
-    <article className="space-y-3 border border-[#D1D5DB] bg-[#FFFFFF] p-4">
-      <p className="inline-block border border-[#4F46E5] bg-[#EEF2FF] px-2 py-1 text-xs font-semibold text-[#4F46E5]">
+    <article className="space-y-3 border border-[#A99B84] bg-[#FFFEFA] p-4">
+      <p className="inline-block border border-[#B92C14] bg-[#FDECE6] px-2 py-1 text-xs font-semibold text-[#B92C14]">
         {sample.label}
       </p>
       {/* 9:16 preview tile — dark only inside the video preview, as everywhere */}
-      <div className="mx-auto flex aspect-[9/16] w-full max-w-[220px] flex-col justify-between bg-[#111827] p-3 text-center">
-        <p className="text-sm font-semibold leading-snug text-[#FFFFFF]">{sample.hook}</p>
+      <div className="mx-auto flex aspect-[9/16] w-full max-w-[220px] flex-col justify-between bg-[#1A1611] p-3 text-center">
+        <p className="text-sm font-semibold leading-snug text-[#FFFEFA]">{sample.hook}</p>
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#FFFFFF]">{sample.captions[0]}</p>
-          <p className="text-[10px] text-[#FFFFFF]/80">{sample.creditLine}</p>
+          <p className="text-xs font-medium text-[#FFFEFA]">{sample.captions[0]}</p>
+          <p className="text-[10px] text-[#FFFEFA]/80">{sample.creditLine}</p>
         </div>
       </div>
-      <h3 className="text-base font-semibold text-[#111827]">{sample.title}</h3>
-      <p className="text-xs font-semibold text-[#4B5563]">{sample.label}</p>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-[#4B5563]">
+      <h3 className="text-base font-semibold text-[#1A1611]">{sample.title}</h3>
+      <p className="text-xs font-semibold text-[#5C554B]">{sample.label}</p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-[#5C554B]">
         {sample.facts.map((f) => (
           <li key={f}>{f}</li>
         ))}
       </ul>
-      <div className="border border-[#E5E7EB] bg-[#F7F7F8] p-3 text-sm text-[#4B5563]">
-        <p className="font-semibold text-[#111827]">Export sheet (preview only)</p>
+      <div className="border border-[#E8DCC8] bg-[#FFF6E9] p-3 text-sm text-[#5C554B]">
+        <p className="font-semibold text-[#1A1611]">Export sheet (preview only)</p>
         <p>{sample.label}. Captions: {sample.captions.join(' · ')}</p>
         <p>{sample.creditLine}</p>
         <p>Nothing posts automatically — you approve, then post it yourself.</p>
       </div>
       {blocked ? (
         <>
-          <p role="alert" className="border border-[#B91C1C] bg-[#FEF2F2] p-3 text-sm text-[#111827]">
+          <p role="alert" className="border border-[#991B1B] bg-[#FDECEA] p-3 text-sm text-[#1A1611]">
             {sample.blockedReason}
           </p>
           <button
             type="button"
             disabled
             aria-describedby={`${sample.id}-blocked-note`}
-            className="min-h-11 border border-[#D1D5DB] bg-[#F1F1F4] px-4 py-2 text-sm font-semibold text-[#6B7280]"
+            className="min-h-11 border border-[#A99B84] bg-[#F7ECD9] px-4 py-2 text-sm font-semibold text-[#655C50]"
           >
             Approve (blocked — cannot approve this sample)
           </button>
-          <p id={`${sample.id}-blocked-note`} className="text-xs text-[#4B5563]">
+          <p id={`${sample.id}-blocked-note`} className="text-xs text-[#5C554B]">
             {sample.label}. The approval gate refuses this one, in demo and in real use.
           </p>
         </>
@@ -114,12 +114,12 @@ function SampleCard({ sample }: { sample: DemoSample }) {
           <button
             type="button"
             onClick={() => setRehearsed(true)}
-            className="min-h-11 border border-[#4F46E5] bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA]"
+            className="min-h-11 border border-[#B92C14] bg-[#B92C14] px-4 py-2 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
           >
             Rehearse approval (does nothing — demo only)
           </button>
           {rehearsed && (
-            <p role="status" className="border border-[#065F46] bg-[#FFFFFF] p-3 text-sm text-[#065F46]">
+            <p role="status" className="border border-[#0E6647] bg-[#FFFEFA] p-3 text-sm text-[#0E6647]">
               Rehearsal only: nothing was approved, saved or posted. {sample.label}. In real use
               you approve every reel yourself and auto-publish stays off.
             </p>
@@ -132,15 +132,15 @@ function SampleCard({ sample }: { sample: DemoSample }) {
 
 export function DemoModePanel({ defaultOpen = false }: { defaultOpen?: boolean }) {
   return (
-    <details open={defaultOpen} className="border border-[#D1D5DB] bg-[#FFFFFF]">
-      <summary className="min-h-11 cursor-pointer px-4 py-3 text-base font-semibold text-[#111827]">
+    <details open={defaultOpen} className="border border-[#A99B84] bg-[#FFFEFA]">
+      <summary className="min-h-11 cursor-pointer px-4 py-3 text-base font-semibold text-[#1A1611]">
         See a demo first — recorded samples, no keys needed
-        <span className="block text-sm font-normal text-[#4B5563]">
+        <span className="block text-sm font-normal text-[#5C554B]">
           {DEMO_SAMPLE_LABEL}. No AI calls, no quota used, nothing saved to your drafts.
         </span>
       </summary>
-      <div className="space-y-4 border-t border-[#E5E7EB] p-4">
-        <p className="text-sm text-[#4B5563]">
+      <div className="space-y-4 border-t border-[#E8DCC8] p-4">
+        <p className="text-sm text-[#5C554B]">
           Two samples: one real reel that was <strong>blocked</strong> from approval, and one
           synthetic example that is ready. Every sample is labelled wherever it appears.
         </p>
@@ -149,10 +149,10 @@ export function DemoModePanel({ defaultOpen = false }: { defaultOpen?: boolean }
             <SampleCard key={s.id} sample={s} />
           ))}
         </div>
-        <article className="space-y-1 border border-[#D1D5DB] bg-[#F7F7F8] p-4">
-          <p className="text-xs font-semibold text-[#4F46E5]">{DEMO_STYLE_CARD.label}</p>
-          <h3 className="text-base font-semibold text-[#111827]">{DEMO_STYLE_CARD.title}</h3>
-          <p className="text-sm text-[#4B5563]">{DEMO_STYLE_CARD.detail}</p>
+        <article className="space-y-1 border border-[#A99B84] bg-[#FFF6E9] p-4">
+          <p className="text-xs font-semibold text-[#B92C14]">{DEMO_STYLE_CARD.label}</p>
+          <h3 className="text-base font-semibold text-[#1A1611]">{DEMO_STYLE_CARD.title}</h3>
+          <p className="text-sm text-[#5C554B]">{DEMO_STYLE_CARD.detail}</p>
         </article>
       </div>
     </details>
