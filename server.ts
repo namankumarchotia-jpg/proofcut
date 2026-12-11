@@ -38,6 +38,9 @@ import { buildExportManifest, manifestGate } from './server/exportManifest';
 import { RateLimiter } from './server/rateLimit';
 import { apiNotFoundBody, jsonBodyError, sendPlainError } from './server/plainError';
 import { providerHealth } from './server/providerHealth';
+import { healthPayload, sanitizeRequestId, staticCacheControl } from './server/opsHealth';
+import { KNOWLEDGE_BOOK_ENTRIES } from './src/data/knowledgeBook';
+import { generationPreflight, knowledgeConfidence, readinessScorecard } from './src/lib/allSpheres';
 import { checkApiRequest } from './server/apiGuard';
 import { getLocalEnvironmentChecks, getStaticIntegrationChecks } from './server/setupChecks';
 // ── W4 desktop bind/auth/headers (Round 2, delimited) ──
@@ -412,6 +415,16 @@ const app = express();
 
   const rateLimiter = new RateLimiter();
   app.disable('x-powered-by');
+  const bootAt = Date.now();
+  app.use((req, res, next) => {
+    const started = process.hrtime.bigint();
+    res.setHeader('X-Request-Id', sanitizeRequestId(req.headers['x-request-id']));
+    res.on('finish', () => {
+      const ms = Number(process.hrtime.bigint() - started) / 1e6;
+      if (!res.headersSent) res.setHeader('Server-Timing', `app;dur=${ms.toFixed(1)}`);
+    });
+    next();
+  });
   app.use((req, res, next) => {
     // ── W4: security headers + desktop token (delimited) ──
     for (const [name, value] of Object.entries(
@@ -504,6 +517,33 @@ const app = express();
       return;
     }
     res.json({ proof: desktopHandshakeResponse(token, nonce) });
+  });
+
+  app.get('/api/health/live', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: 'live', service: 'proofcut', checkedAt: new Date().toISOString() });
+  });
+  app.get('/api/health/ready', (_req, res) => {
+    const payload = healthPayload({
+      version: process.env.npm_package_version || '0.1.0',
+      uptimeSec: (Date.now() - bootAt) / 1000,
+      profileCount: DISTILLED_PROFILE_DATA.length,
+      knowledgeCount: KNOWLEDGE_BOOK_ENTRIES.length,
+      providerConfigured: getKeySourceStatus().platform.configured,
+      storageReady: true,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(payload.status === 'ready' ? 200 : 503).json({
+      ...payload,
+      knowledgeConfidenceExample: knowledgeConfidence({ sampleSize: 3, sourceCount: 1 }),
+      readiness: readinessScorecard([
+        { id: 'storage', label: 'Workspace storage', ready: true, detail: 'Initialized at boot' },
+        { id: 'provider', label: 'Provider configured', ready: payload.checks.provider === 'configured', detail: 'Configuration only, not live proof' },
+        { id: 'live-e2e', label: 'Live generation proof', ready: false, detail: 'Owner run required', ownerOnly: true },
+        { id: 'licence', label: 'Licence decided', ready: false, detail: 'Owner decision required', ownerOnly: true },
+      ]),
+      generationPreflightExample: generationPreflight({ hook: 'Save money every month', scenes: [{ durationSec: 3, caption: 'Start small', voiceover: 'Start with a small automatic transfer' }] }),
+    });
   });
 
   // ── Setup & Real Connection Testing Routes (Section 2 & 27) ────────────────
@@ -4812,8 +4852,11 @@ for(const action of ['approve','rework','reject']){
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, {
+      setHeaders: (res, filePath) => res.setHeader('Cache-Control', staticCacheControl(filePath)),
+    }));
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

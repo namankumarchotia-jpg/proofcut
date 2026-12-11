@@ -74,6 +74,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsOpenerRef = useRef<HTMLElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [health, setHealth] = useState<string>('Checking system…');
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
     try { return window.localStorage.getItem('proofcut.onboardingDismissed') === '1'; } catch { return false; }
@@ -159,6 +160,10 @@ export default function App() {
   useEffect(() => {
     refreshCreators();
     fetchSetupStatus();
+    fetch('/api/health/live').then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      setHealth(r.ok && d.status === 'live' ? 'System live · auto-publish off · approval required in Agency mode' : 'System check unavailable');
+    }).catch(() => setHealth('System check unavailable'));
     let unsub: (() => void) | undefined;
     let cancelled = false;
     import('./lib/googleChatAuth')
@@ -609,6 +614,7 @@ export default function App() {
             )}
           </Suspense>
         )}
+        <p aria-live="polite" className="mt-6 border border-[#C6CCE4] bg-[#FFFFFF] px-3 py-2 text-xs text-[#454B66]">{health}</p>
       </main>
 
       {/* Plain Dark Footer */}
