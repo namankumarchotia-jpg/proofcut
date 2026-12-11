@@ -5,7 +5,8 @@
 // unknown-licence commercial-export block, creator client token,
 // fail-closed auth. Agency-owned drafts are never decided through
 // the personal path (server enforces this before mode is read).
-// Human approval and auto-publish OFF apply in both modes.
+// Human approval: required in Agency, optional in Personal.
+// Auto-publish OFF applies in both modes.
 
 import { approvalLicenceGate, assetRightsGate, LICENCE_ACK_PHRASE, type GateVerdict } from './reviewFixRound2';
 import type { RegistryEntry } from './assetRegistry';
