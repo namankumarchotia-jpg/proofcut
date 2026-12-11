@@ -17,7 +17,7 @@ import { buildAssSubtitleForRun, captionLayoutForFrame } from '../src/lib/assBui
 import { KARAOKE_STYLES, createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
 import { getTransitionDurationSec } from '../src/lib/editingEffects';
 import { computeMusicDuckingGain } from '../src/lib/mediaSourcing';
-import { measureLoudnessWithFfmpeg, type LoudnessResult } from './loudnessMeasure';
+import { measureLoudnessWithFfmpeg, measureLoudnessWithFfmpegAsync, type LoudnessResult } from './loudnessMeasure';
 import { compileEditPlan } from '../src/lib/editPlan';
 
 
@@ -172,6 +172,33 @@ export function probeServerRenderOutput(
     ...probe, measuredLufs, measuredTruePeakDb, loudnessWithinTolerance,
     passed: loudnessWithinTolerance !== false, notes,
   };
+}
+
+/** Async probe QA: ffprobe + loudness without blocking the event loop. */
+export async function probeServerRenderOutputAsync(
+  filePath: string,
+  expected: { totalDurationSec: number; expectAudio: boolean; width?: number; height?: number }
+): Promise<ServerRenderQa> {
+  const { stdout } = await execFileAsync('ffprobe', [
+    '-v','error','-show_entries','stream=codec_type,codec_name,width,height:format=duration','-of','json',filePath,
+  ], { timeout: 15_000, maxBuffer: 4*1024*1024 });
+  const probe = parseRenderProbeJson(stdout);
+  const notes: string[] = [];
+  const expW = expected.width ?? SERVER_RENDER_WIDTH;
+  const expH = expected.height ?? SERVER_RENDER_HEIGHT;
+  if (probe.width !== expW || probe.height !== expH) throw new Error(`Server render QA failed: rendered ${probe.width}x${probe.height}, expected ${expW}x${expH}.`);
+  if (probe.videoCodec !== 'h264') throw new Error(`Server render QA failed: video codec ${probe.videoCodec ?? 'none'}, expected h264.`);
+  if (probe.durationSec == null || Math.abs(probe.durationSec - expected.totalDurationSec) > 0.75) throw new Error(`Server render QA failed: rendered duration ${probe.durationSec ?? 'unknown'}s, expected about ${expected.totalDurationSec}s.`);
+  if (expected.expectAudio && !probe.hasAudio) throw new Error('Server render QA failed: audio track was lost in the render.');
+  let measuredLufs: number|null = null; let measuredTruePeakDb: number|null = null;
+  if (probe.hasAudio) {
+    const loud = await measureLoudnessWithFfmpegAsync(filePath, 'rendered mix');
+    if (loud.measurement) { measuredLufs = loud.measurement.integratedLufs; measuredTruePeakDb = loud.measurement.truePeakDb; }
+    else notes.push(loud.note);
+  } else notes.push('No audio track (text-led / no music); no LUFS claimed.');
+  const loudnessWithinTolerance = measuredLufs == null ? null : Math.abs(measuredLufs - SERVER_RENDER_TARGET_LUFS) <= 2.5;
+  if (loudnessWithinTolerance === false) notes.push(`Measured ${measuredLufs} LUFS is outside ±2.5 LU of the ${SERVER_RENDER_TARGET_LUFS} LUFS target.`);
+  return { ...probe, measuredLufs, measuredTruePeakDb, loudnessWithinTolerance, passed: loudnessWithinTolerance !== false, notes };
 }
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
@@ -495,8 +522,8 @@ export async function renderRunToServerMp4(params: {
     // Measure each audio source before the mix (voiced/music path):
     // honest nulls when a source is absent or near-silent.
     const sourceLoudness = {
-      voice: measureLoudnessWithFfmpeg(voicePath, 'voiceover'),
-      music: measureLoudnessWithFfmpeg(musicPath, 'music'),
+      voice: await measureLoudnessWithFfmpegAsync(voicePath, 'voiceover'),
+      music: await measureLoudnessWithFfmpegAsync(musicPath, 'music'),
     };
 
     // 3. Build FFmpeg inputs + complex filtergraph
@@ -660,7 +687,7 @@ export async function renderRunToServerMp4(params: {
 
     // Probe QA on the written file; throws loudly on wrong dims/codec/
     // duration or lost audio instead of handing back a broken export.
-    const qa = probeServerRenderOutput(outPath, {
+    const qa = await probeServerRenderOutputAsync(outPath, {
       totalDurationSec,
       expectAudio: Boolean(audioOutLabel),
       width: renderW,

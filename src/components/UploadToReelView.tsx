@@ -228,7 +228,13 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
         workspace: CreatorWorkspace;
       }>(`/api/creators/${workspace.id}/upload-reels/${selected.id}/decision`, {
         method: 'POST',
-        body: { action },
+        body: {
+          action,
+          mode: (() => { try { return window.localStorage.getItem('proofcut.mode') === 'personal' ? 'personal' : 'agency'; } catch { return 'agency'; } })(),
+          licenceAck: action === 'approve' && /not verified|unknown/i.test(selected.licenceNote)
+            ? (window.prompt('Licence is unknown/unverified. Type "I accept the licence risk" to attest — recorded in audit.') ?? '')
+            : undefined,
+        },
       });
       onWorkspaceUpdated(data.workspace);
       setNotice(

@@ -15,7 +15,7 @@
 ## Not yet / owner-gated
 - Live end-to-end generation retest by Shiv (pull main first).
 - Visual pass (44px floor, Studio density, demo nav, taxonomy panel).
-- Electron 33 EOL bump + Windows ARM64 verification; unsigned, no Release,
+- Electron 45.7.0 installed; signing/ARM verification + Windows ARM64 verification; unsigned, no Release,
   workflow file owner-added. FFmpeg bundling/LGPL decision.
 - Licence/README/internal-docs decisions (docs/OWNER_DECISIONS.md).
 - Cloudflare seat confirmation; secrets rotation.

@@ -14,5 +14,5 @@
 5. **Secrets rotation** after 8 Dec Secrets-panel readout exposure.
 6. **Pricing, voice cloning, publish flow, pilot clients**: owner choices;
    auto-publish stays off and human approval stays required meanwhile.
-7. **Electron 33 (EOL) bump**: plan + Windows ARM64 verification gate in
+7. **Electron 45.7.0 installed; signing/ARM verification**: plan + Windows ARM64 verification gate in
    docs/desktop-app.md; bump not applied unverified.

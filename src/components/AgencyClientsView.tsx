@@ -230,9 +230,14 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
 
   const decide = (clip: AgencyClipDraftRecord, actor: 'internal' | 'client', action: string) =>
     run(async () => {
+      let approvalToken: string | undefined;
+      if (actor === 'client' && action === 'approve') {
+        approvalToken = window.prompt('Paste the single-use approval token issued to the creator (Issue token button). Staff cannot approve for the client.')?.trim() || undefined;
+        if (!approvalToken) throw new Error('Creator approval needs the issued token — issue one and send it to the creator first.');
+      }
       const data = await apiFetchJson<{ workspace: CreatorWorkspace }>(
         `/api/creators/${workspace.id}/agency/clips/${clip.id}/decision`,
-        { method: 'POST', body: { actor, action } }
+        { method: 'POST', body: { actor, action, approvalToken } }
       );
       onWorkspaceUpdated(data.workspace);
       setNotice('Decision recorded. Approval unlocks download/manual posting only — nothing publishes automatically.');
@@ -616,7 +621,12 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                   </div>
                 )}
                 {clip.status === 'pending_client_approval' && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={ghostBtn} disabled={busy} onClick={() => run(async () => {
+                      const data = await apiFetchJson<{ approvalToken: string; expiresAt: string }>(
+                        `/api/creators/${workspace.id}/agency/clips/${clip.id}/approval-token`, { method: 'POST', body: {} });
+                      setNotice(`Approval token for the creator (expires ${data.expiresAt}): ${data.approvalToken} — send it to the creator; it works once.`);
+                    })}>Issue creator token</button>
                     <button type="button" className={primaryBtn} disabled={busy} onClick={() => decide(clip, 'client', 'approve')}>
                       <Check className="w-3.5 h-3.5" /> Record client approval
                     </button>

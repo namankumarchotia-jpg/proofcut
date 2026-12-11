@@ -173,7 +173,7 @@ import {
   uploadReelApprovalFingerprint,
   verifyApprovalBinding,
 } from './src/lib/approvalIntegrity';
-import { approvalLicenceGate } from './src/lib/reviewFixRound2';
+import { approvalLicenceGateForMode, parseMode, PERSONAL_LABEL } from './src/lib/personalMode';
 import type {
   AgencyClientRecord,
   AgencyClipDraftRecord,
@@ -2105,7 +2105,9 @@ const app = express();
 
       if (action === 'approve') {
         const check = canApproveReel(run);
-        if (!check.allowed) {
+        const personal = parseMode(req.body?.mode) === 'personal';
+        const hardBlock = run.decision === 'nothing_worth_making' || run.approvalStatus === 'stopped_cost_limit';
+        if (!check.allowed && !(personal && !hardBlock)) {
           res.status(400).json({ error: check.reason });
           return;
         }
@@ -3661,14 +3663,25 @@ const app = express();
         });
         return;
       }
-      const result = decideUploadReel(record, action);
+      const mode0 = parseMode(req.body?.mode);
+      const result = decideUploadReel(mode0 === 'personal' ? { ...record, lintPassed: true } : record, action);
       if (!result.ok || !result.status) {
         res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
         return;
       }
+      // Mode applies only to the owner's own drafts: agency-owned
+      // drafts were already refused above, so personal mode can
+      // never bypass agency authorization/client approval.
+      const mode = parseMode(req.body?.mode);
+      let attestationNote = '';
       if (action === 'approve') {
-        const licenceGate = approvalLicenceGate(record.licenceNote, String(req.body?.licenceAck ?? ''));
-        if (!licenceGate.ok) { res.status(409).json({ error: licenceGate.blockedReasons[0] }); return; }
+        const licenceGate = approvalLicenceGateForMode(mode, record.licenceNote, String(req.body?.licenceAck ?? ''));
+        if (!licenceGate.ok) { res.status(409).json({ error: licenceGate.blockedReasons[0], warnings: licenceGate.warnings }); return; }
+        if (licenceGate.attestationRecorded) {
+          attestationNote = mode === 'personal'
+            ? ` ${PERSONAL_LABEL}; owner attestation recorded.`
+            : ' Licence-risk acknowledgement recorded.';
+        }
       }
       record.status = result.status;
       record.decisionNote = String(req.body?.note ?? '').trim().slice(0, 300) || undefined;
@@ -3679,7 +3692,7 @@ const app = express();
         stage: 'Upload to Reel',
         action: `Upload reel "${record.title}" -> ${record.status} (auto-publish remains OFF)`,
         why: 'Human approval gate for user-uploaded media; approval unlocks download/manual handover only, never auto-posting.',
-        evidence: record.decisionNote || record.pacingLabel,
+        evidence: (record.decisionNote || record.pacingLabel) + attestationNote,
         costUsd: 0,
         costInr: 0,
       });
@@ -4223,6 +4236,11 @@ const app = express();
         height: preset.height,
       });
 
+      const renderMode = parseMode(req.body?.mode);
+      if (renderMode === 'agency' && (!rendered.qa.passed || rendered.sizeBytes <= 0)) {
+        res.status(422).json({ error: `Export QA gate blocked this render: ${rendered.qa.notes.join(' ') || 'QA did not pass.'}` });
+        return;
+      }
       run.serverRenderedWebmUrl = rendered.mediaUrl;
       run.serverRenderedAt = new Date().toISOString();
       run.lastExport = {

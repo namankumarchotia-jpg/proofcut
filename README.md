@@ -24,6 +24,26 @@ per asset, and nothing is presented as measured when it was not.
   provider keys (below). Keyless runs fail honestly with stage errors —
   no fake drafts.
 
+## Modes: Personal first, Agency hardening next
+
+ProofCut currently runs **Personal Mode first** (owner's personal
+environment): rights/licence problems show as warnings
+("Personal mode — rights not verified") with the owner's typed
+attestation recorded in the audit log, instead of hard blocks on
+the owner's own drafts. Switch modes in the banner/Settings select
+(stored locally; agency is the safe default).
+
+**Agency / Commercial mode keeps every gate**: unknown-licence
+commercial export blocked, creator approval requires a single-use
+token (staff attestation alone cannot approve), fail-closed API
+auth, workspace isolation. Agency-owned drafts can never be decided
+through the personal path. Human approval is required and
+auto-publish is off in both modes. There is no downloader lane.
+
+Roadmap (~1 month): commercial/security hardening for agency sale —
+licence/pricing decisions, hosted auth, signed desktop, pilot
+evidence. Personal mode is not a commercial-compliance claim.
+
 ## Run locally
 
 Prerequisites: Node.js 20+, Bun (tests), FFmpeg on PATH for rendering.
@@ -42,7 +62,7 @@ npm run build      # vite build
 npm run ci         # typecheck + test + build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same `npm run ci` on push/PR.
+CI workflow file is prepared locally; the GitHub App lacks workflows permission, so the owner adds `.github/workflows/ci.yml` via the GitHub web UI. Until then `npm run ci` is the reproducible gate. Electron is 45.7.0 (builder 26.18); desktop builds are unsigned test builds.
 
 ## Providers and environment
 
