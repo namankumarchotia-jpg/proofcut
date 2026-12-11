@@ -346,21 +346,47 @@ export function OverviewView({
           </button>
         )}
         <Suspense fallback={<p role="status" className="text-sm text-[#454B66]">Loading demo…</p>}><DemoModePanel /></Suspense>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {HOME_ACTIONS.map((action, actionIndex) => (
+        {/* v11: each action has its own composition — typed index card,
+            filmstrip crop, client dossier. No uniform AI card grid,
+            no repeated logo motif. */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {HOME_ACTIONS.map((action) => (
             <button
               key={action.id}
               type="button"
               onClick={() => onNavigate(action.tab, undefined, action.subTab)}
-              className="cut-corner min-h-11 space-y-1.5 border border-[#6E7699] bg-[#FFFFFF] p-4 text-left hover:border-[#B92C14]"
+              className={`pc-action pc-action-${action.id} group min-h-11 text-left ${
+                action.id === 'topic' ? 'lg:col-span-7' : action.id === 'upload' ? 'lg:col-span-5 lg:mt-10' : 'lg:col-span-12'
+              }`}
             >
-              <span className="font-evidence block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B92C14]">Take 0{actionIndex + 1} /</span>
-              <span className="flex items-center justify-between gap-2 text-base font-semibold text-[#171A2E]">
-                {action.title}
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#B92C14]" />
+              {action.id === 'topic' && (
+                <span aria-hidden="true" className="pc-action-typed">
+                  <span className="pc-action-typed-line">index funds for beginners<span className="pc-action-caret" /></span>
+                  <span className="pc-action-typed-hook">Hook: “Your salary is not the plan.”</span>
+                </span>
+              )}
+              {action.id === 'upload' && (
+                <span aria-hidden="true" className="pc-action-filmstrip">
+                  <span className="pc-action-frame-wide">16:9</span>
+                  <span className="pc-action-crop-arrow">→</span>
+                  <span className="pc-action-frame-tall">9:16</span>
+                </span>
+              )}
+              {action.id === 'agency' && (
+                <span aria-hidden="true" className="pc-action-dossier">
+                  <span>Client authorization ✓</span>
+                  <span>Internal → Client approval</span>
+                  <span className="pc-action-sign">signed __________</span>
+                </span>
+              )}
+              <span className="pc-action-body">
+                <span className="flex items-center justify-between gap-2 text-lg font-bold tracking-tight">
+                  {action.title}
+                  <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed opacity-80">{action.detail}</span>
+                <span className="mt-2 block text-xs opacity-70">{action.example}</span>
               </span>
-              <span className="block text-sm leading-relaxed text-[#454B66]">{action.detail}</span>
-              <span className="block text-xs text-[#4E5570]">{action.example}</span>
             </button>
           ))}
         </div>

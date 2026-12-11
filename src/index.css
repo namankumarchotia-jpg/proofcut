@@ -405,3 +405,67 @@ p {
 @media (prefers-reduced-motion: reduce) {
   .pc-bg { background-attachment: scroll; }
 }
+
+/*
+ * Home action cards v11 — each action its own object, not a grid
+ * of identical AI SaaS cards: topic = typed index card (ruled
+ * lines, caret), upload = dark filmstrip with 16:9→9:16 crop,
+ * agency = client dossier (stacked paper, signature line).
+ * Editorial asymmetry via column spans/offsets in OverviewView.
+ */
+.pc-action {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  border: 1.5px solid #171a2e;
+  transition: transform 160ms var(--motion-ease), box-shadow 160ms var(--motion-ease);
+}
+.pc-action:hover { transform: translateY(-3px) rotate(-0.3deg); box-shadow: 6px 6px 0 rgb(23 26 46 / 0.85); }
+.pc-action-topic {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 27px, rgb(61 43 194 / 0.16) 27px 28px),
+    #ffffff;
+  color: #171a2e;
+  transform: rotate(-0.6deg);
+}
+.pc-action-topic:hover { transform: translateY(-3px) rotate(0deg); }
+.pc-action-typed { display: block; font-family: "JetBrains Mono", ui-monospace, monospace; }
+.pc-action-typed-line { display: block; font-size: 1.05rem; font-weight: 600; color: #3d2bc2; }
+.pc-action-caret { display: inline-block; width: 9px; height: 1.05em; margin-left: 3px; vertical-align: text-bottom; background: #b92c14; animation: pc-caret-blink 1.1s steps(1) infinite; }
+@keyframes pc-caret-blink { 50% { opacity: 0; } }
+.pc-action-typed-hook { display: block; margin-top: 0.45rem; font-size: 0.85rem; color: #454b66; }
+.pc-action-upload {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(231 234 246 / 0.9) 3px, transparent 4px) left 6px top 8px / 18px 26px repeat-y,
+    radial-gradient(circle at 50% 50%, rgb(231 234 246 / 0.9) 3px, transparent 4px) right 6px top 8px / 18px 26px repeat-y,
+    #17142b;
+  color: #e7eaf6;
+  padding-left: 2rem; padding-right: 2rem;
+}
+.pc-action-filmstrip { display: flex; align-items: center; gap: 0.8rem; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.75rem; }
+.pc-action-frame-wide { display: grid; place-items: center; width: 96px; height: 54px; border: 1.5px dashed #ffc24b; color: #ffc24b; }
+.pc-action-frame-tall { display: grid; place-items: center; width: 42px; height: 74px; border: 1.5px solid #ff5a3c; color: #ff8a70; }
+.pc-action-crop-arrow { color: #ffc24b; font-size: 1.2rem; }
+.pc-action-agency {
+  background: linear-gradient(100deg, #ffffff 0 68%, #e9e6fb 68% 100%);
+  color: #171a2e;
+  box-shadow: 5px 5px 0 #c6cce4, 10px 10px 0 #dde2f2;
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 2rem;
+}
+.pc-action-dossier {
+  order: 2; display: flex; flex-direction: column; gap: 0.35rem; min-width: 220px;
+  border: 1.5px solid #0e6647; padding: 0.8rem 1rem; transform: rotate(1.2deg);
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.78rem; color: #0e6647; background: #ffffff;
+}
+.pc-action-sign { color: #454b66; font-style: italic; }
+.pc-action-body { display: block; }
+@media (max-width: 1023px) {
+  .pc-action-agency { flex-direction: column; align-items: stretch; }
+  .pc-action-dossier { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-action, .pc-action-topic { transform: none; transition: none; }
+  .pc-action-caret { animation: none; }
+}
