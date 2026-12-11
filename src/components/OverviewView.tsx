@@ -417,11 +417,18 @@ export function OverviewView({
       />
       )}
 
+      {(() => { const run = liveRunsForWall(workspace)[0]; return (
       <ReviewRepairPanel mode={mode}
-        draftTitle={liveRunsForWall(workspace)[0]?.title ?? null}
-        hook={liveRunsForWall(workspace)[0]?.hook ?? null}
+        draftTitle={run?.title ?? null}
+        hook={run?.hook ?? null}
+        durationSec={run?.lastExport?.durationSec ?? (run ? run.scenes.reduce((a, sc) => a + (sc.durationSec ?? 0), 0) : undefined)}
+        provider={run?.stageResilience?.find((r) => r.providerUsed)?.providerUsed ?? null}
+        costUsd={run?.totalCostUsd ?? null}
+        repairs={run?.generationRepairs ?? []}
+        licence={run?.musicTrack?.licence?.toLowerCase().includes('unknown') ? 'unknown' : run ? 'check' : 'unknown'}
+        loudnessLufs={run?.lastExport?.measuredLufs ?? run?.audioLoudness?.estimatedLufs ?? null}
         onApproveExport={() => onNavigate('production', undefined, 'upload')}
-        onRepairAgain={() => onNavigate('studio')} />
+        onRepairAgain={() => onNavigate('studio')} /> ); })()}
       <ImproveProofCutPanel workspace={workspace} setupChecks={setupChecks} onNavigate={onNavigate} />
 
       <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#8B93B8] bg-[#FFFFFF] p-4">

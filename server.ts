@@ -173,7 +173,9 @@ import {
   uploadReelApprovalFingerprint,
   verifyApprovalBinding,
 } from './src/lib/approvalIntegrity';
-import { approvalLicenceGateForMode, parseMode, PERSONAL_LABEL } from './src/lib/personalMode';
+import { approvalLicenceGateForMode, assetRightsGateForMode, resolveServerMode, PERSONAL_LABEL, type ProofCutMode } from './src/lib/personalMode';
+import { agencyClipExportGate } from './src/lib/agencyClients';
+import { exportQaGate } from './src/lib/reviewFixRound2';
 import type {
   AgencyClientRecord,
   AgencyClipDraftRecord,
@@ -388,6 +390,24 @@ async function reframeResolvedUpload(
 }
 
 const app = express();
+  // P0: body mode is a request, never authority (see resolveServerMode).
+  const serverMode = (req: any, workspaceId: string): ProofCutMode => {
+    const ip = String(req.ip || req.socket?.remoteAddress || '');
+    const isLoopback = /^(127\.|::1$|::ffff:127\.)/.test(ip);
+    const desktopTok = process.env.PROOFCUT_DESKTOP_TOKEN ?? '';
+    const apiTok = process.env.PROOFCUT_API_TOKEN ?? '';
+    const presentedDesktop = String(req.headers['x-proofcut-desktop-token'] ?? '');
+    const cookie = String(req.headers.cookie ?? '');
+    const presentedApi = String(req.headers['x-proofcut-api-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
+    return resolveServerMode({
+      requestedMode: req.body?.mode, workspaceId,
+      ownerWorkspaceId: process.env.PROOFCUT_OWNER_WORKSPACE_ID,
+      isLoopback,
+      desktopAuthenticated: !!desktopTok && (presentedDesktop === desktopTok || cookie.includes(desktopTok)),
+      apiAuthenticated: !!apiTok && presentedApi === apiTok,
+    }).mode;
+  };
+
   const rateLimiter = new RateLimiter();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -774,6 +794,20 @@ const app = express();
       if (!fullPath.startsWith(mediaDir + path.sep) || !fs.existsSync(fullPath)) {
         res.status(404).json({ error: 'Media file not found.' });
         return;
+      }
+      // Export gate at DELIVERY: a file linked to an agency clip is
+      // served only while agencyClipExportGate passes (approved +
+      // authorization still valid). Revocation blocks direct URLs too.
+      const gateWs = loadCreatorWorkspace(creatorId);
+      const linkedClip = (gateWs?.agencyClipDrafts ?? []).find((c: any) => {
+        const reel = (gateWs?.uploadReels ?? []).find((r: any) => r.id === c.uploadReelId);
+        return [reel?.clip?.mediaUrl, reel?.clip?.outputFilename ? '/media/' + reel.clip.outputFilename : undefined]
+          .some((u: any) => typeof u === 'string' && u.endsWith('/' + filename));
+      });
+      if (linkedClip && gateWs) {
+        const client = (gateWs.agencyClients ?? []).find((c: any) => c.id === linkedClip.clientId) ?? null;
+        const gate = agencyClipExportGate(linkedClip, client);
+        if (!gate.ok) { res.status(409).json({ error: gate.error, code: 'EXPORT_GATE_BLOCKED' }); return; }
       }
       const ext = path.extname(filename).toLowerCase();
       const mimeMap: Record<string, string> = {
@@ -2105,7 +2139,7 @@ const app = express();
 
       if (action === 'approve') {
         const check = canApproveReel(run);
-        const personal = parseMode(req.body?.mode) === 'personal';
+        const personal = serverMode(req, ws.id) === 'personal';
         const hardBlock = run.decision === 'nothing_worth_making' || run.approvalStatus === 'stopped_cost_limit';
         if (!check.allowed && !(personal && !hardBlock)) {
           res.status(400).json({ error: check.reason });
@@ -3663,7 +3697,7 @@ const app = express();
         });
         return;
       }
-      const mode0 = parseMode(req.body?.mode);
+      const mode0 = serverMode(req, ws.id);
       const result = decideUploadReel(mode0 === 'personal' ? { ...record, lintPassed: true } : record, action);
       if (!result.ok || !result.status) {
         res.status(409).json({ error: result.error ?? 'That decision is not allowed.' });
@@ -3672,7 +3706,7 @@ const app = express();
       // Mode applies only to the owner's own drafts: agency-owned
       // drafts were already refused above, so personal mode can
       // never bypass agency authorization/client approval.
-      const mode = parseMode(req.body?.mode);
+      const mode = serverMode(req, ws.id);
       let attestationNote = '';
       if (action === 'approve') {
         const licenceGate = approvalLicenceGateForMode(mode, record.licenceNote, String(req.body?.licenceAck ?? ''));
@@ -4194,6 +4228,51 @@ const app = express();
   });
 
 
+
+  // Creator review link: real page, token verified server-side,
+  // decision posts to the existing two-stage gate. Token never logged.
+  app.get('/api/review/:creatorId/:clipId', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.creatorId);
+    const record = (ws?.agencyClipDrafts ?? []).find((c: any) => c.id === req.params.clipId);
+    if (!ws || !record) { res.status(404).json({ error: 'Review link not found.' }); return; }
+    if (!record.approvalTokenRecord) { res.status(403).json({ error: 'No approval token issued for this clip.' }); return; }
+    const verdict = verifyApprovalToken(record.approvalTokenRecord, String(req.query.token ?? ''), { clientId: record.clientId, clipId: record.id });
+    if (!verdict.ok) { res.status(403).json({ error: verdict.reason ?? 'Approval token invalid.' }); return; }
+    res.json({ clipId: record.id, clientName: record.clientName, sourceTitle: record.sourceTitle, status: record.status, expiresAt: record.approvalTokenRecord.expiresAt, autoPublish: false });
+  });
+
+  app.get('/review/:creatorId/:clipId', (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProofCut creator review</title></head>
+<body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px;color:#171A2E">
+<h1>Creator review</h1><p id="info">Checking your review link…</p>
+<div id="actions" hidden>
+<button id="approve" style="min-height:44px;padding:0 20px;background:#B92C14;color:#fff;border:0;font-weight:600">Approve</button>
+<button id="rework" style="min-height:44px;padding:0 20px">Request rework</button>
+<button id="reject" style="min-height:44px;padding:0 20px">Reject</button></div>
+<p id="msg" role="status"></p>
+<p style="color:#454B66;font-size:14px">Approval unlocks download/manual posting only. Auto-publish stays off.</p>
+<script>
+const q=new URLSearchParams(location.search);const token=q.get('token')||'';
+const parts=location.pathname.split('/');const creatorId=parts[2],clipId=parts[3];
+fetch('/api/review/'+creatorId+'/'+clipId+'?token='+encodeURIComponent(token)).then(async r=>{
+ const d=await r.json();
+ if(!r.ok){document.getElementById('info').textContent=d.error||'Review link invalid.';return;}
+ document.getElementById('info').textContent='Clip for '+d.clientName+': '+(d.sourceTitle||d.clipId)+' · status '+d.status;
+ document.getElementById('actions').hidden=false;
+}).catch(()=>{document.getElementById('info').textContent='Could not check review link.';});
+for(const action of ['approve','rework','reject']){
+ document.getElementById(action).onclick=async()=>{
+  const r=await fetch('/api/creators/'+creatorId+'/agency/clips/'+clipId+'/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:'client',action,approvalToken:token})});
+  const d=await r.json().catch(()=>({}));
+  document.getElementById('msg').textContent=r.ok?('Recorded: '+action+'. Thank you.'):(d.error||'Decision failed.');
+  if(r.ok)document.getElementById('actions').hidden=true;
+ };
+}
+</script></body></html>`);
+  });
+
   app.post('/api/creators/:id/reels/:runId/render-webm', async (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -4236,11 +4315,22 @@ const app = express();
         height: preset.height,
       });
 
-      const renderMode = parseMode(req.body?.mode);
-      if (renderMode === 'agency' && (!rendered.qa.passed || rendered.sizeBytes <= 0)) {
-        res.status(422).json({ error: `Export QA gate blocked this render: ${rendered.qa.notes.join(' ') || 'QA did not pass.'}` });
+      const renderMode = serverMode(req, ws.id);
+      const qaGate = exportQaGate([
+        { id: 'dimensions', label: 'Frame size', status: rendered.qa.width > 0 && rendered.qa.height > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.qa.width}x${rendered.qa.height}` },
+        { id: 'size', label: 'File size', status: rendered.sizeBytes > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.sizeBytes} bytes` },
+        { id: 'qa', label: 'Render QA', status: rendered.qa.passed ? 'pass' : 'fail', measuredValue: rendered.qa.notes.join(' ') || 'QA did not pass' },
+      ] as any);
+      const rightsGate = assetRightsGateForMode(renderMode, buildAssetRegistry((ws.materials ?? []) as any).entries as any, renderMode === 'agency');
+      if (renderMode === 'agency' && (!qaGate.ok || rendered.sizeBytes <= 0)) {
+        res.status(422).json({ error: `Export QA gate blocked this render: ${qaGate.blockedReasons.join(' ') || rendered.qa.notes.join(' ') || 'QA did not pass.'}` });
         return;
       }
+      if (renderMode === 'agency' && !rightsGate.ok) {
+        res.status(409).json({ error: `Rights gate blocked commercial export: ${rightsGate.blockedReasons.join(' ')}`, code: 'RIGHTS_GATE_BLOCKED' });
+        return;
+      }
+      const gateWarnings = [...(renderMode === 'personal' ? qaGate.blockedReasons : []), ...rightsGate.warnings];
       run.serverRenderedWebmUrl = rendered.mediaUrl;
       run.serverRenderedAt = new Date().toISOString();
       run.lastExport = {
@@ -4264,7 +4354,7 @@ const app = express();
       });
       saveCreatorWorkspace(ws);
       res.status(201).json({
-        ...rendered, exportPreset: preset, run, workspace: ws,
+        ...rendered, exportPreset: preset, run, workspace: ws, gateWarnings, mode: renderMode,
         processLive: false,
         processEvents: buildCompletedTrace([
           { stageLabel: 'Server FFmpeg Render', narration: `Encoded the reel at ${rendered.qa.width}x${rendered.qa.height} with transitions and burned-in captions.` },

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProofCutMode } from '../lib/personalMode';
 import { PERSONAL_CARDS, licenceLabel, quickRepairPlan, receiptRows, watchedGate, type LicenceState } from '../lib/v13Review';
+import { hookHeuristic, usableSpecialists } from '../lib/specialists';
 
 /**
  * V13 Review & Quick-Repair (Figma 31:169) + Personal cards (31:138).
@@ -31,6 +32,8 @@ export function ReviewRepairPanel(props: {
     silenceSec: props.silenceSec, loudnessLufs: props.loudnessLufs, licence: props.licence,
   });
   const rows = receiptRows(props);
+  const hookScore = props.hook ? hookHeuristic(props.hook, props.draftTitle ?? undefined) : null;
+  const specialists = usableSpecialists();
   return (
     <section aria-label="Review and quick repair" className="space-y-4">
       <div>
@@ -89,6 +92,16 @@ export function ReviewRepairPanel(props: {
               Repair again
             </button>
           </div>
+          {hookScore && (
+            <div className="border-l-4 border-[#FFC24B] bg-white p-4">
+              <h4 className="font-semibold text-[#171A2E]">Specialist checks</h4>
+              <p className="text-sm text-[#454B66]">{hookScore.label}</p>
+              {hookScore.notes.map((n) => <p key={n} className="text-xs text-[#454B66]">• {n}</p>)}
+              <p className="mt-2 text-xs text-[#454B66]">
+                Specialists: {specialists.filter((s) => s.status === 'integrated').length} integrated · {specialists.filter((s) => s.status === 'planned').length} licence-verified planned (caption QC, beat grid, LUT presets in code)
+              </p>
+            </div>
+          )}
           {!gate.ok && <p className="text-xs text-[#454B66]">Approve unlocks after watching 90% in Agency mode. Auto-publish stays off.</p>}
         </div>
       </div>

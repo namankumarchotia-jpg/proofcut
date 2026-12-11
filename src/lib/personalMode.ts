@@ -99,3 +99,33 @@ export const REMAINING_RESTRICTIONS = [
   'Auto-publish off in both modes (posting is always manual)',
   'Runaway guards only: 3 GB upload, personal caps in PERSONAL_CAPS, disk-space checks',
 ] as const;
+
+/**
+ * Server-side mode resolution (ChatGPT P0): req.body.mode is a REQUEST,
+ * never authority. Personal is honoured only for the isolated owner
+ * workspace AND an authenticated owner context (loopback, desktop
+ * token, or API token). Anyone else sending mode:'personal' gets
+ * agency gates. Owner workspace = PROOFCUT_OWNER_WORKSPACE_ID when
+ * set; unset means single-owner local install (loopback/desktop only).
+ */
+export interface ServerModeContext {
+  requestedMode: unknown;
+  workspaceId: string;
+  ownerWorkspaceId?: string | null;
+  isLoopback: boolean;
+  desktopAuthenticated: boolean;
+  apiAuthenticated: boolean;
+}
+export function resolveServerMode(ctx: ServerModeContext): { mode: ProofCutMode; reason: string } {
+  if (parseMode(ctx.requestedMode) !== 'personal') return { mode: 'agency', reason: 'agency requested/default' };
+  const ownerWs = (ctx.ownerWorkspaceId ?? '').trim();
+  if (ownerWs && ctx.workspaceId !== ownerWs) {
+    return { mode: 'agency', reason: 'personal refused: not the owner workspace' };
+  }
+  const authenticated = ctx.isLoopback || ctx.desktopAuthenticated || ctx.apiAuthenticated;
+  if (!authenticated) return { mode: 'agency', reason: 'personal refused: no authenticated owner context' };
+  if (!ownerWs && !ctx.isLoopback && !ctx.desktopAuthenticated) {
+    return { mode: 'agency', reason: 'personal refused: owner workspace not configured for remote use' };
+  }
+  return { mode: 'personal', reason: 'owner workspace + authenticated owner context' };
+}
