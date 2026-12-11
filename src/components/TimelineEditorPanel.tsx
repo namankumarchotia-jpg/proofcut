@@ -1,0 +1,314 @@
+import { useMemo, useState } from 'react';
+import type { CreatorWorkspace, ReelRun } from '../types/studio';
+import {
+  EXPORT_PRESETS, MAX_SCENE_SEC, MIN_SCENE_SEC, captionWindowSec, critiqueIssues,
+  exportPreset, exportQa, hookVariants, sceneStartsSec, totalDurationSec,
+  type ExportPresetId, type TimelineOp,
+} from '../lib/timelineEditor';
+
+const btn = 'inline-flex min-h-11 items-center border border-[#D1D5DB] bg-[#FFFFFF] px-3 py-1.5 text-sm font-medium text-[#111827] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-50';
+const primaryBtn = 'inline-flex min-h-11 items-center border border-[#4F46E5] bg-[#4F46E5] px-4 py-1.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50';
+const input = 'min-h-11 w-24 border border-[#D1D5DB] bg-[#FFFFFF] px-2 py-1.5 text-sm text-[#111827] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]';
+
+/**
+ * v3 draft editor: timeline (trim/split/reorder/caption timing), hook
+ * template variants, critique repair loop and export presets with
+ * measured QA. Every change is saved by the server with a version
+ * snapshot, checks re-run, and approval resets if content changed.
+ * Nothing here publishes anything.
+ */
+export function TimelineEditorPanel({
+  workspaceId, run, onWorkspaceUpdated,
+}: {
+  workspaceId: string;
+  run: ReelRun;
+  onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<(() => Promise<void>) | null>(null);
+  const [presetId, setPresetId] = useState<ExportPresetId>(
+    (run.lastExport?.presetId as ExportPresetId) || 'vertical_9_16',
+  );
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [checksRunAt, setChecksRunAt] = useState<string | null>(null);
+
+  const starts = useMemo(() => sceneStartsSec(run.scenes), [run.scenes]);
+  const total = totalDurationSec(run.scenes);
+  const issues = useMemo(() => critiqueIssues(run), [run]);
+  const variants = useMemo(
+    () => hookVariants({ hook: run.hook, title: run.title }),
+    [run.hook, run.title],
+  );
+  const preset = exportPreset(presetId);
+  const qa = exportQa({
+    preset,
+    measuredWidth: run.lastExport?.presetId === presetId ? run.lastExport.width : null,
+    measuredHeight: run.lastExport?.presetId === presetId ? run.lastExport.height : null,
+    measuredDurationSec: run.lastExport?.presetId === presetId ? run.lastExport.durationSec : null,
+    sceneTotalSec: total,
+    sceneCount: run.scenes.length,
+    measuredLufs: run.lastExport?.presetId === presetId ? run.lastExport.measuredLufs : null,
+    hasAudio: run.lastExport?.presetId === presetId ? run.lastExport.hasAudio : null,
+    sizeBytes: run.lastExport?.presetId === presetId ? run.lastExport.sizeBytes : null,
+  });
+
+  async function post(path: string, body: unknown, label: string) {
+    const action = async () => {
+      setBusy(label); setError(null); setNotice(null);
+      try {
+        const resp = await fetch(`/api/creators/${workspaceId}/reels/${run.id}/${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status}).`);
+        if (data.workspace) onWorkspaceUpdated(data.workspace);
+        setNotice(data.summary ? `${data.summary}. Saved — checks re-ran; approval resets if content changed.` : 'Saved.');
+        setDrafts({});
+        setLastAction(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Something went wrong.');
+        setLastAction(() => action);
+      } finally {
+        setBusy(null);
+      }
+    };
+    await action();
+  }
+
+  const timeline = (op: TimelineOp, label: string) => post('timeline-edit', { op }, label);
+  const field = (key: string, fallback: string) => drafts[key] ?? fallback;
+  const setField = (key: string, value: string) => setDrafts((d) => ({ ...d, [key]: value }));
+  const num = (key: string, fallback: number) => {
+    const v = Number(drafts[key]);
+    return drafts[key] !== undefined && Number.isFinite(v) ? v : fallback;
+  };
+
+  return (
+    <section aria-label="Timeline editor, hook variants, fixes and export" className="space-y-6 border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+      <div>
+        <h3 className="text-base font-semibold text-[#111827]">Edit this draft</h3>
+        <p className="text-sm text-[#4B5563]">
+          Trim, split and reorder scenes, time the captions, try a hook template, fix flagged
+          issues and export. Every save keeps the previous version, re-runs the checks, and
+          sends an approved draft back for approval. Nothing publishes.
+        </p>
+      </div>
+
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 border border-[#B91C1C] bg-[#FEF2F2] p-3 text-sm text-[#111827]">
+          <span><span className="font-semibold text-[#B91C1C]">Could not save:</span> {error} Your draft is unchanged.</span>
+          {lastAction && (
+            <button type="button" className={btn} disabled={busy !== null} onClick={() => void lastAction()}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+      {notice && <p role="status" className="border border-[#C7D2FE] bg-[#EEF2FF] p-3 text-sm text-[#111827]">{notice}</p>}
+
+      {/* Timeline */}
+      <div>
+        <h4 className="text-sm font-semibold text-[#111827]">
+          Timeline · {run.scenes.length} scenes · {total}s total
+        </h4>
+        <p className="text-xs text-[#4B5563]">Scene length {MIN_SCENE_SEC}s–{MAX_SCENE_SEC}s. Times below are seconds from the start.</p>
+        {/* Calm Studio dark stage: timeline strip, width = scene length */}
+        <div aria-hidden="true" className="mt-2 flex gap-1 overflow-hidden bg-[#0B0D12] p-2">
+          {run.scenes.map((scene, i) => (
+            <div key={i} style={{ flexGrow: Math.max(0.4, scene.durationSec) }}
+              className="min-w-8 border border-[#7C6CFF] bg-[#151923] px-1 py-2 text-center">
+              <span className="block truncate text-[11px] font-semibold text-[#FFFFFF]">{i + 1}</span>
+              <span className="block text-[11px] tabular-nums text-[#C9CEDA]">{scene.durationSec}s</span>
+            </div>
+          ))}
+        </div>
+        <ol className="mt-2 divide-y divide-[#E5E7EB]">
+          {run.scenes.map((scene, i) => {
+            const win = captionWindowSec(scene);
+            return (
+              <li key={`${run.id}-${i}-${run.versions.length}`} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold text-[#111827]">Scene {i + 1}</span>
+                  <span className="text-xs tabular-nums text-[#4B5563]">{starts[i]}s–{Math.round((starts[i] + scene.durationSec) * 100) / 100}s</span>
+                  <span className="text-sm text-[#374151]">{scene.onScreenCaption || '(no caption)'}</span>
+                  {scene.voiceStale && <span className="text-xs font-medium text-[#B45309]">Voice line changed after audio was made</span>}
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="text-xs font-medium text-[#374151]">
+                    Length (s)
+                    <input aria-label={`Scene ${i + 1} length in seconds`} type="number" step="0.1" min={MIN_SCENE_SEC} max={MAX_SCENE_SEC}
+                      className={`${input} ml-1`} value={field(`dur-${i}`, String(scene.durationSec))}
+                      onChange={(e) => setField(`dur-${i}`, e.target.value)} />
+                  </label>
+                  <button type="button" className={btn} disabled={busy !== null}
+                    onClick={() => void timeline({ type: 'trim', sceneIndex: i, durationSec: num(`dur-${i}`, scene.durationSec) }, `trim-${i}`)}>
+                    Trim
+                  </button>
+                  <label className="text-xs font-medium text-[#374151]">
+                    Split at (s)
+                    <input aria-label={`Scene ${i + 1} split point in seconds`} type="number" step="0.1"
+                      className={`${input} ml-1`} value={field(`split-${i}`, String(Math.round(scene.durationSec * 50) / 100))}
+                      onChange={(e) => setField(`split-${i}`, e.target.value)} />
+                  </label>
+                  <button type="button" className={btn} disabled={busy !== null}
+                    onClick={() => void timeline({ type: 'split', sceneIndex: i, atSec: num(`split-${i}`, scene.durationSec / 2) }, `split-${i}`)}>
+                    Split scene
+                  </button>
+                  <button type="button" className={btn} disabled={busy !== null || i === 0}
+                    aria-label={`Move scene ${i + 1} earlier`}
+                    onClick={() => void timeline({ type: 'move', sceneIndex: i, toIndex: i - 1 }, `up-${i}`)}>
+                    ↑ Earlier
+                  </button>
+                  <button type="button" className={btn} disabled={busy !== null || i === run.scenes.length - 1}
+                    aria-label={`Move scene ${i + 1} later`}
+                    onClick={() => void timeline({ type: 'move', sceneIndex: i, toIndex: i + 1 }, `down-${i}`)}>
+                    ↓ Later
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="text-xs font-medium text-[#374151]">
+                    Caption starts at (s into scene)
+                    <input aria-label={`Scene ${i + 1} caption start offset`} type="number" step="0.1" min="0"
+                      className={`${input} ml-1`} value={field(`coff-${i}`, String(win.offsetSec))}
+                      onChange={(e) => setField(`coff-${i}`, e.target.value)} />
+                  </label>
+                  <label className="text-xs font-medium text-[#374151]">
+                    Caption shows for (s)
+                    <input aria-label={`Scene ${i + 1} caption duration`} type="number" step="0.1" min="0.4"
+                      className={`${input} ml-1`} value={field(`cdur-${i}`, String(win.durationSec))}
+                      onChange={(e) => setField(`cdur-${i}`, e.target.value)} />
+                  </label>
+                  <button type="button" className={btn} disabled={busy !== null}
+                    onClick={() => void timeline({
+                      type: 'caption_timing', sceneIndex: i,
+                      offsetSec: num(`coff-${i}`, win.offsetSec), durationSec: num(`cdur-${i}`, win.durationSec),
+                    }, `cap-${i}`)}>
+                    Apply caption timing
+                  </button>
+                  {!win.explicit && <span className="text-xs text-[#6B7280]">Caption currently shows for the whole scene.</span>}
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="min-w-64 flex-1 text-xs font-medium text-[#374151]">
+                    Caption text
+                    <input aria-label={`Scene ${i + 1} caption text`} type="text" maxLength={160}
+                      className="mt-1 min-h-11 w-full border border-[#D1D5DB] bg-[#FFFFFF] px-2 py-1.5 text-sm text-[#111827] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]"
+                      value={field(`ctext-${i}`, scene.onScreenCaption)}
+                      onChange={(e) => setField(`ctext-${i}`, e.target.value)} />
+                  </label>
+                  <button type="button" className={btn} disabled={busy !== null}
+                    onClick={() => void timeline({ type: 'caption_text', sceneIndex: i, text: field(`ctext-${i}`, scene.onScreenCaption) }, `ctext-${i}`)}>
+                    Save caption
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* Hook variants */}
+      <div>
+        <h4 className="text-sm font-semibold text-[#111827]">Hook variants</h4>
+        <p className="text-xs text-[#4B5563]">
+          Current hook: “{run.hook}”. Options below are <strong>templates</strong> built from this
+          reel's own words — no AI provider was called and no new claims were added. Picking one
+          updates scene 1's caption and resets approval.
+        </p>
+        {variants.length === 0 ? (
+          <p className="mt-2 text-sm text-[#4B5563]">No template variants for this hook yet.</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {variants.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center gap-2 border border-[#E5E7EB] p-2">
+                <span className="text-sm text-[#111827]">{v.text}</span>
+                <span className="border border-[#C7D2FE] bg-[#EEF2FF] px-1.5 py-0.5 text-[11px] font-medium text-[#4F46E5]">
+                  Template · {v.templateName}
+                </span>
+                <button type="button" className={`${btn} ml-auto`} disabled={busy !== null}
+                  aria-label={`Use hook template: ${v.text}`}
+                  onClick={() => void post('hook-select', { hook: v.text }, `hook-${v.id}`)}>
+                  Use this hook
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Critique repair */}
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-sm font-semibold text-[#111827]">Checks and fixes</h4>
+          <button type="button" className={btn} onClick={() => setChecksRunAt(new Date().toLocaleTimeString())}>
+            Re-run checks
+          </button>
+          {checksRunAt && <span className="text-xs text-[#4B5563]">Checked at {checksRunAt} from the saved draft. Fixes re-run checks on the server.</span>}
+        </div>
+        <p className="text-xs text-[#4B5563]">Rule failures only — no invented score. A fix button appears only where the repair is mechanical.</p>
+        {issues.length === 0 ? (
+          <p role="status" className="mt-2 border border-[#C7D2FE] bg-[#EEF2FF] p-3 text-sm text-[#111827]">
+            No issues found by these checks. That is not a promise the reel will perform — it still needs your approval.
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {issues.map((issue) => (
+              <li key={issue.id} className="border border-[#E5E7EB] p-3">
+                <p className="text-sm font-medium text-[#111827]">{issue.label}</p>
+                <p className="text-sm text-[#4B5563]">{issue.detail}</p>
+                {issue.fix ? (
+                  <button type="button" className={`${primaryBtn} mt-2`} disabled={busy !== null}
+                    onClick={() => void post('critique-fix', { issueId: issue.id }, `fix-${issue.id}`)}>
+                    Fix: {issue.fix.label}
+                  </button>
+                ) : (
+                  <p className="mt-1 text-xs text-[#6B7280]">No automatic fix — edit above or ask for a rework.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Export presets + QA */}
+      <div>
+        <h4 className="text-sm font-semibold text-[#111827]">Export</h4>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="text-xs font-medium text-[#374151]">
+            Frame size
+            <select aria-label="Export frame size preset" value={presetId}
+              onChange={(e) => setPresetId(e.target.value as ExportPresetId)}
+              className="mt-1 block min-h-11 border border-[#D1D5DB] bg-[#FFFFFF] px-2 py-1.5 text-sm text-[#111827] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#C7D2FE]">
+              {EXPORT_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>{p.label} · {p.width}×{p.height}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={primaryBtn} disabled={busy !== null}
+            onClick={() => void post('render-webm', { exportPresetId: presetId }, 'render')}>
+            {busy === 'render' ? 'Rendering…' : `Render ${preset.width}×${preset.height} MP4`}
+          </button>
+          {run.serverRenderedWebmUrl && (
+            <a className={btn} href={run.serverRenderedWebmUrl} download>
+              Download last render
+            </a>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-[#4B5563]">{preset.note} Rendering does not publish anything.</p>
+        <ul aria-label="Export quality checks" className="mt-2 divide-y divide-[#E5E7EB] text-sm">
+          {qa.map((check) => (
+            <li key={check.id} className="flex flex-wrap justify-between gap-2 py-2">
+              <span className="font-medium text-[#111827]">{check.label}</span>
+              <span className={check.status === 'fail' ? 'font-medium text-[#B91C1C]' : check.status === 'warn' ? 'font-medium text-[#B45309]' : 'text-[#4B5563]'}>
+                {check.status === 'not_measured' ? 'Not measured · ' : `${check.status} · `}{check.measuredValue}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

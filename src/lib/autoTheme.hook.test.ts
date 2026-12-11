@@ -146,23 +146,24 @@ describe('Round 15 canned-hook fix', () => {
       () => assertHookIsFresh(financeExemplar, exemplars, topic),
       (err: unknown) => err instanceof HookFreshnessError
     );
+    // 11 Dec: generation must not hard-fail on hook freshness. Canned
+    // output twice -> one retry, then deterministic repair / labelled
+    // fallback that passes the guard and is disclosed via onEnsured.
     let calls = 0;
-    await assert.rejects(
-      runWithHookGuard(
-        async () => {
-          calls += 1;
-          return financeExemplar;
-        },
-        exemplars,
-        topic
-      ),
-      (err: unknown) => {
-        assert.ok(err instanceof HookFreshnessError, 'expected HookFreshnessError');
-        assert.equal(err.offendingExemplar, financeExemplar);
-        return true;
-      }
+    let ensuredSource = '';
+    const ensuredHook = await runWithHookGuard(
+      async () => {
+        calls += 1;
+        return financeExemplar;
+      },
+      exemplars,
+      topic,
+      (ensured) => { ensuredSource = ensured.source; }
     );
     assert.equal(calls, 2, 'guard must retry exactly once (two calls total)');
+    assert.notEqual(ensuredHook, financeExemplar, 'canned exemplar must never ship as the hook');
+    assert.ok(ensuredSource === 'repaired' || ensuredSource === 'fallback_template', ensuredSource);
+    assertHookIsFresh(ensuredHook, exemplars, topic);
     // No topic keyword.
     assert.throws(
       () => assertHookIsFresh('Something completely unrelated about cooking pasta', exemplars, topic),

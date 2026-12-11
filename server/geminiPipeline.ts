@@ -92,6 +92,8 @@ import {
   collectAllPackExemplars,
   extractTopicFromDirective,
   HookFreshnessError,
+  repairHook,
+  topicKeywords,
 } from '../src/lib/hookGuard';
 import {
   applyLearnedStyleToRecipe,
@@ -1688,7 +1690,9 @@ Return structured JSON matching the exact schema.`;
   // Stage 2 with the hook-freshness guard (Round 15). Run once; when the council
   // says "make", reject a hook that copies/paraphrases a style exemplar or lacks
   // a topic keyword, retry Stage 2 once with the rejected hook quoted as
-  // "do not repeat", and fail closed if the retry also fails. When the council
+  // "do not repeat" with the keyword requirement explicit; if the retry
+  // also fails, repair deterministically / labelled fallback (never a
+  // terminal HOOK_NOT_FRESH 502). When the council
   // votes pass, nothing ships, so the guard does not run.
   let stage2Data: Stage2ScriptData;
   let stage2Multi!: Awaited<ReturnType<typeof callMultiLlmChain>>;
@@ -1704,8 +1708,12 @@ Return structured JSON matching the exact schema.`;
   let hookGuardRetries = 0;
 
   for (;;) {
+    const hookKeywordList = topicKeywords(reelTopic);
     const promptText = rejectedHook
-      ? `${stage2Prompt}\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.`
+      ? `${stage2Prompt}\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook of at most 9 words, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.` +
+        (hookKeywordList.length
+          ? ` The hook MUST contain at least one of these topic keywords verbatim: ${hookKeywordList.join(', ')}.`
+          : '')
       : stage2Prompt;
     const attempt = await runStage2Once(promptText);
     stage2Data = attempt.stage2Data;
@@ -1779,14 +1787,30 @@ Return structured JSON matching the exact schema.`;
     } catch (guardErr) {
       if (!(guardErr instanceof HookFreshnessError)) throw guardErr;
       if (hookGuardRetries >= 1) {
-        throw new PipelineStageError({
-          stage: '2. Orchestrator, Council & Script',
-          model: activeTextModel,
-          httpStatus: 502,
-          code: 'HOOK_NOT_FRESH',
-          message: `Stage 2 hook failed the freshness guard after one retry (${guardErr.reason}); rejected hook: "${stage2Data.hook}".`,
-          elapsedMs: stage2Elapsed,
+        // 11 Dec live failure: HOOK_NOT_FRESH 502 killed generation when
+        // the provider hook missed a topic keyword twice. The guard is a
+        // quality check, not a terminal error: deterministically repair
+        // the hook (topic named inside it, <=9 words) or fall back to a
+        // labelled topic template. Disclosed in generationRepairs; the
+        // draft still waits for human approval.
+        const ensured = repairHook(
+          stage2Data.hook ?? '',
+          hookExemplars,
+          reelTopic || stage2Data.title || ''
+        );
+        logStage(runId, '2. Orchestrator, Council & Script', 'FALLBACK', {
+          reason: guardErr.reason,
+          rejectedHook: stage2Data.hook,
+          ensuredHook: ensured.hook,
+          source: ensured.source,
         });
+        if (ensured.note) generationRepairs.push(ensured.note);
+        const rejected = stage2Data.hook;
+        stage2Data.hook = ensured.hook;
+        if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === rejected?.trim()) {
+          stage2Data.scenes[0].onScreenCaption = ensured.hook;
+        }
+        break;
       }
       logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
         reason: guardErr.reason,

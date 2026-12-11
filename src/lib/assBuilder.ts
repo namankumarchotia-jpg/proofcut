@@ -73,7 +73,12 @@ export function buildAssSubtitleForRun(params: {
   captionAnimationOverride?: CaptionAnimationStyleId;
   brandKit?: BrandKit;
   totalDurationSec?: number;
+  /** Export frame size (preset). Default 1080x1920. */
+  playResX?: number;
+  playResY?: number;
 }): string {
+  const playResX = params.playResX ?? ASS_PLAY_RES_X;
+  const playResY = params.playResY ?? ASS_PLAY_RES_Y;
   const { run } = params;
   const brandKit = sanitizeBrandKit(
     params.brandKit ?? run.brandKitSnapshot,
@@ -95,8 +100,8 @@ export function buildAssSubtitleForRun(params: {
     '[Script Info]',
     `Title: ${escapeAssText(run.title || 'ProofCut Export')}`,
     'ScriptType: v4.00+',
-    `PlayResX: ${ASS_PLAY_RES_X}`,
-    `PlayResY: ${ASS_PLAY_RES_Y}`,
+    `PlayResX: ${playResX}`,
+    `PlayResY: ${playResY}`,
     'WrapStyle: 1',
     'ScaledBorderAndShadow: yes',
     '',
@@ -116,9 +121,13 @@ export function buildAssSubtitleForRun(params: {
 
   for (let sIdx = 0; sIdx < run.scenes.length; sIdx++) {
     const sc = run.scenes[sIdx];
-    const startSec = cursor;
-    const endSec = cursor + sc.durationSec;
-    cursor = endSec;
+    const sceneStartSec = cursor;
+    cursor = sceneStartSec + sc.durationSec;
+    // Timeline-editor caption timing: caption may start late / end early
+    // inside its scene. Absent timing = whole scene (previous behaviour).
+    const capOffset = Math.min(Math.max(0, sc.captionOffsetSec ?? 0), sc.durationSec);
+    const startSec = sceneStartSec + capOffset;
+    const endSec = Math.min(cursor, startSec + (sc.captionDurationSec ?? sc.durationSec - capOffset));
 
     const anim: CaptionAnimationStyleId =
       params.captionAnimationOverride ??
@@ -132,7 +141,7 @@ export function buildAssSubtitleForRun(params: {
 
     const rawText = (spec.uppercase ? sc.onScreenCaption.toUpperCase() : sc.onScreenCaption).trim();
     const cx = marginX;
-    const cy = Math.round(ASS_PLAY_RES_Y * 0.47);
+    const cy = Math.round(playResY * 0.47);
     const tStart = formatAssTimestamp(startSec);
     const tEnd = formatAssTimestamp(endSec);
 
@@ -187,7 +196,7 @@ export function buildAssSubtitleForRun(params: {
       const clipBot = cy + 90 * ASS_SCALE;
       const durMs = Math.round(Math.min(380, sc.durationSec * 280));
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\move(${cx},${cy + 28 * ASS_SCALE},${cx},${cy},0,${durMs})\\clip(${cx - 10 * ASS_SCALE},${clipTop},${ASS_PLAY_RES_X - 40 * ASS_SCALE},${clipBot})\\fad(120,0)}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\move(${cx},${cy + 28 * ASS_SCALE},${cx},${cy},0,${durMs})\\clip(${cx - 10 * ASS_SCALE},${clipTop},${playResX - 40 * ASS_SCALE},${clipBot})\\fad(120,0)}${escapeAssText(rawText)}`
       );
     } else if (anim === 'marker_highlight') {
       const barW = Math.min(390, Math.max(160, rawText.length * 14)) * ASS_SCALE;
@@ -274,7 +283,7 @@ export function buildAssSubtitleForRun(params: {
     }
 
     if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim()) {
-      const subY = Math.round(ASS_PLAY_RES_Y * 0.67);
+      const subY = Math.round(playResY * 0.67);
       events.push(
         `Dialogue: 3,${tStart},${tEnd},SpokenSub,,0,0,0,,{\\an4\\pos(${cx},${subY})\\fad(90,90)}${escapeAssText(sc.voiceoverLine.trim())}`
       );

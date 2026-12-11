@@ -8,8 +8,10 @@
  *
  *  - the directive labels + helpers shared by autoTheme.ts and the pipeline,
  *  - the Stage 2 "TOPIC" prompt section,
- *  - assertHookIsFresh (post-generation guard) and runWithHookGuard
- *    (one retry with the rejected hook quoted as "do not repeat", then fail closed).
+ *  - assertHookIsFresh (post-generation guard) and ensureFreshHook /
+ *    runWithHookGuard (one provider retry with the keyword requirement
+ *    explicit, then deterministic repair, then a labelled fallback
+ *    template hook — generation never hard-fails on hook freshness).
  *
  * Pure functions only — no network, no Gemini client — so the regression tests
  * can drive them with a deterministic fake LLM.
@@ -232,24 +234,176 @@ export function assertHookIsFresh(hook: string, exemplars: string[], topic: stri
   }
 }
 
-export async function runWithHookGuard(
-  generate: (rejectedHook?: string) => Promise<string> | string,
-  exemplars: string[],
-  topic: string
-): Promise<string> {
-  let hook: string;
+// ── Deterministic repair + labelled fallback (11 Dec live failure) ──
+//
+// Generation must never hard-fail because a provider hook missed a topic
+// keyword (live: Stage 2 HOOK_NOT_FRESH 502, rejected hook "Stop hauling
+// massive bags you never actually use."). The guard stays a quality
+// check; on failure we (1) retry the provider once with the keyword
+// requirement spelled out, (2) deterministically repair the hook by
+// naming the topic inside it, and (3) fall back to a labelled
+// topic-naming template hook. The draft then waits for human approval
+// like any other — a repaired/fallback hook is disclosed, never hidden.
+
+export type HookSource = 'provider' | 'repaired' | 'fallback_template';
+export interface EnsuredHook {
+  hook: string;
+  source: HookSource;
+  /** Plain-language disclosure for generationRepairs / audit. */
+  note?: string;
+  rejectedHook?: string;
+  rejectedReason?: string;
+}
+
+const hookWords = (t: string) => t.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+const stripEndPunct = (t: string) => t.replace(/[.!?]+$/, '').trim();
+const capFirst = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+const WEAK_TAIL = new Set([
+  'you', 'your', 'never', 'actually', 'really', 'just', 'very', 'too', 'it',
+  'this', 'that', 'the', 'a', 'an', 'to', 'for', 'with', 'and', 'or', 'so',
+  'my', 'our', 'is', 'are', 'be', 'of', 'in', 'on', 'at', 'by',
+]);
+
+function trimHookWords(text: string, maxWords: number): string {
+  let words = hookWords(stripEndPunct(text)).slice(0, Math.max(1, maxWords));
+  while (words.length > 2 && WEAK_TAIL.has(words[words.length - 1].toLowerCase().replace(/[^a-z]/g, ''))) {
+    words = words.slice(0, -1);
+  }
+  return words.join(' ');
+}
+
+function hookPasses(hook: string, exemplars: string[], topic: string): boolean {
   try {
-    hook = await generate();
     assertHookIsFresh(hook, exemplars, topic);
     assertHookQuality(hook);
-    return hook;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Topic-naming template hook, <=9 words, labelled as a template. */
+export function fallbackHookFromTopic(topic: string, exemplars: string[] = []): string {
+  const keywords = topicKeywords(topic);
+  const phrase = keywords.slice(0, 2).join(' ');
+  const single = keywords[0] ?? '';
+  const candidates = phrase
+    ? [
+        `${capFirst(phrase)}: what nobody tells you`,
+        `The truth about ${phrase}`,
+        `${capFirst(phrase)}, explained simply`,
+        `Stop getting ${single} wrong`,
+        `${capFirst(single)} mistakes that cost you`,
+      ]
+    : ['Watch this before you start', 'The part nobody shows you'];
+  for (const c of candidates) {
+    if (hookWords(c).length <= HOOK_MAX_WORDS && hookPasses(c, exemplars, topic)) return c;
+  }
+  // Last resort: first candidate trimmed to fit (still names the topic).
+  return trimHookWords(candidates[0], HOOK_MAX_WORDS);
+}
+
+/**
+ * Deterministically repair a rejected hook: strip a banned opener,
+ * shorten to <=9 words, and name the topic inside the hook itself.
+ * Returns source 'repaired' when the provider's words survive, or
+ * 'fallback_template' when they cannot (empty/generic/too similar).
+ */
+export function repairHook(hookIn: string, exemplars: string[], topic: string): EnsuredHook {
+  const original = (hookIn ?? '').trim();
+  if (original && hookPasses(original, exemplars, topic)) {
+    return { hook: original, source: 'provider' };
+  }
+  const keywords = topicKeywords(topic);
+  const phrase = keywords.slice(0, 2).join(' ');
+  let base = stripEndPunct(original);
+  const lower = base.toLowerCase();
+  for (const opener of BANNED_HOOK_OPENERS) {
+    if (lower.startsWith(opener)) {
+      base = capFirst(base.slice(opener.length).replace(/^[\s,:-]+/, ''));
+      break;
+    }
+  }
+  const candidates: string[] = [];
+  if (base && phrase) {
+    const phraseWords = hookWords(phrase).length;
+    // "Stop hauling massive bags you never use — packing light"
+    candidates.push(`${trimHookWords(base, HOOK_MAX_WORDS - phraseWords)} — ${phrase}`);
+    // "Packing light: stop hauling massive bags"
+    candidates.push(`${capFirst(phrase)}: ${trimHookWords(base.charAt(0).toLowerCase() + base.slice(1), HOOK_MAX_WORDS - phraseWords)}`);
+    if (keywords[0] && phraseWords > 1) {
+      candidates.push(`${trimHookWords(base, HOOK_MAX_WORDS - 1)} — ${keywords[0]}`);
+    }
+  } else if (base) {
+    candidates.push(trimHookWords(base, HOOK_MAX_WORDS));
+  }
+  for (const c of candidates) {
+    if (hookWords(c).length <= HOOK_MAX_WORDS && hookPasses(c, exemplars, topic)) {
+      return {
+        hook: c,
+        source: 'repaired',
+        rejectedHook: original,
+        note: `Hook repaired deterministically (provider hook "${original}" failed the freshness/quality guard); topic named in the hook: "${c}". Review it before approving.`,
+      };
+    }
+  }
+  const fallback = fallbackHookFromTopic(topic, exemplars);
+  return {
+    hook: fallback,
+    source: 'fallback_template',
+    rejectedHook: original,
+    note: `Fallback template hook used (provider hook "${original || '(empty)'}" could not be repaired): "${fallback}". It is a template naming the topic, not provider copy — review or replace it before approving.`,
+  };
+}
+
+/**
+ * Full ensure path: provider hook -> one provider retry with the keyword
+ * requirement explicit -> deterministic repair -> labelled fallback.
+ * Never throws HookFreshnessError; non-guard provider errors propagate.
+ */
+export async function ensureFreshHook(
+  generate: (rejectedHook?: string, retryInstruction?: string) => Promise<string> | string,
+  exemplars: string[],
+  topic: string
+): Promise<EnsuredHook> {
+  let first = '';
+  try {
+    first = await generate();
+    assertHookIsFresh(first, exemplars, topic);
+    assertHookQuality(first);
+    return { hook: first, source: 'provider' };
   } catch (err) {
     if (!(err instanceof HookFreshnessError)) throw err;
-    const secondHook = await generate(hook!);
-    assertHookIsFresh(secondHook, exemplars, topic);
-    assertHookQuality(secondHook);
-    return secondHook;
+    const keywords = topicKeywords(topic);
+    const instruction =
+      `Write a NEW hook of at most ${HOOK_MAX_WORDS} words` +
+      (keywords.length
+        ? ` that contains at least one of these topic keywords verbatim: ${keywords.join(', ')}`
+        : '') +
+      `. Do not repeat "${first}" (${err.reason}) and do not copy any style exemplar.`;
+    let second = '';
+    try {
+      second = await generate(first, instruction);
+      assertHookIsFresh(second, exemplars, topic);
+      assertHookQuality(second);
+      return { hook: second, source: 'provider', rejectedHook: first, rejectedReason: err.reason };
+    } catch (err2) {
+      if (!(err2 instanceof HookFreshnessError)) throw err2;
+      const ensured = repairHook(second || first, exemplars, topic);
+      return { ...ensured, rejectedReason: err2.reason };
+    }
   }
+}
+
+export async function runWithHookGuard(
+  generate: (rejectedHook?: string, retryInstruction?: string) => Promise<string> | string,
+  exemplars: string[],
+  topic: string,
+  onEnsured?: (ensured: EnsuredHook) => void
+): Promise<string> {
+  const ensured = await ensureFreshHook(generate, exemplars, topic);
+  onEnsured?.(ensured);
+  return ensured.hook;
 }
 
 export function buildTopicPromptSection(topic: string, exemplars: string[]): string {

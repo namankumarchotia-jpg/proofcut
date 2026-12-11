@@ -147,6 +147,9 @@ export interface ReelScene {
   candidateLog?: { query: string; provider: string; title: string; matchedNouns: string[]; chosen: boolean }[];
   /** The line was edited after the voice audio was generated. */
   voiceStale?: boolean;
+  /** Caption timing inside the scene (timeline editor). Absent = whole scene. */
+  captionOffsetSec?: number;
+  captionDurationSec?: number;
 }
 
 export interface AudioLoudnessReport {
@@ -412,6 +415,17 @@ export interface ReelRun {
   stageResilience?: import('../lib/llmResilience').StageResilienceRecord[];
   serverRenderedWebmUrl?: string;
   serverRenderedAt?: string;
+  /** Last export preset + measured QA (ffprobe/loudnorm). Measured only. */
+  lastExport?: {
+    presetId: string;
+    width: number;
+    height: number;
+    durationSec: number | null;
+    measuredLufs: number | null;
+    hasAudio: boolean;
+    sizeBytes: number;
+    renderedAt: string;
+  };
   brandKitSnapshot?: BrandKit;
   savedReelsUsedCount?: number;
   batchJobId?: string;
