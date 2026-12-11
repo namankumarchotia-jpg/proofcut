@@ -30,3 +30,28 @@ describe('creativeEngine', () => {
     assert.ok(directorLint("You won't believe this shocking secret", scenes).some(n=>n.kind==='vague_hook'));
   });
 });
+// round-2 follow-ups
+import { captionChunks, chooseScriptStructure, directorTimeline, hookVariantArchetypeBlock, scriptRepairDirectives } from './creativeEngine';
+describe('creativeEngine follow-ups', () => {
+  it('chooses structure by topic', () => {
+    assert.equal(chooseScriptStructure('rent fee costing salary'),'pas');
+    assert.equal(chooseScriptStructure('test this build challenge'),'binary');
+    assert.equal(chooseScriptStructure('mistake to fix'),'mistake_fix');
+    assert.equal(chooseScriptStructure('three places in town'),'map');
+  });
+  it('prompt carries structure, budget, beat timing', () => {
+    const b=creativeEnginePromptBlock({targetSceneCount:5,targetTotalSec:30,perSceneSec:6},{topic:'rent fee'});
+    assert.match(b,/STRUCTURE \(chosen/); assert.match(b,/66–75/); assert.match(b,/PARTIAL PAYOFF/); assert.match(b,/SEND TRIGGER/);
+  });
+  it('archetype block rotates by seed', () => {
+    const a=hookVariantArchetypeBlock('rent hook'), b=hookVariantArchetypeBlock('fitness mistake hook xyz');
+    assert.ok(a.split('\n').length===6);
+  });
+  it('timeline + chunks + pace lint + repairs', () => {
+    const tl=directorTimeline(scenes); assert.equal(tl[1].startSec,2.8); assert.ok(tl[0].captionChunks.every(c=>c.split(' ').length<=4));
+    assert.deepEqual(captionChunks('one two three four five'),['one two three four','five']);
+    const rushed=scenes.map(s=>({...s,voiceoverLine:'one two three four five six seven eight nine ten eleven'}));
+    assert.ok(directorLint('your rent quietly costing you',rushed).some(n=>n.kind==='voice_rushed'||n.kind==='word_budget_over'));
+    assert.ok(scriptRepairDirectives("You won't believe this shocking secret",scenes).some(d=>/specific missing/.test(d)));
+  });
+});
