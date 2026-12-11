@@ -7,7 +7,8 @@ Client Library with creator authorization records and two-stage approval,
 a timeline/caption editor, measured export QA, and a behind-the-scenes
 process panel showing backend stages, provider attempts and repairs.
 
-Every draft waits for human approval. **Auto-publish is off.**
+Agency drafts wait for human approval; in Personal Mode approval is
+optional for the owner's own drafts. **Auto-publish is off in both modes.**
 Evidence is labelled with sample sizes (`n=`), licence status is recorded
 per asset, and nothing is presented as measured when it was not.
 
@@ -37,8 +38,8 @@ the owner's own drafts. Switch modes in the banner/Settings select
 commercial export blocked, creator approval requires a single-use
 token (staff attestation alone cannot approve), fail-closed API
 auth, workspace isolation. Agency-owned drafts can never be decided
-through the personal path. Human approval is required and
-auto-publish is off in both modes. There is no downloader lane.
+through the personal path. Human approval is required in Agency
+mode and optional in Personal Mode; auto-publish is off in both. There is no downloader lane.
 
 Roadmap (~1 month): commercial/security hardening for agency sale —
 licence/pricing decisions, hosted auth, signed desktop, pilot

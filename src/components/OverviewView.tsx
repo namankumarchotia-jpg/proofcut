@@ -327,7 +327,7 @@ export function OverviewView({
         <SlateStrip fields={[['ProofCut', 'Home'], ['Gate', 'Your approval'], ['Auto-publish', 'Off']]} />
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-[#171A2E]">What do you want to make<span className="text-[#B92C14]">?</span></h2>
-          <p className="mt-1 text-sm text-[#454B66]">Drafts with receipts. Pick one — every draft waits for your approval, nothing posts automatically.</p>
+          <p className="mt-1 text-sm text-[#454B66]">Drafts with receipts. Pick one — agency drafts wait for approval (optional in Personal Mode), nothing posts automatically.</p>
         </div>
         {draftsWaiting.total > 0 && (
           <button

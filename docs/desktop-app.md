@@ -179,12 +179,12 @@ machine with `npm run desktop:dist:win-arm64`.
   strict CSP in production only (Vite dev needs inline/HMR). CSP
   allows Google Fonts and https media/connect for stock previews.
 
-## Electron version: bump plan (33 → 45, not yet applied)
-Installed: electron 33.4.11 (`^33.2.0`), electron-builder 25.1.8,
+## Electron version: 45 (bump applied in PR #52)
+Installed: electron 45.7.0 (`^45.7.0`), electron-builder 26.18.0,
 electron-updater 6.8.11. Registry check 9 Dec 2026: electron latest
 45.6.2, electron-builder 26.18.0, electron-updater 6.8.11 (already
-latest — updater needs no bump). Electron 33 is EOL; this is a
-12-major jump, so it was **not** applied blind. Evidence gathered in
+latest — updater needs no bump). Electron 33 was EOL; the 12-major jump was applied after isolated
+verification (PR #52) and is the current installed version. Evidence gathered in
 an isolated `/tmp` install (shared `node_modules` untouched):
 electron@45.6.2 + builder@26.18.0 + updater@6.8.11 install cleanly,
 the Electron 45 binary runs (`--version` → v45.6.2), and
