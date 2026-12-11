@@ -25,18 +25,18 @@ export function ScissorsProcessVisual({
     <div className="flex flex-wrap items-center gap-4">
       <svg width="126" height="168" viewBox="0 0 240 320" role="img" aria-label={label} className="shrink-0">
         {/* stem + zigzag + seal stay; bowl separates then reassembles */}
-        <rect x="53" y="120" width="22" height="56" fill="#1A1611" />
+        <rect x="53" y="120" width="22" height="56" fill="#171A2E" />
         <g className="pc-p-top" style={{ transform: `translate(${split}px, ${-split * 0.7}px)` }}>
-          <rect x="53" y="24" width="22" height="110" fill="#1A1611" />
+          <rect x="53" y="24" width="22" height="110" fill="#171A2E" />
           <path
             fillRule="evenodd"
-            fill="#1A1611"
+            fill="#171A2E"
             d="M53 24 H78 C128 8 178 38 202 92 C178 146 128 168 75 154 V176 H53 Z M82 54 C116 42 150 58 166 92 C150 124 116 138 82 128 Z"
           />
           <path d="M56 20 C108 0 164 20 198 74" fill="none" stroke="#3D2BC2" strokeWidth="7" strokeLinecap="round" strokeDasharray="1 15" />
         </g>
         <polyline points="64,176 98,198 56,220 94,242 64,264" fill="none" stroke="#B92C14" strokeWidth="20" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx="64" cy="288" r="25" fill="#FFC24B" stroke="#1A1611" strokeWidth="8" />
+        <circle cx="64" cy="288" r="25" fill="#FFC24B" stroke="#171A2E" strokeWidth="8" />
         <circle cx="64" cy="288" r="6" fill="#B92C14" />
         <g
           className={status === 'running' ? 'pc-scissors pc-snip' : 'pc-scissors'}
@@ -55,11 +55,11 @@ export function ScissorsProcessVisual({
             <ellipse cx="198" cy="184" rx="17" ry="26" transform="rotate(24 198 184)" />
             <ellipse cx="202" cy="254" rx="17" ry="26" transform="rotate(-24 202 254)" />
           </g>
-          <circle cx="170" cy="218" r="9" fill="#FFF6E9" stroke="#B92C14" strokeWidth="5" />
+          <circle cx="170" cy="218" r="9" fill="#E7EAF6" stroke="#B92C14" strokeWidth="5" />
         </g>
       </svg>
       <div className="min-w-[220px] flex-1">
-        <p className="text-sm font-semibold text-[#1A1611]" aria-live="polite">
+        <p className="text-sm font-semibold text-[#171A2E]" aria-live="polite">
           {visual ? visual.narration : 'Working — stage not reported yet (indeterminate).'}
         </p>
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Created so far">
@@ -70,8 +70,8 @@ export function ScissorsProcessVisual({
                 key={a}
                 className={`pc-artefact border px-2 py-1 font-mono text-[11px] ${
                   done
-                    ? 'border-[#0E6647] bg-[#FFC24B] text-[#1A1611]'
-                    : 'border-[#E8DCC8] bg-[#FFF6E9] text-[#776B5C]'
+                    ? 'border-[#0E6647] bg-[#FFC24B] text-[#171A2E]'
+                    : 'border-[#C6CCE4] bg-[#E7EAF6] text-[#565E7D]'
                 }`}
               >
                 {done ? '✓ ' : ''}{a}

@@ -49,19 +49,19 @@ export function ThemePicker({
   }
 
   return (
-    <div className="border border-[#E8DCC8] bg-[#FFFEFA] p-5 space-y-4 text-xs text-[#1A1611]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8DCC8] pb-3">
+    <div className="border border-[#C6CCE4] bg-[#FFFFFF] p-5 space-y-4 text-xs text-[#171A2E]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#C6CCE4] pb-3">
         <div>
-          <h3 className="text-sm font-semibold text-[#1A1611]">
+          <h3 className="text-sm font-semibold text-[#171A2E]">
             Required Theme Selection <span className="text-[#B92C14] font-mono">(Must Choose Before Generating)</span>
           </h3>
-          <p className="text-[11px] text-[#5C554B] mt-0.5">
+          <p className="text-[11px] text-[#454B66] mt-0.5">
             No silent default exists. Pick one of 11 distinct professional theme packs or configure a custom theme to govern visual style, hook tone, caption pacing, and music.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {autoThemeAccepted && (
-            <span className="font-mono text-[11px] text-[#2E2820] px-2 py-1 border border-[#A99B84] bg-[#F7ECD9]">
+            <span className="font-mono text-[11px] text-[#20243A] px-2 py-1 border border-[#8B93B8] bg-[#DDE2F2]">
               [AUTO THEME APPLIED]
             </span>
           )}
@@ -89,18 +89,18 @@ export function ThemePicker({
               className={`text-left p-3 border transition-colors cursor-pointer space-y-1.5 ${
                 isSelected
                   ? 'border-[#B92C14] bg-[#FFF3D6]'
-                  : 'border-[#A99B84] bg-[#FFF6E9] hover:border-[#776B5C]'
+                  : 'border-[#8B93B8] bg-[#E7EAF6] hover:border-[#565E7D]'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#1A1611]">{pack.name}</span>
+                <span className="font-semibold text-[#171A2E]">{pack.name}</span>
                 <span
-                  className="w-3 h-3 border border-[#A99B84]"
+                  className="w-3 h-3 border border-[#8B93B8]"
                   style={{ backgroundColor: pack.primaryColor }}
                 />
               </div>
-              <p className="text-[11px] text-[#5C554B] line-clamp-2">{pack.tagline}</p>
-              <div className="text-[10px] font-mono text-[#655C50] pt-1 border-t border-[#A99B84]">
+              <p className="text-[11px] text-[#454B66] line-clamp-2">{pack.tagline}</p>
+              <div className="text-[10px] font-mono text-[#4E5570] pt-1 border-t border-[#8B93B8]">
                 Pacing: {pack.pacingSecondsPerScene}s · {pack.defaultCaptionStyle}
               </div>
             </button>
@@ -114,15 +114,15 @@ export function ThemePicker({
           className={`text-left p-3 border transition-colors cursor-pointer space-y-1.5 ${
             isCustomMode
               ? 'border-[#B92C14] bg-[#FFF3D6]'
-              : 'border-[#A99B84] bg-[#FFF6E9] hover:border-[#776B5C]'
+              : 'border-[#8B93B8] bg-[#E7EAF6] hover:border-[#565E7D]'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#1A1611]">Custom Theme</span>
-            <span className="w-3 h-3 bg-[#3b82f6] border border-[#A99B84]" />
+            <span className="font-semibold text-[#171A2E]">Custom Theme</span>
+            <span className="w-3 h-3 bg-[#3b82f6] border border-[#8B93B8]" />
           </div>
-          <p className="text-[11px] text-[#5C554B]">Tailor mood, pacing, and color palette manually.</p>
-          <div className="text-[10px] font-mono text-[#655C50] pt-1 border-t border-[#A99B84]">
+          <p className="text-[11px] text-[#454B66]">Tailor mood, pacing, and color palette manually.</p>
+          <div className="text-[10px] font-mono text-[#4E5570] pt-1 border-t border-[#8B93B8]">
             Fully adjustable
           </div>
         </button>
@@ -130,11 +130,11 @@ export function ThemePicker({
 
       {/* Custom Theme Config Drawer */}
       {isCustomMode && (
-        <div className="border border-[#A99B84] bg-[#FFF6E9] p-4 space-y-3">
-          <h4 className="text-xs font-semibold text-[#1A1611] uppercase tracking-wider">Custom Theme Parameters</h4>
+        <div className="border border-[#8B93B8] bg-[#E7EAF6] p-4 space-y-3">
+          <h4 className="text-xs font-semibold text-[#171A2E] uppercase tracking-wider">Custom Theme Parameters</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label htmlFor="custom-theme-name" className="block text-[11px] text-[#5C554B] mb-1">Theme Name</label>
+              <label htmlFor="custom-theme-name" className="block text-[11px] text-[#454B66] mb-1">Theme Name</label>
               <input
                 id="custom-theme-name"
                 type="text"
@@ -143,11 +143,11 @@ export function ThemePicker({
                   setCustomName(e.target.value);
                   handleCustomChange();
                 }}
-                className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
+                className="w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E]"
               />
             </div>
             <div>
-              <label htmlFor="custom-primary-color" className="block text-[11px] text-[#5C554B] mb-1">Primary Color</label>
+              <label htmlFor="custom-primary-color" className="block text-[11px] text-[#454B66] mb-1">Primary Color</label>
               <input
                 id="custom-primary-color"
                 type="color"
@@ -156,11 +156,11 @@ export function ThemePicker({
                   setPrimaryColor(e.target.value);
                   handleCustomChange();
                 }}
-                className="w-full h-8 px-1 py-0.5 border border-[#A99B84] bg-[#FFF6E9] cursor-pointer"
+                className="w-full h-8 px-1 py-0.5 border border-[#8B93B8] bg-[#E7EAF6] cursor-pointer"
               />
             </div>
             <div>
-              <label htmlFor="custom-music-mood" className="block text-[11px] text-[#5C554B] mb-1">Music Mood</label>
+              <label htmlFor="custom-music-mood" className="block text-[11px] text-[#454B66] mb-1">Music Mood</label>
               <input
                 id="custom-music-mood"
                 type="text"
@@ -169,11 +169,11 @@ export function ThemePicker({
                   setMusicMood(e.target.value);
                   handleCustomChange();
                 }}
-                className="w-full px-2.5 py-1.5 border border-[#A99B84] bg-[#FFF6E9] text-[#1A1611]"
+                className="w-full px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E]"
               />
             </div>
             <div>
-              <label htmlFor="custom-pacing-sec" className="block text-[11px] text-[#5C554B] mb-1">Pacing ({pacing}s/scene)</label>
+              <label htmlFor="custom-pacing-sec" className="block text-[11px] text-[#454B66] mb-1">Pacing ({pacing}s/scene)</label>
               <input
                 id="custom-pacing-sec"
                 type="range"
@@ -193,8 +193,8 @@ export function ThemePicker({
       )}
 
       {/* Confirmation Action */}
-      <div className="flex items-center justify-between pt-2 border-t border-[#E8DCC8]">
-        <span className="font-mono text-[11px] text-[#5C554B]">
+      <div className="flex items-center justify-between pt-2 border-t border-[#C6CCE4]">
+        <span className="font-mono text-[11px] text-[#454B66]">
           {selectedThemeId
             ? `Selected: ${isCustomMode ? customName : THEME_PACKS[selectedThemeId as ThemeId]?.name}`
             : 'No theme selected yet (generation blocked until chosen).'}
@@ -204,7 +204,7 @@ export function ThemePicker({
           onClick={onConfirmTheme}
           disabled={!selectedThemeId}
           title={!selectedThemeId ? 'Pick a theme above first — then this confirms it.' : undefined}
-          className="px-4 py-2 font-semibold bg-[#B92C14] text-[#FFFEFA] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer"
+          className="px-4 py-2 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 cursor-pointer"
         >
           {isConfirmed ? 'Update Theme Selection' : 'Confirm Theme & Enable Pipeline'}
         </button>

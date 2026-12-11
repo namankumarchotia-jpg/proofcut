@@ -64,11 +64,11 @@ export function DesktopLocalVideo() {
   }
 
   return (
-    <section className="border border-[#E8DCC8] rounded-xl bg-[#FFFEFA] p-5 space-y-3">
-      <h3 className="text-sm font-semibold text-[#1A1611] flex items-center gap-2">
+    <section className="border border-[#C6CCE4] rounded-xl bg-[#FFFFFF] p-5 space-y-3">
+      <h3 className="text-sm font-semibold text-[#171A2E] flex items-center gap-2">
         <Clapperboard className="w-4 h-4 text-[#B92C14]" /> Desktop: open a local video
       </h3>
-      <p className="text-sm text-[#5C554B]">
+      <p className="text-sm text-[#454B66]">
         Pick a video already on this computer — even a multi-GB file. It stays on your disk;
         nothing is uploaded.
         {encoder ? ` Export encoder: ${encoder.label}.` : ''}
@@ -81,7 +81,7 @@ export function DesktopLocalVideo() {
         <FolderOpen className="w-4 h-4" /> Open local video
       </button>
       {file && (
-        <p className="text-sm text-[#1A1611]">
+        <p className="text-sm text-[#171A2E]">
           {file.name} · {formatFileSize(file.sizeBytes)}
           {probe?.durationSec
             ? ` · ${Math.round(probe.durationSec)}s · ${probe.width ?? '?'}×${probe.height ?? '?'} · ${probe.videoCodec ?? 'unknown codec'}`
@@ -91,23 +91,23 @@ export function DesktopLocalVideo() {
       {file && (
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="space-y-1">
-            <span className="block text-[#5C554B]">Start (seconds)</span>
+            <span className="block text-[#454B66]">Start (seconds)</span>
             <input
               type="number"
               min={0}
               value={startSec}
               onChange={(e) => setStartSec(Number(e.target.value))}
-              className="border border-[#A99B84] rounded-[10px] px-3 py-2 w-28"
+              className="border border-[#8B93B8] rounded-[10px] px-3 py-2 w-28"
             />
           </label>
           <label className="space-y-1">
-            <span className="block text-[#5C554B]">End (seconds)</span>
+            <span className="block text-[#454B66]">End (seconds)</span>
             <input
               type="number"
               min={1}
               value={endSec}
               onChange={(e) => setEndSec(Number(e.target.value))}
-              className="border border-[#A99B84] rounded-[10px] px-3 py-2 w-28"
+              className="border border-[#8B93B8] rounded-[10px] px-3 py-2 w-28"
             />
           </label>
           <button

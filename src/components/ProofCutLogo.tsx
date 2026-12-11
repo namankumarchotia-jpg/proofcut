@@ -14,11 +14,11 @@ export function ProofCutMark({
   variant?: 'primary' | 'dark' | 'mono-ink' | 'mono-cream';
   label?: string;
 }) {
-  const ink = variant === 'dark' || variant === 'mono-cream' ? '#FFF6E9' : '#1A1611';
+  const ink = variant === 'dark' || variant === 'mono-cream' ? '#E7EAF6' : '#171A2E';
   const coral = variant.startsWith('mono') ? ink : '#B92C14';
   const indigo = variant.startsWith('mono') ? ink : variant === 'dark' ? '#9D8FFF' : '#3D2BC2';
   const amber = variant.startsWith('mono') ? 'none' : '#FFC24B';
-  const pivot = variant === 'dark' || variant === 'mono-cream' ? '#14100D' : '#FFF6E9';
+  const pivot = variant === 'dark' || variant === 'mono-cream' ? '#14100D' : '#E7EAF6';
   return (
     <svg width={size * 0.75} height={size} viewBox="0 0 240 320" role="img" aria-label={label} className="shrink-0">
       <rect x="53" y="24" width="22" height="152" fill={ink} />
@@ -50,7 +50,7 @@ export function ProofCutLockup({ size = 44 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <ProofCutMark size={size} />
-      <span className="text-xl font-bold tracking-tight text-[#1A1611]">
+      <span className="text-xl font-bold tracking-tight text-[#171A2E]">
         Proof<span className="text-[#B92C14]">Cut</span>
       </span>
     </span>

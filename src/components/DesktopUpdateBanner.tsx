@@ -32,7 +32,7 @@ export function DesktopUpdateBanner() {
   if (!show) {
     // Quiet footer line so users can see version + check manually.
     return (
-      <div className="flex items-center justify-between gap-2 text-xs text-[#5C554B]">
+      <div className="flex items-center justify-between gap-2 text-xs text-[#454B66]">
         <span>
           Desktop app {state.currentVersion}
           {state.phase === 'disabled' ? ' · updates off in dev build' : ''}
@@ -53,14 +53,14 @@ export function DesktopUpdateBanner() {
   return (
     <div
       role="status"
-      className="space-y-2 border border-[#E8A58F] bg-[#FDECE6] px-3 py-2 text-xs text-[#1A1611]"
+      className="space-y-2 border border-[#E8A58F] bg-[#FDECE6] px-3 py-2 text-xs text-[#171A2E]"
     >
       <p className="flex items-start gap-1.5">
         <Download className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B92C14]" />
         <span>{state.message}</span>
       </p>
       {state.phase === 'downloading' && state.percent !== null && (
-        <div className="h-1.5 w-full bg-[#FFFEFA]" aria-label={`Download ${state.percent}%`}>
+        <div className="h-1.5 w-full bg-[#FFFFFF]" aria-label={`Download ${state.percent}%`}>
           <div className="h-full bg-[#B92C14]" style={{ width: `${state.percent}%` }} />
         </div>
       )}
@@ -68,14 +68,14 @@ export function DesktopUpdateBanner() {
         <div className="flex gap-2">
           <button
             type="button"
-            className="min-h-11 bg-[#B92C14] px-3 font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
+            className="min-h-11 bg-[#B92C14] px-3 font-semibold text-[#FFFFFF] hover:bg-[#8F210E]"
             onClick={() => void bridge.installUpdate()}
           >
             Restart to update
           </button>
           <button
             type="button"
-            className="min-h-11 border border-[#A99B84] bg-[#FFFEFA] px-3 font-medium"
+            className="min-h-11 border border-[#8B93B8] bg-[#FFFFFF] px-3 font-medium"
             onClick={() => setDismissed(true)}
           >
             Later — installs when I quit

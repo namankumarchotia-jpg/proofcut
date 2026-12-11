@@ -46,7 +46,7 @@ describe('accessibility floor in index.css', () => {
 
 describe('no dark-on-dark or accent-as-error regressions', () => {
   it('never puts dark or accent text on a black overlay', () => {
-    assert.doesNotMatch(allUi, /text-\[#1A1611\][^"]*bg-black/);
+    assert.doesNotMatch(allUi, /text-\[#171A2E\][^"]*bg-black/);
     assert.doesNotMatch(allUi, /text-\[#B92C14\][^"]*bg-black/);
   });
 

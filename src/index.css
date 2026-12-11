@@ -1,25 +1,25 @@
 @import "tailwindcss";
 
 /*
- * The Proof Slate — ProofCut v6 signature identity (11 Dec 2026,
- * invented from scratch; research winner 51.5/55). A film slate
- * re-imagined as a proof sheet: cream paper, warm ink, deep coral
- * reserved for the cut / a human decision, indigo for evidence
- * only, amber for hypothesis, green only for a passed gate.
- * Dark exists only inside the 9:16 preview / timeline stage.
- * Contrast (computed): ink/cream 16.81, muted/cream 6.87,
- * coral/cream 5.71, white/coral 6.12, indigo/cream 8.44,
- * approved/cream 6.51, caution/cream 6.79, ink/amber 11.20,
- * bright-coral/preview-ink 6.11. Bright coral never carries text
- * on cream (2.89) — decorative / on-dark only.
+ * The Proof Slate — ProofCut v6 signature identity (11 Dec 2026),
+ * v11 background: Shiv rejected beige/cream, so the shell is now
+ * evidence-indigo slate paper #E7EAF6 with white cards, slate ink,
+ * deep coral for the cut / a human decision, saturated indigo for
+ * evidence stamps, amber for hypothesis, green for a passed gate.
+ * Dark only inside the 9:16 preview / timeline stage.
+ * Contrast (computed): ink/paper 14.30, muted/paper 7.14,
+ * coral/paper 5.10, white/coral 6.12, indigo/paper 7.53,
+ * ink/white 17.16, muted/white 8.57, ink/elevated 13.27,
+ * approved/paper 5.81, caution/paper 6.06. Bright coral never
+ * carries text on paper — decorative / on-dark only.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --paper: #fff6e9;
-    --surface: #fffefa;
-    --ink: #1a1611;
-    --muted: #5c554b;
+    --paper: #E7EAF6;
+    --surface: #FFFFFF;
+    --ink: #171A2E;
+    --muted: #454B66;
     --coral-deep: #b92c14;
     --coral-hover: #8f210e;
     --coral-bright: #ff5a3c;
@@ -30,16 +30,16 @@
     --caution-text: #7a4d00;
     --caution-fill: #ffc24b;
     --preview-ink: #14100d;
-    --border-strong: #8a7f70;
-    --border-hairline: #e8dcc8;
+    --border-strong: #6E7699;
+    --border-hairline: #C6CCE4;
     /* Legacy aliases keep older components on the same tokens. */
     --bg-canvas: var(--paper);
     --bg-surface: var(--surface);
-    --bg-elevated: #f7ecd9;
+    --bg-elevated: #DDE2F2;
     --border-subtle: var(--border-hairline);
     --ink-primary: var(--ink);
     --ink-secondary: var(--muted);
-    --ink-muted: #655c50;
+    --ink-muted: #4E5570;
     --accent: var(--coral-deep);
     --accent-hover: var(--coral-hover);
     --accent-soft: var(--coral-soft);
@@ -65,7 +65,7 @@
     --measure: 65ch;
     --space-section: 2rem;
     /* Pressure, not gloss: hard offset, approval surfaces only. */
-    --shadow-stamp: 3px 3px 0 rgb(26 22 17 / 0.18);
+    --shadow-stamp: 3px 3px 0 rgb(23 26 46 / 0.18);
     --accent-ring: rgb(185 44 20 / 0.35);
   }
 
@@ -323,26 +323,29 @@ p {
 }
 
 /*
- * Signature background v9 — "Slate Contact Sheet" (11 Dec 2026).
- * Beyond flat beige: layered slate-paper grain, cut-line grid,
- * ruler ticks, contact-sheet perforations, diagonal cut seams and
- * evidence-stamp watermarks. Pure CSS gradients (no images, no JS),
- * static by design. Washes stay cream-family so ink contrast holds
- * (worst wash ~#F3E3C2, ink on it >12:1; muted >5.5:1).
+ * Signature background v11 — "Evidence Slate" (11 Dec 2026).
+ * Shiv rejected the beige/cream v9 shell. Winner of three
+ * directions (A deep slate-ink shell, B evidence-indigo wash,
+ * C coral/amber editorial): B — indigo-slate paper #E7EAF6 with
+ * cut-line grid, indigo/amber/coral washes, perforated sidebar
+ * strip and diagonal cut seams; white cards carry the work.
+ * Pure CSS gradients (no images, no JS), static by design,
+ * contrast computed in the header comment above.
  */
 .pc-bg {
   background-color: var(--paper);
   background-image:
-    radial-gradient(1100px 520px at 8% -10%, rgb(255 194 75 / 0.20), transparent 60%),
-    radial-gradient(900px 560px at 105% 0%, rgb(61 43 194 / 0.10), transparent 55%),
-    radial-gradient(1000px 700px at 50% 115%, rgb(185 44 20 / 0.08), transparent 60%),
-    repeating-linear-gradient(to right, rgb(26 22 17 / 0.045) 0 1px, transparent 1px 72px),
-    repeating-linear-gradient(to bottom, rgb(26 22 17 / 0.045) 0 1px, transparent 1px 72px),
-    radial-gradient(rgb(26 22 17 / 0.055) 1px, transparent 1.4px);
-  background-size: auto, auto, auto, auto, auto, 9px 9px;
+    radial-gradient(1100px 520px at 8% -10%, rgb(61 43 194 / 0.22), transparent 60%),
+    radial-gradient(900px 560px at 105% 0%, rgb(255 194 75 / 0.20), transparent 55%),
+    radial-gradient(1000px 700px at 50% 115%, rgb(185 44 20 / 0.12), transparent 60%),
+    linear-gradient(160deg, rgb(255 255 255 / 0.55), transparent 45%, rgb(61 43 194 / 0.10)),
+    repeating-linear-gradient(to right, rgb(61 43 194 / 0.07) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(to bottom, rgb(61 43 194 / 0.07) 0 1px, transparent 1px 72px),
+    radial-gradient(rgb(23 26 46 / 0.06) 1px, transparent 1.4px);
+  background-size: auto, auto, auto, auto, auto, auto, 9px 9px;
   background-attachment: fixed;
 }
-/* Ruler ticks along the top of the shell. */
+/* Ruler ticks along the top of the shell, indigo ink. */
 .pc-bg::before {
   content: "";
   position: fixed;
@@ -350,17 +353,17 @@ p {
   height: 10px;
   pointer-events: none;
   z-index: 40;
-  background-image: repeating-linear-gradient(to right, rgb(26 22 17 / 0.35) 0 2px, transparent 2px 18px);
+  background-image: repeating-linear-gradient(to right, rgb(61 43 194 / 0.45) 0 2px, transparent 2px 18px);
   background-size: 100% 55%;
   background-repeat: repeat-x;
-  opacity: 0.5;
+  opacity: 0.55;
 }
-/* Sidebar: contact-sheet strip — warm gradient + perforation holes. */
+/* Sidebar: indigo contact-sheet strip — gradient + perforations. */
 .pc-sidebar-bg {
-  background-color: #f7ecd9;
+  background-color: #dde2f2;
   background-image:
-    radial-gradient(circle at 50% 50%, var(--paper) 4.5px, rgb(26 22 17 / 0.28) 5.5px, transparent 6.5px),
-    linear-gradient(180deg, #fbf0da 0%, #f7ecd9 45%, #f3e2c4 100%);
+    radial-gradient(circle at 50% 50%, var(--paper) 4.5px, rgb(61 43 194 / 0.35) 5.5px, transparent 6.5px),
+    linear-gradient(180deg, #eef0fa 0%, #dde2f2 45%, #cbd3ee 100%);
   background-size: 18px 34px, auto;
   background-position: right 2px top 10px, 0 0;
   background-repeat: repeat-y, no-repeat;
@@ -370,8 +373,8 @@ p {
   position: relative;
   overflow: hidden;
   background-image:
-    linear-gradient(115deg, transparent 62%, rgb(185 44 20 / 0.07) 62.2%, rgb(185 44 20 / 0.07) 63%, transparent 63.2%),
-    linear-gradient(115deg, transparent 78%, rgb(61 43 194 / 0.08) 78.2%, rgb(61 43 194 / 0.08) 78.8%, transparent 79%);
+    linear-gradient(115deg, transparent 62%, rgb(185 44 20 / 0.10) 62.2%, rgb(185 44 20 / 0.10) 63%, transparent 63.2%),
+    linear-gradient(115deg, transparent 78%, rgb(61 43 194 / 0.12) 78.2%, rgb(61 43 194 / 0.12) 78.8%, transparent 79%);
 }
 .stamp-watermark { position: relative; }
 .stamp-watermark::after {
@@ -382,22 +385,87 @@ p {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.65rem;
   letter-spacing: 0.18em;
-  color: rgb(61 43 194 / 0.28);
-  border: 1.5px solid rgb(61 43 194 / 0.22);
+  color: rgb(61 43 194 / 0.34);
+  border: 1.5px solid rgb(61 43 194 / 0.28);
   padding: 0.15rem 0.45rem;
   transform: rotate(3deg);
   pointer-events: none;
 }
-/* Dark stage contrast zone (preview/timeline): perforations on ink. */
+/* Dark stage contrast zone (preview/timeline): indigo-ink stage. */
 .pc-stage-bg {
-  background-color: var(--preview-ink);
+  background-color: #17142b;
   background-image:
-    radial-gradient(circle at 50% 50%, rgb(255 246 233 / 0.85) 3.5px, transparent 4.5px),
-    radial-gradient(700px 380px at 50% -20%, rgb(255 90 60 / 0.16), transparent 60%);
-  background-size: 22px 30px, auto;
-  background-position: left 4px top 8px, 0 0;
-  background-repeat: repeat-y, no-repeat;
+    radial-gradient(circle at 50% 50%, rgb(231 234 246 / 0.85) 3.5px, transparent 4.5px),
+    radial-gradient(700px 380px at 50% -20%, rgb(255 90 60 / 0.18), transparent 60%),
+    radial-gradient(600px 400px at 90% 110%, rgb(61 43 194 / 0.35), transparent 60%);
+  background-size: 22px 30px, auto, auto;
+  background-position: left 4px top 8px, 0 0, 0 0;
+  background-repeat: repeat-y, no-repeat, no-repeat;
 }
 @media (prefers-reduced-motion: reduce) {
   .pc-bg { background-attachment: scroll; }
+}
+
+/*
+ * Home action cards v11 — each action its own object, not a grid
+ * of identical AI SaaS cards: topic = typed index card (ruled
+ * lines, caret), upload = dark filmstrip with 16:9→9:16 crop,
+ * agency = client dossier (stacked paper, signature line).
+ * Editorial asymmetry via column spans/offsets in OverviewView.
+ */
+.pc-action {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  border: 1.5px solid #171a2e;
+  transition: transform 160ms var(--motion-ease), box-shadow 160ms var(--motion-ease);
+}
+.pc-action:hover { transform: translateY(-3px) rotate(-0.3deg); box-shadow: 6px 6px 0 rgb(23 26 46 / 0.85); }
+.pc-action-topic {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 27px, rgb(61 43 194 / 0.16) 27px 28px),
+    #ffffff;
+  color: #171a2e;
+  transform: rotate(-0.6deg);
+}
+.pc-action-topic:hover { transform: translateY(-3px) rotate(0deg); }
+.pc-action-typed { display: block; font-family: "JetBrains Mono", ui-monospace, monospace; }
+.pc-action-typed-line { display: block; font-size: 1.05rem; font-weight: 600; color: #3d2bc2; }
+.pc-action-caret { display: inline-block; width: 9px; height: 1.05em; margin-left: 3px; vertical-align: text-bottom; background: #b92c14; animation: pc-caret-blink 1.1s steps(1) infinite; }
+@keyframes pc-caret-blink { 50% { opacity: 0; } }
+.pc-action-typed-hook { display: block; margin-top: 0.45rem; font-size: 0.85rem; color: #454b66; }
+.pc-action-upload {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(231 234 246 / 0.9) 3px, transparent 4px) left 6px top 8px / 18px 26px repeat-y,
+    radial-gradient(circle at 50% 50%, rgb(231 234 246 / 0.9) 3px, transparent 4px) right 6px top 8px / 18px 26px repeat-y,
+    #17142b;
+  color: #e7eaf6;
+  padding-left: 2rem; padding-right: 2rem;
+}
+.pc-action-filmstrip { display: flex; align-items: center; gap: 0.8rem; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.75rem; }
+.pc-action-frame-wide { display: grid; place-items: center; width: 96px; height: 54px; border: 1.5px dashed #ffc24b; color: #ffc24b; }
+.pc-action-frame-tall { display: grid; place-items: center; width: 42px; height: 74px; border: 1.5px solid #ff5a3c; color: #ff8a70; }
+.pc-action-crop-arrow { color: #ffc24b; font-size: 1.2rem; }
+.pc-action-agency {
+  background: linear-gradient(100deg, #ffffff 0 68%, #e9e6fb 68% 100%);
+  color: #171a2e;
+  box-shadow: 5px 5px 0 #c6cce4, 10px 10px 0 #dde2f2;
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 2rem;
+}
+.pc-action-dossier {
+  order: 2; display: flex; flex-direction: column; gap: 0.35rem; min-width: 220px;
+  border: 1.5px solid #0e6647; padding: 0.8rem 1rem; transform: rotate(1.2deg);
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.78rem; color: #0e6647; background: #ffffff;
+}
+.pc-action-sign { color: #454b66; font-style: italic; }
+.pc-action-body { display: block; }
+@media (max-width: 1023px) {
+  .pc-action-agency { flex-direction: column; align-items: stretch; }
+  .pc-action-dossier { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-action, .pc-action-topic { transform: none; transition: none; }
+  .pc-action-caret { animation: none; }
 }

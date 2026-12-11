@@ -23,16 +23,16 @@ export function StepIndicator({
             aria-current={active ? 'step' : undefined}
             className={`inline-flex min-h-11 items-center gap-2 border px-3 py-2 text-xs font-medium ${
               active
-                ? 'border-[#B92C14] bg-[#B92C14] text-[#FFFEFA]'
+                ? 'border-[#B92C14] bg-[#B92C14] text-[#FFFFFF]'
                 : done
-                  ? 'border-[#A99B84] bg-[#F7ECD9] text-[#1A1611]'
-                  : 'border-[#E8DCC8] bg-[#FFFEFA] text-[#5C554B]'
+                  ? 'border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]'
+                  : 'border-[#C6CCE4] bg-[#FFFFFF] text-[#454B66]'
             }`}
           >
             <span
               aria-hidden="true"
               className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
-                active ? 'border-[#1A1611]' : done ? 'border-[#B92C14] text-[#B92C14]' : 'border-[#A99B84]'
+                active ? 'border-[#171A2E]' : done ? 'border-[#B92C14] text-[#B92C14]' : 'border-[#8B93B8]'
               }`}
             >
               {done ? <Check className="h-3 w-3" /> : n}
@@ -60,15 +60,15 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="space-y-3 border border-dashed border-[#A99B84] bg-[#FFF6E9] p-5">
-      <h3 className="text-sm font-semibold text-[#1A1611]">{title}</h3>
-      <p className="max-w-2xl text-sm leading-relaxed text-[#5C554B]">{detail}</p>
-      {example && <p className="text-xs text-[#655C50]">{example}</p>}
+    <div className="space-y-3 border border-dashed border-[#8B93B8] bg-[#E7EAF6] p-5">
+      <h3 className="text-sm font-semibold text-[#171A2E]">{title}</h3>
+      <p className="max-w-2xl text-sm leading-relaxed text-[#454B66]">{detail}</p>
+      {example && <p className="text-xs text-[#4E5570]">{example}</p>}
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex min-h-11 items-center gap-2 border border-[#B92C14] bg-[#B92C14] px-4 py-2 text-sm font-semibold text-[#FFFEFA] hover:bg-[#8F210E]"
+          className="inline-flex min-h-11 items-center gap-2 border border-[#B92C14] bg-[#B92C14] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#8F210E]"
         >
           {actionLabel}
           <ArrowRight className="h-4 w-4" />
@@ -105,13 +105,13 @@ export function CollapsiblePanel({
       onToggle={(e) => {
         if ((e.currentTarget as HTMLDetailsElement).open) setHasOpened(true);
       }}
-      className="border border-[#A99B84] bg-[#FFFEFA]"
+      className="border border-[#8B93B8] bg-[#FFFFFF]"
     >
-      <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-[#1A1611]">
+      <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold text-[#171A2E]">
         {title}
-        <span className="block text-sm font-normal text-[#5C554B]">{summary}</span>
+        <span className="block text-sm font-normal text-[#454B66]">{summary}</span>
       </summary>
-      {hasOpened && <div className="border-t border-[#E8DCC8] p-4">{children}</div>}
+      {hasOpened && <div className="border-t border-[#C6CCE4] p-4">{children}</div>}
     </details>
   );
 }

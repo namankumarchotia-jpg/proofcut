@@ -1,17 +1,17 @@
 /**
  * The Proof Slate — ProofCut's v6 signature identity, invented from
  * scratch (11 Dec 2026 research, 51.5/55): a film slate re-imagined
- * as a proof sheet. Cream paper, warm ink, deep coral reserved for
+ * as a proof sheet. Evidence-indigo slate shell, slate ink, deep coral reserved for
  * the cut / a human decision, indigo demoted to evidence only,
  * amber for hypothesis/caution, green only for a passed gate.
  * Colour is never the only carrier — every state also has a stamp
  * word. Tokens here mirror src/index.css; tests pin both.
  */
 export const PROOF_SLATE_TOKENS = {
-  paper: '#FFF6E9',
-  surface: '#FFFEFA',
-  ink: '#1A1611',
-  muted: '#5C554B',
+  paper: '#E7EAF6',
+  surface: '#FFFFFF',
+  ink: '#171A2E',
+  muted: '#454B66',
   coralDeep: '#B92C14',
   coralHover: '#8F210E',
   coralBright: '#FF5A3C',
@@ -24,8 +24,8 @@ export const PROOF_SLATE_TOKENS = {
   cautionSoft: '#FFF3D6',
   error: '#991B1B',
   previewInk: '#14100D',
-  borderStrong: '#8A7F70',
-  borderHairline: '#E8DCC8',
+  borderStrong: '#6E7699',
+  borderHairline: '#C6CCE4',
 } as const;
 
 /** WCAG 2.x relative-luminance contrast ratio for two #RRGGBB colours. */

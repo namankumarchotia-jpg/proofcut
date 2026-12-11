@@ -35,7 +35,7 @@ describe('Proof Slate tokens: contrast floor', () => {
     }
   });
 
-  it('bright coral is decorative-only on cream and border-strong passes non-text', () => {
+  it('bright coral is decorative-only on paper and border-strong passes non-text', () => {
     assert.ok(contrastRatio(T.coralBright, T.paper) < 4.5);
     assert.ok(contrastRatio(T.borderStrong, T.paper) >= 3);
   });
@@ -77,7 +77,7 @@ describe('Proof Slate is wired into the app', () => {
   const allUi = uiFiles.map(read).join('\n');
 
   it('index.css carries the tokens, slate corners, cut-in and reduced motion', () => {
-    for (const hex of ['#fff6e9', '#1a1611', '#b92c14', '#3d2bc2', '#ffc24b', '#14100d']) {
+    for (const hex of ['#e7eaf6', '#171a2e', '#b92c14', '#3d2bc2', '#ffc24b', '#14100d']) {
       assert.ok(css.toLowerCase().includes(hex), hex);
     }
     assert.match(css, /--radius-card: 4px/);
@@ -89,8 +89,8 @@ describe('Proof Slate is wired into the app', () => {
     assert.match(css, /Noto Sans Devanagari/);
   });
 
-  it('index.html loads the free type stack on cream', () => {
-    assert.match(html, /bg-\[#FFF6E9\] text-\[#1A1611\]/);
+  it('index.html loads the free type stack on paper', () => {
+    assert.match(html, /bg-\[#E7EAF6\] text-\[#171A2E\]/);
     assert.match(html, /Inter\+Tight/);
     assert.match(html, /JetBrains\+Mono:wght@400;600/);
     assert.match(html, /Noto\+Sans\+Devanagari/);
