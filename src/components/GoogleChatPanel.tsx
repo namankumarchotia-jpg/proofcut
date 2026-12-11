@@ -476,7 +476,7 @@ export function GoogleChatPanel({
       )}
 
       {statusNotice && (
-        <div className="border border-[#E5E7EB] bg-[#F1F1F4] px-3 py-2 text-xs font-mono text-[#111827] flex items-center justify-between gap-2">
+        <div role="status" className="border border-[#E5E7EB] bg-[#F1F1F4] px-3 py-2 text-xs font-mono text-[#111827] flex items-center justify-between gap-2">
           <span>{statusNotice}</span>
           {statusNotice.includes('Inbox') && (
             <button

@@ -47,6 +47,10 @@ export function missingUploadChunks(totalChunks: number, received: number[]): nu
   return Array.from({ length: totalChunks }, (_, i) => i).filter((i) => !have.has(i));
 }
 export const UPLOAD_REEL_MAX_DURATION_SEC = 30;
+/** Scene-plan ceiling. Was 12, which silently merged scenes at fast
+ * learned pacing (30s at 1.5s/shot needs 20). 40 matches the fastest
+ * measured pacing with headroom; duration cap above is the real limit. */
+export const UPLOAD_REEL_MAX_SCENES = 40;
 /** Default cut length when no learned style is picked. A planning
  * default, not a measured metric — labelled as such in the UI. */
 export const UPLOAD_REEL_DEFAULT_PER_SCENE_SEC = 3;
@@ -179,7 +183,7 @@ export function planUploadScenes(input: {
         ? clamp(input.durationSec as number, 0.5, UPLOAD_REEL_MAX_DURATION_SEC)
         : pacing?.targetTotalSec ?? UPLOAD_REEL_DEFAULT_TOTAL_SEC
   );
-  const sceneCount = clamp(Math.round(totalSec / perSceneSec), 1, 12);
+  const sceneCount = clamp(Math.round(totalSec / perSceneSec), 1, UPLOAD_REEL_MAX_SCENES);
   const segments: UploadSceneSegment[] = [];
   let cursor = 0;
   for (let i = 0; i < sceneCount; i++) {
@@ -378,7 +382,9 @@ export function buildUploadReelDraft(input: {
     input.postCaptionText ||
       (topic
         ? `${topic.toLowerCase()} — cut from my own footage, nothing added that was not there.`
-        : 'cut from my own footage, nothing added that was not there.')
+        : 'cut from my own footage, nothing added that was not there.'),
+    // User-authored copy: a rule break stays a visible blocking issue.
+    { repair: false }
   );
 
   const { blockingIssues, hookWords } = evaluateUploadCopy({ hook, scenes, postCaption });

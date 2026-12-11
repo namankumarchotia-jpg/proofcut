@@ -214,3 +214,47 @@ test('canApproveReel blocks on pacing-acceptance FAIL even with PASS critique an
   });
   assert.equal(ok.allowed, true);
 });
+
+import {
+  CRITIQUE_CALIBRATION_FIXTURES,
+  classifyCritiqueOutcome,
+  runCritiqueCalibration,
+  unavailableCritique,
+} from './critiqueRules';
+
+test('critique calibration fixtures all land on their expected pass/check/blocked outcome', () => {
+  const results = runCritiqueCalibration();
+  assert.equal(results.length, CRITIQUE_CALIBRATION_FIXTURES.length);
+  for (const r of results) {
+    assert.equal(r.actual, r.fixture.expected, `${r.fixture.id}: ${r.fixture.why}`);
+    assert.equal(r.matched, true, r.fixture.id);
+  }
+  // The set must actually cover all three outcomes and both boundaries.
+  const outcomes = new Set(results.map((r) => r.actual));
+  assert.deepEqual([...outcomes].sort(), ['blocked', 'check', 'pass']);
+});
+
+test('calibration: check/blocked outcomes still FAIL the approval gate', () => {
+  for (const r of runCritiqueCalibration()) {
+    if (r.actual === 'pass') assert.equal(r.verdict, 'PASS', r.fixture.id);
+    else assert.equal(r.verdict, 'FAIL', r.fixture.id);
+  }
+});
+
+test('unavailableCritique invents no score and blocks approval', () => {
+  const c = unavailableCritique({ reason: 'provider chain exhausted', reviewerModel: 'unavailable' });
+  assert.equal(c.verdict, 'FAIL');
+  assert.equal(c.overallScore, 0);
+  assert.equal(classifyCritiqueOutcome(c), 'blocked');
+  assert.ok(c.strangerSummary.includes('No critique score was invented'));
+  const gate = canApproveReel({
+    decision: 'made',
+    approvalStatus: 'blocked_failed_critique',
+    critique: c,
+    coherenceLint: { allPassed: true, failedRules: [], scenes: [] } as never,
+    pacingAcceptance: undefined,
+    hookScore: undefined,
+    selectedThumbnailId: undefined,
+  });
+  assert.equal(gate.allowed, false);
+});

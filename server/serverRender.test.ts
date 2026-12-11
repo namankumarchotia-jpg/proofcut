@@ -189,3 +189,42 @@ describe('fast learned pacing survives render (synthetic media only)', () => {
     }
   });
 });
+
+describe('square + landscape export reflow (synthetic media only)', () => {
+  it('renders 1080x1080 and 1920x1080 with measured voice loudness, null music', { timeout: 180_000 }, () => {
+    const creatorId = `synthetic-reflow-test-${process.pid}`;
+    const run = {
+      id: 'synthetic-reflow-run',
+      title: 'Synthetic reflow test',
+      scenes: [{
+        sceneNumber: 1, durationSec: 2, visualSourceType: 'text_card',
+        visualDescription: 'synthetic text card',
+        onScreenCaption: 'a longer synthetic caption that must wrap inside the safe zone',
+        voiceoverLine: 'Synthetic voice line for loudness measurement.',
+        soundCue: 'none', safeZoneNote: 'center',
+        transitionIn: 'crossfade', captionAnimation: 'word_stagger',
+      }],
+      audioWavBase64: syntheticWavBase64(2),
+    } as never;
+    const workspace = { id: creatorId, materials: [] } as never;
+    try {
+      for (const [width, height] of [[1080, 1080], [1920, 1080]] as const) {
+        const rendered = renderRunToServerMp4({ workspace, run, width, height });
+        assert.equal(rendered.width, width);
+        assert.equal(rendered.height, height);
+        assert.equal(rendered.qa.videoCodec, 'h264');
+        assert.equal(rendered.qa.hasAudio, true);
+        assert.ok(rendered.qa.measuredLufs != null, 'mix LUFS measured');
+        assert.ok(rendered.sourceLoudness.voice.measurement, 'voice source measured pre-mix');
+        assert.equal(rendered.sourceLoudness.music.measurement, null, 'no music: honest null');
+        console.log(
+          `synthetic reflow QA: ${rendered.width}x${rendered.height} ${rendered.qa.durationSec}s ` +
+          `mix ${rendered.qa.measuredLufs} LUFS, voice source ${rendered.sourceLoudness.voice.measurement?.integratedLufs} LUFS, ` +
+          `music null (synthetic media)`,
+        );
+      }
+    } finally {
+      fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
+    }
+  });
+});

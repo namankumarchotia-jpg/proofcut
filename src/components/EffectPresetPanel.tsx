@@ -55,14 +55,10 @@ function evidenceLabel(id: string): string {
   return `General editing practice — no metric claimed. ${t.evidence.detail}`;
 }
 
-export function techniqueSummary(node: TechniqueNode): string {
-  const t = TECHNIQUE_BY_ID.get(node.techniqueId);
-  const name = t?.name ?? node.techniqueId;
-  const params = Object.entries(node.params)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(' · ');
-  return params ? `${name} (${params})` : `${name} (default settings)`;
-}
+// Moved to lib so Studio's summary does not statically import this panel
+// (v4 bundle split); re-exported for existing callers/tests.
+export { techniqueSummary } from '../lib/techniqueSummary';
+import { techniqueSummary } from '../lib/techniqueSummary';
 
 function ControlRow({
   control,

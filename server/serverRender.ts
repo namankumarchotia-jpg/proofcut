@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { execFileSync, spawnSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import type {
   BrandKit,
   CaptionAnimationStyleId,
@@ -11,11 +11,11 @@ import type {
   ReelRun,
   SceneTransitionType,
 } from '../src/types/studio';
-import { buildAssSubtitleForRun } from '../src/lib/assBuilder';
-import { createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
+import { buildAssSubtitleForRun, captionLayoutForFrame } from '../src/lib/assBuilder';
+import { KARAOKE_STYLES, createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
 import { getTransitionDurationSec } from '../src/lib/editingEffects';
 import { computeMusicDuckingGain } from '../src/lib/mediaSourcing';
-import { parseLoudnormJson } from '../src/lib/qualityPipeline';
+import { measureLoudnessWithFfmpeg, type LoudnessResult } from './loudnessMeasure';
 import { compileEditPlan } from '../src/lib/editPlan';
 
 
@@ -151,17 +151,12 @@ export function probeServerRenderOutput(
   let measuredLufs: number | null = null;
   let measuredTruePeakDb: number | null = null;
   if (probe.hasAudio) {
-    const res = spawnSync('ffmpeg', [
-      '-hide_banner', '-i', filePath, '-vn',
-      '-af', `loudnorm=I=${SERVER_RENDER_TARGET_LUFS}:TP=-1:LRA=11:print_format=json`,
-      '-f', 'null', '-',
-    ], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
-    const m = parseLoudnormJson(`${res.stdout?.toString() ?? ''}\n${res.stderr?.toString() ?? ''}`);
-    if (m && m.inputI > -60) {
-      measuredLufs = Math.round(m.inputI * 10) / 10;
-      measuredTruePeakDb = Math.round(m.inputTp * 10) / 10;
+    const loud = measureLoudnessWithFfmpeg(filePath, 'rendered mix');
+    if (loud.measurement) {
+      measuredLufs = loud.measurement.integratedLufs;
+      measuredTruePeakDb = loud.measurement.truePeakDb;
     } else {
-      notes.push('Rendered audio present but loudness unmeasurable (near-silence); no LUFS claimed.');
+      notes.push(loud.note);
     }
   } else {
     notes.push('No audio track (text-led / no music); no LUFS claimed.');
@@ -398,6 +393,8 @@ export function renderRunToServerMp4(params: {
   loopBlendSec: number;
   editPlanExecution: EditPlanExecutionReport;
   qa: ServerRenderQa;
+  /** Pre-mix loudnorm measurement of each audio source; null = absent/unmeasurable. */
+  sourceLoudness: { voice: LoudnessResult; music: LoudnessResult };
 } {
   const { workspace, run } = params;
   const renderW = params.width ?? SERVER_RENDER_WIDTH;
@@ -493,6 +490,13 @@ export function renderRunToServerMp4(params: {
       }
     }
 
+    // Measure each audio source before the mix (voiced/music path):
+    // honest nulls when a source is absent or near-silent.
+    const sourceLoudness = {
+      voice: measureLoudnessWithFfmpeg(voicePath, 'voiceover'),
+      music: measureLoudnessWithFfmpeg(musicPath, 'music'),
+    };
+
     // 3. Build FFmpeg inputs + complex filtergraph
     const ffmpegArgs: string[] = ['-y', '-v', 'error'];
     const clipPaddedDurations: number[] = resolvedScenes.map((sc, i) => {
@@ -585,8 +589,19 @@ export function renderRunToServerMp4(params: {
     // footage stays visible through it.
     const backingAlpha = Math.max(0.12, Math.min(0.30, brandKit.scrimOpacity)).toFixed(2);
     const escapedAss = escapePathForAssFilter(assPath);
+    // Backing band follows the caption reflow for this frame (v4):
+    // vertical keeps the original band; square/landscape move with the
+    // caption instead of leaving it behind in the cropped-out zone.
+    const captionSpec = KARAOKE_STYLES[params.karaokeStyle ?? run.karaokeStyle ?? brandKit.defaultCaptionStyle];
+    const backing = captionLayoutForFrame({
+      playResX: renderW,
+      playResY: renderH,
+      baseFontSizePx: captionSpec.fontSizePx,
+      uppercase: captionSpec.uppercase,
+      extraMargin: brandKit.safeZonePreset === 'extra_margin_night',
+    }).backing;
     filterParts.push(
-      `${currentVLabel}drawbox=x=iw*0.04:y=ih*0.395:w=iw*0.82:h=ih*0.17:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
+      `${currentVLabel}drawbox=x=iw*${backing.xFrac}:y=ih*${backing.yFrac}:w=iw*${backing.wFrac}:h=ih*${backing.hFrac}:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
     );
 
     // Audio mix: voiceover 100%, music ducked 20-26 dB under voice (8%) or solo 38%
@@ -670,6 +685,7 @@ export function renderRunToServerMp4(params: {
       height: qa.height,
       loopBlendSec: loopPlan.blendSec,
       qa,
+      sourceLoudness,
     };
   } finally {
     try {

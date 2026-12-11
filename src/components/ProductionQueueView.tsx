@@ -685,6 +685,7 @@ export function ProductionQueueView({
                 <button
                   type="submit"
                   disabled={batchBusy || !batchTopicsText.trim()}
+                  title={!batchTopicsText.trim() ? 'Type at least one topic above first.' : batchBusy ? 'Adding to the queue…' : undefined}
                   className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -694,6 +695,7 @@ export function ProductionQueueView({
                   type="button"
                   onClick={() => handleProcessNextJob()}
                   disabled={Boolean(processingJobId) || queuedCount === 0 || workspace.systemPaused}
+                  title={workspace.systemPaused ? 'System is paused — resume in the top bar to run jobs.' : queuedCount === 0 ? 'Queue is empty — add topics first.' : processingJobId ? 'A job is already running.' : undefined}
                   className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] disabled:opacity-40 cursor-pointer"
                 >
                   {processingJobId ? (
@@ -722,7 +724,7 @@ export function ProductionQueueView({
             </form>
 
             {batchNotice && (
-              <p className="text-xs font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2.5 text-[#111827]">
+              <p role="status" className="text-xs font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2.5 text-[#111827]">
                 {batchNotice}
               </p>
             )}
@@ -918,7 +920,7 @@ export function ProductionQueueView({
                 </button>
 
                 {reframeNotice && (
-                  <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">{reframeNotice}</p>
+                  <p role="status" className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-[#111827]">{reframeNotice}</p>
                 )}
                 {reframeError && (
                   <p role="alert" className="font-mono border border-[#4F46E5] bg-[#F1F1F4] p-2 text-[#111827]">
@@ -1160,7 +1162,7 @@ export function ProductionQueueView({
               >
                 {kitBusy ? 'Saving Brand Kit...' : 'Save Brand Kit'}
               </button>
-              {kitNotice && <p className="font-mono text-[#4F46E5]">{kitNotice}</p>}
+              {kitNotice && <p role="status" className="font-mono text-[#4F46E5]">{kitNotice}</p>}
             </form>
           </section>
 
@@ -1194,7 +1196,7 @@ export function ProductionQueueView({
               </span>
             </label>
 
-            {savedNotice && <p className="text-xs font-mono text-[#4F46E5]">{savedNotice}</p>}
+            {savedNotice && <p role="status" className="text-xs font-mono text-[#4F46E5]">{savedNotice}</p>}
 
             <form onSubmit={handleAddSavedReel} className="space-y-2 text-xs border border-[#E5E7EB] p-3 bg-[#F7F7F8]">
               <p className="font-semibold text-[#111827]">Add Manual Saved-Reel Reference</p>
@@ -1389,7 +1391,7 @@ export function ProductionQueueView({
                   {schedBusy ? 'Scheduling...' : 'Schedule Manual Handover'}
                 </button>
               </div>
-              {schedNotice && <p className="font-mono text-[#4F46E5]">{schedNotice}</p>}
+              {schedNotice && <p role="status" className="font-mono text-[#4F46E5]">{schedNotice}</p>}
               {schedError && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {schedError}</p>}
             </form>
           </section>

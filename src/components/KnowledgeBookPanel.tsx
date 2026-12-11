@@ -27,12 +27,13 @@ export function KnowledgeBookPanel() {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<KnowledgeEntryType | 'all'>('all');
   const [showLookupOrder, setShowLookupOrder] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const matches = useMemo<KnowledgeBookEntry[]>(() => {
     return searchKnowledgeBook(query, typeFilter);
   }, [query, typeFilter]);
 
-  const displayed = query.trim() || typeFilter !== 'all' ? matches : matches.slice(0, 8);
+  const displayed = showAll || query.trim() || typeFilter !== 'all' ? matches : matches.slice(0, 8);
 
   return (
     <section
@@ -113,7 +114,22 @@ export function KnowledgeBookPanel() {
       <div className="flex items-center justify-between text-[11px] font-mono text-[#6B7280]">
         <span>
           Showing {displayed.length} of {matches.length} matching entries
-          {!query.trim() && typeFilter === 'all' ? ' (type or pick a filter to view all)' : ''}
+          {!showAll && !query.trim() && typeFilter === 'all' && matches.length > displayed.length ? (
+            <>
+              {' '}— first {displayed.length} shown.{' '}
+              <button type="button" onClick={() => setShowAll(true)} className="underline text-[#4F46E5] cursor-pointer">
+                Show all {matches.length}
+              </button>
+            </>
+          ) : null}
+          {showAll && matches.length > 8 ? (
+            <>
+              {' '}
+              <button type="button" onClick={() => setShowAll(false)} className="underline text-[#4F46E5] cursor-pointer">
+                Show fewer
+              </button>
+            </>
+          ) : null}
         </span>
         {(query || typeFilter !== 'all') && (
           <button

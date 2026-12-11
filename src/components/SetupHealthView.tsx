@@ -535,7 +535,7 @@ export function SetupHealthView({
           </div>
         </form>
 
-        {capMsg && <p className="text-xs font-mono text-[#4F46E5]">[SAVED] {capMsg}</p>}
+        {capMsg && <p role="status" className="text-xs font-mono text-[#4F46E5]">[SAVED] {capMsg}</p>}
         {capErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
             Something went wrong: {capErr}
@@ -642,7 +642,7 @@ export function SetupHealthView({
           </div>
         </div>
 
-        {keyMsg && <p className="text-xs font-mono text-[#4F46E5]">[ACTIVE KEY] {keyMsg}</p>}
+        {keyMsg && <p role="status" className="text-xs font-mono text-[#4F46E5]">[ACTIVE KEY] {keyMsg}</p>}
         {keyErr && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F1F1F4] p-2 text-xs font-mono text-[#111827]">
             Something went wrong: {keyErr}
@@ -1211,7 +1211,7 @@ export function SetupHealthView({
                 {healthSaving ? 'Saving...' : 'Save Account Health'}
               </button>
             </div>
-            {healthMsg && <p className="font-mono text-[#4F46E5]">[SAVED] {healthMsg}</p>}
+            {healthMsg && <p role="status" className="font-mono text-[#4F46E5]">[SAVED] {healthMsg}</p>}
             {healthErr && (
               <p role="alert" className="font-mono text-[#111827] bg-[#F1F1F4] border border-[#4F46E5] p-2">
                 Something went wrong: {healthErr}

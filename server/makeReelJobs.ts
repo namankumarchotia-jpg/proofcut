@@ -39,6 +39,17 @@ import fs from 'fs';
 import path from 'path';
 import { readJsonWithBackup, writeJsonAtomic } from './store';
 import { sanitizeProvenance, type CostProvenance } from './costLedger';
+import {
+  mapStageToProcessStage,
+  narrationForStage,
+  providerNarration,
+  sanitizeProcessText,
+  shapeProcessEvent,
+  type ProcessEvent,
+} from '../src/lib/processPanel';
+
+export type { ProcessEvent };
+export type MakeReelJobKind = 'generation' | 'full-auto' | 'rework';
 
 export type { CostProvenance as JobProvenance };
 
@@ -77,6 +88,8 @@ export type MakeReelProgressReporter = (update: {
   costCapUsd?: number;
   providerAttempt?: ProviderAttemptSummary;
   providerAttempts?: ProviderAttemptSummary[];
+  /** Recorded repairs (e.g. hook repaired) — shown in the process panel. */
+  repairs?: string[];
   provenance?: CostProvenance;
 }) => void;
 
@@ -91,12 +104,16 @@ export interface MakeReelJob {
   finishedAt?: number;
   progress: MakeReelJobProgress;
   providerAttempts: ProviderAttemptSummary[];
+  /** Structured behind-the-scenes events (sanitised; see processPanel). */
+  events: ProcessEvent[];
+  kind: MakeReelJobKind;
   result?: MakeReelJobResult;
   idempotencyKey?: string;
   provenance?: CostProvenance;
 }
 
 export interface StartMakeReelJobOptions {
+  kind?: MakeReelJobKind;
   idempotencyKey?: string;
   provenance?: CostProvenance;
   maxConcurrentPerCreator?: number;
@@ -114,6 +131,7 @@ export class MakeReelJobBusyError extends Error {
 
 const MAX_JOBS_KEPT = 50;
 const MAX_ATTEMPTS_KEPT = 50;
+const MAX_EVENTS_KEPT = 200;
 const MAX_PERSISTED_RESULT_BYTES = 256 * 1024;
 const JOB_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const SAFE_JOB_ID = /^job-[a-z0-9-]+$/i;
@@ -192,6 +210,8 @@ export class MakeReelJobStore {
           continue;
         }
         const { persistedVersion: _v, ...job } = rec;
+        if (!Array.isArray(job.events)) job.events = [];
+        if (!job.kind) job.kind = 'generation';
         if (job.status === 'running') {
           job.status = 'error';
           job.finishedAt = this.now();
@@ -256,6 +276,8 @@ export class MakeReelJobStore {
       createdAt: this.now(),
       progress: { stage: 'Queued', progress: 0, updatedAt: this.now() },
       providerAttempts: [],
+      events: [],
+      kind: opts.kind ?? 'generation',
       ...(idempotencyKey ? { idempotencyKey } : {}),
       ...(sanitizeProvenance(opts.provenance) ? { provenance: sanitizeProvenance(opts.provenance) } : {}),
     };
@@ -264,6 +286,18 @@ export class MakeReelJobStore {
     this.aborters.set(job.id, aborter);
     this.persist(job);
     this.prune();
+
+    const pushEvent = (partial: Parameters<typeof shapeProcessEvent>[0]) => {
+      const at = this.now();
+      job.events = [
+        ...job.events,
+        shapeProcessEvent(partial, { seq: job.events.length + 1, at, elapsedMs: Math.max(0, at - job.createdAt) }),
+      ].slice(-MAX_EVENTS_KEPT);
+    };
+    pushEvent({
+      kind: 'stage', stageId: 'queued', stageLabel: 'Queued',
+      narration: narrationForStage('Queued'), progress: 0,
+    });
 
     const report: MakeReelProgressReporter = (update) => {
       if (job.status !== 'running') return;
@@ -282,6 +316,41 @@ export class MakeReelJobStore {
       if (attempts.length > 0) job.providerAttempts = [...job.providerAttempts, ...attempts].slice(-MAX_ATTEMPTS_KEPT);
       const prov = sanitizeProvenance(update.provenance);
       if (prov) job.provenance = { ...job.provenance, ...prov };
+      if (update.stage) {
+        pushEvent({
+          kind: 'stage',
+          stageId: mapStageToProcessStage(update.stage),
+          stageLabel: update.stage,
+          narration: update.message ? sanitizeProcessText(update.message) : narrationForStage(update.stage),
+          progress: job.progress.progress,
+          ...(job.progress.costUsd !== undefined ? { costUsd: job.progress.costUsd } : {}),
+        });
+      }
+      for (const attempt of attempts) {
+        const prior = job.providerAttempts.slice(0, job.providerAttempts.length - attempts.length + attempts.indexOf(attempt));
+        const { narration, fallback } = providerNarration(attempt, prior);
+        pushEvent({
+          kind: 'provider',
+          stageId: mapStageToProcessStage(attempt.stage),
+          stageLabel: attempt.stage,
+          narration,
+          provider: attempt.provider,
+          model: attempt.model,
+          attemptStatus: attempt.status,
+          fallback,
+          ms: attempt.ms,
+        });
+      }
+      for (const repair of update.repairs ?? []) {
+        const clean = sanitizeProcessText(repair);
+        if (!clean || job.events.some((e) => e.kind === 'repair' && e.narration === clean)) continue;
+        pushEvent({
+          kind: 'repair',
+          stageId: mapStageToProcessStage(job.progress.stage),
+          stageLabel: job.progress.stage,
+          narration: clean,
+        });
+      }
       this.persist(job);
     };
 
@@ -290,6 +359,20 @@ export class MakeReelJobStore {
       job.result = result;
       job.status = result.statusCode >= 200 && result.statusCode < 300 ? 'done' : 'error';
       if (job.status === 'done') job.progress = { ...job.progress, stage: 'Done', progress: 100, updatedAt: this.now() };
+      const repairs = (result.body.run as { generationRepairs?: unknown } | undefined)?.generationRepairs;
+      if (Array.isArray(repairs)) {
+        for (const repair of repairs) {
+          const clean = sanitizeProcessText(repair);
+          if (clean && !job.events.some((e) => e.kind === 'repair' && e.narration === clean)) {
+            pushEvent({ kind: 'repair', stageId: 'checks', stageLabel: 'Generation repairs', narration: clean });
+          }
+        }
+      }
+      pushEvent(
+        job.status === 'done'
+          ? { kind: 'done', stageId: 'draft', stageLabel: 'Done', narration: narrationForStage('Done'), progress: 100, ...(job.progress.costUsd !== undefined ? { costUsd: job.progress.costUsd } : {}) }
+          : { kind: 'error', stageId: mapStageToProcessStage(job.progress.stage), stageLabel: job.progress.stage, narration: sanitizeProcessText(typeof result.body.error === 'string' ? result.body.error : 'Generation failed.'), progress: job.progress.progress }
+      );
       job.finishedAt = this.now();
       this.aborters.delete(job.id);
       this.persist(job);
@@ -330,6 +413,11 @@ export class MakeReelJobStore {
       statusCode: 499,
       body: { error: 'Generation cancelled.', stage: job.progress.stage, code: 'JOB_CANCELLED' },
     };
+    const at = this.now();
+    job.events = [...(job.events ?? []), shapeProcessEvent(
+      { kind: 'error', stageId: mapStageToProcessStage(job.progress.stage), stageLabel: job.progress.stage, narration: 'Generation cancelled. No draft was saved from this job.' },
+      { seq: (job.events?.length ?? 0) + 1, at, elapsedMs: Math.max(0, at - job.createdAt) }
+    )].slice(-MAX_EVENTS_KEPT);
     this.aborters.get(job.id)?.abort();
     this.aborters.delete(job.id);
     this.persist(job);
@@ -376,6 +464,8 @@ export function serializeMakeReelJob(job: MakeReelJob, now: number = Date.now())
     ...(job.progress.message ? { progressMessage: job.progress.message } : {}),
     elapsedMs: (job.finishedAt ?? now) - job.createdAt,
     providerAttempts: job.providerAttempts,
+    processEvents: job.events ?? [],
+    jobKind: job.kind ?? 'generation',
     lastProvider: [...job.providerAttempts].reverse().find((a) => a.status === 'ok')?.provider,
     costUsd: job.progress.costUsd ?? 0,
     ...(job.provenance ? { provenance: job.provenance } : {}),

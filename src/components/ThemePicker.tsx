@@ -203,6 +203,7 @@ export function ThemePicker({
           type="button"
           onClick={onConfirmTheme}
           disabled={!selectedThemeId}
+          title={!selectedThemeId ? 'Pick a theme above first — then this confirms it.' : undefined}
           className="px-4 py-2 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-40 cursor-pointer"
         >
           {isConfirmed ? 'Update Theme Selection' : 'Confirm Theme & Enable Pipeline'}

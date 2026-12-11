@@ -19,6 +19,7 @@ import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 import { DraftWall, EvidenceBadge } from './FigmaUi';
 import { StatePanel } from './StateLibrary';
+import { ImproveProofCutPanel } from './ImproveProofCutPanel';
 import { evidenceBadge, sortDraftWall, type DraftWallItem } from '../lib/figmaUi';
 
 interface OverviewViewProps {
@@ -26,6 +27,8 @@ interface OverviewViewProps {
   setupChecks: SetupServiceCheck[];
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
   onNavigate: (tab: TabId, runId?: string, subTab?: ProductionSubTabId) => void;
+  /** Carry the composer topic into the Create wizard (editable there). */
+  onOpenCreateWithTopic: (topic: string) => void;
 }
 
 function isOlderThan24h(iso?: string): boolean {
@@ -54,6 +57,7 @@ export function OverviewView({
   setupChecks,
   onWorkspaceUpdated,
   onNavigate,
+  onOpenCreateWithTopic,
 }: OverviewViewProps) {
   const [focusPrompt, setFocusPrompt] = useState('');
   const [strictPassCheck, setStrictPassCheck] = useState(false);
@@ -378,6 +382,8 @@ export function OverviewView({
       />
       )}
 
+      <ImproveProofCutPanel workspace={workspace} setupChecks={setupChecks} onNavigate={onNavigate} />
+
       <section aria-label="Time saved" className="flex flex-wrap items-center gap-2 border border-dashed border-[#D1D5DB] bg-[#FFFFFF] p-4">
         <p className="text-sm font-semibold text-[#111827]">Before / after time saved</p>
         <EvidenceBadge badge={evidenceBadge({ tbd: true })} />
@@ -417,6 +423,7 @@ export function OverviewView({
           </p>
         </div>
         <form
+          aria-busy={running}
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
@@ -430,7 +437,7 @@ export function OverviewView({
             value={focusPrompt}
             onChange={(e) => setFocusPrompt(e.target.value)}
             placeholder="What should the reel be about? e.g. index funds for beginners"
-            className="min-h-12 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#4F46E5] focus:outline-none"
+            className="min-h-12 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-3 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none"
           />
           <button
             type="submit"
@@ -439,6 +446,14 @@ export function OverviewView({
           >
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
             {running ? 'Making your reel…' : 'Make my reel'}
+          </button>
+          <button
+            type="button"
+            disabled={running}
+            onClick={() => onOpenCreateWithTopic(focusPrompt)}
+            className="inline-flex min-h-12 items-center justify-center border border-[#4F46E5] bg-[#EEF2FF] px-5 py-3 text-sm font-semibold text-[#4F46E5] hover:bg-[#E0E7FF] disabled:opacity-40"
+          >
+            Continue in Create
           </button>
           <button
             type="button"
@@ -532,6 +547,11 @@ export function OverviewView({
           </div>
         )}
 
+        {running && (
+          <p role="status" className="text-sm text-[#4B5563]">
+            Making your reel — this can take a minute. The draft will wait for your approval.
+          </p>
+        )}
         {runError && (
           <div role="alert" className="border border-[#4F46E5]/70 bg-[#F7F7F8] p-3 text-sm text-[#111827] font-mono">
             {plainError(runError)}

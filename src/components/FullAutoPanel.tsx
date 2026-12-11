@@ -89,7 +89,7 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
           placeholder="Optional broad goal — e.g. grow saves, something funny (or leave blank)"
-          className="min-h-11 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-3 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#4F46E5] focus:outline-none"
+          className="min-h-11 flex-1 border border-[#D1D5DB] bg-[#FFFFFF] px-3 text-sm text-[#111827] placeholder:text-[#6B7280] focus:border-[#4F46E5] focus:outline-none"
         />
         <button
           type="button"
@@ -171,6 +171,7 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason }: FullAutoPan
         <button
           type="button"
           onClick={() => void build()}
+          aria-busy={building}
           disabled={building || disabled}
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 border border-[#4F46E5] bg-[#4F46E5] px-5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:opacity-40"
         >

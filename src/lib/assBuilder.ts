@@ -16,11 +16,122 @@ import {
 } from './editingEffects';
 
 // Full export resolution (1080x1920). Geometry below is authored in
-// 540x960 design units and scaled by ASS_SCALE so caption size, safe-zone
+// 540x960 design units and scaled by scale so caption size, safe-zone
 // margins and animation offsets stay proportionally identical.
 export const ASS_PLAY_RES_X = 1080;
 export const ASS_PLAY_RES_Y = 1920;
 const ASS_SCALE = ASS_PLAY_RES_X / 540;
+
+
+// ── Caption reflow per export frame (v4) ─────────────────────────────
+// Captions are authored for 9:16, but square/landscape exports must not
+// just centre-crop them: font size, safe-zone margins, vertical placement
+// and line wrap are recomputed for the actual frame. Vertical geometry is
+// unchanged from the original 540x960 design units.
+export type CaptionFrameAspect = 'vertical' | 'square' | 'landscape';
+
+export interface CaptionLayout {
+  aspect: CaptionFrameAspect;
+  /** Multiplier on the 540-wide design units (font, outline, offsets). */
+  scale: number;
+  marginL: number;
+  marginR: number;
+  /** Caption block centre Y (alignment 4 = middle-left at \pos). */
+  captionY: number;
+  subtitleY: number;
+  fontSizePx: number;
+  spokenFontSizePx: number;
+  safeWidthPx: number;
+  maxCharsPerLine: number;
+  /** Caption backing band as frame fractions (server drawbox). */
+  backing: { xFrac: number; yFrac: number; wFrac: number; hFrac: number };
+}
+
+export function captionLayoutForFrame(params: {
+  playResX: number;
+  playResY: number;
+  baseFontSizePx: number;
+  uppercase?: boolean;
+  extraMargin?: boolean;
+}): CaptionLayout {
+  const W = Math.max(320, params.playResX || ASS_PLAY_RES_X);
+  const H = Math.max(320, params.playResY || ASS_PLAY_RES_Y);
+  const ratio = W / H;
+  const aspect: CaptionFrameAspect = ratio < 0.8 ? 'vertical' : ratio > 1.25 ? 'landscape' : 'square';
+  const extra = params.extraMargin ? 1.25 : 1;
+  let scale: number;
+  let marginL: number;
+  let marginR: number;
+  let captionY: number;
+  let subtitleY: number;
+  let backing: CaptionLayout['backing'];
+  if (aspect === 'vertical') {
+    scale = W / 540;
+    marginL = (params.extraMargin ? 48 : 38) * scale;
+    marginR = 64 * scale; // clear of the right action rail
+    captionY = Math.round(H * 0.47);
+    subtitleY = Math.round(H * 0.67);
+    backing = { xFrac: 0.04, yFrac: 0.395, wFrac: 0.82, hFrac: 0.17 };
+  } else if (aspect === 'square') {
+    // Same width as vertical but far less height: slightly smaller type,
+    // caption sits in the lower-middle, clear of the bottom 12% safe zone.
+    scale = W / 640;
+    marginL = Math.round(W * 0.07 * extra);
+    marginR = Math.round(W * 0.07 * extra);
+    captionY = Math.round(H * 0.60);
+    subtitleY = Math.round(H * 0.80);
+    backing = { xFrac: 0.04, yFrac: 0.47, wFrac: 0.92, hFrac: 0.26 };
+  } else {
+    // Landscape: type sized off height so it does not dominate the frame,
+    // caption in the lower third above the bottom safe zone, wide wrap.
+    scale = H / 720;
+    marginL = Math.round(W * 0.06 * extra);
+    marginR = Math.round(W * 0.06 * extra);
+    captionY = Math.round(H * 0.68);
+    subtitleY = Math.round(H * 0.85);
+    backing = { xFrac: 0.04, yFrac: 0.57, wFrac: 0.92, hFrac: 0.22 };
+  }
+  const fontSizePx = Math.round(params.baseFontSizePx * scale * 10) / 10;
+  const safeWidthPx = Math.max(160, W - marginL - marginR);
+  // Average glyph advance ~0.55em (0.60em uppercase bold) — conservative
+  // so wrapped lines stay inside the safe width.
+  const charWidth = fontSizePx * (params.uppercase ? 0.6 : 0.55);
+  const maxCharsPerLine = Math.max(12, Math.min(44, Math.floor(safeWidthPx / charWidth)));
+  return {
+    aspect,
+    scale,
+    marginL: Math.round(marginL),
+    marginR: Math.round(marginR),
+    captionY,
+    subtitleY,
+    fontSizePx,
+    spokenFontSizePx: Math.round(20 * scale * 10) / 10,
+    safeWidthPx: Math.round(safeWidthPx),
+    maxCharsPerLine,
+    backing,
+  };
+}
+
+/** Word-wrap caption text to the frame's line length (\n joins; ASS \N). */
+export function wrapCaptionLines(text: string, maxCharsPerLine: number): string {
+  const max = Math.max(8, maxCharsPerLine);
+  const words = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (words.length === 0) return '';
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    if (!line) {
+      line = word;
+    } else if (line.length + 1 + word.length <= max) {
+      line = `${line} ${word}`;
+    } else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.join('\n');
+}
 
 /**
  * Converts #RRGGBB hex color into ASS &HAABBGGRR& format.
@@ -89,7 +200,15 @@ export function buildAssSubtitleForRun(params: {
   const spec = KARAOKE_STYLES[effectiveKaraoke];
   const fontName = mapFontForAssContainer(brandKit.fontFamily);
 
-  const marginX = (brandKit.safeZonePreset === 'extra_margin_night' ? 48 : 38) * ASS_SCALE;
+  const layout = captionLayoutForFrame({
+    playResX,
+    playResY,
+    baseFontSizePx: spec.fontSizePx,
+    uppercase: spec.uppercase,
+    extraMargin: brandKit.safeZonePreset === 'extra_margin_night',
+  });
+  const scale = layout.scale;
+  const marginX = layout.marginL;
   const primaryCol = hexToAssColor(brandKit.textHex || '#FFFFFF', '00');
   const accentCol = hexToAssColor(brandKit.accentHex || '#4F46E5', '00');
   const darkBgCol = hexToAssColor(brandKit.backgroundHex || '#0D0D0D', '44');
@@ -107,10 +226,10 @@ export function buildAssSubtitleForRun(params: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: MainCap,${fontName},${spec.fontSizePx * ASS_SCALE},${primaryCol},${accentCol},${outlineCol},${backShadowCol},-1,0,0,0,100,100,0,0,1,${2.2 * ASS_SCALE},${1.2 * ASS_SCALE},4,${marginX},${64 * ASS_SCALE},0,1`,
-    `Style: AccentBox,${fontName},${spec.fontSizePx * ASS_SCALE},${primaryCol},${accentCol},${darkBgCol},${darkBgCol},-1,0,0,0,100,100,0,0,3,${8 * ASS_SCALE},0,4,${marginX},${64 * ASS_SCALE},0,1`,
-    `Style: SpokenSub,${fontName},${20 * ASS_SCALE},&H00E5E5E5&,&H00E5E5E5&,&H00000000&,&H80000000&,0,0,0,0,100,100,0,0,1,${1.6 * ASS_SCALE},${1.0 * ASS_SCALE},4,${marginX},${64 * ASS_SCALE},0,1`,
-    `Style: VectorLayer,DejaVu Sans,${20 * ASS_SCALE},${accentCol},${accentCol},${accentCol},&HFF000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`,
+    `Style: MainCap,${fontName},${layout.fontSizePx},${primaryCol},${accentCol},${outlineCol},${backShadowCol},-1,0,0,0,100,100,0,0,1,${2.2 * scale},${1.2 * scale},4,${marginX},${layout.marginR},0,1`,
+    `Style: AccentBox,${fontName},${layout.fontSizePx},${primaryCol},${accentCol},${darkBgCol},${darkBgCol},-1,0,0,0,100,100,0,0,3,${8 * scale},0,4,${marginX},${layout.marginR},0,1`,
+    `Style: SpokenSub,${fontName},${layout.spokenFontSizePx},&H00E5E5E5&,&H00E5E5E5&,&H00000000&,&H80000000&,0,0,0,0,100,100,0,0,1,${1.6 * scale},${1.0 * scale},4,${marginX},${layout.marginR},0,1`,
+    `Style: VectorLayer,DejaVu Sans,${layout.spokenFontSizePx},${accentCol},${accentCol},${accentCol},&HFF000000&,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -140,8 +259,27 @@ export function buildAssSubtitleForRun(params: {
       });
 
     const rawText = (spec.uppercase ? sc.onScreenCaption.toUpperCase() : sc.onScreenCaption).trim();
+    // Reflow: wrap to this frame's safe width (ASS \N via escapeAssText).
+    const displayText = wrapCaptionLines(rawText, layout.maxCharsPerLine);
+    const joinTokensWrapped = (tokens: string[], plainWords: string[]): string => {
+      let out = '';
+      let lineLen = 0;
+      tokens.forEach((token, i) => {
+        const wlen = (plainWords[i] ?? '').length;
+        if (lineLen > 0 && lineLen + 1 + wlen > layout.maxCharsPerLine) {
+          out += '\\N';
+          lineLen = 0;
+        } else if (lineLen > 0) {
+          out += ' ';
+          lineLen += 1;
+        }
+        out += token;
+        lineLen += wlen;
+      });
+      return out;
+    };
     const cx = marginX;
-    const cy = Math.round(playResY * 0.47);
+    const cy = layout.captionY;
     const tStart = formatAssTimestamp(startSec);
     const tEnd = formatAssTimestamp(endSec);
 
@@ -161,75 +299,75 @@ export function buildAssSubtitleForRun(params: {
         const monoTag = anim === 'split_flap' || anim === 'scramble_decode' ? '\\fnJetBrains Mono' : '';
         const boxStyle = anim === 'split_flap' ? 'AccentBox' : 'MainCap';
         events.push(
-          `Dialogue: 2,${formatAssTimestamp(subStart)},${formatAssTimestamp(Math.min(endSec, subEnd))},${boxStyle},,0,0,0,,{\\an4\\pos(${cx},${cy})${monoTag}}${escapeAssText(tr.displayText)}`
+          `Dialogue: 2,${formatAssTimestamp(subStart)},${formatAssTimestamp(Math.min(endSec, subEnd))},${boxStyle},,0,0,0,,{\\an4\\pos(${cx},${cy})${monoTag}}${escapeAssText(wrapCaptionLines(tr.displayText, layout.maxCharsPerLine))}`
         );
       }
     } else if (anim === 'rgb_glitch') {
       const glitchEnd = Math.min(endSec, startSec + Math.min(0.32, sc.durationSec * 0.3));
       const gEndStr = formatAssTimestamp(glitchEnd);
       events.push(
-        `Dialogue: 1,${tStart},${gEndStr},MainCap,,0,0,0,,{\\an4\\pos(${cx - 4 * ASS_SCALE},${cy - 2 * ASS_SCALE})\\c&H003333FF&\\1a&H33&}${escapeAssText(rawText)}`
+        `Dialogue: 1,${tStart},${gEndStr},MainCap,,0,0,0,,{\\an4\\pos(${cx - 4 * scale},${cy - 2 * scale})\\c&H003333FF&\\1a&H33&}${escapeAssText(displayText)}`
       );
       events.push(
-        `Dialogue: 1,${tStart},${gEndStr},MainCap,,0,0,0,,{\\an4\\pos(${cx + 4 * ASS_SCALE},${cy + 2 * ASS_SCALE})\\c&H00FFFF33&\\1a&H33&}${escapeAssText(rawText)}`
+        `Dialogue: 1,${tStart},${gEndStr},MainCap,,0,0,0,,{\\an4\\pos(${cx + 4 * scale},${cy + 2 * scale})\\c&H00FFFF33&\\1a&H33&}${escapeAssText(displayText)}`
       );
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\t(0,140,\\fscx103\\fscy103)\\t(140,260,\\fscx100\\fscy100)}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\t(0,140,\\fscx103\\fscy103)\\t(140,260,\\fscx100\\fscy100)}${escapeAssText(displayText)}`
       );
     } else if (anim === '3d_extrude') {
       events.push(
-        `Dialogue: 1,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx + 5 * ASS_SCALE},${cy + 5 * ASS_SCALE})\\c${accentCol}\\3c${accentCol}}${escapeAssText(rawText)}`
+        `Dialogue: 1,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx + 5 * scale},${cy + 5 * scale})\\c${accentCol}\\3c${accentCol}}${escapeAssText(displayText)}`
       );
       events.push(
-        `Dialogue: 1,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx + 2 * ASS_SCALE},${cy + 2 * ASS_SCALE})\\c&H00181818&}${escapeAssText(rawText)}`
+        `Dialogue: 1,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx + 2 * scale},${cy + 2 * scale})\\c&H00181818&}${escapeAssText(displayText)}`
       );
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\t(0,180,\\fscx106\\fscy106)\\t(180,320,\\fscx100\\fscy100)}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\t(0,180,\\fscx106\\fscy106)\\t(180,320,\\fscx100\\fscy100)}${escapeAssText(displayText)}`
       );
     } else if (anim === 'outline_to_fill') {
       const fillMs = Math.round(Math.min(600, sc.durationSec * 360));
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\bord3\\3c${accentCol}\\1a&HEE&\\t(80,${fillMs},\\1a&H00&\\3c&H000000&\\bord2)}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\bord3\\3c${accentCol}\\1a&HEE&\\t(80,${fillMs},\\1a&H00&\\3c&H000000&\\bord2)}${escapeAssText(displayText)}`
       );
     } else if (anim === 'mask_rise' || anim === 'scroll_reveal') {
-      const clipTop = cy - 90 * ASS_SCALE;
-      const clipBot = cy + 90 * ASS_SCALE;
+      const clipTop = cy - 90 * scale;
+      const clipBot = cy + 90 * scale;
       const durMs = Math.round(Math.min(380, sc.durationSec * 280));
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\move(${cx},${cy + 28 * ASS_SCALE},${cx},${cy},0,${durMs})\\clip(${cx - 10 * ASS_SCALE},${clipTop},${playResX - 40 * ASS_SCALE},${clipBot})\\fad(120,0)}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\move(${cx},${cy + 28 * scale},${cx},${cy},0,${durMs})\\clip(${cx - 10 * scale},${clipTop},${playResX - layout.marginR},${clipBot})\\fad(120,0)}${escapeAssText(displayText)}`
       );
     } else if (anim === 'marker_highlight') {
-      const barW = Math.min(390, Math.max(160, rawText.length * 14)) * ASS_SCALE;
-      const barH = Math.round(spec.lineHeightPx * ASS_SCALE * 1.15);
+      const barW = Math.min(layout.safeWidthPx, Math.min(390, Math.max(160, rawText.length * 14)) * scale);
+      const barH = Math.round(spec.lineHeightPx * scale * 1.15);
       const yTop = cy - Math.round(barH / 2);
       const barEndX = cx + barW;
       events.push(
         `Dialogue: 1,${tStart},${tEnd},VectorLayer,,0,0,0,,{\\pos(0,0)\\c${accentCol}\\1a&H28&\\clip(${cx},${yTop},${barEndX},${yTop + barH})\\p1}m ${cx} ${yTop} l ${barEndX} ${yTop} ${barEndX} ${yTop + barH} ${cx} ${yTop + barH}{\\p0}`
       );
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c&H00101010&\\bord0\\shad0}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c&H00101010&\\bord0\\shad0}${escapeAssText(displayText)}`
       );
     } else if (anim === 'squiggle_underline') {
-      const lineW = Math.min(380, Math.max(120, rawText.length * 13)) * ASS_SCALE;
-      const baseY = cy + Math.round(spec.lineHeightPx * ASS_SCALE * 0.62);
+      const lineW = Math.min(layout.safeWidthPx, Math.min(380, Math.max(120, rawText.length * 13)) * scale);
+      const baseY = cy + Math.round(spec.lineHeightPx * scale * 0.62);
       const segs: string[] = [`m ${cx} ${baseY}`];
-      for (let x = cx + 10 * ASS_SCALE; x <= cx + lineW; x += 10 * ASS_SCALE) {
-        const dy = ((x - cx) / (10 * ASS_SCALE)) % 2 === 1 ? -4 * ASS_SCALE : 4 * ASS_SCALE;
+      for (let x = cx + 10 * scale; x <= cx + lineW; x += 10 * scale) {
+        const dy = ((x - cx) / (10 * scale)) % 2 === 1 ? -4 * scale : 4 * scale;
         segs.push(`l ${x} ${baseY + dy}`);
       }
       events.push(
         `Dialogue: 1,${tStart},${tEnd},VectorLayer,,0,0,0,,{\\pos(0,0)\\bord2.4\\3c${accentCol}\\1a&HFF&\\p1}${segs.join(' ')}{\\p0}`
       );
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})}${escapeAssText(displayText)}`
       );
     } else if (anim === 'text_on_a_path') {
       const words = rawText.split(/\s+/).filter(Boolean);
-      const stepX = Math.min(92, Math.floor(350 / Math.max(1, words.length))) * ASS_SCALE;
+      const stepX = Math.min(92 * scale, Math.floor(layout.safeWidthPx / Math.max(1, words.length)));
       words.forEach((w, wIdx) => {
         const frac = words.length > 1 ? wIdx / (words.length - 1) - 0.5 : 0;
         const wx = cx + wIdx * stepX;
-        const wy = cy + Math.round((frac * frac * 65 - 16) * ASS_SCALE);
+        const wy = cy + Math.round((frac * frac * 65 - 16) * scale);
         const angle = Math.round(-frac * 18);
         events.push(
           `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${wx},${wy})\\frz${angle}}${escapeAssText(w)}`
@@ -237,25 +375,26 @@ export function buildAssSubtitleForRun(params: {
       });
     } else if (anim === 'text_mask') {
       events.push(
-        `Dialogue: 2,${tStart},${tEnd},AccentBox,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c${accentCol}\\fscx105\\fscy105}${escapeAssText(rawText)}`
+        `Dialogue: 2,${tStart},${tEnd},AccentBox,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c${accentCol}\\fscx105\\fscy105}${escapeAssText(displayText)}`
       );
     } else if (anim === 'strike_and_replace') {
       const words = rawText.split(/\s+/).filter(Boolean);
       if (words.length >= 2) {
-        const formatted = `{\\s1\\c&H00888888&}${escapeAssText(words[0])}{\\s0\\c${accentCol}} ${escapeAssText(words.slice(1).join(' '))}`;
+        const formatted = `{\\s1\\c&H00888888&}${escapeAssText(words[0])}{\\s0\\c${accentCol}} ${escapeAssText(wrapCaptionLines(words.slice(1).join(' '), layout.maxCharsPerLine))}`;
         events.push(
           `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})}${formatted}`
         );
       } else {
         events.push(
-          `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})}${escapeAssText(rawText)}`
+          `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})}${escapeAssText(displayText)}`
         );
       }
     } else if (anim === 'gradient_flow') {
       const timed = computeWordTimings(rawText, sc.durationSec, startSec);
-      const kText = timed
-        .map((tw) => `{\\k${Math.max(10, Math.round((tw.endSec - tw.startSec) * 100))}}${escapeAssText(tw.word)}`)
-        .join(' ');
+      const kText = joinTokensWrapped(
+        timed.map((tw) => `{\\k${Math.max(10, Math.round((tw.endSec - tw.startSec) * 100))}}${escapeAssText(tw.word)}`),
+        timed.map((tw) => tw.word),
+      );
       events.push(
         `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c${accentCol}\\2c${primaryCol}}${kText}`
       );
@@ -271,21 +410,22 @@ export function buildAssSubtitleForRun(params: {
             return `{\\c${accentCol}\\t(${offsetMs},${popMs},\\fscx112\\fscy112)\\t(${popMs},${popMs + 120},\\fscx100\\fscy100)}${escapeAssText(tw.word)}{\\c${primaryCol}}`;
           }
           return escapeAssText(tw.word);
-        })
-        .join(' ');
-      const kLead = timed
-        .map((tw) => `{\\kf${Math.max(12, Math.round((tw.endSec - tw.startSec) * 100))}}${escapeAssText(tw.word)}`)
-        .join(' ');
-      const lineBody = anim === 'variable_weight' ? renderedWords : kLead;
+        });
+      const renderedWrapped = joinTokensWrapped(renderedWords, timed.map((tw) => tw.word));
+      const kLead = joinTokensWrapped(
+        timed.map((tw) => `{\\kf${Math.max(12, Math.round((tw.endSec - tw.startSec) * 100))}}${escapeAssText(tw.word)}`),
+        timed.map((tw) => tw.word),
+      );
+      const lineBody = anim === 'variable_weight' ? renderedWrapped : kLead;
       events.push(
         `Dialogue: 2,${tStart},${tEnd},MainCap,,0,0,0,,{\\an4\\pos(${cx},${cy})\\c${accentCol}\\2c${primaryCol}}${lineBody}`
       );
     }
 
     if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim()) {
-      const subY = Math.round(playResY * 0.67);
+      const subY = layout.subtitleY;
       events.push(
-        `Dialogue: 3,${tStart},${tEnd},SpokenSub,,0,0,0,,{\\an4\\pos(${cx},${subY})\\fad(90,90)}${escapeAssText(sc.voiceoverLine.trim())}`
+        `Dialogue: 3,${tStart},${tEnd},SpokenSub,,0,0,0,,{\\an4\\pos(${cx},${subY})\\fad(90,90)}${escapeAssText(wrapCaptionLines(sc.voiceoverLine.trim(), Math.round(layout.maxCharsPerLine * 1.5)))}`
       );
     }
   }

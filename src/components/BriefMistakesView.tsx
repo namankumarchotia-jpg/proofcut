@@ -265,7 +265,7 @@ export function BriefMistakesView({ workspace, onWorkspaceUpdated }: BriefMistak
                       Manual Now; Defer Official Meta API to Stage 2 After App Review
                     </button>
                   </div>
-                  {policyMsg && <p className="font-mono text-[#4F46E5]">[SAVED] {policyMsg}</p>}
+                  {policyMsg && <p role="status" className="font-mono text-[#4F46E5]">[SAVED] {policyMsg}</p>}
                 </div>
 
                 {/* 10-Point Detailed Results */}

@@ -279,7 +279,7 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           </p>
         )}
         {notice && (
-          <p className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-xs text-[#111827]">{notice}</p>
+          <p role="status" className="font-mono border border-[#D1D5DB] bg-[#F7F7F8] p-2 text-xs text-[#111827]">{notice}</p>
         )}
         <details className="border border-[#E5E7EB] bg-[#F7F7F8] p-3">
           <summary className="min-h-11 cursor-pointer text-xs font-semibold text-[#111827]">

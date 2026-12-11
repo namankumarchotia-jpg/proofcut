@@ -121,7 +121,7 @@ export function DesktopLocalVideo() {
           </button>
         </div>
       )}
-      {notice && <p className="text-sm text-[#065F46]">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-[#065F46]">{notice}</p>}
       {error && (
         <p role="alert" className="text-sm text-[#991B1B]">
           {error}
