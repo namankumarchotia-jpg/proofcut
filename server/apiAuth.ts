@@ -38,6 +38,8 @@ export interface ApiTokenInput {
   apiToken?: string;
   /** PROOFCUT_REQUIRE_API_TOKEN=1: fail closed when no token configured. */
   requireToken?: boolean;
+  /** Explicit opt-out for platform-gated previews only. */
+  allowUnauthenticated?: boolean;
   method: string;
   path: string;
   authorization?: string;
@@ -55,7 +57,7 @@ export function checkApiToken(input: ApiTokenInput): ApiTokenVerdict {
 
   const expected = input.apiToken?.trim() ?? '';
   if (!expected) {
-    if (input.requireToken) {
+    if (!input.allowUnauthenticated) {
       return {
         allowed: false,
         status: 503,

@@ -12,6 +12,11 @@
  * importing JSON from outside src/. Regenerate it from knowledge-base/
  * whenever a profile is added; src/lib/distilledStyles.ts validates every
  * entry with isLearnedEditingStyle before exposing it to Learn from Video.
+ *
+ * Count reconciliation (11 Dec 2026): 62 profiles are bundled here;
+ * 89 were measured locally (29 niches n=3, parenting n=2) with the
+ * final video scheduled 12 Dec. Newer profiles are not in this repo
+ * yet — do not claim 89 in-repo. See src/lib/reviewFixRound2.ts.
  */
 export const DISTILLED_PROFILE_DATA: unknown[] = [
   {

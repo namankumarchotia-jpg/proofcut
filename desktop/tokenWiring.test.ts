@@ -17,7 +17,8 @@ import {
  * assertions pin the wiring so a refactor cannot silently unwire it;
  * the flow test simulates exactly what the browser sends.
  */
-const root = path.resolve(__dirname, '..');
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mainSrc = fs.readFileSync(path.join(root, 'desktop/main.ts'), 'utf8');
 const serverSrc = fs.readFileSync(path.join(root, 'server.ts'), 'utf8');
 const preloadSrc = fs.readFileSync(path.join(root, 'desktop/preload.ts'), 'utf8');

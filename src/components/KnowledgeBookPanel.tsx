@@ -48,7 +48,7 @@ export function KnowledgeBookPanel() {
             Knowledge Book ({KNOWLEDGE_BOOK_ENTRIES.length} curated entries · @__dead_deeds__ saved posts)
           </h3>
           <p className="text-[11px] text-[#454B66] mt-0.5">
-            Search 18 caption animations, 6-prompt repurposing, viral script rules &amp; motion repos by name, type, or keyword.
+            Learned editing-style library distilled from measured creator videos — not a proprietary ML model. Guidance from n&lt;10 is a soft suggestion, never a rule.
           </p>
         </div>
         <button

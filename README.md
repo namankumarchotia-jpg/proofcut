@@ -1,20 +1,75 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# ProofCut
 
-# Run and deploy your AI Studio app
+**Drafts with receipts.** AI reel studio for creators and PR agencies:
+topic-to-reel generation, Full Auto with a Creative Powerhouse
+anti-repetition engine, Upload to Reel (up to 3 GB, chunked), an Agency
+Client Library with creator authorization records and two-stage approval,
+a timeline/caption editor, measured export QA, and a behind-the-scenes
+process panel showing backend stages, provider attempts and repairs.
 
-This contains everything you need to run your app locally.
+Every draft waits for human approval. **Auto-publish is off.**
+Evidence is labelled with sample sizes (`n=`), licence status is recorded
+per asset, and nothing is presented as measured when it was not.
 
-View your app in AI Studio: https://ai.studio/apps/f6fe6afa-638a-4d36-b695-57426eb5e402
+## What it is / is not
 
-## Run Locally
+- The Knowledge Book is a **learned editing-style library** distilled from
+  measured creator videos — not a proprietary ML model. Guidance from
+  `n<10` is a soft suggestion, never a rule.
+- Profile counts: **62 profiles are bundled in this repo**
+  (`src/data/distilledProfiles.ts`, 8–9 Dec 2026 batches); **89 were
+  measured locally** by 11 Dec 2026 (29 niches at n=3, parenting at n=2),
+  with aggregation pending the final video. Do not claim 89 in-repo.
+- Demo/sample data is labelled as such in the UI; live generation needs
+  provider keys (below). Keyless runs fail honestly with stage errors —
+  no fake drafts.
 
-**Prerequisites:**  Node.js
+## Run locally
 
+Prerequisites: Node.js 20+, Bun (tests), FFmpeg on PATH for rendering.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+bun install
+npm run dev        # Express API + Vite client (tsx server.ts)
+```
+
+## Verify
+
+```bash
+npm test           # bun test src server desktop
+npm run typecheck  # tsc --noEmit
+npm run build      # vite build
+npm run ci         # typecheck + test + build
+```
+
+CI (`.github/workflows/ci.yml`) runs the same `npm run ci` on push/PR.
+
+## Providers and environment
+
+Free providers first; every seat skips cleanly without its key. Add your
+own keys in `.env.local` / AI Studio Secrets — never commit them.
+See `.env.example` for names. Main seats: `GEMINI_API_KEY`,
+`GROQ_API_KEY`, `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`,
+`OPENROUTER_API_KEY`; optional paid Meta fallback `MODEL_API_KEY`.
+Stock: `PEXELS_API_KEY`, `PIXABAY_API_KEY`. Agency account connection:
+`YOUTUBE_OAUTH_CLIENT_ID/SECRET`, `META_APP_ID/SECRET` (your own free
+developer apps; without them footage arrives as supplied files).
+
+## Desktop
+
+Electron prototype with auto-update config (unsigned test builds;
+SmartScreen warning expected). See `docs/desktop-app.md`.
+
+```bash
+npm run desktop:dev
+npm run desktop:dist:win-arm64
+```
+
+## Docs
+
+`docs/` — design system (`v12-definitive-design.md`, `proof-slate.md`),
+Powerhouse (`powerhouse.md`), agency library, export/guard audits,
+owner decisions still open (licence, pricing, internal docs).
+
+Licence: not yet decided by the owner — no licence is granted by this
+README. Pricing: TBD by owner.

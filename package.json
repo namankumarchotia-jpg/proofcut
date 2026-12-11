@@ -18,7 +18,11 @@
     "desktop:dist:win-arm64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --publish never",
     "desktop:dist:win-x64": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --x64 --publish never",
     "desktop:release:win": "npm run build && npm run desktop:build-main && npm run desktop:bundle-server && electron-builder --win nsis --arm64 --x64 --publish always",
-    "qa:visual": "tsx scripts/visual-qa/run.ts"
+    "qa:visual": "tsx scripts/visual-qa/run.ts",
+    "test": "bun test src server desktop",
+    "typecheck": "tsc --noEmit",
+    "ci": "npm run typecheck && npm run check:claims && npm test && npm run build",
+    "check:claims": "tsx scripts/check-claims.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -40,9 +44,9 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
-    "esbuild": "^0.25.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"

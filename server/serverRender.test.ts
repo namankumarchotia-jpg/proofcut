@@ -75,7 +75,7 @@ describe('server render helpers (pure)', () => {
 });
 
 describe('server render MP4 (synthetic media only)', () => {
-  it('renders 1080x1920 H.264 MP4 with loudnorm audio and probe QA', { timeout: 120_000 }, () => {
+  it('renders 1080x1920 H.264 MP4 with loudnorm audio and probe QA', { timeout: 120_000 }, async () => {
     const creatorId = `synthetic-render-test-${process.pid}`;
     const scene = (n: number, caption: string) => ({
       sceneNumber: n,
@@ -97,7 +97,7 @@ describe('server render MP4 (synthetic media only)', () => {
     } as never;
     const workspace = { id: creatorId, materials: [] } as never;
     try {
-      const rendered = renderRunToServerMp4({ workspace, run });
+      const rendered = await renderRunToServerMp4({ workspace, run });
       assert.equal(rendered.format, 'mp4');
       assert.ok(rendered.filename.endsWith('.mp4'), rendered.filename);
       assert.equal(rendered.width, 1080);
@@ -137,7 +137,7 @@ describe('seamless loop rendering (synthetic media only)', () => {
     assert.equal(planSeamlessLoop({ loopStrategy: 'seamless_loop' } as never, 10, 1).enabled, false);
   });
 
-  it('renders loop blend back to opening frame without extending duration', { timeout: 120_000 }, () => {
+  it('renders loop blend back to opening frame without extending duration', { timeout: 120_000 }, async () => {
     const creatorId = `synthetic-loop-test-${process.pid}`;
     const scene = (n: number, caption: string) => ({
       sceneNumber: n, durationSec: 2, visualSourceType: 'text_card',
@@ -152,7 +152,7 @@ describe('seamless loop rendering (synthetic media only)', () => {
     } as never;
     const workspace = { id: creatorId, materials: [] } as never;
     try {
-      const rendered = renderRunToServerMp4({ workspace, run });
+      const rendered = await renderRunToServerMp4({ workspace, run });
       assert.equal(rendered.loopBlendSec, 0.4);
       assert.equal(rendered.editPlanExecution.loopBlendSec, 0.4);
       assert.ok(rendered.qa.durationSec != null && Math.abs(rendered.qa.durationSec - 4) <= 0.75,
@@ -165,7 +165,7 @@ describe('seamless loop rendering (synthetic media only)', () => {
 });
 
 describe('fast learned pacing survives render (synthetic media only)', () => {
-  it('renders 1.4s scenes at 1.4s, not floored to 1.8s', { timeout: 120_000 }, () => {
+  it('renders 1.4s scenes at 1.4s, not floored to 1.8s', { timeout: 120_000 }, async () => {
     const creatorId = `synthetic-fast-test-${process.pid}`;
     const scene = (n: number) => ({
       sceneNumber: n, durationSec: 1.4, visualSourceType: 'text_card',
@@ -180,7 +180,7 @@ describe('fast learned pacing survives render (synthetic media only)', () => {
     } as never;
     const workspace = { id: creatorId, materials: [] } as never;
     try {
-      const rendered = renderRunToServerMp4({ workspace, run });
+      const rendered = await renderRunToServerMp4({ workspace, run });
       assert.equal(rendered.totalDurationSec, 7);
       assert.ok(rendered.qa.durationSec != null && Math.abs(rendered.qa.durationSec - 7) <= 0.75,
         `fast render duration ${rendered.qa.durationSec} (1.8s floor would give 9s)`);
@@ -191,7 +191,7 @@ describe('fast learned pacing survives render (synthetic media only)', () => {
 });
 
 describe('square + landscape export reflow (synthetic media only)', () => {
-  it('renders 1080x1080 and 1920x1080 with measured voice loudness, null music', { timeout: 180_000 }, () => {
+  it('renders 1080x1080 and 1920x1080 with measured voice loudness, null music', { timeout: 180_000 }, async () => {
     const creatorId = `synthetic-reflow-test-${process.pid}`;
     const run = {
       id: 'synthetic-reflow-run',
@@ -209,7 +209,7 @@ describe('square + landscape export reflow (synthetic media only)', () => {
     const workspace = { id: creatorId, materials: [] } as never;
     try {
       for (const [width, height] of [[1080, 1080], [1920, 1080]] as const) {
-        const rendered = renderRunToServerMp4({ workspace, run, width, height });
+        const rendered = await renderRunToServerMp4({ workspace, run, width, height });
         assert.equal(rendered.width, width);
         assert.equal(rendered.height, height);
         assert.equal(rendered.qa.videoCodec, 'h264');
