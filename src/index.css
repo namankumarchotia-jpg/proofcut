@@ -303,3 +303,21 @@ p {
   background: var(--coral-soft);
   color: var(--ink);
 }
+
+/* ProofCut logo v8 process animation: scissors snip along the zigzag. */
+.pc-scissors { transition: transform 600ms ease-out; transform-origin: 170px 218px; }
+.pc-p-top { transition: transform 600ms ease-out; }
+@keyframes pc-snip {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: var(--pc-snip-deg, 8deg); }
+}
+.pc-snip { animation: pc-snip 900ms ease-in-out infinite; }
+@keyframes pc-artefact-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.pc-artefact { animation: pc-artefact-in 300ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .pc-snip, .pc-artefact { animation: none; }
+  .pc-scissors, .pc-p-top { transition: none; }
+}

@@ -19,7 +19,8 @@ const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').th
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 const DemoModePanel = lazy(() => import('./components/DemoModePanel').then((m) => ({ default: m.DemoModePanel })));
 import { CommandPalette, EvidenceBadge, ScreenSkeleton, ShortcutsOverlay } from './components/FigmaUi';
-import { CutDivider, ProofSlateMark } from './components/ProofSlate';
+import { CutDivider } from './components/ProofSlate';
+import { ProofCutMark } from './components/ProofCutLogo';
 import { StatePanel } from './components/StateLibrary';
 import { MOBILE_MORE_TABS, MOBILE_TABS, SIDEBAR_STORAGE_KEY, isTypingTarget, parseSidebarCollapsed, shortcutAction } from './lib/uiV2';
 import type { CommandItem } from './lib/figmaUi';
@@ -289,9 +290,9 @@ export default function App() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <ProofSlateMark size={34} label="ProofCut slate mark" />
+                  <ProofCutMark size={42} />
                   <h1 className={`text-xl font-bold tracking-tight text-[#1A1611] ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
-                    Proof<span className="text-[#B92C14]">/</span>Cut
+                    Proof<span className="text-[#B92C14]">Cut</span>
                   </h1>
                 </div>
                 <button
