@@ -509,6 +509,8 @@ export interface AuditEvent {
   model?: string;
   costUsd: number;
   costInr: number;
+  prevHash?: string;
+  hash?: string;
 }
 
 export interface MistakeRecord {

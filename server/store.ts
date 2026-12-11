@@ -24,6 +24,7 @@ import {
 } from './costLedger';
 
 export type { CostLedger, CostProvenance };
+import { auditEventHash } from './opsHealth';
 
 /**
  * The ledger rides on the workspace JSON as `costLedger`. It is not yet in
@@ -896,11 +897,15 @@ export function appendAuditEvent(
 ): void {
   const timestamp = new Date().toISOString();
   const ledger = getCostLedger(ws); // before unshift: seeding must not see the new event
-  ws.auditLog.unshift({
+  const prevHash = ws.auditLog.find((e) => e.hash)?.hash ?? '';
+  const chained: AuditEvent = {
     id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     timestamp,
     ...event,
-  });
+    prevHash,
+  };
+  chained.hash = auditEventHash(chained);
+  ws.auditLog.unshift(chained);
   if (ws.auditLog.length > 250) {
     ws.auditLog = ws.auditLog.slice(0, 250);
   }

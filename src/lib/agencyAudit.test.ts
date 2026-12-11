@@ -87,7 +87,7 @@ describe('audit-log CSV export', () => {
   it('chronological, RFC4180-quoted, formula-injection guarded', () => {
     const csv = auditLogToCsv(events);
     const lines = csv.split('\r\n');
-    assert.equal(lines[0], 'timestamp,stage,action,why,evidence,model,cost_usd,cost_inr');
+    assert.equal(lines[0], 'timestamp,stage,action,why,evidence,model,cost_usd,cost_inr,prev_hash,hash');
     assert.ok(lines[1].startsWith('2026-12-11T09:00:00Z'), 'oldest first');
     assert.ok(csv.includes("'=SUM(A1:A9) injected"), 'formula cell neutralised');
     assert.ok(csv.includes('"Built clip, ""final"" cut"'), 'comma+quotes escaped');
@@ -96,7 +96,7 @@ describe('audit-log CSV export', () => {
   });
 
   it('empty log still exports a header; filename is safe', () => {
-    assert.equal(auditLogToCsv([]).trim(), 'timestamp,stage,action,why,evidence,model,cost_usd,cost_inr');
+    assert.equal(auditLogToCsv([]).trim(), 'timestamp,stage,action,why,evidence,model,cost_usd,cost_inr,prev_hash,hash');
     assert.equal(auditCsvFilename('ws/../evil', '2026-12-11T00:00:00Z'), 'proofcut-audit-wsevil-2026-12-11.csv');
   });
 });

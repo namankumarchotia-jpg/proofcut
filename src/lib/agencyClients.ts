@@ -448,7 +448,7 @@ export function agencyClipExportGate(
 }
 
 export const AUDIT_CSV_COLUMNS = [
-  'timestamp', 'stage', 'action', 'why', 'evidence', 'model', 'cost_usd', 'cost_inr',
+  'timestamp', 'stage', 'action', 'why', 'evidence', 'model', 'cost_usd', 'cost_inr', 'prev_hash', 'hash',
 ] as const;
 
 function csvCell(value: unknown): string {
@@ -468,7 +468,7 @@ export function auditLogToCsv(events: AuditEvent[]): string {
   const rows = [...events]
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
     .map((e) =>
-      [e.timestamp, e.stage, e.action, e.why, e.evidence, e.model ?? '', e.costUsd, e.costInr]
+      [e.timestamp, e.stage, e.action, e.why, e.evidence, e.model ?? '', e.costUsd, e.costInr, e.prevHash ?? '', e.hash ?? '']
         .map(csvCell)
         .join(',')
     );

@@ -52,6 +52,7 @@ export type ApiTokenVerdict =
 
 export function checkApiToken(input: ApiTokenInput): ApiTokenVerdict {
   if (!input.path.startsWith('/api/')) return { allowed: true };
+  if (input.method.toUpperCase() === 'GET' && input.path === '/api/health/live') return { allowed: true };
   if (input.desktopMode) return { allowed: true }; // W4 desktop token gates mutations
   if (isLoopbackHost(input.bindHost)) return { allowed: true };
 
