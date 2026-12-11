@@ -17,6 +17,8 @@ const SetupHealthView = lazy(() => import('./components/SetupHealthView').then((
 const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').then((m) => ({ default: m.BriefMistakesView })));
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 import { DemoModePanel } from './components/DemoModePanel';
+import { CommandPalette, EvidenceBadge, ScreenSkeleton } from './components/FigmaUi';
+import type { CommandItem } from './lib/figmaUi';
 
 import {
   NAV_TABS,
@@ -24,6 +26,21 @@ import {
   type ProductionSubTabId,
   type TabId,
 } from './lib/uxNav';
+
+const COMMAND_TARGETS: Record<string, { tab: TabId; subTab?: ProductionSubTabId }> = {
+  'create-topic': { tab: 'studio' },
+  'create-upload': { tab: 'production', subTab: 'upload' },
+  'create-agency': { tab: 'production', subTab: 'agency' },
+  'go-overview': { tab: 'overview' },
+  'go-studio': { tab: 'studio' },
+  'go-production': { tab: 'production' },
+  'go-voice': { tab: 'voice' },
+  'go-runs': { tab: 'runs' },
+  'go-setup': { tab: 'setup' },
+  'go-brief': { tab: 'brief' },
+  'workspace-approval': { tab: 'production', subTab: 'upload' },
+  'workspace-settings': { tab: 'setup' },
+};
 
 export default function App() {
   const [creators, setCreators] = useState<CreatorSummary[]>([]);
@@ -39,6 +56,8 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
   const [chatUser, setChatUser] = useState<User | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteOpenerRef = useRef<HTMLElement | null>(null);
 
   // New isolated creator dialog
   const [showNewModal, setShowNewModal] = useState(false);
@@ -104,6 +123,19 @@ export default function App() {
   useEffect(() => {
     fetchWorkspace(activeCreatorId);
   }, [activeCreatorId, fetchWorkspace]);
+
+  // Command palette (Figma frame 18): Cmd/Ctrl+K anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        paletteOpenerRef.current = document.activeElement as HTMLElement | null;
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   async function handleTogglePause() {
     if (!workspace) return;
@@ -173,6 +205,26 @@ export default function App() {
     ? countDraftsWaiting(workspace)
     : { topicReels: 0, uploads: 0, agencyClips: 0, total: 0, target: { tab: 'studio' as TabId } };
 
+  const commandItems: CommandItem[] = [
+    { id: 'create-topic', group: 'Create', label: 'Create from a topic', hint: 'Type an idea, ProofCut drafts the reel', shortcut: 'C' },
+    { id: 'create-upload', group: 'Create', label: 'Turn my video into a reel', hint: 'Upload up to 3 GB, get a checked draft', shortcut: 'U' },
+    { id: 'create-agency', group: 'Create', label: 'Clip a client’s video', hint: 'Agency: authorised clients only', shortcut: 'A' },
+    ...NAV_TABS.map((tab) => ({
+      id: `go-${tab.id}`,
+      group: 'Go to' as const,
+      label: tab.label,
+      hint: tab.subtitle,
+    })),
+    {
+      id: 'workspace-approval',
+      group: 'This workspace',
+      label: draftsWaiting.total > 0 ? `Review ${draftsWaiting.total} draft(s) waiting` : 'Approval queue',
+      hint: 'Checks, not a virality score — nothing posts for you',
+      shortcut: 'R',
+    },
+    { id: 'workspace-settings', group: 'This workspace', label: 'Why this pacing? Check connections', hint: 'Provider health, limits and evidence labels', shortcut: 'S' },
+  ];
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F7F7F8] text-[#111827] lg:flex-row">
       <a
@@ -190,8 +242,19 @@ export default function App() {
                 ProofCut
               </h1>
               <p className="text-sm text-[#4B5563]">
-                {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
+                Reels, with proof. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <EvidenceBadge badge={{ kind: 'pending', label: 'Auto-publish off' }} />
+                <button
+                  type="button"
+                  onClick={(e) => { paletteOpenerRef.current = e.currentTarget; setPaletteOpen(true); }}
+                  className="inline-flex min-h-11 items-center gap-2 border border-[#D1D5DB] bg-[#F7F7F8] px-3 py-1.5 text-xs font-medium text-[#4B5563] hover:border-[#4F46E5] hover:text-[#111827]"
+                >
+                  What do you want to do?
+                  <kbd className="border border-[#E5E7EB] bg-[#FFFFFF] px-1.5 py-0.5 text-[11px]">Ctrl K</kbd>
+                </button>
+              </div>
               <DesktopUpdateBanner />
             </div>
 
@@ -331,7 +394,7 @@ export default function App() {
             </button>
           </section>
         ) : loading ? (
-          <p role="status" className="py-8 text-sm text-[#4B5563]">Loading your workspace…</p>
+          <ScreenSkeleton label="Loading your workspace…" />
         ) : loadError || !workspace ? (
           <div role="alert" className="border border-[#D1D5DB] bg-[#FFFFFF] p-5 space-y-2">
             <p className="text-sm font-semibold text-[#111827]">{loadError || 'Workspace unavailable'}</p>
@@ -344,7 +407,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <Suspense fallback={<p role="status" className="py-8 text-sm text-[#4B5563]">Loading this screen…</p>}>
+          <Suspense fallback={<ScreenSkeleton label="Loading this screen…" />}>
             {activeTab === 'overview' && (
               <OverviewView
                 key={workspace.id}
@@ -450,6 +513,22 @@ export default function App() {
         </div>
       </footer>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        items={commandItems}
+        onClose={() => { setPaletteOpen(false); paletteOpenerRef.current?.focus(); }}
+        onRun={(item) => {
+          setPaletteOpen(false);
+          setShowDemo(false);
+          const target = COMMAND_TARGETS[item.id];
+          if (target) {
+            if (target.subTab) setProductionSubTab(target.subTab);
+            setActiveTab(target.tab);
+          }
+          paletteOpenerRef.current?.focus();
+        }}
+      />
 
       {/* New creator dialog */}
       {showNewModal && (

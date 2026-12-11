@@ -17,6 +17,8 @@ import { listDistilledStyles } from '../lib/distilledStyles';
 import { UPLOAD_ACCEPT, UPLOAD_FORMATS_LABEL, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
 import { APPROVAL_WORDING, UPLOAD_STEPS, plainError, uploadStep } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
+import { ApprovalConfidencePanel, EvidenceBadge, SafeZoneGuide } from './FigmaUi';
+import { confidenceRows, evidenceBadge } from '../lib/figmaUi';
 
 interface UploadToReelViewProps {
   workspace: CreatorWorkspace;
@@ -58,6 +60,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [showSafeZone, setShowSafeZone] = useState(true);
   const [imagePlaying, setImagePlaying] = useState(false);
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [editHook, setEditHook] = useState('');
@@ -556,6 +559,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   <p className="absolute bottom-3 left-3 font-mono text-[11px] text-[#C7D2FE] bg-black/55 px-1.5 py-0.5">
                     Scene {activeScene.sceneNumber}/{selected.scenes.length} · {elapsed.toFixed(1)}s
                   </p>
+                  {showSafeZone && <SafeZoneGuide />}
                 </div>
                 {selected.isImage && selected.clip.mimeType.startsWith('image/') && (
                   <button
@@ -571,6 +575,14 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   {selected.clip.outputWidth}×{selected.clip.outputHeight} ·{' '}
                   {selected.totalDurationSec}s · auto-publish OFF
                 </p>
+                <label className="mx-auto flex w-fit cursor-pointer items-center gap-2 text-xs text-[#374151]">
+                  <input
+                    type="checkbox"
+                    checked={showSafeZone}
+                    onChange={(e) => setShowSafeZone(e.target.checked)}
+                  />
+                  Caption safe-zone guide
+                </label>
               </div>
 
               <div className="lg:col-span-8 space-y-4">
@@ -613,7 +625,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                 )}
 
                 <div>
-                  <p className="font-medium text-[#111827] mb-1">Scenes (captions editable)</p>
+                  <p className="font-medium text-[#111827] mb-1">Caption editor — transcript first (scenes + captions editable)</p>
                   <ol className="space-y-1">
                     {selected.scenes.map((scene) => (
                       <li
@@ -655,6 +667,28 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   {copyBusy ? 'Saving + re-burning…' : 'Save hook/captions + re-burn export'}
                 </button>
 
+                <ApprovalConfidencePanel
+                  rows={confidenceRows(selected.checks, [
+                    {
+                      label: 'Licence',
+                      detail: selected.licenceNote,
+                      state: /not verified|unknown/i.test(selected.licenceNote) ? 'Check' : 'Pass',
+                    },
+                    {
+                      label: 'Approval version',
+                      detail: selected.approvedContentFingerprint
+                        ? 'Approval is bound to this exact version'
+                        : 'Approval will bind to this exact version',
+                      state: 'Pass',
+                    },
+                  ])}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <EvidenceBadge badge={evidenceBadge({ pending: selected.status === 'pending_approval' })} />
+                  {/not verified|unknown/i.test(selected.licenceNote) && (
+                    <EvidenceBadge badge={evidenceBadge({ licenceUnknown: true })} />
+                  )}
+                </div>
                 <div>
                   <p className="font-medium text-[#111827] mb-1">
                     Deterministic checks (not an AI critique score)

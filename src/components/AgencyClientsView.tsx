@@ -23,6 +23,8 @@ import { checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClien
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { AGENCY_STEPS, agencyStep, plainError } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
+import { AuthorizationTimeline } from './FigmaUi';
+import { authorizationTimeline } from '../lib/figmaUi';
 
 interface AgencyClientsViewProps {
   workspace: CreatorWorkspace;
@@ -401,6 +403,19 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
           </div>
         )}
       </section>
+
+      {selectedClient && (
+        <AuthorizationTimeline
+          steps={authorizationTimeline({
+            hasAuthorization: Boolean(selectedClient.authorization),
+            authorizationValid: checkAuthorization(selectedClient, 'upload').ok,
+            authorisedBy: selectedClient.authorization?.authorisedBy,
+            expiresAt: selectedClient.authorization?.expiresAt,
+            clipStatus:
+              clips.filter((c) => c.clientId === selectedClient.id).at(-1)?.status ?? null,
+          })}
+        />
+      )}
 
       {selectedClient && (
         <section className={sectionCls}>
