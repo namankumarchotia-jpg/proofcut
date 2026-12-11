@@ -329,7 +329,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate(draftsWaiting.target.tab, undefined, draftsWaiting.target.subTab)}
-            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border border-[#B92C14] bg-[#FDECE6] px-4 py-3 text-left hover:bg-[#FBE3D8]"
+            className="pc-glass pc-neon-decision flex min-h-11 w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <span className="text-sm font-semibold text-[#171A2E]">
               Needs you first: {draftsWaiting.total} draft{draftsWaiting.total === 1 ? '' : 's'} waiting for your approval

@@ -157,7 +157,7 @@ const CONFIDENCE_ICON = {
 /** Approval confidence: Pass/Check/Blocked rows, not a score (frame 20). */
 export function ApprovalConfidencePanel({ rows }: { rows: readonly ConfidenceRow[] }) {
   return (
-    <section aria-label="Approval confidence" className="approval-card border border-[#6E7699] bg-[#FFFFFF] p-4">
+    <section aria-label="Approval confidence" className="approval-card pc-glass pc-neon-decision p-4">
       <SlateStrip fields={[['Gate', 'Approval'], ['Score', 'None — checks only']]} />
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold text-[#171A2E]">Approval confidence</h3>
