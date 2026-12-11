@@ -45,6 +45,24 @@ Roadmap (~1 month): commercial/security hardening for agency sale —
 licence/pricing decisions, hosted auth, signed desktop, pilot
 evidence. Personal mode is not a commercial-compliance claim.
 
+## Workspace identity (hosted / multi-user)
+
+Single-owner local use needs no identity config. For hosted or
+multi-user agency use, set per-user tokens + explicit membership
+(PR59); workspace routes then fail closed for non-members, viewers
+are read-only, and only owners issue creator approval tokens:
+
+```bash
+PROOFCUT_USER_TOKENS="alice:<token>,bob:<token>"
+PROOFCUT_WORKSPACE_MEMBERS="ws_alpha:alice:owner;ws_alpha:bob:viewer"
+```
+
+Creator review links stay capability-token scoped to one clip and
+close immediately on authorization revocation. Export manifests are
+sealed before rendering from referenced assets only, persisted with
+the output SHA-256, and rechecked at delivery. See
+`docs/security-pr59.md`.
+
 ## Run locally
 
 Prerequisites: Node.js 20+, Bun (tests), FFmpeg on PATH for rendering.

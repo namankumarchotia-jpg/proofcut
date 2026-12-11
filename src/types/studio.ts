@@ -428,7 +428,11 @@ export interface ReelRun {
     hasAudio: boolean;
     sizeBytes: number;
     renderedAt: string;
+    /** Sealed authoritative export manifest (PR59), delivery-rechecked. */
+    manifest?: unknown;
   };
+  /** Pre-render sealed manifest awaiting render completion (PR59). */
+  pendingExportManifest?: unknown;
   brandKitSnapshot?: BrandKit;
   savedReelsUsedCount?: number;
   batchJobId?: string;

@@ -32,9 +32,13 @@ import {
   serializeMakeReelJob,
   startMakeReelJob,
 } from './server/makeReelJobs';
-import { checkApiToken } from './server/apiAuth';
+import { checkApiToken, constantTimeTokenEqual } from './server/apiAuth';
+import { captionQc } from './src/lib/specialists';
 import { deliveryGate } from './server/deliveryAuth';
-import { buildExportManifest, manifestGate } from './server/exportManifest';
+import { buildExportManifest, finalizeExportManifest, manifestGate } from './server/exportManifest';
+import { parseIdentityConfig, authorizeIdentity, identityConfigured, workspacesFor, roleFor } from './server/workspaceIdentity';
+import { creatorReviewGate, invalidateClientApprovalTokens } from './server/creatorReviewGate';
+import { findExportManifest } from './server/deliveryAuth';
 import { RateLimiter } from './server/rateLimit';
 import { apiNotFoundBody, jsonBodyError, sendPlainError } from './server/plainError';
 import { providerHealth } from './server/providerHealth';
@@ -210,6 +214,7 @@ async function startServer() {
     bindHost: bind.host,
     desktopMode: process.env.PROOFCUT_DESKTOP === '1',
     apiToken: process.env.PROOFCUT_API_TOKEN,
+    requireToken: process.env.PROOFCUT_REQUIRE_API_TOKEN === '1',
     allowUnauthenticated: process.env.PROOFCUT_ALLOW_UNAUTHENTICATED_API === '1',
     method: 'GET',
     path: '/api/creators',
@@ -397,19 +402,25 @@ async function reframeResolvedUpload(
 const app = express();
   // P0: body mode is a request, never authority (see resolveServerMode).
   const serverMode = (req: any, workspaceId: string): ProofCutMode => {
-    const ip = String(req.ip || req.socket?.remoteAddress || '');
-    const isLoopback = /^(127\.|::1$|::ffff:127\.)/.test(ip);
+    // Trust-proxy hardening: loopback means the SOCKET peer is
+    // loopback AND no forwarding headers claim a proxied origin.
+    // req.ip is never trusted here (Express trust-proxy settings or
+    // a local reverse proxy must not mint owner context).
+    const peer = String(req.socket?.remoteAddress || '');
+    const forwarded = req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['forwarded'];
+    const isLoopback = !forwarded && /^(127\.|::1$|::ffff:127\.)/.test(peer);
     const desktopTok = process.env.PROOFCUT_DESKTOP_TOKEN ?? '';
     const apiTok = process.env.PROOFCUT_API_TOKEN ?? '';
     const presentedDesktop = String(req.headers['x-proofcut-desktop-token'] ?? '');
     const cookie = String(req.headers.cookie ?? '');
+    const cookieDesktop = cookie.split(';').map((c: string) => c.trim()).find((c: string) => c.startsWith('proofcut_desktop_token='))?.slice('proofcut_desktop_token='.length) ?? '';
     const presentedApi = String(req.headers['x-proofcut-api-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
     return resolveServerMode({
       requestedMode: req.body?.mode, workspaceId,
       ownerWorkspaceId: process.env.PROOFCUT_OWNER_WORKSPACE_ID,
       isLoopback,
-      desktopAuthenticated: !!desktopTok && (presentedDesktop === desktopTok || cookie.includes(desktopTok)),
-      apiAuthenticated: !!apiTok && presentedApi === apiTok,
+      desktopAuthenticated: constantTimeTokenEqual(presentedDesktop, desktopTok) || constantTimeTokenEqual(cookieDesktop, desktopTok),
+      apiAuthenticated: constantTimeTokenEqual(presentedApi, apiTok),
     }).mode;
   };
 
@@ -474,6 +485,18 @@ const app = express();
     if (!apiTokenVerdict.allowed) {
       res.status(apiTokenVerdict.status).json({ error: apiTokenVerdict.reason, code: apiTokenVerdict.code });
       return;
+    }
+    // PR59 workspace identity/membership: when per-user tokens are
+    // configured, workspace routes require a member identity.
+    {
+      const cfg = parseIdentityConfig(process.env);
+      if (identityConfigured(cfg)) {
+        const m = req.path.match(/^\/api\/creators\/([^/]+)/);
+        const presented = String(req.headers['x-proofcut-user-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')) || undefined;
+        const verdict = authorizeIdentity({ cfg, presentedToken: presented, method: req.method, path: req.path, workspaceId: m ? decodeURIComponent(m[1]) : null });
+        if (!verdict.allowed) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
+        (req as any).identity = { userId: verdict.userId, role: verdict.role };
+      }
     }
     // Rate-limit expensive/abusable endpoints per client.
     const limited = rateLimiter.check(req.method, req.path, req.ip || req.socket.remoteAddress || 'unknown');
@@ -814,7 +837,9 @@ const app = express();
         '.ogg': 'audio/ogg',
         '.flac': 'audio/flac',
       };
-      const gate = deliveryGate(loadCreatorWorkspace(creatorId), filename);
+      const gateWs = loadCreatorWorkspace(creatorId);
+      const gateManifest = findExportManifest(gateWs, filename);
+      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex') } : {});
       if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
       res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
       res.setHeader('Cache-Control', gate.cacheControl);
@@ -841,7 +866,9 @@ const app = express();
       }
       // Central delivery authorization (PR58): same gate on
       // /media, /videos and /audio; agency files never cached.
-      const gate = deliveryGate(loadCreatorWorkspace(creatorId), filename);
+      const gateWs = loadCreatorWorkspace(creatorId);
+      const gateManifest = findExportManifest(gateWs, filename);
+      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex') } : {});
       if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
       const ext = path.extname(filename).toLowerCase();
       const mimeMap: Record<string, string> = {
@@ -862,9 +889,14 @@ const app = express();
   });
 
   // ── Creator Workspace Routes ───────────────────────────────────────────────
-  app.get('/api/creators', (_req, res) => {
+  app.get('/api/creators', (req, res) => {
     try {
-      res.json({ creators: listCreatorSummaries() });
+      const cfg = parseIdentityConfig(process.env);
+      const all = listCreatorSummaries();
+      const creators = identityConfigured(cfg)
+        ? all.filter((c) => workspacesFor(cfg, (req as any).identity?.userId ?? null).includes(c.id))
+        : all;
+      res.json({ creators });
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to list creators');
     }
@@ -885,6 +917,15 @@ const app = express();
       if (!isValidCreatorId(rawId)) {
         res.status(400).json({ error: 'Creator ID must be 2–40 lowercase letters, numbers, hyphens, or underscores.' });
         return;
+      }
+      // PR59: with identity configured, creating a workspace requires
+      // pre-configured owner membership for that id (no squatting).
+      {
+        const cfg = parseIdentityConfig(process.env);
+        if (identityConfigured(cfg) && roleFor(cfg, rawId, (req as any).identity?.userId ?? null) !== 'owner') {
+          res.status(403).json({ error: 'Your identity does not hold owner membership for this workspace id.', code: 'WORKSPACE_FORBIDDEN' });
+          return;
+        }
       }
       if (!handle || !displayName) {
         res.status(400).json({ error: 'Handle and display name are required.' });
@@ -1252,7 +1293,7 @@ const app = express();
       }
 
       const asset: AssetProvenance = {
-        id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        id: `mat-${globalThis.crypto.randomUUID()}`,
         title,
         kind,
         origin,
@@ -1314,11 +1355,15 @@ const app = express();
       if (typeof req.body?.contentText === 'string') {
         mat.contentText = req.body.contentText.trim().slice(0, 4000);
       }
-      if (typeof req.body?.source === 'string' && req.body.source.trim()) {
-        mat.source = req.body.source.trim();
-      }
-      if (typeof req.body?.licence === 'string' && req.body.licence.trim()) {
-        mat.licence = req.body.licence.trim();
+      // PR59 immutable asset identity: origin/source/licence/credit/
+      // commercial flag/mediaUrl are sealed at creation. Changing
+      // rights identity requires a new asset, never an in-place edit
+      // that would silently rewrite past export manifests.
+      for (const field of ['id', 'origin', 'source', 'licence', 'creatorCredit', 'commercialAllowed', 'mediaUrl', 'sourcePageUrl'] as const) {
+        if (req.body?.[field] !== undefined && String(req.body[field]) !== String((mat as any)[field] ?? '')) {
+          res.status(409).json({ error: `Asset identity field "${field}" is immutable. Add a new material with the corrected identity instead.`, code: 'ASSET_IDENTITY_IMMUTABLE' });
+          return;
+        }
       }
       appendAuditEvent(ws, {
         stage: 'Material Library',
@@ -3171,7 +3216,9 @@ const app = express();
         res.status(404).json({ error: 'Reframed media file not found.' });
         return;
       }
-      const gate = deliveryGate(loadCreatorWorkspace(creatorId), filename);
+      const gateWs = loadCreatorWorkspace(creatorId);
+      const gateManifest = findExportManifest(gateWs, filename);
+      const gate = deliveryGate(gateWs, filename, new Date(), gateManifest ? { fileSha256: createHash('sha256').update(fs.readFileSync(filePath)).digest('hex') } : {});
       if (!gate.ok) { res.status(409).json({ error: gate.error, code: gate.code }); return; }
       res.setHeader('Cache-Control', gate.cacheControl);
       res.sendFile(filePath);
@@ -3859,6 +3906,10 @@ const app = express();
         return;
       }
       Object.assign(existing, validation.client, { updatedAt: now });
+      // PR59: revocation/removal kills outstanding creator tokens now.
+      if (!existing.authorization || existing.authorization.revokedAt) {
+        invalidateClientApprovalTokens(ws, existing.id);
+      }
       appendAuditEvent(ws, {
         stage: 'Agency Clients',
         action: `Updated agency client "${existing.name}"${existing.authorization ? ` (authorization until ${existing.authorization.expiresAt})` : ' (authorization removed)'}`,
@@ -4143,14 +4194,14 @@ const app = express();
     if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
     const record = (ws.agencyClipDrafts ?? []).find((c) => c.id === req.params.clipId);
     if (!record) { res.status(404).json({ error: 'Agency clip not found.' }); return; }
-    if (record.status === 'approved' || record.status === 'rejected') {
-      res.status(409).json({ error: 'This clip is already decided; no approval token needed.' }); return;
+    if (record.status !== 'pending_client_approval') {
+      res.status(409).json({ error: `Creator approval token can only be issued after internal approval (clip is "${record.status}").` }); return;
     }
     const issued = issueApprovalToken({ clientId: record.clientId, clipId: record.id });
     record.approvalTokenRecord = issued.record;
     saveCreatorWorkspace(ws);
     // Raw token returned once, never logged or stored.
-    res.json({ approvalToken: issued.token, expiresAt: issued.record.expiresAt, clipId: record.id });
+    res.json({ approvalToken: issued.token, expiresAt: issued.record.expiresAt, clipId: record.id, reviewPath: `/review/${req.params.id}/${record.id}#token=${encodeURIComponent(issued.token)}` });
   });
 
   app.get('/api/creators/:id/asset-registry', (req, res) => {
@@ -4173,6 +4224,18 @@ const app = express();
         return;
       }
       const actor = String(req.body?.actor ?? '') as AgencyDecisionActor;
+      // PR59: internal decisions need member identity when configured;
+      // client decisions are capability-token scoped (gate below).
+      if (actor === 'internal') {
+        const cfg = parseIdentityConfig(process.env);
+        if (identityConfigured(cfg)) {
+          const role = roleFor(cfg, req.params.id, (req as any).identity?.userId ?? null);
+          if (role !== 'owner' && role !== 'editor') {
+            res.status(403).json({ error: 'Internal agency decisions require an owner/editor identity in this workspace.', code: 'WORKSPACE_FORBIDDEN' });
+            return;
+          }
+        }
+      }
       const action = String(req.body?.action ?? '') as AgencyDecisionAction;
       if (!['internal', 'client'].includes(actor) || !['approve', 'rework', 'reject'].includes(action)) {
         res.status(400).json({
@@ -4188,8 +4251,9 @@ const app = express();
       }
       if (actor === 'client' && record.approvalTokenRecord) {
         const presented = String(req.body?.approvalToken ?? '');
-        const verdict = verifyApprovalToken(record.approvalTokenRecord, presented, { clientId: record.clientId, clipId: record.id });
-        if (!verdict.ok) { res.status(403).json({ error: verdict.reason ?? 'Approval token invalid.' }); return; }
+        const linkedForGate = record.uploadReelId ? ((ws.uploadReels ?? []).find((r) => r.id === record.uploadReelId) ?? null) : null;
+        const verdict = creatorReviewGate({ ws, record, presentedToken: presented, linkedReelFingerprint: linkedForGate ? uploadReelApprovalFingerprint(linkedForGate) : null });
+        if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
       }
       // Hard gates on top of the two-stage state machine: current
       // authorization re-check, failing checks block both stages, and
@@ -4271,13 +4335,11 @@ const app = express();
   app.get('/api/review/:creatorId/:clipId', (req, res) => {
     const ws = loadCreatorWorkspace(req.params.creatorId);
     const record = (ws?.agencyClipDrafts ?? []).find((c: any) => c.id === req.params.clipId);
-    if (!ws || !record) { res.status(404).json({ error: 'Review link not found.' }); return; }
-    if (!record.approvalTokenRecord) { res.status(403).json({ error: 'No approval token issued for this clip.' }); return; }
-    const verdict = verifyApprovalToken(record.approvalTokenRecord, String(req.query.token ?? ''), { clientId: record.clientId, clipId: record.id });
-    if (!verdict.ok) { res.status(403).json({ error: verdict.reason ?? 'Approval token invalid.' }); return; }
-    const linkedReel = record.uploadReelId ? (ws.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
-    const previewUrl = linkedReel?.clip?.outputFilename ? `/api/review/${req.params.creatorId}/${record.id}/preview?token=${encodeURIComponent(String(req.query.token ?? ''))}` : null;
-    res.json({ clipId: record.id, clientName: record.clientName, sourceTitle: record.sourceTitle, status: record.status, expiresAt: record.approvalTokenRecord.expiresAt, autoPublish: false, previewUrl });
+    const linkedReel = record?.uploadReelId ? (ws?.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
+    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null });
+    if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
+    const previewUrl = linkedReel?.clip?.outputFilename ? `/api/review/${req.params.creatorId}/${record!.id}/preview` : null;
+    res.json({ clipId: record!.id, clientName: record!.clientName, sourceTitle: record!.sourceTitle, status: record!.status, expiresAt: record!.approvalTokenRecord!.expiresAt, autoPublish: false, previewUrl });
   });
 
   // Token-scoped creator preview: the ONLY pre-approval delivery path,
@@ -4285,10 +4347,9 @@ const app = express();
   app.get('/api/review/:creatorId/:clipId/preview', (req, res) => {
     const ws = loadCreatorWorkspace(req.params.creatorId);
     const record = (ws?.agencyClipDrafts ?? []).find((c: any) => c.id === req.params.clipId);
-    if (!ws || !record?.approvalTokenRecord) { res.status(404).json({ error: 'Review preview not found.' }); return; }
-    const verdict = verifyApprovalToken(record.approvalTokenRecord, String(req.query.token ?? ''), { clientId: record.clientId, clipId: record.id });
-    if (!verdict.ok) { res.status(403).json({ error: verdict.reason ?? 'Approval token invalid.' }); return; }
-    const linkedReel = record.uploadReelId ? (ws.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
+    const linkedReel = record?.uploadReelId ? (ws?.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
+    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null });
+    if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
     const filename = linkedReel?.clip?.outputFilename;
     if (!filename || !/^[a-zA-Z0-9._-]+$/.test(filename)) { res.status(404).json({ error: 'No preview file for this clip yet.' }); return; }
     for (const sub of ['media', 'videos']) {
@@ -4317,13 +4378,13 @@ const app = express();
 <p id="msg" role="status"></p>
 <p style="color:#454B66;font-size:14px">Approval unlocks download/manual posting only. Auto-publish stays off.</p>
 <script>
-const q=new URLSearchParams(location.search);const token=q.get('token')||'';
+const q=new URLSearchParams(location.hash.slice(1));const token=q.get('token')||'';history.replaceState(null,'',location.pathname);
 const parts=location.pathname.split('/');const creatorId=parts[2],clipId=parts[3];
-fetch('/api/review/'+creatorId+'/'+clipId+'?token='+encodeURIComponent(token)).then(async r=>{
+fetch('/api/review/'+creatorId+'/'+clipId,{headers:{'x-proofcut-review-token':token}}).then(async r=>{
  const d=await r.json();
  if(!r.ok){document.getElementById('info').textContent=d.error||'Review link invalid.';return;}
  document.getElementById('info').textContent='Clip for '+d.clientName+': '+(d.sourceTitle||d.clipId)+' · status '+d.status;
- if(d.previewUrl){const v=document.getElementById('preview');v.src=d.previewUrl;v.hidden=false;}
+ if(d.previewUrl){fetch(d.previewUrl,{headers:{'x-proofcut-review-token':token}}).then(r=>r.blob()).then(b=>{const v=document.getElementById('preview');v.src=URL.createObjectURL(b);v.hidden=false;});}
  document.getElementById('actions').hidden=false;
 }).catch(()=>{document.getElementById('info').textContent='Could not check review link.';});
 for(const action of ['approve','rework','reject']){
@@ -4368,6 +4429,24 @@ for(const action of ['approve','rework','reject']){
           : undefined;
 
       const preset = exportPreset(typeof req.body?.exportPresetId === 'string' ? req.body.exportPresetId : undefined);
+      // PR59 authoritative manifest, sealed BEFORE rendering from the
+      // assets this run actually references. Agency rights/identity
+      // failures block before any encoding work or file exists.
+      const renderMode = serverMode(req, ws.id);
+      const registryEntries = buildAssetRegistry((ws.materials ?? []) as any).entries as any;
+      const referencedAssetIds = [...new Set([
+        ...(run.usedCreatorMaterialIds ?? []),
+        ...(run.scenes ?? []).map((sc: any) => sc.visualAssetId).filter(Boolean),
+      ])] as string[];
+      const pendingManifest = buildExportManifest({ mode: renderMode, entries: registryEntries, referencedAssetIds, qaChecks: [] });
+      const preVerdict = manifestGate(pendingManifest, registryEntries);
+      if (renderMode === 'agency' && !preVerdict.ok) {
+        res.status(409).json({ error: `Rights/identity gate blocked commercial export before rendering: ${preVerdict.blockedReasons.join(' ')}`, code: 'RIGHTS_GATE_BLOCKED', exportManifest: pendingManifest });
+        return;
+      }
+      (run as any).pendingExportManifest = pendingManifest;
+      saveCreatorWorkspace(ws);
+
       const rendered = await renderRunToServerWebm({
         workspace: ws,
         run,
@@ -4379,28 +4458,32 @@ for(const action of ['approve','rework','reject']){
         height: preset.height,
       });
 
-      const renderMode = serverMode(req, ws.id);
-      const qaGate = exportQaGate([
+      const captionCues = (() => { let t = 0; return (run.scenes ?? []).map((sc: any) => { const cue = { startSec: t, endSec: t + (sc.durationSec || 0), text: sc.onScreenCaption ?? '' }; t += sc.durationSec || 0; return cue; }); })();
+      const captionVerdict = captionQc(captionCues);
+      const qaChecks = [
+        { id: 'caption-qc', label: 'Caption QC', status: captionVerdict.passed ? 'pass' : 'fail', measuredValue: captionVerdict.label },
         { id: 'dimensions', label: 'Frame size', status: rendered.qa.width > 0 && rendered.qa.height > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.qa.width}x${rendered.qa.height}` },
         { id: 'size', label: 'File size', status: rendered.sizeBytes > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.sizeBytes} bytes` },
         { id: 'qa', label: 'Render QA', status: rendered.qa.passed ? 'pass' : 'fail', measuredValue: rendered.qa.notes.join(' ') || 'QA did not pass' },
-      ] as any);
-      const rightsGate = assetRightsGateForMode(renderMode, buildAssetRegistry((ws.materials ?? []) as any).entries as any, renderMode === 'agency');
+      ] as any;
+      const qaGate = exportQaGate(qaChecks);
       if (renderMode === 'agency' && (!qaGate.ok || rendered.sizeBytes <= 0)) {
         res.status(422).json({ error: `Export QA gate blocked this render: ${qaGate.blockedReasons.join(' ') || rendered.qa.notes.join(' ') || 'QA did not pass.'}` });
         return;
       }
-      if (renderMode === 'agency' && !rightsGate.ok) {
-        res.status(409).json({ error: `Rights gate blocked commercial export: ${rightsGate.blockedReasons.join(' ')}`, code: 'RIGHTS_GATE_BLOCKED' });
+      // Seal output identity: SHA-256 of the exact rendered bytes.
+      let outputSha256 = '';
+      for (const sub of ['media', 'videos']) {
+        const fp = path.resolve(process.cwd(), 'data', 'creators', ws.id, sub, rendered.filename);
+        if (fs.existsSync(fp)) { outputSha256 = createHash('sha256').update(fs.readFileSync(fp)).digest('hex'); break; }
+      }
+      const exportManifest = finalizeExportManifest(pendingManifest, { outputFilename: rendered.filename, outputSha256, qaChecks });
+      const manifestVerdict = manifestGate(exportManifest, registryEntries, { fileSha256: outputSha256 || undefined });
+      if (renderMode === 'agency' && !manifestVerdict.ok) {
+        res.status(409).json({ error: `Export manifest gate blocked delivery: ${manifestVerdict.blockedReasons.join(' ')}`, code: 'MANIFEST_GATE_BLOCKED', exportManifest });
         return;
       }
-      const exportManifest = buildExportManifest({ mode: renderMode, entries: buildAssetRegistry((ws.materials ?? []) as any).entries as any, qaChecks: [
-        { id: 'dimensions', label: 'Frame size', status: rendered.qa.width > 0 && rendered.qa.height > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.qa.width}x${rendered.qa.height}` },
-        { id: 'size', label: 'File size', status: rendered.sizeBytes > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.sizeBytes} bytes` },
-        { id: 'qa', label: 'Render QA', status: rendered.qa.passed ? 'pass' : 'fail', measuredValue: rendered.qa.notes.join(' ') || 'QA did not pass' },
-      ] as any });
-      const manifestVerdict = manifestGate(exportManifest, buildAssetRegistry((ws.materials ?? []) as any).entries as any);
-      const gateWarnings = [...(renderMode === 'personal' ? qaGate.blockedReasons : []), ...rightsGate.warnings, ...manifestVerdict.warnings];
+      const gateWarnings = [...(renderMode === 'personal' ? qaGate.blockedReasons : []), ...preVerdict.warnings, ...manifestVerdict.warnings];
       run.serverRenderedWebmUrl = rendered.mediaUrl;
       run.serverRenderedAt = new Date().toISOString();
       run.lastExport = {
@@ -4413,7 +4496,9 @@ for(const action of ['approve','rework','reject']){
         hasAudio: rendered.qa.hasAudio,
         sizeBytes: rendered.sizeBytes,
         renderedAt: run.serverRenderedAt,
-      };
+        manifest: exportManifest,
+      } as any;
+      (run as any).pendingExportManifest = undefined;
       appendAuditEvent(ws, {
         stage: 'Server FFmpeg Render',
         action: `Rendered "${run.title}" to ${preset.label} ${rendered.qa.width}x${rendered.qa.height} MP4 (${Math.round(rendered.sizeBytes / 1024)} KB · zoompan + xfade + libass)`,
