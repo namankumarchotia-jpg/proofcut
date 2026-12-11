@@ -106,7 +106,7 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason, history: work
   return (
     <section
       aria-label="Full Auto + Powerhouse — fresh mind, every time"
-      className="space-y-4 border border-[#B92C14] bg-[#FFFFFF] p-5 text-sm text-[#171A2E]"
+      className="pc-glass pc-neon-powerhouse space-y-4 p-5 text-sm text-[#171A2E]"
     >
       <SlateStrip fields={[['Mode', 'Full Auto'], ['Freshness', level], ['Gate', 'Your approval']]} />
       <div className="flex flex-wrap items-start justify-between gap-3">

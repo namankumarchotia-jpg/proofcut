@@ -43,7 +43,7 @@ export function BehindTheScenesPanel({
   return (
     <section
       aria-label="Behind the scenes: generation process"
-      className="border border-[#6E7699] bg-[#FFFFFF] p-4 space-y-3"
+      className="pc-glass pc-neon-process p-4 space-y-3"
     >
       <SlateStrip fields={[['Process', kindLabel], ['State', status], ['Gate', 'Approval after draft']]} />
       {/* Familiar tool layout: step graph | live preview | run details */}

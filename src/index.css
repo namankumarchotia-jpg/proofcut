@@ -469,3 +469,62 @@ p {
   .pc-action, .pc-action-topic { transform: none; transition: none; }
   .pc-action-caret { animation: none; }
 }
+
+/*
+ * V12 definitive design — Winner A Evidence Slate refined, with
+ * Shiv's glass + neon hint (11 Dec 2026). Frosted glass only on
+ * preview/process/overlay surfaces; neon glow only at decision,
+ * Powerhouse and process moments. Solid fallback when backdrop
+ * blur is unsupported or transparency is reduced; text colours
+ * unchanged so contrast ratios from v11 still hold (glass sits
+ * over the light slate shell / dark stage, never under body copy
+ * on busy imagery).
+ */
+:root {
+  --glass-fill: rgb(255 255 255 / 0.62);
+  --glass-fill-dark: rgb(23 20 43 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.85);
+  --glass-blur: 18px;
+  --neon-indigo: #6d5cff;
+  --neon-coral: #ff5a36;
+  --neon-amber: #ffc24b;
+}
+.pc-glass {
+  background: rgb(255 255 255 / 0.92);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgb(61 43 194 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+.pc-glass-dark {
+  background: rgb(23 20 43 / 0.92);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgb(23 20 43 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .pc-glass {
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
+  }
+  .pc-glass-dark {
+    background: var(--glass-fill-dark);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pc-glass { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pc-glass-dark { background: #17142b; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Neon hint: a 3px glowing cut-line, moments only. */
+.pc-neon-line { height: 3px; border-radius: 2px; }
+.pc-neon-indigo { background: var(--neon-indigo); box-shadow: 0 0 10px rgb(109 92 255 / 0.55); }
+.pc-neon-coral { background: var(--neon-coral); box-shadow: 0 0 10px rgb(255 90 54 / 0.55); }
+.pc-neon-amber { background: var(--neon-amber); box-shadow: 0 0 10px rgb(255 194 75 / 0.6); }
+.pc-neon-decision { box-shadow: 0 0 0 1px rgb(255 90 54 / 0.35), 0 8px 28px rgb(255 90 54 / 0.18); }
+.pc-neon-powerhouse { box-shadow: 0 0 0 1px rgb(255 194 75 / 0.45), 0 8px 28px rgb(255 194 75 / 0.2); }
+.pc-neon-process { box-shadow: 0 0 0 1px rgb(109 92 255 / 0.4), 0 8px 28px rgb(109 92 255 / 0.22); }
+@media (prefers-reduced-motion: reduce) {
+  .pc-neon-line, .pc-neon-decision, .pc-neon-powerhouse, .pc-neon-process { box-shadow: none; }
+}
