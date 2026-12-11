@@ -25,6 +25,15 @@ export const RATE_LIMIT_RULES: RateLimitRule[] = [
     match: (m, p) => m === 'POST' && p === '/api/setup/tts-preview',
   },
   {
+    // Creator review capability links: damp token guessing.
+    bucket: 'creator-review',
+    limit: 30,
+    windowMs: 60_000,
+    match: (m, p) =>
+      (m === 'GET' && /^\/api\/review\/[^/]+\/[^/]+(\/preview)?$/.test(p)) ||
+      (m === 'POST' && /^\/api\/creators\/[^/]+\/agency\/clips\/[^/]+\/decision$/.test(p)),
+  },
+  {
     bucket: 'upload-init',
     limit: 30,
     windowMs: 60_000,

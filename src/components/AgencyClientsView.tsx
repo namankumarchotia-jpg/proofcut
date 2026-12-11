@@ -623,9 +623,9 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
                 {clip.status === 'pending_client_approval' && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={ghostBtn} disabled={busy} onClick={() => run(async () => {
-                      const data = await apiFetchJson<{ approvalToken: string; expiresAt: string }>(
+                      const data = await apiFetchJson<{ approvalToken: string; expiresAt: string; reviewPath: string }>(
                         `/api/creators/${workspace.id}/agency/clips/${clip.id}/approval-token`, { method: 'POST', body: {} });
-                      setNotice(`Approval token for the creator (expires ${data.expiresAt}): ${data.approvalToken} — send it to the creator; it works once.`);
+                      setNotice(`Creator review link (expires ${data.expiresAt}, works once, token stays in the link fragment): ${window.location.origin}${data.reviewPath}`);
                     })}>Issue creator token</button>
                     <button type="button" className={primaryBtn} disabled={busy} onClick={() => decide(clip, 'client', 'approve')}>
                       <Check className="w-3.5 h-3.5" /> Record client approval

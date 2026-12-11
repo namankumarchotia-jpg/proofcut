@@ -49,6 +49,11 @@ export function assetRightsGate(entries: RegistryEntry[], commercial: boolean): 
   if (!commercial) return { ok: true, blockedReasons: [] };
   const blockedReasons: string[] = [];
   for (const e of entries) {
+    // PR59: identity ambiguity fails closed before licence logic.
+    if (e.flags?.includes('asset_identity_missing') || e.flags?.includes('asset_identity_conflict') || !e.id || e.id === 'unknown') {
+      blockedReasons.push(`"${e.title}": asset identity missing or conflicting — blocked from commercial export until identity is recorded unambiguously.`);
+      continue;
+    }
     const licence = e.licence.toLowerCase();
     if (licence.includes('unknown')) {
       blockedReasons.push(`"${e.title}": licence unknown — blocked from commercial export until rights are recorded.`);

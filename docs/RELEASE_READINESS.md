@@ -34,3 +34,12 @@ decisions, signing/packaging, and live retest are done.
   generation (incl. Pixabay/Openverse stock visuals), Upload to Reel,
   Full Auto, agency workspaces/authorization/approval, distillation and
   desktop remain. Generated reels carry voice/captions only.
+
+## Update — 11 Dec 2026 (PR59 security closure)
+- Workspace identity/membership, creator revocation gate, immutable
+  asset identity, authoritative persisted export manifest with
+  delivery recheck, adversarial HTTP tests. See docs/security-pr59.md.
+- Still owner-gated: licence/pricing, CI workflow file, secrets
+  rotation, live E2E proof, pilot evidence.
+
+Verified: `npm run ci` exit 0 — 801 tests pass / 0 fail (98 files), typecheck + claims clean, Vite build succeeds, Playwright visual QA 4/4.

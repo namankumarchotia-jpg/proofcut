@@ -25,6 +25,11 @@ export function isLoopbackHost(host: string): boolean {
   return LOOPBACK_HOSTS.has(host.trim().toLowerCase());
 }
 
+export function constantTimeTokenEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const ha = Buffer.from(a); const hb = Buffer.from(b);
+  return ha.length === hb.length && timingSafeEqual(ha, hb);
+}
 function constantTimeEqual(a: string, b: string): boolean {
   const ba = Buffer.from(a);
   const bb = Buffer.from(b);
@@ -58,7 +63,9 @@ export function checkApiToken(input: ApiTokenInput): ApiTokenVerdict {
 
   const expected = input.apiToken?.trim() ?? '';
   if (!expected) {
-    if (!input.allowUnauthenticated) {
+    // requireToken is an explicit fail-closed order: it wins over the
+    // platform-preview opt-out if both are set by mistake.
+    if (input.requireToken || !input.allowUnauthenticated) {
       return {
         allowed: false,
         status: 503,

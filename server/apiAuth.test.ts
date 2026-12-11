@@ -26,6 +26,8 @@ describe('API token gate for non-loopback binds', () => {
     const optedOut = checkApiToken({ ...base, bindHost: '0.0.0.0', allowUnauthenticated: true });
     assert.equal(optedOut.allowed, true);
     assert.match(optedOut.allowed ? (optedOut.warning ?? '') : '', /PROOFCUT_API_TOKEN/);
+    // requireToken wins over the preview opt-out if both are set
+    assert.equal(checkApiToken({ ...base, bindHost: '0.0.0.0', requireToken: true, allowUnauthenticated: true }).allowed, false);
     const closed = checkApiToken({ ...base, bindHost: '0.0.0.0', requireToken: true });
     assert.equal(closed.allowed, false);
     assert.equal(closed.allowed ? 0 : closed.status, 503);
