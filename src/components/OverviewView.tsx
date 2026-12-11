@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { ArrowRight, Loader2, Play } from 'lucide-react';
 import type { CreatorWorkspace, ReelRun, SetupServiceCheck } from '../types/studio';
 import {
@@ -11,9 +11,10 @@ import {
 } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi, makeReelAndWait } from '../lib/apiClient';
 import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
-import { ScriptSourcesPanel } from './ScriptSourcesPanel';
-import { DemoModePanel } from './DemoModePanel';
-import { FullAutoPanel } from './FullAutoPanel';
+// Heavy Home panels load after first paint (v3 code-split).
+const ScriptSourcesPanel = lazy(() => import('./ScriptSourcesPanel').then((m) => ({ default: m.ScriptSourcesPanel })));
+const DemoModePanel = lazy(() => import('./DemoModePanel').then((m) => ({ default: m.DemoModePanel })));
+const FullAutoPanel = lazy(() => import('./FullAutoPanel').then((m) => ({ default: m.FullAutoPanel })));
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 import { DraftWall, EvidenceBadge } from './FigmaUi';
@@ -325,7 +326,7 @@ export function OverviewView({
             className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border border-[#4F46E5] bg-[#EEF2FF] px-4 py-3 text-left hover:bg-[#E0E7FF]"
           >
             <span className="text-sm font-semibold text-[#111827]">
-              {draftsWaiting.total} draft{draftsWaiting.total === 1 ? '' : 's'} waiting for your approval
+              Needs you first: {draftsWaiting.total} draft{draftsWaiting.total === 1 ? '' : 's'} waiting for your approval
               <span className="block text-xs font-normal text-[#4B5563]">
                 {[
                   draftsWaiting.topicReels ? `${draftsWaiting.topicReels} from a topic` : '',
@@ -338,7 +339,7 @@ export function OverviewView({
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#4F46E5]">Review now <ArrowRight className="h-4 w-4" /></span>
           </button>
         )}
-        <DemoModePanel />
+        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading demo…</p>}><DemoModePanel /></Suspense>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {HOME_ACTIONS.map((action) => (
             <button
@@ -358,11 +359,11 @@ export function OverviewView({
         </div>
       </section>
 
-      <FullAutoPanel
+      <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading Full Auto…</p>}><FullAutoPanel
         onBuild={handleFullAutoBuild}
         disabled={workspace.systemPaused}
         disabledReason={workspace.systemPaused ? 'System is paused — resume to build.' : undefined}
-      />
+      /></Suspense>
 
       {draftWallItems.length === 0 ? (
         <StatePanel kind="empty" subject="drafts waiting" actionLabel="Make your first reel" onAction={() => onNavigate('studio')} />
@@ -498,13 +499,13 @@ export function OverviewView({
           {formatUsd(spendTotals.monthSpentUsd)} · Key: {getKeySourceDisplayLabel(workspace.geminiKeySource)} · Auto-publish: OFF
         </p>
 
-        <ScriptSourcesPanel
+        <Suspense fallback={<p role="status" className="text-sm text-[#4B5563]">Loading script sources…</p>}><ScriptSourcesPanel
           workspace={workspace}
           currentScriptPrompt={focusPrompt}
           latestRun={latestRun}
           onApplyScriptPrompt={(text) => setFocusPrompt(text)}
           onWorkspaceUpdated={onWorkspaceUpdated}
-        />
+        /></Suspense>
 
         {!preflightCap.allowed && (
           <div role="alert" className="border border-[#4F46E5] bg-[#F7F7F8] p-3 text-xs font-mono text-[#111827] space-y-2">

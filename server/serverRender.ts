@@ -125,7 +125,7 @@ export function parseRenderProbeJson(raw: string): Omit<ServerRenderQa, 'measure
  * wrong dims/codec/duration or lost audio; LUFS is reported measured. */
 export function probeServerRenderOutput(
   filePath: string,
-  expected: { totalDurationSec: number; expectAudio: boolean }
+  expected: { totalDurationSec: number; expectAudio: boolean; width?: number; height?: number }
 ): ServerRenderQa {
   const raw = execFileSync('ffprobe', [
     '-v', 'error',
@@ -134,8 +134,10 @@ export function probeServerRenderOutput(
   ], { encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const probe = parseRenderProbeJson(raw);
   const notes: string[] = [];
-  if (probe.width !== SERVER_RENDER_WIDTH || probe.height !== SERVER_RENDER_HEIGHT) {
-    throw new Error(`Server render QA failed: rendered ${probe.width}x${probe.height}, expected ${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}.`);
+  const expW = expected.width ?? SERVER_RENDER_WIDTH;
+  const expH = expected.height ?? SERVER_RENDER_HEIGHT;
+  if (probe.width !== expW || probe.height !== expH) {
+    throw new Error(`Server render QA failed: rendered ${probe.width}x${probe.height}, expected ${expW}x${expH}.`);
   }
   if (probe.videoCodec !== 'h264') {
     throw new Error(`Server render QA failed: video codec ${probe.videoCodec ?? 'none'}, expected h264.`);
@@ -259,7 +261,11 @@ function buildZoompanFilterForImage(params: {
   preset: KenBurnsPreset;
   clipDurationSec: number;
   punchInAtSec: number | null;
+  width?: number;
+  height?: number;
 }): string {
+  const W = params.width ?? SERVER_RENDER_WIDTH;
+  const H = params.height ?? SERVER_RENDER_HEIGHT;
   const frames = Math.max(25, Math.round(params.clipDurationSec * FPS));
   const denom = Math.max(1, frames - 1);
   const punchExpr =
@@ -296,14 +302,18 @@ function buildZoompanFilterForImage(params: {
       break;
   }
 
-  return `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}:fps=${FPS},format=yuv420p,setsar=1`;
+  return `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${W}x${H}:fps=${FPS},format=yuv420p,setsar=1`;
 }
 
 function buildMotionCropForVideo(params: {
   preset: KenBurnsPreset;
   clipDurationSec: number;
   punchInAtSec: number | null;
+  width?: number;
+  height?: number;
 }): string {
+  const W = params.width ?? SERVER_RENDER_WIDTH;
+  const H = params.height ?? SERVER_RENDER_HEIGHT;
   const dur = Math.max(1, params.clipDurationSec).toFixed(2);
   const punchExpr =
     typeof params.punchInAtSec === 'number' && Number.isFinite(params.punchInAtSec)
@@ -345,7 +355,7 @@ function buildMotionCropForVideo(params: {
   const xExpr = `(iw-(${wExpr}))*${xFrac}`;
   const yExpr = `(ih-(${hExpr}))*${yFrac}`;
 
-  return `fps=${FPS},scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT}:force_original_aspect_ratio=increase,crop=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT},setsar=1,crop=w='${wExpr}':h='${hExpr}':x='${xExpr}':y='${yExpr}',scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT}:flags=bilinear,format=yuv420p,setsar=1`;
+  return `fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,crop=w='${wExpr}':h='${hExpr}':x='${xExpr}':y='${yExpr}',scale=${W}:${H}:flags=bilinear,format=yuv420p,setsar=1`;
 }
 
 function escapePathForAssFilter(filePath: string): string {
@@ -372,6 +382,9 @@ export function renderRunToServerMp4(params: {
   karaokeStyle?: KaraokeCaptionStyleId;
   captionAnimationOverride?: CaptionAnimationStyleId;
   transitionOverride?: SceneTransitionType;
+  /** Export preset frame size. Default 1080x1920 vertical. */
+  width?: number;
+  height?: number;
 }): {
   mediaUrl: string;
   filename: string;
@@ -387,6 +400,8 @@ export function renderRunToServerMp4(params: {
   qa: ServerRenderQa;
 } {
   const { workspace, run } = params;
+  const renderW = params.width ?? SERVER_RENDER_WIDTH;
+  const renderH = params.height ?? SERVER_RENDER_HEIGHT;
   const editPlanExecution = planEditPlanRenderExecution(run);
   if (!run.scenes || run.scenes.length === 0) {
     throw new Error('Cannot render MP4: this run has 0 scenes.');
@@ -456,6 +471,8 @@ export function renderRunToServerMp4(params: {
       captionAnimationOverride: params.captionAnimationOverride ?? editPlanExecution.captionAnimation,
       brandKit,
       totalDurationSec,
+      playResX: renderW,
+      playResY: renderH,
     });
     const assPath = path.join(tempDir, 'captions.ass');
     fs.writeFileSync(assPath, assContent, 'utf8');
@@ -491,7 +508,7 @@ export function renderRunToServerMp4(params: {
       const clipDur = clipPaddedDurations[i];
       if (sc.isTextCard) {
         // Plain matte for the text card — the ASS captions carry the motion.
-        ffmpegArgs.push('-f', 'lavfi', '-t', String(clipDur), '-i', `color=c=0x0a0a0a:s=${SERVER_RENDER_WIDTH}x${SERVER_RENDER_HEIGHT}:r=${FPS}`);
+        ffmpegArgs.push('-f', 'lavfi', '-t', String(clipDur), '-i', `color=c=0x0a0a0a:s=${renderW}x${renderH}:r=${FPS}`);
       } else if (sc.isVideo) {
         ffmpegArgs.push('-stream_loop', '-1', '-t', String(clipDur), '-i', sc.filePath);
       } else {
@@ -514,17 +531,19 @@ export function renderRunToServerMp4(params: {
     resolvedScenes.forEach((sc, i) => {
       const clipDur = clipPaddedDurations[i];
       const vFilter = sc.isTextCard
-        ? `fps=${FPS},scale=${SERVER_RENDER_WIDTH}:${SERVER_RENDER_HEIGHT},format=yuv420p,setsar=1`
+        ? `fps=${FPS},scale=${renderW}:${renderH},format=yuv420p,setsar=1`
         : sc.isVideo
         ? buildMotionCropForVideo({
             preset: sc.kenBurnsPreset,
             clipDurationSec: clipDur,
             punchInAtSec: sc.punchInAtSec,
+            width: renderW, height: renderH,
           })
         : buildZoompanFilterForImage({
             preset: sc.kenBurnsPreset,
             clipDurationSec: clipDur,
             punchInAtSec: sc.punchInAtSec,
+            width: renderW, height: renderH,
           });
       filterParts.push(`[${i}:v]${vFilter}[v${i}]`);
     });
@@ -589,7 +608,7 @@ export function renderRunToServerMp4(params: {
 
     const videosDir = path.join(DATA_ROOT, workspace.id, 'videos');
     fs.mkdirSync(videosDir, { recursive: true });
-    const filename = `${run.id}-ffmpeg.mp4`.replace(/[^a-zA-Z0-9._-]/g, '');
+    const filename = `${run.id}-${renderW}x${renderH}.mp4`.replace(/[^a-zA-Z0-9._-]/g, '');
     const outPath = path.join(videosDir, filename);
 
     ffmpegArgs.push(
@@ -627,6 +646,8 @@ export function renderRunToServerMp4(params: {
     const qa = probeServerRenderOutput(outPath, {
       totalDurationSec,
       expectAudio: Boolean(audioOutLabel),
+      width: renderW,
+      height: renderH,
     });
     const stat = fs.statSync(outPath);
     const mediaUrl = `/api/creators/${workspace.id}/videos/${filename}`;

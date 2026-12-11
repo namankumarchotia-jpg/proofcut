@@ -130,6 +130,9 @@ export function reelRunApprovalFingerprint(
       voiceoverLine: s.voiceoverLine,
       soundCue: s.soundCue,
       captionAnimation: s.captionAnimation ?? null,
+      // Only when set, so pre-v3 approvals keep their fingerprint.
+      ...(s.captionOffsetSec !== undefined ? { captionOffsetSec: s.captionOffsetSec } : {}),
+      ...(s.captionDurationSec !== undefined ? { captionDurationSec: s.captionDurationSec } : {}),
       transitionIn: s.transitionIn ?? null,
     })),
     licensedMusicAssetId: run.licensedMusicAssetId ?? null,

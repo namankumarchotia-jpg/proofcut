@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, History, Loader2, Music, RefreshCw, Send, XCircle } from 'lucide-react';
 import type {
   CaptionAnimationStyleId,
@@ -45,13 +45,18 @@ import { planLearnedPacing, visionStatusLabel } from '../lib/generationQuality';
 import { computeHookScore, computeRetentionRead } from '../lib/hookScore';
 import { exportScriptToFountain } from '../lib/screenplayParser';
 import { ReelCanvasPlayer } from './ReelCanvasPlayer';
+// v3 editor is heavy and only needed for a selected draft — split it out.
+const TimelineEditorPanel = lazy(() =>
+  import('./TimelineEditorPanel').then((m) => ({ default: m.TimelineEditorPanel })),
+);
 import { ThemePicker } from './ThemePicker';
 import { AutoThemePanel } from './AutoThemePanel';
 import { FullAutoPanel } from './FullAutoPanel';
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { KnowledgeBookPanel } from './KnowledgeBookPanel';
 import { CollapsiblePanel, StepIndicator } from './UxHelpers';
-import { CREATE_STEPS, PLAIN_COPY, checkBeforeGenerate } from '../lib/uiV2';
+import { CREATE_STEPS, PLAIN_COPY } from '../lib/uiV2';
+import { recipeRail } from '../lib/timelineEditor';
 import { EvidenceBadge, PacingVisualiser, ReelRecipeChips } from './FigmaUi';
 import { evidenceBadge } from '../lib/figmaUi';
 import { EffectPresetPanel, techniqueSummary, type TechniqueNode } from './EffectPresetPanel';
@@ -724,6 +729,12 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
     elapsedSec: generationElapsedSec,
   });
   const pipelineUnlocked = canStartGeneration(themeWorkflow);
+  // Create wizard: creator can move back/continue between the 3 steps;
+  // the rail always shows the current recipe. Step never blocks editing
+  // below — it is a guide, and generate stays gated by the real checks.
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const wizardCanContinue =
+    wizardStep === 1 ? hasReelTopic(themeWorkflow) : wizardStep === 2 ? themeConfirmed : false;
 
   return (
     <div className="space-y-6">
@@ -734,25 +745,47 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
         </p>
       </div>
       {/* Create v2 progressive disclosure: 3 calm steps, check before generate */}
-      <StepIndicator
-        steps={CREATE_STEPS}
-        current={!hasReelTopic(themeWorkflow) ? 1 : !themeConfirmed ? 2 : 3}
-        label="Create steps"
-      />
-      <section aria-label="Check before you generate" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 xl:sticky xl:top-4">
-        <h3 className="text-sm font-semibold text-[#111827]">Check before you generate</h3>
-        <ul className="mt-2 divide-y divide-[#E5E7EB] text-sm">
-          {checkBeforeGenerate({
+      <StepIndicator steps={CREATE_STEPS} current={wizardStep} label="Create steps" />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={wizardStep === 1}
+          onClick={() => setWizardStep((v) => (v > 1 ? ((v - 1) as 1 | 2 | 3) : v))}
+          className="inline-flex min-h-11 items-center border border-[#D1D5DB] bg-[#FFFFFF] px-4 py-1.5 text-sm font-medium text-[#111827] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-50">
+          Back
+        </button>
+        <button type="button" disabled={wizardStep === 3 || !wizardCanContinue}
+          onClick={() => setWizardStep((v) => (v < 3 ? ((v + 1) as 1 | 2 | 3) : v))}
+          className="inline-flex min-h-11 items-center border border-[#4F46E5] bg-[#4F46E5] px-4 py-1.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50">
+          Continue
+        </button>
+        <span role="status" className="text-sm text-[#4B5563]">
+          Step {wizardStep} of 3: {CREATE_STEPS[wizardStep - 1]}
+          {wizardStep < 3 && !wizardCanContinue
+            ? wizardStep === 1 ? ' — add a topic below to continue.' : ' — confirm the theme below to continue.'
+            : ''}
+        </span>
+      </div>
+      <section aria-label="Your recipe — check before you generate" className="border border-[#151923] bg-[#151923] p-4 text-[#FFFFFF] lg:sticky lg:top-4 lg:z-10">
+        <h3 className="text-sm font-semibold text-[#FFFFFF]">Your recipe — check before you generate</h3>
+        <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
+          {recipeRail({
             topic: runSettings?.sourceTopic,
+            styleLabel: selectedLearnedStyle
+              ? `Learned style: ${selectedLearnedStyle.sourceLabel}`
+              : activeThemePack?.name,
+            pacingSecPerScene: effectivePacing.seconds,
+            pacingEvidence: effectivePacing.detail,
             themeConfirmed,
             systemPaused: workspace.systemPaused,
-            generateHint: generateState.hint,
           }).map((row) => (
-            <li key={row.label} className="flex flex-wrap justify-between gap-2 py-2">
-              <span className="font-medium text-[#111827]">{row.label}</span>
-              <span className={row.ok ? 'text-[#4B5563]' : 'font-medium text-[#B45309]'}>{row.value}</span>
+            <li key={row.label} className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
+              <span className="font-medium text-[#FFFFFF]">{row.label}</span>
+              <span className={row.ok ? 'text-[#C9CEDA]' : 'font-medium text-[#FBBF24]'}>{row.value}</span>
             </li>
           ))}
+          <li className="flex flex-wrap justify-between gap-2 border-b border-[#2A3040] py-2 text-sm">
+            <span className="font-medium text-[#FFFFFF]">What happens next</span>
+            <span className="text-[#C9CEDA]">{generateState.hint}</span>
+          </li>
         </ul>
       </section>
       {/* Run Selector Strip */}
@@ -1881,6 +1914,17 @@ export function StudioView({ workspace, initialRunId, onWorkspaceUpdated }: Stud
                 );
               })()}
             </section>
+
+            {selectedRun.scenes.length > 0 && (
+              <Suspense fallback={<p role="status" className="border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-sm text-[#4B5563]">Loading the timeline editor…</p>}>
+                <TimelineEditorPanel
+                  key={selectedRun.id}
+                  workspaceId={workspace.id}
+                  run={selectedRun}
+                  onWorkspaceUpdated={onWorkspaceUpdated}
+                />
+              </Suspense>
+            )}
 
             {/* One-Sentence Targeted Change + Version History (Section 4 & 12) */}
             <section className="border border-[#E5E7EB] p-4 bg-[#FFFFFF] space-y-3">

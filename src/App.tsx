@@ -7,7 +7,8 @@ import type {
   GeminiKeySourcesStatus,
   SetupServiceCheck,
 } from './types/studio';
-import { initChatAuth } from './lib/googleChatAuth';
+// Firebase chat auth is heavy and not needed for first paint — load it
+// after mount so the main chunk stays small.
 import { OverviewView } from './components/OverviewView';
 const StudioView = lazy(() => import('./components/StudioView').then((m) => ({ default: m.StudioView })));
 const ProductionQueueView = lazy(() => import('./components/ProductionQueueView').then((m) => ({ default: m.ProductionQueueView })));
@@ -16,7 +17,7 @@ const RunsResultsView = lazy(() => import('./components/RunsResultsView').then((
 const SetupHealthView = lazy(() => import('./components/SetupHealthView').then((m) => ({ default: m.SetupHealthView })));
 const BriefMistakesView = lazy(() => import('./components/BriefMistakesView').then((m) => ({ default: m.BriefMistakesView })));
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
-import { DemoModePanel } from './components/DemoModePanel';
+const DemoModePanel = lazy(() => import('./components/DemoModePanel').then((m) => ({ default: m.DemoModePanel })));
 import { CommandPalette, EvidenceBadge, ScreenSkeleton, ShortcutsOverlay } from './components/FigmaUi';
 import { StatePanel } from './components/StateLibrary';
 import { MOBILE_MORE_TABS, MOBILE_TABS, SIDEBAR_STORAGE_KEY, isTypingTarget, parseSidebarCollapsed, shortcutAction } from './lib/uiV2';
@@ -68,6 +69,17 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsOpenerRef = useRef<HTMLElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('proofcut.onboardingDismissed') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    const on = () => setIsOffline(false);
+    const off = () => setIsOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? parseSidebarCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)) : false,
   );
@@ -135,8 +147,12 @@ export default function App() {
   useEffect(() => {
     refreshCreators();
     fetchSetupStatus();
-    const unsub = initChatAuth((user) => setChatUser(user));
-    return () => unsub();
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
+    import('./lib/googleChatAuth')
+      .then((m) => { if (!cancelled) unsub = m.initChatAuth((user) => setChatUser(user)); })
+      .catch(() => { /* chat auth is optional; the studio works without it */ });
+    return () => { cancelled = true; unsub?.(); };
   }, [refreshCreators, fetchSetupStatus]);
 
   useEffect(() => {
@@ -283,7 +299,7 @@ export default function App() {
                   <PanelLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              <p className="text-sm text-[#4B5563] ${sidebarCollapsed ? 'lg:hidden' : ''}">
+              <p className={`text-sm text-[#4B5563] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                 Reels, with proof. {workspace?.displayName ?? 'Independent Creator'} · {workspace?.handle ?? '@creator'} — make a reel, approve it, post it yourself
               </p>
               <div className={`mt-2 flex flex-wrap items-center gap-1.5 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
@@ -323,7 +339,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={(e) => { modalOpenerRef.current = e.currentTarget; setShowNewModal(true); }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-11 items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5] transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-[#4F46E5]" /> Add creator
               </button>
@@ -333,7 +349,7 @@ export default function App() {
                   type="button"
                   onClick={handleTogglePause}
                   disabled={pauseBusy}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     workspace.systemPaused
                       ? 'bg-[#4F46E5] text-[#FFFFFF] border-[#4F46E5] hover:bg-[#4338CA]'
                       : 'bg-[#F1F1F4] text-[#111827] border-[#D1D5DB] hover:border-[#4F46E5]'
@@ -431,7 +447,7 @@ export default function App() {
                 Nothing here is generated live, saved, or posted.
               </p>
             </div>
-            <DemoModePanel defaultOpen />
+            <Suspense fallback={<ScreenSkeleton label="Loading the demo…" />}><DemoModePanel defaultOpen /></Suspense>
             <button
               type="button"
               onClick={() => setShowDemo(false)}
@@ -440,12 +456,30 @@ export default function App() {
               Back to {NAV_TABS.find((t) => t.id === activeTab)?.label ?? 'Home'}
             </button>
           </section>
+        ) : isOffline && !workspace ? (
+          <StatePanel kind="offline" actionLabel="Retry" onAction={() => fetchWorkspace(activeCreatorId)} />
         ) : loading ? (
           <ScreenSkeleton label="Loading your workspace…" />
         ) : loadError || !workspace ? (
           <StatePanel kind="error" detail={loadError ?? undefined} actionLabel="Try again" onAction={() => fetchWorkspace(activeCreatorId)} />
         ) : (
           <Suspense fallback={<ScreenSkeleton label="Loading this screen…" />}>
+            {activeTab === 'overview' && workspace.reelRuns.length === 0 && !onboardingDismissed && (
+              <section aria-label="Getting started" className="mb-6 border border-[#C7D2FE] bg-[#EEF2FF] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="text-base font-semibold text-[#111827]">Getting started</h2>
+                  <button type="button" className="min-h-11 px-2 text-sm font-medium text-[#4F46E5] hover:underline"
+                    onClick={() => { setOnboardingDismissed(true); try { window.localStorage.setItem('proofcut.onboardingDismissed', '1'); } catch { /* private mode */ } }}>
+                    Dismiss
+                  </button>
+                </div>
+                <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[#374151]">
+                  <li>Check connections in <button type="button" className="min-h-11 font-semibold text-[#4F46E5] hover:underline" onClick={() => setActiveTab('setup')}>Settings</button> — free providers first, no card needed.</li>
+                  <li>Create a draft from a topic, your video, or a client video. It waits for your approval.</li>
+                  <li>Edit it in the timeline editor, fix any flagged checks, approve, export, and post it yourself. Auto-publish is off.</li>
+                </ol>
+              </section>
+            )}
             {activeTab === 'overview' && (
               <OverviewView
                 key={workspace.id}
@@ -640,7 +674,7 @@ export default function App() {
                 type="button"
                 onClick={() => setShowNewModal(false)}
                 aria-label="Close add a creator"
-                className="text-[#4B5563] hover:text-[#111827]"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#4B5563] hover:text-[#111827]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -656,7 +690,7 @@ export default function App() {
                   value={newId}
                   onChange={(e) => setNewId(e.target.value)}
                   placeholder="e.g., rohan_films"
-                  className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono focus:outline-none focus:border-[#4F46E5]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] font-mono focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -669,7 +703,7 @@ export default function App() {
                     value={newHandle}
                     onChange={(e) => setNewHandle(e.target.value)}
                     placeholder="@rohan_films"
-                    className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                    className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
                   />
                 </div>
                 <div>
@@ -693,7 +727,7 @@ export default function App() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Rohan Mehta"
-                  className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
                 />
               </div>
               <div>
@@ -704,7 +738,7 @@ export default function App() {
                   value={newNiche}
                   onChange={(e) => setNewNiche(e.target.value)}
                   placeholder="Late-night indie music & student life"
-                  className="w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5]"
+                  className="min-h-11 w-full px-2.5 py-1.5 border border-[#D1D5DB] bg-[#F7F7F8] text-[#111827] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#C7D2FE]"
                 />
               </div>
               {createErr && <p className="text-sm font-medium text-[#B91C1C]" role="alert">Something went wrong: {createErr}</p>}
@@ -712,14 +746,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#a8a69e]"
+                  className="min-h-11 px-3 py-1.5 border border-[#D1D5DB] bg-[#F1F1F4] text-[#111827] hover:border-[#4F46E5]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="px-4 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA]"
+                  className="min-h-11 px-4 py-1.5 font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA]"
                 >
                   {creating ? 'Creating…' : 'Create workspace'}
                 </button>

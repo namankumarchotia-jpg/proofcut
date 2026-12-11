@@ -69,7 +69,7 @@ export const PLAIN_COPY = {
   smallSample: 'Based on 1 measured video, so treat the pacing as a guess.',
 } as const;
 
-export type StateKind = 'empty' | 'filtered' | 'error' | 'loading' | 'no-permission';
+export type StateKind = 'empty' | 'filtered' | 'error' | 'loading' | 'no-permission' | 'offline' | 'blocked';
 export function stateCopy(kind: StateKind, subject = 'drafts'): { title: string; detail: string } {
   switch (kind) {
     case 'empty': return { title: `No ${subject} yet.`, detail: 'Make your first reel — the draft waits for your approval and nothing posts automatically.' };
@@ -77,6 +77,8 @@ export function stateCopy(kind: StateKind, subject = 'drafts'): { title: string;
     case 'error': return { title: 'That did not load.', detail: 'Your work is saved. Try again; if it keeps happening, check Settings & connections.' };
     case 'loading': return { title: 'Loading…', detail: 'Showing the shape of the screen while real data loads — no placeholder numbers.' };
     case 'no-permission': return { title: 'You can see this, but not approve it.', detail: 'Only an admin can approve here. Ask them to review this exact version.' };
+    case 'offline': return { title: 'You are offline.', detail: 'Your saved work is still here. Reconnect, then retry — nothing was sent or published.' };
+    case 'blocked': return { title: 'Blocked by checks.', detail: 'This draft failed a check and cannot be approved yet. Open it to see the issue and any one-click fix.' };
   }
 }
 

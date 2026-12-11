@@ -78,6 +78,7 @@ import {
 import { renderRunToServerWebm } from './server/serverRender';
 import { describeGroundingProbe, scanUnverifiedClaims } from './src/lib/groundingPolicy';
 import { relintRun } from './src/lib/lintInputs';
+import { applyTimelineOp, critiqueIssues, exportPreset, type TimelineOp } from './src/lib/timelineEditor';
 import { groundingState } from './server/groundingStore';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
 import { RECIPE_PRESET_IDS, type ReelRecipePresetId } from './src/lib/reelRecipe';
@@ -420,6 +421,76 @@ function resetRunApprovalIfContentChanged(
   return true;
 }
 
+
+
+/**
+ * v3 content edit (timeline / hook / critique fix): snapshot the prior
+ * version, apply, re-lint, recompute hook/retention reads, and withdraw
+ * approval if the approved content changed. Deterministic, no provider.
+ */
+function applyDeterministicRunEdit(
+  ws: CreatorWorkspace,
+  run: ReelRun,
+  changeRequest: string,
+  affectedPart: 'hook' | 'captions' | 'scenes',
+  mutate: () => void
+): void {
+  const fingerprintBefore = reelRunApprovalFingerprint(run);
+  run.versions = [
+    ...(run.versions ?? []),
+    {
+      version: (run.versions?.length ?? 0) + 1,
+      savedAt: new Date().toISOString(),
+      changeRequest,
+      affectedPart,
+      title: run.title,
+      hook: run.hook,
+      caption: run.caption,
+      captionOptions: run.captionOptions,
+      scenes: run.scenes,
+    },
+  ];
+  mutate();
+  run.coherenceLint = relintRun(run, ws.materials);
+  run.scenes = run.scenes.map((sc) => ({
+    ...sc,
+    coherenceLint: run.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
+  }));
+  run.hookScore = computeHookScore({
+    hook: run.hook, scenes: run.scenes,
+    audioWavBase64: run.audioWavBase64, eyesAndEars: run.eyesAndEars,
+  });
+  run.retentionRead = computeRetentionRead(run.scenes, run.hookScore);
+  run.thumbnailOptions = buildThumbnailOptionsBlueprint({
+    hook: run.hook, scenes: run.scenes, eyesAndEars: run.eyesAndEars,
+  });
+  run.selectedThumbnailId = undefined;
+  // A draft blocked only by lint unblocks when the re-run lint passes.
+  // Critique/pacing blocks stay: those need a rework/re-review, not an edit.
+  if (run.approvalStatus === 'blocked_failed_lint' && run.coherenceLint?.allPassed) {
+    run.approvalStatus = 'pending_creator_approval';
+  }
+  resetRunApprovalIfContentChanged(ws, run, fingerprintBefore, changeRequest.toLowerCase());
+  appendAuditEvent(ws, {
+    stage: 'Timeline Editor',
+    action: `${changeRequest} on "${run.title}" (v${run.versions.length} saved; prior version kept)`,
+    why: 'Creator edited the draft directly. Checks re-ran; approval resets if content changed.',
+    evidence: `Lint: ${run.coherenceLint ? (run.coherenceLint.allPassed ? 'all passed' : `${run.coherenceLint.failedRules.length} failure(s)`) : 'not run (no recipe on this draft)'}`,
+    costUsd: 0,
+    costInr: 0,
+  });
+}
+
+function loadRunForEdit(req: any, res: any): { ws: CreatorWorkspace; run: ReelRun } | null {
+  const ws = loadCreatorWorkspace(req.params.id);
+  if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return null; }
+  if (ws.systemPaused) { res.status(423).json({ error: 'System is PAUSED. Resume before making edits.' }); return null; }
+  const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+  if (!run) { res.status(404).json({ error: 'Reel run not found.' }); return null; }
+  const block = reelContentEditBlock(run.approvalStatus);
+  if (block) { res.status(409).json({ error: block }); return null; }
+  return { ws, run };
+}
 
 /** Raw streamed uploads: file bytes go straight to disk (no base64 JSON
  * inflation), capped at 3 GB, chunked. Draft endpoints then
@@ -1991,6 +2062,104 @@ const app = express();
       res.json({ run, workspace: ws });
     } catch (err) {
       sendPlainError(res, 500, err, 'Restore failed');
+    }
+  });
+
+
+  // v3 timeline editor: trim / split / move / caption timing, persisted
+  // with version snapshot + lint recompute + approval reset.
+  app.post('/api/creators/:id/reels/:runId/timeline-edit', (req, res) => {
+    try {
+      const ctx = loadRunForEdit(req, res);
+      if (!ctx) return;
+      const { ws, run } = ctx;
+      const op = req.body?.op as TimelineOp | undefined;
+      if (!op || !['trim', 'split', 'move', 'caption_timing', 'caption_text'].includes(op.type)) {
+        res.status(400).json({ error: 'Provide op: trim, split, move, caption_timing or caption_text.' });
+        return;
+      }
+      const result = applyTimelineOp(run.scenes, op);
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      applyDeterministicRunEdit(ws, run, result.summary ?? 'Timeline edit', 'scenes', () => {
+        run.scenes = result.scenes;
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws, summary: result.summary });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Timeline edit failed');
+    }
+  });
+
+  // v3 hook variants: creator picks a template (or own words). No provider.
+  app.post('/api/creators/:id/reels/:runId/hook-select', (req, res) => {
+    try {
+      const ctx = loadRunForEdit(req, res);
+      if (!ctx) return;
+      const { ws, run } = ctx;
+      const hook = String(req.body?.hook ?? '').trim().slice(0, 140);
+      if (!hook) {
+        res.status(400).json({ error: 'Provide the hook text to use.' });
+        return;
+      }
+      if (hook === run.hook) {
+        res.status(400).json({ error: 'That is already the hook.' });
+        return;
+      }
+      applyDeterministicRunEdit(ws, run, 'Hook changed', 'hook', () => {
+        run.hook = hook;
+        if (run.scenes.length > 0) {
+          run.scenes = run.scenes.map((sc, i) => (i === 0 ? { ...sc, onScreenCaption: hook } : sc));
+        }
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws, summary: 'Hook updated' });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Hook update failed');
+    }
+  });
+
+  // v3 critique repair: one-click deterministic fix, recomputed server-side
+  // from the current draft (client cannot invent a fix), then re-checks run.
+  app.post('/api/creators/:id/reels/:runId/critique-fix', (req, res) => {
+    try {
+      const ctx = loadRunForEdit(req, res);
+      if (!ctx) return;
+      const { ws, run } = ctx;
+      const issueId = String(req.body?.issueId ?? '');
+      const issue = critiqueIssues(run).find((i) => i.id === issueId);
+      if (!issue) {
+        res.status(404).json({ error: 'That issue is no longer present — checks were re-run. Refresh the list.' });
+        return;
+      }
+      if (!issue.fix) {
+        res.status(400).json({ error: 'No automatic fix exists for this issue; it needs a human edit or rework.' });
+        return;
+      }
+      if (issue.fix.op) {
+        const result = applyTimelineOp(run.scenes, issue.fix.op);
+        if (!result.ok) {
+          res.status(400).json({ error: result.error });
+          return;
+        }
+        applyDeterministicRunEdit(ws, run, `Critique fix: ${issue.fix.label}`, 'scenes', () => {
+          run.scenes = result.scenes;
+        });
+      } else if (issue.fix.hookText) {
+        const hookText = issue.fix.hookText;
+        applyDeterministicRunEdit(ws, run, `Critique fix: ${issue.fix.label}`, 'hook', () => {
+          run.hook = hookText;
+          if (run.scenes.length > 0) {
+            run.scenes = run.scenes.map((sc, i) => (i === 0 ? { ...sc, onScreenCaption: hookText } : sc));
+          }
+        });
+      }
+      saveCreatorWorkspace(ws);
+      res.json({ run, workspace: ws, summary: issue.fix.label, issues: critiqueIssues(run) });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Critique fix failed');
     }
   });
 
@@ -4100,6 +4269,7 @@ const app = express();
           ? (req.body.transitionOverride as SceneTransitionType)
           : undefined;
 
+      const preset = exportPreset(typeof req.body?.exportPresetId === 'string' ? req.body.exportPresetId : undefined);
       const rendered = renderRunToServerWebm({
         workspace: ws,
         run,
@@ -4107,20 +4277,32 @@ const app = express();
         karaokeStyle,
         captionAnimationOverride,
         transitionOverride,
+        width: preset.width,
+        height: preset.height,
       });
 
       run.serverRenderedWebmUrl = rendered.mediaUrl;
       run.serverRenderedAt = new Date().toISOString();
+      run.lastExport = {
+        presetId: preset.id,
+        width: rendered.qa.width,
+        height: rendered.qa.height,
+        durationSec: rendered.qa.durationSec,
+        measuredLufs: rendered.qa.measuredLufs,
+        hasAudio: rendered.qa.hasAudio,
+        sizeBytes: rendered.sizeBytes,
+        renderedAt: run.serverRenderedAt,
+      };
       appendAuditEvent(ws, {
         stage: 'Server FFmpeg Render',
-        action: `Rendered "${run.title}" to 9:16 .webm (${Math.round(rendered.sizeBytes / 1024)} KB · zoompan + xfade + libass)`,
+        action: `Rendered "${run.title}" to ${preset.label} ${rendered.qa.width}x${rendered.qa.height} MP4 (${Math.round(rendered.sizeBytes / 1024)} KB · zoompan + xfade + libass)`,
         why: 'Produce a real server-encoded .webm file with Ken Burns motion, scene transitions, and 18-style animated captions.',
         evidence: `${rendered.filename} · Transitions: ${rendered.transitionsUsed.join(', ') || 'single'} · Caption style: ${rendered.captionAnimationDefault}`,
         costUsd: 0,
         costInr: 0,
       });
       saveCreatorWorkspace(ws);
-      res.status(201).json({ ...rendered, run, workspace: ws });
+      res.status(201).json({ ...rendered, exportPreset: preset, run, workspace: ws });
     } catch (err) {
       sendPlainError(res, 422, err, 'Server FFmpeg .webm render failed.');
     }
