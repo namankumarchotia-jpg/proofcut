@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { checkApiToken } from './apiAuth';
+import { apiTokenBootMessage, apiTokenEnvInput, checkApiToken } from './apiAuth';
 import { RateLimiter } from './rateLimit';
 import { plainErrorMessage } from './plainError';
 
@@ -31,6 +31,20 @@ describe('API token gate for non-loopback binds', () => {
     const closed = checkApiToken({ ...base, bindHost: '0.0.0.0', requireToken: true });
     assert.equal(closed.allowed, false);
     assert.equal(closed.allowed ? 0 : closed.status, 503);
+  });
+  it('Claude Fix 6A: boot message is loud/actionable; env input is shared', () => {
+    const closed = checkApiToken({ ...base, bindHost: '0.0.0.0' });
+    const msg = apiTokenBootMessage(closed, '0.0.0.0') ?? '';
+    assert.match(msg, /CLOSED/);
+    assert.match(msg, /HOST=127\.0\.0\.1/);
+    assert.match(msg, /PROOFCUT_ALLOW_UNAUTHENTICATED_API=1/);
+    const open = checkApiToken({ ...base, bindHost: '127.0.0.1' });
+    assert.equal(apiTokenBootMessage(open, '127.0.0.1'), null);
+    const env = apiTokenEnvInput(
+      { PROOFCUT_REQUIRE_API_TOKEN: '1', PROOFCUT_ALLOW_UNAUTHENTICATED_API: '1' } as any, '0.0.0.0');
+    assert.equal(env.requireToken, true);
+    assert.equal(env.allowUnauthenticated, true);
+    assert.equal(checkApiToken({ ...env, ...base }).allowed, false); // require wins
   });
 });
 

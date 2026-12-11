@@ -10,10 +10,14 @@
  *   (Authorization: Bearer <token> or x-proofcut-api-token header),
  *   compared in constant time. Reads are gated too — workspaces are
  *   private data, not just mutations.
- * - Non-loopback with NO token set: allowed only because hosted previews
- *   (AI Studio) are platform-gated and would break otherwise; the server
- *   logs a loud warning at startup. Set PROOFCUT_REQUIRE_API_TOKEN=1 to
- *   fail closed instead (503 until a token is configured).
+ * - Non-loopback with NO token set: fails closed by default (503 on
+ *   /api except health). PROOFCUT_ALLOW_UNAUTHENTICATED_API=1 is the
+ *   explicit opt-out for platform-gated hosted previews (AI Studio);
+ *   PROOFCUT_REQUIRE_API_TOKEN=1 wins over that opt-out. Personal
+ *   local use binds HOST=127.0.0.1 and needs no token.
+ * - Boot and per-request checks share apiTokenEnvInput() so the
+ *   startup warning can never disagree with the live gate
+ *   (Claude Fix 6A: middleware previously ignored the opt-out).
  *
  * The token value is never logged, returned, or stored.
  */
@@ -54,6 +58,28 @@ export interface ApiTokenInput {
 export type ApiTokenVerdict =
   | { allowed: true; warning?: string }
   | { allowed: false; status: 401 | 503; code: string; reason: string };
+
+/** Single source of truth for env-derived gate config (boot + requests). */
+export function apiTokenEnvInput(env: NodeJS.ProcessEnv, bindHost: string) {
+  return {
+    bindHost,
+    desktopMode: env.PROOFCUT_DESKTOP === '1',
+    apiToken: env.PROOFCUT_API_TOKEN,
+    requireToken: env.PROOFCUT_REQUIRE_API_TOKEN === '1',
+    allowUnauthenticated: env.PROOFCUT_ALLOW_UNAUTHENTICATED_API === '1',
+  };
+}
+
+/** Loud, actionable startup line for the boot verdict (null = silent). */
+export function apiTokenBootMessage(verdict: ApiTokenVerdict, bindHost: string): string | null {
+  if (verdict.allowed) return verdict.warning ? `[security] ${verdict.warning}` : null;
+  return (
+    `[security] API token gate is CLOSED on bind ${bindHost}: ${verdict.reason} ` +
+    'Fix one of: set PROOFCUT_API_TOKEN, bind HOST=127.0.0.1 for personal local use, ' +
+    'or set PROOFCUT_ALLOW_UNAUTHENTICATED_API=1 only behind a platform-gated preview. ' +
+    'Until then /api returns 503 (health check stays open).'
+  );
+}
 
 export function checkApiToken(input: ApiTokenInput): ApiTokenVerdict {
   if (!input.path.startsWith('/api/')) return { allowed: true };

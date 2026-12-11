@@ -12,7 +12,10 @@
 - **Start local dashboard:** `npm run dev` (runs on `http://localhost:3000`)
 - **Build production bundle:** `npm run build`
 - **Type-check:** `npm run lint`
-- **Run all deterministic unit tests:** `bun test` (389 passing at main bcb26a3, 9 Dec 2026)
+- **Run all deterministic tests:** `npm test` (bun test src server desktop)
+- **Full local CI:** `npm run ci` (typecheck + claims check + tests + build)
+- **Personal local run:** `HOST=127.0.0.1 npm run dev` — loopback bind, no API token needed.
+- **Beyond loopback** (LAN/hosted): set `PROOFCUT_API_TOKEN` in the server environment; without it `/api` fails closed (503, health stays open) and the boot log says so. `PROOFCUT_ALLOW_UNAUTHENTICATED_API=1` is only for platform-gated previews (AI Studio); `PROOFCUT_REQUIRE_API_TOKEN=1` overrides that opt-out.
 
 ## 3. Back Up & Remove Cleanly
 - Every creator's data is stored in an isolated local folder: `data/creators/<creatorId>/workspace.json` (git-ignored).

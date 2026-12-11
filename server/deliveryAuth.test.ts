@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { deliveryGate, findLinkedAgencyClip } from './deliveryAuth';
+import { deliveryGate, findExportManifest, findLinkedAgencyClip, normalizeDeliveryFilename } from './deliveryAuth';
 import { buildExportManifest, manifestGate } from './exportManifest';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
@@ -42,6 +42,31 @@ describe('central delivery authorization', () => {
   it('finds linked clip by output filename', () => {
     assert.equal(findLinkedAgencyClip(ws('approved'), 'out.mp4')?.id, 'clip1');
     assert.equal(findLinkedAgencyClip(null, 'out.mp4'), null);
+  });
+  it('Claude Fix 1B: case / trailing-dot / query variants cannot bypass', () => {
+    for (const f of ['OUT.MP4', 'out.mp4.', 'out.mp4?download=1', 'Out.Mp4..']) {
+      const v = deliveryGate(ws('pending_client_approval'), f, NOW);
+      assert.equal(v.ok, false, f);
+      assert.equal(v.code, 'EXPORT_GATE_BLOCKED', f);
+    }
+    assert.equal(normalizeDeliveryFilename('/api/x/media/OUT.MP4.?a=1'), 'out.mp4');
+    // similar-but-different names stay unlinked
+    assert.equal(deliveryGate(ws('pending_client_approval'), 'out2.mp4', NOW).ok, true);
+    assert.equal(deliveryGate(ws('pending_client_approval'), 'xout.mp4', NOW).ok, true);
+  });
+  it('Claude Fix 1C: missing workspace fails closed 503 no-store', () => {
+    for (const bad of [null, undefined]) {
+      const v = deliveryGate(bad, 'out.mp4', NOW);
+      assert.equal(v.ok, false);
+      assert.equal(v.status, 503);
+      assert.equal(v.code, 'WORKSPACE_UNREADABLE');
+      assert.equal(v.cacheControl, 'no-store');
+    }
+  });
+  it('manifest lookup is normalised too', () => {
+    const w: any = { reelRuns: [{ lastExport: { manifest: { outputFilename: 'out.mp4' } } }] };
+    assert.ok(findExportManifest(w, 'OUT.MP4.'));
+    assert.equal(findExportManifest(w, 'other.mp4'), null);
   });
 });
 

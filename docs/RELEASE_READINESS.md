@@ -1,7 +1,7 @@
 # Release readiness — autonomous programme, 9 Dec 2026
 
 ## Verified
-- 568 unit tests pass, TypeScript clean, Vite build succeeds (main chunk ~404 kB).
+- Test suite, TypeScript and Vite build verified per dated updates below (run `npm run ci` for the current count; do not quote stale counts).
 - Approval gates fail closed: critique, lint, pacing, hook,
   agency two-stage + client token, fingerprint binding. Auto-publish OFF.
 - Server render: 1080x1920 H.264 MP4, probe QA, loudnorm target -14 LUFS,
@@ -43,3 +43,18 @@ decisions, signing/packaging, and live retest are done.
   rotation, live E2E proof, pilot evidence.
 
 Verified: `npm run ci` exit 0 — 801 tests pass / 0 fail (98 files), typecheck + claims clean, Vite build succeeds, Playwright visual QA 4/4.
+
+## Update — 11 Dec 2026 (Claude Fix 1/6)
+- Route-level delivery tests via subprocess server harness
+  (`server/testing/serverHarness.ts`, `server/routes.delivery.test.ts`):
+  pending/approved/revoked/unlinked, query-string, case-variant and
+  trailing-dot names on /media, /videos, /audio.
+- Filename normaliser (case/trailing-dot/query) in delivery gate;
+  missing/unreadable workspace fails closed 503 WORKSPACE_UNREADABLE;
+  blocked delivery responses carry Cache-Control: no-store.
+- API-token gate: boot + middleware share one env config, loud boot
+  message when closed, preview opt-out honoured in middleware,
+  requireToken wins over opt-out; auth env vars documented.
+
+Verified: `npm run ci` exit 0 — 814 tests pass / 0 fail (99 files),
+typecheck + claims clean, Vite build succeeds.
