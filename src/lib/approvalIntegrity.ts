@@ -272,6 +272,12 @@ export function decideReelRunDecision(
       error: 'This reel failed the coherence lint and is blocked. Fix the flagged scenes before approval.',
     };
   }
+  if (status === 'blocked_failed_format') {
+    return {
+      ok: false,
+      error: 'This reel failed the rapid numbered list format check and is blocked. Rework it so the numbered promise, points and CTA hold.',
+    };
+  }
   if (status === 'passed_no_reel') {
     return { ok: false, error: 'No reel was produced on this run, so there is nothing to decide.' };
   }

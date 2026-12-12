@@ -7,7 +7,18 @@ import {
   extractVisualSearchKeywords,
   normalizeLicenceLabel,
 } from '../src/lib/mediaSourcing';
-import { rankCandidatesByTagOverlap } from '../src/lib/coherenceLint';
+import {
+  commercialAllowedForLicence,
+  hasNoDerivativesTerm,
+  hasNonCommercialTerm,
+  type LicenceUseMode,
+} from '../src/lib/licenceRules';
+import {
+  buildSceneStockQueries,
+  partitionCandidatesByLicence,
+  rankStockCandidates,
+  type SceneVisualNeed,
+} from './stockRelevance';
 import {
   buildSceneVisualRecord,
   type AssetVerificationResult,
@@ -32,7 +43,8 @@ export interface StockCandidate {
     | 'Pixabay Photo'
     | 'Openverse Image'
     | 'Pexels Video'
-    | 'Pexels Photo';
+    | 'Pexels Photo'
+    | 'Imgflip Meme';
   mediaType: 'video' | 'image';
   licence: string;
   tags: string[];
@@ -397,11 +409,20 @@ export async function searchPixabayImages(query: string): Promise<StockCandidate
   return items;
 }
 
-export async function searchOpenverseImages(query: string): Promise<StockCandidate[]> {
+export async function searchOpenverseImages(
+  query: string,
+  opts?: { commercialOnly?: boolean }
+): Promise<StockCandidate[]> {
   const cleanQ = query.trim().slice(0, 90) || 'city street night';
   const url = new URL('https://api.openverse.org/v1/images/');
   url.searchParams.set('q', cleanQ);
   url.searchParams.set('page_size', '12');
+  if (opts?.commercialOnly) {
+    // Sourcing-time filter: only licences permitting commercial use.
+    // ND licences can pass this API filter, so ranking-time licence
+    // partitioning (stockRelevance) still runs on every candidate.
+    url.searchParams.set('license_type', 'commercial');
+  }
 
   const resp = await fetch(url.toString(), {
     headers: { 'User-Agent': 'creator-studio-local/1.0' },
@@ -494,14 +515,17 @@ export async function searchPexelsVideos(query: string): Promise<StockCandidate[
       files.find((f) => (f.width ?? 0) >= 720 && (f.width ?? 0) <= 1920) ?? files[0];
     items.push({
       id: `pxl-${video.id ?? items.length}`,
-      title: `Pexels Video — ${cleanQ}`,
+      title: 'Pexels Video (no title metadata)',
       mediaUrl: chosen.link as string,
       sourcePageUrl: video.url || 'https://www.pexels.com/videos/',
       creatorCredit: (video.user?.name || 'Pexels Contributor').trim(),
       provider: 'Pexels Video',
       mediaType: 'video',
       licence: 'Pexels License (Free Commercial Use)',
-      tags: cleanQ.split(/\s+/).slice(0, 5),
+      // Pexels search returns no tags/title here; recording the query
+      // as tags would fabricate relevance evidence, so tags stay empty
+      // and relevance scoring treats the candidate as unverified.
+      tags: [],
     });
   }
   return items;
@@ -535,6 +559,9 @@ export async function downloadAndCacheStockAsset(params: {
   creatorId: string;
   candidate: StockCandidate;
   sceneNumber: number;
+  /** Provenance origin recorded on the asset. Meme cards pass
+   * 'third_party_reference' so they are never labelled licensed stock. */
+  origin?: AssetProvenance['origin'];
 }): Promise<AssetProvenance> {
   const { creatorId, candidate, sceneNumber } = params;
   if (!isSafeRemoteMediaUrl(candidate.mediaUrl)) {
@@ -601,11 +628,11 @@ export async function downloadAndCacheStockAsset(params: {
     id: assetId,
     title: candidate.title,
     kind: candidate.mediaType === 'image' ? 'image_frame' : 'stock_fallback',
-    origin: 'licensed_stock',
+    origin: params.origin ?? 'licensed_stock',
     source: `${candidate.provider} (${candidate.sourcePageUrl})`,
     creatorCredit: candidate.creatorCredit || 'Unknown creator',
     licence: candidate.licence || 'licence unknown',
-    commercialAllowed: /cc0|cc[-\s]by(?![-\s](nc|nd))|pixabay|pexels/i.test(candidate.licence ?? ''),
+    commercialAllowed: commercialAllowedForLicence(candidate.licence),
     addedAt: new Date().toISOString(),
     mediaUrl: `/api/creators/${creatorId}/media/${safeFilename}`,
     mimeType,
@@ -631,6 +658,31 @@ export async function sourceRealVisualsForScenes(params: {
   reelTitle: string;
   /** The run's Reel Recipe. Its visual.textCardAllowed decides the last fallback rung. */
   recipe?: ReelRecipe | null;
+  /**
+   * YouTube per-scene rung (2026-12-12): after licensed stock fails and
+   * before the text-card last rung, search YouTube and download a clip
+   * (licence unknown, human approval is the control). Default off here;
+   * the generation pipeline turns it on.
+   */
+  videoSourcing?: boolean;
+  /** Injectable YouTube rung for tests; defaults to the real implementation. */
+  youtubeRung?: (args: {
+    workspace: CreatorWorkspace;
+    sceneNumber: number;
+    query: string;
+    durationSec: number;
+  }) => Promise<{ asset: AssetProvenance | null; note: string }>;
+  /**
+   * Licence handling at sourcing time. 'agency' (default) filters NC,
+   * ND, unknown and unrecognised licences at ranking time so scenes
+   * fill with commercially usable stock or fall through to the next
+   * rung — the live-test defect was CC-BY-NC assets reaching agency
+   * export. 'personal' keeps every candidate (personal mode warns +
+   * attests at approval/export instead). Default is agency because
+   * generation carries no mode today and parseMode defaults to agency;
+   * the pipeline should pass the resolved mode when it has one.
+   */
+  mode?: LicenceUseMode;
 }): Promise<{
   scenes: ReelScene[];
   fetchedAssets: AssetProvenance[];
@@ -643,6 +695,7 @@ export async function sourceRealVisualsForScenes(params: {
   visualFallbackNotes: string[];
 }> {
   const { workspace, scenes, reelTitle, recipe } = params;
+  const mode: LicenceUseMode = params.mode ?? 'agency';
   const textCardAllowed = recipe ? recipe.visual.textCardAllowed : true;
   const fetchedAssets: AssetProvenance[] = [];
   const providersUsed = new Set<string>();
@@ -696,22 +749,26 @@ export async function sourceRealVisualsForScenes(params: {
       // An unverified creator upload is not kept — fall through to stock sourcing.
     }
 
-    const primaryQuery = extractVisualSearchKeywords(sc.visualDescription, reelTitle);
-    const titleQuery = extractVisualSearchKeywords(reelTitle, sc.onScreenCaption);
-    const queries = Array.from(
-      new Set(
-        [
-          concreteNouns.join(' '),
-          primaryQuery,
-          titleQuery,
-        ].filter(Boolean)
-      )
-    );
+    const visualNeed: SceneVisualNeed = {
+      concreteNouns,
+      visualDescription: sc.visualDescription,
+      onScreenCaption: sc.onScreenCaption,
+      voiceoverLine: sc.voiceoverLine,
+    };
+    // Concrete nouns → semantic expansion → description → spoken line.
+    // Later queries run only when earlier ones yield nothing usable
+    // (licence-filtered or below the relevance threshold).
+    const queries = buildSceneStockQueries(visualNeed, reelTitle);
+    const primaryQuery = queries[0] || extractVisualSearchKeywords(sc.visualDescription, reelTitle);
 
     let cachedAsset: AssetProvenance | null = null;
-    let fallbackRung: 'candidate' | 'requery' = 'candidate';
+    let fallbackRung: 'candidate' | 'requery' | 'youtube' = 'candidate';
     const errorsForScene: string[] = [];
     const candidateLog: NonNullable<ReelScene['candidateLog']> = [];
+    // Licence rejections across all queries for this scene, disclosed
+    // once (agency mode filters NC/ND/unknown at ranking time).
+    const licenceRejectedLicences: string[] = [];
+    let bestBelowThreshold: number | null = null;
     // A scene the script marked as a text card is not searched at all.
     const wantsTextCard = sc.visualIntent === 'textCard';
 
@@ -719,40 +776,59 @@ export async function sourceRealVisualsForScenes(params: {
       const q = queries[qi];
       if (cachedAsset) break;
 
-      // Collect candidates across Pixabay Video, Pixabay Photo, and Openverse Image,
+      // Collect candidates across Pixabay Video, Pixabay Photo, and
+      // Openverse Image. The full returned pool is ranked (ranking is
+      // cheap; only the chosen candidate is downloaded), so licence
+      // filtering and the relevance threshold see every option instead
+      // of an arbitrary pre-slice.
       let candidates: StockCandidate[] = [];
       try {
         const [pxVideos, pxPhotos, ovImages] = await Promise.all([
           searchPixabayVideos(q).catch(() => []),
           searchPixabayImages(q).catch(() => []),
-          searchOpenverseImages(q).catch(() => []),
+          searchOpenverseImages(q, { commercialOnly: mode === 'agency' }).catch(() => []),
         ]);
 
-        // Prefer Pixabay motion video on odd/hook scenes, mix photos for pacing variety
+        // Prefer Pixabay motion video on even/hook scenes, mix photos
+        // for pacing variety; order only breaks relevance ties.
         if (i % 2 === 0) {
-          candidates.push(...pxVideos.slice(0, 3), ...pxPhotos.slice(0, 3), ...ovImages.slice(0, 4));
+          candidates.push(...pxVideos, ...pxPhotos, ...ovImages);
         } else {
-          candidates.push(...pxPhotos.slice(0, 3), ...pxVideos.slice(0, 3), ...ovImages.slice(0, 4));
+          candidates.push(...pxPhotos, ...pxVideos, ...ovImages);
         }
       } catch (err) {
         errorsForScene.push(err instanceof Error ? err.message : 'search error');
       }
 
-      // Rank cheaply first: overlap between the scene's concrete nouns and each
-      // hit's tags. Only the chosen one is downloaded (and then verified on disk).
-      const ranked = rankCandidatesByTagOverlap(candidates, concreteNouns);
+      // Licence first (agency/commercial): NC, ND, unknown and
+      // unrecognised licences never reach ranking, so the scene fills
+      // with a usable asset or falls through to the next query/rung.
+      // Personal mode keeps every candidate (warn + attest later).
+      const { usable, rejected } = partitionCandidatesByLicence(candidates, mode);
+      for (const r of rejected) {
+        licenceRejectedLicences.push(r.candidate.licence || 'licence unknown');
+      }
+
+      // Semantic relevance: exact specific nouns, core synonyms and
+      // field terms score; one generic noun (face/fingers) cannot
+      // pass a candidate alone. Below threshold = fall through.
+      const ranked = rankStockCandidates(usable, visualNeed);
+      if (ranked.length > 0 && !ranked[0].relevance.passesThreshold) {
+        bestBelowThreshold = Math.max(bestBelowThreshold ?? -Infinity, ranked[0].relevance.score);
+      }
       // Top 5 per query are kept for the run view (5 is a PLACEHOLDER).
       const logged = ranked.slice(0, 5).map((r) => ({
         query: q,
         provider: r.candidate.provider,
         title: r.candidate.title,
-        matchedNouns: r.matchedNouns,
+        matchedNouns: r.relevance.matchedTerms,
         chosen: false,
       }));
       candidateLog.push(...logged);
-      for (const [rank, { candidate: cand, overlapCount }] of ranked.entries()) {
-        // Ranked by overlap, so the first zero ends the list: irrelevant stock is never used.
-        if (overlapCount === 0) break;
+      for (const [rank, { candidate: cand, relevance }] of ranked.entries()) {
+        // Ranked by score, so the first below-threshold candidate ends
+        // the list: irrelevant stock is never used.
+        if (!relevance.passesThreshold) break;
         if (usedUrls.has(cand.mediaUrl) || usedUrls.has(cand.sourcePageUrl)) continue;
         try {
           const downloaded =
@@ -778,6 +854,14 @@ export async function sourceRealVisualsForScenes(params: {
           fallbackRung = qi === 0 ? 'candidate' : 'requery';
           providersUsed.add(cand.provider);
           if (logged[rank]) logged[rank].chosen = true;
+          if (
+            mode === 'personal' &&
+            (hasNonCommercialTerm(cand.licence) || hasNoDerivativesTerm(cand.licence))
+          ) {
+            visualFallbackNotes.push(
+              `Scene ${sceneNumber}: personal mode kept a ${cand.licence} asset — rights not verified for commercial/agency use; licence recorded on the asset.`
+            );
+          }
           sceneVisualRecords.push(
             buildVerifiedSceneRecord({ sceneIndex: sceneNumber, asset: downloaded, verification })
           );
@@ -787,6 +871,63 @@ export async function sourceRealVisualsForScenes(params: {
             `${cand.provider}: ${dlErr instanceof Error ? dlErr.message : 'download error'}`
           );
         }
+      }
+    }
+
+    if (licenceRejectedLicences.length > 0) {
+      const uniqueLicences = Array.from(new Set(licenceRejectedLicences)).join(', ');
+      visualFallbackNotes.push(
+        `Scene ${sceneNumber}: filtered ${licenceRejectedLicences.length} stock candidate(s) at sourcing time whose licence does not allow agency/commercial use (${uniqueLicences}); ${cachedAsset ? 'scene filled with a usable asset' : 'scene fell through to the next rung'}.`
+      );
+    }
+    if (!cachedAsset && bestBelowThreshold !== null) {
+      errorsForScene.push(
+        `stock candidates below the relevance threshold (best score ${bestBelowThreshold}) — irrelevant stock not used`
+      );
+    }
+
+    if (!cachedAsset && !wantsTextCard && params.videoSourcing) {
+      // YouTube rung (2026-12-12): a REAL rung after licensed stock and
+      // before the text card — never searched-but-skipped. The old lane's
+      // rank-loop break killed late rungs; this rung runs regardless of
+      // how the stock ranking ended. Licence unknown; human approval is
+      // the control. Failures disclose and fall through to the text card.
+      const rung =
+        params.youtubeRung ??
+        (async (args) => {
+          const { sourceYouTubeClipForScene } = await import('./videoSourcing');
+          return sourceYouTubeClipForScene(args);
+        });
+      const youtubeQuery = queries[1] || queries[0] || primaryQuery || reelTitle;
+      const youtube = await rung({
+        workspace,
+        sceneNumber,
+        query: youtubeQuery,
+        durationSec: sc.durationSec || 3,
+      }).catch((err) => ({
+        asset: null,
+        note: `Scene ${sceneNumber}: YouTube rung failed (${err instanceof Error ? err.message : 'unknown error'}).`,
+      }));
+      visualFallbackNotes.push(youtube.note);
+      if (youtube.asset) {
+        cachedAsset = youtube.asset;
+        fallbackRung = 'youtube';
+        providersUsed.add('YouTube Video');
+        candidateLog.push({
+          query: youtubeQuery,
+          provider: 'YouTube Video',
+          title: youtube.asset.title,
+          matchedNouns: [],
+          chosen: true,
+        });
+        const verification = verifyAssetRecord(
+          workspace.id,
+          youtube.asset.mediaUrl,
+          'video'
+        );
+        sceneVisualRecords.push(
+          buildVerifiedSceneRecord({ sceneIndex: sceneNumber, asset: youtube.asset, verification })
+        );
       }
     }
 
@@ -815,11 +956,13 @@ export async function sourceRealVisualsForScenes(params: {
       continue;
     }
 
-    workspace.materials.unshift(cachedAsset);
+    if (!workspace.materials.some((m) => m.id === cachedAsset!.id)) {
+      workspace.materials.unshift(cachedAsset);
+    }
     fetchedAssets.push(cachedAsset);
     resolvedScenes.push({
       ...sc,
-      visualSourceType: 'licensed_stock',
+      visualSourceType: cachedAsset.origin,
       visualAssetId: cachedAsset.id,
       fallbackRung,
       candidateLog,

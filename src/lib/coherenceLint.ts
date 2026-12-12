@@ -192,7 +192,11 @@ export function snapCutToBeatGap(
 export function retimeScenesToVoice<T extends { durationSec: number; voiceoverLine: string }>(
   scenes: T[],
   voiceLineTimings: VoiceLineTiming[],
-  beatTimestampsSec: number[]
+  beatTimestampsSec: number[],
+  /** Floor for the last scene / untimed scenes. Rapid-list runs pass their
+   * per-point seconds so fast points are not stretched to the 2.0s recipe
+   * minimum; default preserves existing behaviour. */
+  minSceneSec: number = RECIPE_MIN_SCENE_SEC
 ): {
   scenes: (T & { voiceLineStartSec: number; voiceLineEndSec: number })[];
   cutsSnapped: number;
@@ -210,9 +214,9 @@ export function retimeScenesToVoice<T extends { durationSec: number; voiceoverLi
     if (timing) {
       // Voice wins: the scene ends where the next line starts. No maximum is
       // applied, so speech is never cut. Only the last scene has a minimum.
-      endSec = nextTiming ? nextTiming.startSec : Math.max(timing.endSec, startSec + RECIPE_MIN_SCENE_SEC);
+      endSec = nextTiming ? nextTiming.startSec : Math.max(timing.endSec, startSec + minSceneSec);
     } else {
-      endSec = startSec + Math.max(RECIPE_MIN_SCENE_SEC, Math.min(RECIPE_MAX_SCENE_SEC, sc.durationSec || 4));
+      endSec = startSec + Math.max(minSceneSec, Math.min(RECIPE_MAX_SCENE_SEC, sc.durationSec || 4));
     }
     // Gap-only beat snap on real cuts (the end of the reel is not a cut).
     if (i < scenes.length - 1) {

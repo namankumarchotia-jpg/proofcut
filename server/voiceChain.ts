@@ -191,6 +191,109 @@ function ensureWavBase64FromGemini(base64Data: string, mimeType?: string): strin
   return Buffer.concat([header, raw]).toString('base64');
 }
 
+
+export interface VoiceTempoPlan {
+  /** Pitch-preserved tempo multiplier to apply (1 = leave audio alone). */
+  tempo: number;
+  applied: boolean;
+  /** True when the cap prevented reaching the target duration. */
+  capped: boolean;
+  expectedDurationSec: number;
+  note: string;
+}
+
+/**
+ * Cadence correction plan (rapid-list live test 12 Dec 2026: calm TTS
+ * stretched 1.5s points to ~2.7s). When a target duration is given and
+ * the measured voice runs long, speed it up with pitch-preserved
+ * atempo — but never beyond the cap (default ×1.18), so speech is
+ * brisk, never rushed. If the cap cannot reach the target, that is
+ * disclosed (capped=true) and the pacing audit/lint still judge the
+ * result honestly; audio is never squeezed to fake the cadence.
+ * Within 3% of target the audio is left untouched.
+ */
+export function planVoiceTempo(params: {
+  durationSec: number;
+  targetDurationSec?: number;
+  maxTempo?: number;
+}): VoiceTempoPlan {
+  const { durationSec, targetDurationSec } = params;
+  const maxTempo = Math.min(1.25, Math.max(1, params.maxTempo ?? 1.18));
+  if (
+    !Number.isFinite(durationSec) || durationSec <= 0 ||
+    !targetDurationSec || !Number.isFinite(targetDurationSec) || targetDurationSec <= 0
+  ) {
+    return { tempo: 1, applied: false, capped: false, expectedDurationSec: durationSec, note: '' };
+  }
+  const ratio = durationSec / targetDurationSec;
+  if (ratio <= 1.03) {
+    return {
+      tempo: 1, applied: false, capped: false, expectedDurationSec: durationSec,
+      note: `Voice ${durationSec.toFixed(1)}s vs ${targetDurationSec.toFixed(1)}s target — within tolerance, no tempo correction.`,
+    };
+  }
+  const tempo = Math.round(Math.min(ratio, maxTempo) * 1000) / 1000;
+  const capped = ratio > maxTempo;
+  const expectedDurationSec = Math.round((durationSec / tempo) * 100) / 100;
+  return {
+    tempo,
+    applied: tempo > 1.03,
+    capped,
+    expectedDurationSec,
+    note: capped
+      ? `Voice ${durationSec.toFixed(1)}s vs ${targetDurationSec.toFixed(1)}s target — tempo ×${tempo.toFixed(2)} (cap; pitch-preserved) brings it to ~${expectedDurationSec.toFixed(1)}s. Still over target: speech was not rushed further, pacing audit judges the remainder.`
+      : `Voice ${durationSec.toFixed(1)}s vs ${targetDurationSec.toFixed(1)}s target — tempo ×${tempo.toFixed(2)} (pitch-preserved) brings it to ~${expectedDurationSec.toFixed(1)}s.`,
+  };
+}
+
+/** Apply a pitch-preserved atempo to a WAV (base64 in, base64 out). */
+export function applyVoiceTempoToWavBase64(wavBase64: string, tempo: number): string {
+  if (!Number.isFinite(tempo) || tempo <= 1.001) return wavBase64;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-tempo-'));
+  const inPath = path.join(tmpDir, 'in.wav');
+  const outPath = path.join(tmpDir, 'out.wav');
+  try {
+    fs.writeFileSync(inPath, Buffer.from(wavBase64, 'base64'));
+    execFileSync(
+      'ffmpeg',
+      ['-y', '-v', 'error', '-i', inPath, '-filter:a', `atempo=${tempo.toFixed(3)}`, '-ac', '1', '-ar', '24000', '-sample_fmt', 's16', outPath],
+      { timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    return fs.readFileSync(outPath).toString('base64');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+type NormalizedVoice = ReturnType<typeof normalizeWavBase64>;
+
+/**
+ * Post-normalisation cadence correction shared by every voice path.
+ * Failure to apply tempo never loses the voice track: the original
+ * audio is kept and the failure is disclosed in the note.
+ */
+function maybeApplyVoiceTempo(
+  normalized: NormalizedVoice,
+  params: { targetDurationSec?: number; maxTempo?: number }
+): { normalized: NormalizedVoice; note: string } {
+  const plan = planVoiceTempo({
+    durationSec: normalized.report.durationSec,
+    targetDurationSec: params.targetDurationSec,
+    maxTempo: params.maxTempo,
+  });
+  if (!plan.applied) return { normalized, note: plan.note };
+  try {
+    const sped = applyVoiceTempoToWavBase64(normalized.normalizedBase64, plan.tempo);
+    const renormalized = normalizeWavBase64(sped, { targetRmsDb: -19.0, peakCeilingDb: -1.5 });
+    return { normalized: renormalized, note: plan.note };
+  } catch (err) {
+    return {
+      normalized,
+      note: `Tempo correction ×${plan.tempo.toFixed(2)} failed (${err instanceof Error ? err.message : 'ffmpeg error'}); original voice kept at ${normalized.report.durationSec.toFixed(1)}s.`,
+    };
+  }
+}
+
 export interface VoiceChainResult {
   audioWavBase64?: string;
   audioMimeType?: string;
@@ -216,6 +319,11 @@ export async function generateVoiceoverWithChain(params: {
   keySource?: GeminiKeySource;
   preferElevenLabs?: boolean;
   timeoutMs?: number;
+  /** Cadence target (rapid list: points × per-point seconds). When the
+   * measured voice runs long, a capped pitch-preserved tempo correction
+   * is applied and disclosed. Omit for ordinary runs (audio untouched). */
+  targetDurationSec?: number;
+  maxTempo?: number;
 }): Promise<VoiceChainResult> {
   const startAll = Date.now();
   const attemptedChain: string[] = [];
@@ -252,17 +360,19 @@ export async function generateVoiceoverWithChain(params: {
         }
         const mp3Buf = Buffer.from(await resp.arrayBuffer());
         const rawWavBase64 = convertAudioBufferToWavBase64ViaFfmpeg(mp3Buf, '.mp3');
-        const normalized = normalizeWavBase64(rawWavBase64, {
-          targetRmsDb: -19.0,
-          peakCeilingDb: -1.5,
-        });
+        const tempoResult = maybeApplyVoiceTempo(
+          normalizeWavBase64(rawWavBase64, { targetRmsDb: -19.0, peakCeilingDb: -1.5 }),
+          params
+        );
+        const normalized = tempoResult.normalized;
         attemptedChain.push(`elevenlabs/eleven_multilingual_v2: OK (${balance.remainingChars} chars pre-checked)`);
+        if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
         return {
           audioWavBase64: normalized.normalizedBase64,
           audioMimeType: 'audio/wav',
           voiceName: 'ElevenLabs Paid (Prebuilt)',
           voicePath: 'elevenlabs_paid',
-          voicePathDetail: `ElevenLabs Paid (${balance.tier}, pre-flight balance verified: ${balance.remainingChars} chars left) · normalized ${normalized.report.rmsDb} dBFS, 0 clipped.`,
+          voicePathDetail: `ElevenLabs Paid (${balance.tier}, pre-flight balance verified: ${balance.remainingChars} chars left) · normalized ${normalized.report.rmsDb} dBFS, 0 clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}`,
           loudness: normalized.report,
           attemptedChain,
           stageCost: calculateStageCost({
@@ -336,15 +446,20 @@ export async function generateVoiceoverWithChain(params: {
       }
 
       const rawWav = ensureWavBase64FromGemini(inlineAudio.data, inlineAudio.mimeType);
-      const normalized = normalizeWavBase64(rawWav, { targetRmsDb: -19.0, peakCeilingDb: -1.5 });
+      const tempoResult = maybeApplyVoiceTempo(
+        normalizeWavBase64(rawWav, { targetRmsDb: -19.0, peakCeilingDb: -1.5 }),
+        params
+      );
+      const normalized = tempoResult.normalized;
       attemptedChain.push(`gemini/${GEMINI_TTS_MODEL} (${gk.label}): OK`);
+      if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
       const usedFallback = notes.length > 0 || gk.label !== 'Google Key #1';
       return {
         audioWavBase64: normalized.normalizedBase64,
         audioMimeType: 'audio/wav',
         voiceName: chosenGeminiVoice,
         voicePath: 'gemini_tts',
-        voicePathDetail: `Gemini TTS (${GEMINI_TTS_MODEL} · ${chosenGeminiVoice} · ${gk.label}) · normalized ${normalized.report.rmsDb} dBFS (~${normalized.report.estimatedLufs} LUFS), ${normalized.report.clippedSamples} clipped.`,
+        voicePathDetail: `Gemini TTS (${GEMINI_TTS_MODEL} · ${chosenGeminiVoice} · ${gk.label}) · normalized ${normalized.report.rmsDb} dBFS (~${normalized.report.estimatedLufs} LUFS), ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}`,
         loudness: normalized.report,
         attemptedChain,
         stageCost: calculateStageCost({
@@ -392,14 +507,19 @@ export async function generateVoiceoverWithChain(params: {
       }
       const mp3Buf = fs.readFileSync(mp3Path);
       const rawWav = convertAudioBufferToWavBase64ViaFfmpeg(mp3Buf, '.mp3');
-      const normalized = normalizeWavBase64(rawWav, { targetRmsDb: -19.0, peakCeilingDb: -1.5 });
+      const tempoResult = maybeApplyVoiceTempo(
+        normalizeWavBase64(rawWav, { targetRmsDb: -19.0, peakCeilingDb: -1.5 }),
+        params
+      );
+      const normalized = tempoResult.normalized;
       attemptedChain.push(`edge-tts (${edgeVoice}): OK`);
+      if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
       return {
         audioWavBase64: normalized.normalizedBase64,
         audioMimeType: 'audio/wav',
         voiceName: edgeVoice,
         voicePath: 'edge_tts',
-        voicePathDetail: `edge-tts free fallback (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.`,
+        voicePathDetail: `edge-tts free fallback (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}`,
         loudness: normalized.report,
         attemptedChain,
         stageCost: calculateStageCost({
