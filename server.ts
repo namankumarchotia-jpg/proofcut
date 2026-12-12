@@ -36,8 +36,10 @@ import { apiTokenBootMessage, apiTokenEnvInput, checkApiToken, constantTimeToken
 import { captionQc } from './src/lib/specialists';
 import { deliveryGate, resolveDeliveryFile } from './server/deliveryAuth';
 import { buildExportManifest, finalizeExportManifest, manifestGate } from './server/exportManifest';
+import { referencedAssetIdsForRun } from './src/lib/runAssetReferences';
 import { parseIdentityConfig, authorizeIdentity, identityConfigured, workspacesFor, roleFor } from './server/workspaceIdentity';
 import { creatorReviewGate, invalidateClientApprovalTokens } from './server/creatorReviewGate';
+import { downloadInstagramReelClip, videoSourcingStatus } from './server/videoSourcing';
 import { findExportManifest } from './server/deliveryAuth';
 import { RateLimiter } from './server/rateLimit';
 import { apiNotFoundBody, jsonBodyError, sendPlainError } from './server/plainError';
@@ -770,6 +772,42 @@ const app = express();
       // Plain-language seat health + measured reliability (ideas #4/#21).
       providerHealth: providerHealth.plainSummary(),
     });
+  });
+
+  // Compact video-sourcing status (YouTube rung + Instagram pasted URL).
+  // Plain language: what is on, what is off, and why. No hub, no ledger.
+  app.get('/api/video-sourcing/status', async (req, res) => {
+    try {
+      res.json({ checkedAt: new Date().toISOString(), ...(await videoSourcingStatus()) });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Video sourcing status failed');
+    }
+  });
+
+  // Instagram pasted-URL pull: paste a reel link, get a scene clip asset
+  // (licence unknown, human approval is the control). No search API exists.
+  app.post('/api/creators/:id/video-sourcing/instagram', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const url = String(req.body?.url ?? '').trim();
+      const trimToSec =
+        typeof req.body?.trimToSec === 'number' && req.body.trimToSec > 0
+          ? req.body.trimToSec
+          : undefined;
+      const { asset, note } = await downloadInstagramReelClip({
+        workspace: ws,
+        url,
+        trimToSec,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ asset, note });
+    } catch (err) {
+      sendPlainError(res, 400, err, 'Instagram clip pull failed');
+    }
   });
 
   app.post('/api/providers/:providerId/test', async (req, res) => {
@@ -1705,6 +1743,35 @@ const app = express();
         typeof req.body?.themeId === 'string' && req.body.themeId.trim()
           ? req.body.themeId.trim().slice(0, 80)
           : undefined;
+      // Rapid Numbered List format (Studio toggle). Only a plain object is
+      // forwarded; the pipeline clamps values with disclosure.
+      const rapidList =
+        req.body?.rapidList && typeof req.body.rapidList === 'object' && !Array.isArray(req.body.rapidList)
+          ? {
+              pointCount: Number(req.body.rapidList.pointCount) || undefined,
+              perPointSec: Number(req.body.rapidList.perPointSec) || undefined,
+              typeScalePreset:
+                typeof req.body.rapidList.typeScalePreset === 'string'
+                  ? req.body.rapidList.typeScalePreset
+                  : undefined,
+              cardSource:
+                req.body.rapidList.cardSource === 'stock' || req.body.rapidList.cardSource === 'none'
+                  ? req.body.rapidList.cardSource
+                  : 'meme',
+            }
+          : undefined;
+      // Caption language mode + buyer goal for the engine brain. Invalid
+      // values are ignored; the brain defaults apply and are disclosed.
+      const captionLanguageMode =
+        req.body?.captionLanguageMode === 'devanagari_hindi' ||
+        req.body?.captionLanguageMode === 'roman_hinglish' ||
+        req.body?.captionLanguageMode === 'english'
+          ? req.body.captionLanguageMode
+          : undefined;
+      const goal =
+        typeof req.body?.goal === 'string' && req.body.goal.trim()
+          ? req.body.goal.trim().slice(0, 200)
+          : undefined;
       // Learn from Video (Round 16): a learned editing style picked in the
       // Studio. Invalid values are ignored — the reel generates without it.
       // Slim payload (9 Dec 2026): distilled styles travel by id only and
@@ -1743,6 +1810,9 @@ const app = express();
         recipePresetId,
         recipeOverrideReason,
         themeId,
+        rapidList,
+        captionLanguageMode,
+        goal,
         onProgress: report,
       });
 
@@ -4432,10 +4502,7 @@ for(const action of ['approve','rework','reject']){
       // failures block before any encoding work or file exists.
       const renderMode = serverMode(req, ws.id);
       const registryEntries = buildAssetRegistry((ws.materials ?? []) as any).entries as any;
-      const referencedAssetIds = [...new Set([
-        ...(run.usedCreatorMaterialIds ?? []),
-        ...(run.scenes ?? []).map((sc: any) => sc.visualAssetId).filter(Boolean),
-      ])] as string[];
+      const referencedAssetIds = referencedAssetIdsForRun(run, ws.materials ?? []);
       const pendingManifest = buildExportManifest({ mode: renderMode, entries: registryEntries, referencedAssetIds, qaChecks: [] });
       const preVerdict = manifestGate(pendingManifest, registryEntries);
       if (renderMode === 'agency' && !preVerdict.ok) {

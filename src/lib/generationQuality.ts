@@ -112,7 +112,7 @@ export const DEFAULT_PACING_BAND = {
     'cross-niche medium pacing band, mean 2.84s/shot (range 2.5–3.6s), n=9 measured videos (Knowledge Book kb-distilled-medium-hardcut; several long-form sources)',
 } as const;
 
-export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band';
+export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band' | 'rapid_list_format';
 
 /** Always returns a plan: learned style > explicit target > cited default
  * band. Unstyled runs no longer fall back to hardcoded 4 scenes. */

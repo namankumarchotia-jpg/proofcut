@@ -528,6 +528,324 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
       'Evaluated for kinetic 3D browser explainers (coins crashing, blocks stacking); marked honestly as Evaluated (not installed in bundle).',
     keywords: ['react three rapier', 'physics', 'fall', 'crash', 'bounce', 'threejs', '3d'],
   },
+  {
+    id: 'kb-format-rapid-numbered-list',
+    name: 'Rapid Numbered List',
+    aliases: ['rapid numbered list', 'numbered list format', 'rapid list', 'reasons list'],
+    entryType: 'editing_method',
+    category: 'Reel Format (Rapid Numbered List)',
+    sourceHandle: '@realahmadbranding',
+    sourcePostId: 'Dg1iVCCz9rw',
+    sourceLabel:
+      'Single reference reel sent by the creator (@realahmadbranding, reel Dg1iVCCz9rw, analysed 12 Dec 2026) — n=1 format template, not a data-backed rule',
+    sourceUrl: 'https://www.instagram.com/reel/Dg1iVCCz9rw/',
+    licence: 'Technique / pattern reference (no third-party media binary); meme card images sourced per run are licence unknown',
+    whereItComesFrom: '@realahmadbranding (reel Dg1iVCCz9rw), one reference reel',
+    whatItDoes:
+      'Numbered-promise title hook stays on screen while 5–12 short spoken points land ~1.2–1.6s apart; numbered labels accumulate down the left, a meme/reaction card swaps upper-right per point as the pattern interrupt, strongest point last, final point is the follow CTA with profile card.',
+    whenToUseIt:
+      'Mistakes/reasons/tips topics where each point fits one short spoken line. Pick it in Studio run settings (Rapid Numbered List) — pacing, prompt rules, layout and format lint then drive the run.',
+    keywords: ['rapid list', 'numbered list', 'reasons', 'mistakes', 'fast cuts', 'meme card', 'pattern interrupt', 'follow cta'],
+    patternRules: [
+      'Numbered-promise hook in mistakes/reasons framing; the number matches the point count',
+      'One short spoken line per point (target 3–5 words, max 7), simple words, no digits in voiceover',
+      'Numbered labels accumulate on the left and stay visible; card image swaps upper-right every point',
+      'Strongest point last before the CTA — never give the payoff early',
+      'Advice specific to the niche, never basic/generic; borrow proven angles from other niches',
+      'Final point is the follow CTA as the biggest numbered reason, with profile card; never "follow for more"',
+      'Text hierarchy from one type scale (base × ratio^level), default Perfect Fourth 1.333',
+    ],
+    searchKeywords: 'reaction face meme expression surprise facepalm robot',
+  },
+  {
+    id: 'kb-typography-type-scale',
+    name: 'Typography Type Scale',
+    aliases: ['type scale', 'typography scale', 'golden ratio type', 'font size ratio'],
+    entryType: 'editing_method',
+    category: 'Reel Format (Typography)',
+    sourceHandle: '@aevyvideoschool',
+    sourcePostId: 'DfcGlF2TXHO',
+    sourceLabel:
+      'Single reference reel sent by the creator (@aevyvideoschool, reel DfcGlF2TXHO, analysed 12 Dec 2026) — n=1 craft reference, not a data-backed rule',
+    sourceUrl: 'https://www.instagram.com/reel/DfcGlF2TXHO/',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: '@aevyvideoschool (reel DfcGlF2TXHO), one reference reel',
+    whatItDoes:
+      'Derives the whole text hierarchy from one base size multiplied by a fixed ratio per level (base × ratio^level) instead of guessing each font size, creating deliberate contrast between title, heading, label and caption.',
+    whenToUseIt:
+      'Any layout with stacked text roles (rapid numbered list title/labels/CTA). Presets: Golden 1.618 premium/luxury, Silver 1.414 tech/UI, Perfect Fifth 1.5 bold display, Perfect Fourth 1.333 lists/posters, Major Third 1.25 calm/body, Minor Third 1.2 editorial. Suggestion only — creator overrides.',
+    keywords: ['type scale', 'typography', 'golden ratio', 'font size', 'hierarchy', 'ratio'],
+    patternRules: [
+      'One base size, one ratio: level n size = base × ratio^n, rounded to whole px',
+      'Caption role is the base and never drops below the readable floor',
+      'Title overflow is flagged against the safe-zone width, never silently shrunk',
+      'Standard names: 1.25 is Major Third, 1.5 is Perfect Fifth',
+    ],
+  },
+  // ── Engine brain distillation (12 Dec 2026) ─────────────────────────────
+  // Techniques from the technique-research backlog (first sweep 12 Dec 2026)
+  // and three priority videos mined via Gemini video understanding, distilled
+  // into generation prompt rules + audits in src/lib/brainRules.ts. These are
+  // hypotheses from creator/vendor sources, mostly n=1 — never proven rules,
+  // and vendor numbers are never hard-coded as facts.
+  {
+    id: 'kb-brain-hook-stack',
+    name: 'Hook Stack (Spoken + Title + Visual)',
+    aliases: ['hook stack', 'channel alignment', 'layered hook', 'first second'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Hook)',
+    sourceHandle: '@facebookforcreators',
+    sourcePostId: 'DYkCTRihgvE',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: hook stack + channel-alignment audit (corroborated by @ant.lon, @swati_dwivedi25, Kallaway summaries), title-as-thumbnail amplifier (@omgadrian), first-second checklist (@vyrelloo) — creator hypotheses, n=1 each',
+    sourceUrl: 'https://www.instagram.com/reel/DYkCTRihgvE/',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into brainRules audits',
+    whatItDoes:
+      'The opening works on three channels at once — spoken line, on-screen title, first visual — each adding something the others do not. The title amplifies curiosity like a thumbnail instead of repeating the caption. No greetings: result, mistake or tension in the first second, hook text on screen from frame one, motion in the first clip.',
+    whenToUseIt: 'Every generation; the brain prompt requires it and auditHookStack/firstSecondChecklist verify it.',
+    keywords: ['hook', 'title', 'first second', 'muted', 'thumbnail'],
+    patternRules: [
+      'Spoken, title and visual channels all present at frame one, none duplicating another',
+      'Title adds tension/benefit; never repeats the first caption',
+      'No greeting or introduction openings',
+      'Stack two hook triggers (curiosity gap, pattern interrupt, self-relevance, loss aversion)',
+    ],
+  },
+  {
+    id: 'kb-brain-four-mistake-hook',
+    name: 'Four-Mistake Hook Diagnostic',
+    aliases: ['four mistake hook', 'hook diagnostic', 'delay confusion irrelevance disinterest'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Hook)',
+    sourceHandle: 'Kallaway (YouTube)',
+    sourcePostId: '2byPP_9F0-Q',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: four-mistake hook diagnostic gate (Kallaway, corroborated via BuildOS summary) — creator framework, n=1',
+    sourceUrl: 'https://www.youtube.com/watch?v=2byPP_9F0-Q',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into fourMistakeHookDiagnostic',
+    whatItDoes:
+      'Diagnoses a weak hook by subtraction, in order: delay (payoff promised late), confusion (subject unclear), irrelevance (no audience signal), disinterest (no contrast or open question). Fix in that order; contrast is the main lever for disinterest.',
+    whenToUseIt: 'Every generation; the brain prompt self-checks and the audit reports failures before approval.',
+    keywords: ['hook', 'diagnostic', 'contrast', 'audience'],
+    patternRules: [
+      'Payoff promised in the first line, no delay words',
+      'Subject clear in one read (3–16 words)',
+      'Name the specific viewer situation so the right viewer self-selects',
+      'Carry a contrast, number or open question',
+    ],
+  },
+  {
+    id: 'kb-brain-open-loop-architecture',
+    name: 'Open-Loop Script Architecture',
+    aliases: ['open loop', 'reward curiosity', 'rehook', 'micro loops'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Retention)',
+    sourceHandle: 'Kallaway (YouTube)',
+    sourcePostId: '7I50PECz7SU',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: open-loop and reward–curiosity architecture (Kallaway; corroborated by @puregallussocial, @shotbysammy_, playbook summaries) — prescriptive, not measured',
+    sourceUrl: 'https://www.youtube.com/watch?v=7I50PECz7SU',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into brain prompt + openLoopAudit',
+    whatItDoes:
+      'Nested curiosity loops: open a question early, partially answer it while opening the next, re-hook where attention sags. The main loop closes in the final third; no long stretch passes with no open loop. Strongest payoff saved for late.',
+    whenToUseIt: 'Default script structure unless the brain picks revelation, recognition-proof or rapid list.',
+    keywords: ['retention', 'open loop', 'payoff', 'rehook'],
+    patternRules: [
+      'Main loop closes in the final third, never front-loaded',
+      'Partial answers open the next question',
+      'No scene stretch over ~10s without a re-hook',
+    ],
+  },
+  {
+    id: 'kb-brain-promise-matched-cta',
+    name: 'Promise-Matched CTA + Seamless Loop',
+    aliases: ['promise matched cta', 'cta policy', 'seamless loop', 'loop ending'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (CTA)',
+    sourceHandle: '@devinjatho',
+    sourcePostId: 'DHWKG6AxhpU',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: promise-matched CTA chosen at outline (Superdirector glossary) + seamless loop ending (@devinjatho, corroborated) — creator hypotheses, n=1 each',
+    sourceUrl: 'https://www.instagram.com/reel/DHWKG6AxhpU/',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into promiseMatchedCta',
+    whatItDoes:
+      'One CTA per reel, matched to what the content promises: tutorial to save, debate to comment, series to follow-for-next-part, demo to link after value, entertainment to a seamless loop ending instead of a generic end CTA. Never stack asks.',
+    whenToUseIt: 'Every generation; the brain picks the CTA from goal + niche and discloses why.',
+    keywords: ['cta', 'save', 'comment', 'follow', 'loop'],
+    patternRules: [
+      'Exactly one CTA, chosen at outline from the promise',
+      'Save prompt near the most useful frame; comment prompt inside tension',
+      'Send asks name the specific recipient; follow asks name the next payoff',
+      'Loop endings split one sentence across the seam',
+    ],
+  },
+  {
+    id: 'kb-brain-safe-zones',
+    name: 'Universal Safe-Zone Placement',
+    aliases: ['safe zones', 'safe zone placement', 'platform margins'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Visual)',
+    sourceHandle: 'AI Video GT (DEV Community)',
+    sourcePostId: 'safe-zones-css',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: universal safe-zone placement system (published ad-template margins; corroborated by @shannonmckinstrie) — one documented convention per platform, interfaces change',
+    sourceUrl: 'https://dev.to/aivideogt/draw-tiktok-reels-and-shorts-safe-zones-over-a-with-a-few-lines-of-css-1c4b',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into SAFE_ZONES config',
+    whatItDoes:
+      'Platform UI occlusion (top bar, bottom caption area, right button column) defined once per platform on the 1080x1920 canvas; text boxes are checked against it so titles, labels and captions never sit under platform chrome.',
+    whenToUseIt: 'Layout validation for rapid-list and any text overlay; safeZoneViolations reports intersections.',
+    keywords: ['safe zone', 'layout', 'reels', 'tiktok', 'shorts'],
+    patternRules: [
+      'One SAFE_ZONES config drives placement checks (reels/tiktok/shorts/all)',
+      'Lower-right button column is the most common collision',
+      'Numbers are a convention, updated in one place when interfaces change',
+    ],
+  },
+  {
+    id: 'kb-brain-caption-guards',
+    name: 'Caption Readability + Hinglish Modes',
+    aliases: ['caption guards', 'reading rate', 'hinglish captions', 'caption reveal'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Captions)',
+    sourceHandle: 'AutoCaptions.video / QuickReel',
+    sourcePostId: 'caption-guards',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: caption highlight/timing/reading-rate guards, per-word vs per-phrase reveal rule, Hinglish/Hindi caption modes — guidance summaries, n=1 each',
+    sourceUrl: 'https://www.autocaptions.video/blog/word-by-word-animated-captions',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into caption audits + caption modes',
+    whatItDoes:
+      'Captions respect a minimum reading time (~0.3s per word), one active-word treatment at a time, reveal granularity chosen from speech pace (per-word for fast/punchy, per-phrase for explanatory), and language modes English / Devanagari Hindi / Roman Hinglish with preview. No transliteration engine: the model writes captions in the mode and an audit verifies the script.',
+    whenToUseIt: 'Every generation (readability audit); caption mode is a creator override in Studio.',
+    keywords: ['captions', 'hinglish', 'hindi', 'reading rate', 'karaoke'],
+    patternRules: [
+      'Minimum ~0.3s on screen per caption word',
+      'One emphasised idea per caption; at most one highlighted word treatment',
+      'Reveal mode from pace, not trend; ease motion off after the hook',
+      'Caption script mismatch is disclosed, never silently shipped',
+    ],
+  },
+  {
+    id: 'kb-brain-cadence-profiles',
+    name: 'Pattern-Interrupt Cadence Profiles',
+    aliases: ['cadence audit', 'pattern interrupt cadence', 'pacing profiles'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Retention)',
+    sourceHandle: 'Libi / Nagel Labs',
+    sourcePostId: 'cadence-audit',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: pattern-interrupt cadence audit — sources conflict on any universal interval, so cadence is audited per format profile, never as one global rule',
+    sourceUrl: 'https://libi.nagellabs.com/blog/cut-every-1-4-seconds-pacing-science-folklore',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into CADENCE_PROFILES',
+    whatItDoes:
+      'Visual-change cadence follows format: rapid list 1.2–1.6s, explainer 2–3s, story 3–5s, cinematic 4–8s working intervals. Audits flag both too-sparse and recognisably frantic cutting; opening seconds carry the most weight.',
+    whenToUseIt: 'Every generation; profile chosen by the brain from format + niche.',
+    keywords: ['cadence', 'pacing', 'pattern interrupt', 'retention'],
+    patternRules: [
+      'Audit against the format profile, not a universal fast-cut rule',
+      'Frantic editing itself triggers swipe-away in slower formats',
+      'Report opening-shot length separately',
+    ],
+  },
+  {
+    id: 'kb-brain-idea-stacking',
+    name: 'Idea Stacking / A+B Signature Blend',
+    aliases: ['idea stacking', 'recombination', 'a plus b', 'setting swap'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Ideation)',
+    sourceHandle: 'Nextcore (YouTube)',
+    sourcePostId: 'UZ_peeloxAA',
+    sourceLabel:
+      'Mined 12 Dec 2026 via Gemini video understanding from Nextcore "How to generate the most Creative Ideas" (flagged by Naman via @andcutit reel DfC8uAyytMp), corroborated by Ritu Solanki core-blending formula — n=1 each, model-mediated extraction',
+    sourceUrl: 'https://www.youtube.com/watch?v=UZ_peeloxAA',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Priority videos mined 12 Dec 2026, distilled into brain prompt originality rule',
+    whatItDoes:
+      'Originality by recombination: combine the core niche (A) with a contrasting domain, style layer or setting (B) to get a signature outcome (C) that template-copying cannot reproduce. Swapping one key variable (location, medium, framing) differentiates a standard format.',
+    whenToUseIt: 'Angle generation when a topic reads generic; the brain prompt asks for one domain/setting swap that still serves the viewer.',
+    keywords: ['ideation', 'originality', 'blend', 'differentiation'],
+    patternRules: [
+      'Combine two contrasting domain tags instead of chasing pure originality',
+      'Swap one key variable of a standard format (setting, medium, framing)',
+      'The combination must serve the viewer, not just be weird',
+    ],
+  },
+  {
+    id: 'kb-brain-originality-anchoring',
+    name: 'Personal Anchoring + Artificial Constraints',
+    aliases: ['personal memory anchoring', 'creative cocktail', 'artificial constraints', 'signature style'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Ideation)',
+    sourceHandle: 'Under The Radar (YouTube)',
+    sourcePostId: 'ttdBbHyK7yE',
+    sourceLabel:
+      'Mined 12 Dec 2026 via Gemini video understanding from Under The Radar "How to Create Content No One Else Can" and Ritu Solanki "Struggling With Ideas?" (flagged by Naman via @andcutit reel DfC8uAyytMp) — n=1 each, model-mediated extraction',
+    sourceUrl: 'https://www.youtube.com/watch?v=ttdBbHyK7yE',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Priority videos mined 12 Dec 2026, distilled into brain prompt + style lock',
+    whatItDoes:
+      'Ground abstract points in a specific personal detail only the creator could supply, and lock a small set of style variables (type scale, caption mode, palette) so choices stop multiplying and a recognisable signature repeats across reels. Personal detail is never invented by the engine.',
+    whenToUseIt: 'Every generation: brain prompt anchors one point in supplied creator material; style lock recorded in the brain plan.',
+    keywords: ['originality', 'personal story', 'constraints', 'signature'],
+    patternRules: [
+      'Anchor at least one point in a concrete supplied detail; never invent memories or proof',
+      'Lock palette/type/caption choices per creator to cut decision fatigue',
+      'Repeat signature markers so the creator is recognisable across reels',
+      'Rough end-to-end draft first, polish second (ugly-phase pipeline)',
+    ],
+  },
+  {
+    id: 'kb-brain-premise-clip-hook',
+    name: 'Premise-Matched Pop-Culture Clip Hook',
+    aliases: ['premise clip hook', 'pop culture hook', 'movie clip hook'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Hook)',
+    sourceHandle: '@andcutit',
+    sourcePostId: 'DfC8uAyytMp',
+    sourceLabel:
+      'Reference reel sent by Naman (@andcutit, reel DfC8uAyytMp, 12 Dec 2026): a recognisable movie clip tied directly to the premise opens the reel — n=1 format trick; clip media is licence unknown',
+    sourceUrl: 'https://www.instagram.com/reel/DfC8uAyytMp/',
+    licence: 'Technique / pattern reference; any pop-culture clip used is licence unknown, human approval is the control',
+    whereItComesFrom: 'Reference reel format trick, distilled into hook family premise_clip',
+    whatItDoes:
+      'Open with a recognisable pop-culture clip whose scene embodies the premise (forgetting, realising, failing) so the viewer gets the concept emotionally before any explanation. The clip must match the premise, not just be famous.',
+    whenToUseIt: 'Premium/entertainment topics where a premise-matched clip exists; sourced via YouTube/Instagram lanes, licence unknown, approval gated.',
+    keywords: ['hook', 'movie clip', 'pop culture', 'premise'],
+    patternRules: [
+      'Clip scene must embody the premise, not merely be recognisable',
+      'Hook text lands with the clip so muted viewers get the promise',
+      'Licence unknown is recorded; human approval decides',
+    ],
+  },
+  {
+    id: 'kb-brain-recognition-proof',
+    name: 'Recognition-to-Proof + Revelation',
+    aliases: ['recognition to proof', 'revelation structure', 'credibility beat'],
+    entryType: 'editing_method',
+    category: 'Engine Brain (Storytelling)',
+    sourceHandle: '@_mariyaps',
+    sourcePostId: 'Dd0-6MbRd-p',
+    sourceLabel:
+      'Technique backlog 12 Dec 2026: Indian recognition-to-proof framework (@_mariyaps) + revelation structure (SynVoice playbook) — creator hypotheses, n=1 each',
+    sourceUrl: 'https://www.instagram.com/reel/Dd0-6MbRd-p/',
+    licence: 'Technique / pattern reference (no third-party media binary)',
+    whereItComesFrom: 'Technique research backlog, distilled into brain structure selection',
+    whatItDoes:
+      'Recognition-to-proof: relatable belief-shift, reason to stay, credibility beat from creator-supplied proof only, main value, quick non-needy close. Revelation: what viewers believe, evidence it is wrong or incomplete, the truer mechanism — only with supported claims.',
+    whenToUseIt: 'Finance/health/business niches where trust gates retention; revelation for myth/truth topics.',
+    keywords: ['storytelling', 'proof', 'credibility', 'revelation', 'myth'],
+    patternRules: [
+      'Proof beat uses only creator-supplied evidence; never invent credentials or numbers',
+      'Revelation claims need a source the approval step can check',
+      'Close quick and non-needy after the value lands',
+    ],
+  },
   // Distilled Gemini-measured editing patterns (29 profiles, 8 Dec 2026).
   // Defined in ./distilledKnowledgeBook; spread here so every Knowledge Book
   // reader (lookup, search, resolveKnowledgeBookContextForRun, the panel)
@@ -700,6 +1018,13 @@ export function resolveKnowledgeBookContextForRun(params: {
     `- Caption Motion Style: "${recommendedCaptionMotion.name}" (${recommendedCaptionMotion.sourceHandle}, reel ${recommendedCaptionMotion.sourcePostId}) — ${recommendedCaptionMotion.whatItDoes}`,
   ];
 
+  for (const entry of matchedEntries.filter((e) =>
+    e.category.startsWith('Reel Format')
+  )) {
+    lines.push(
+      `- Reel Format Requested: "${entry.name}" — ${(entry.patternRules ?? []).slice(0, 4).join('; ')} (${entry.sourceLabel}; licence: ${entry.licence}).`
+    );
+  }
   for (const entry of matchedEntries.filter((e) =>
     e.category.startsWith('Distilled Editing Patterns')
   )) {

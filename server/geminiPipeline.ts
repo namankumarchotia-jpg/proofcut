@@ -122,12 +122,39 @@ import {
 import { buildSceneEditPlan } from '../src/lib/editRecipeTechniques';
 import { creativeEnginePromptBlock, analyseScriptStructure, directorLint, scriptRepairDirectives, directorTimeline } from '../src/lib/creativeEngine';
 import {
+  RAPID_LIST_PACING_CITATION,
+  RAPID_LIST_TTS_MAX_TEMPO,
+  buildRapidListRecord,
+  normalizeRapidListConfig,
+  rapidListPacingPlan,
+  rapidListPointsFromScenes,
+  rapidListPromptBlock,
+  rapidListScriptViolations,
+  rapidListWordBudget,
+  type RapidListConfig,
+  type RapidListRunRecord,
+} from '../src/lib/rapidListFormat';
+import { memeCardStatus, sourceMemeCardsForPoints } from './memeCard';
+import {
+  auditBrain,
+  brainPromptBlock,
+  selectBrainPlan,
+  type BrainIssue,
+  type BrainPlan,
+  type CaptionLanguageMode,
+} from '../src/lib/brainRules';
+import {
   computeMusicDuckingGain,
 } from '../src/lib/mediaSourcing';
 import {
   resolveKnowledgeBookContextForRun,
 } from '../src/data/knowledgeBook';
 import { localAssetFileExists, sourceRealVisualsForScenes } from './stockMedia';
+import {
+  creatorOwnedMaterials,
+  referencedAssetIdsForRun,
+  selectUsedMaterialsForRun,
+} from '../src/lib/runAssetReferences';
 
 export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
@@ -1047,6 +1074,20 @@ export async function generateFullReelRun(params: {
   recipeOverrideReason?: string;
   /** Active theme id, used only to suggest a recipe preset when none was sent. */
   themeId?: string;
+  /** Rapid Numbered List format config (Studio toggle). When present, the
+   * format sets pacing (point count × per-point seconds), Stage 2 rules,
+   * layout and the format lint. Values are clamped with disclosure. */
+  rapidList?: Partial<RapidListConfig> | null;
+  /** YouTube per-scene sourcing rung. Default ON (brain-driven): after
+   * licensed stock fails, a YouTube clip is tried before the text card.
+   * Licence unknown; human approval is the control. Set false to disable. */
+  videoSourcing?: boolean;
+  /** Caption language mode (English / Devanagari Hindi / Roman Hinglish).
+   * The brain applies it via prompt + audit; no transliteration engine. */
+  captionLanguageMode?: CaptionLanguageMode;
+  /** Buyer goal in plain words (series growth, leads, saves…), used by the
+   * brain to match one CTA to the promise. */
+  goal?: string;
   /** Structured job progress (stage/progress/provider attempts) for polling UI. */
   onProgress?: (update: {
     stage?: string;
@@ -1081,6 +1122,7 @@ export async function generateFullReelRun(params: {
     recipePresetId,
     recipeOverrideReason,
     themeId,
+    rapidList,
     onProgress,
   } = params;
   const activeBrandKit = sanitizeBrandKit(workspace.brandKit, createDefaultBrandKit());
@@ -1174,13 +1216,19 @@ export async function generateFullReelRun(params: {
   // is skipped honestly when no Gemini key is configured.
   const ai = resolveServerApiKey(keySource) ? getAiClient(keySource) : null;
 
-  const commercialMaterials = workspace.materials;
-  const creatorMaterialsSummary = commercialMaterials
-    .map(
-      (m) =>
-        `- [${m.id}] (${m.origin} / ${m.kind}) "${sanitizeUntrustedText(m.title)}": ${sanitizeUntrustedText(m.contentText ?? m.source)} [Licence: ${sanitizeUntrustedText(m.licence)}]`
-    )
-    .join('\n');
+  // Only genuinely creator-owned material may be presented to Stage 2 as
+  // creator material. Workspace materials also accumulate licensed stock,
+  // meme cards and other third-party assets from earlier runs; offering
+  // those here caused the model to claim a stale NC stock asset as used.
+  const creatorMaterials = creatorOwnedMaterials(workspace.materials);
+  const creatorMaterialsSummary = creatorMaterials.length
+    ? creatorMaterials
+        .map(
+          (m) =>
+            `- [${m.id}] (${m.origin} / ${m.kind}) "${sanitizeUntrustedText(m.title)}": ${sanitizeUntrustedText(m.contentText ?? m.source)} [Licence: ${sanitizeUntrustedText(m.licence)}]`
+        )
+        .join('\n')
+    : '- No creator-owned material is available for this run.';
 
   const voiceEditsSummary =
     workspace.voiceProfile.learnedEdits.length > 0
@@ -1445,18 +1493,53 @@ Return ONLY valid JSON:
   // Always a plan: learned style > explicit target > cited cross-niche
   // medium band default (n=9). Unstyled runs no longer get hardcoded
   // 4 scenes / integer durations with no voice-word budget.
-  const pacing = resolvePacingPlan({
-    learnedAvgShotLengthSec: learnedStyle?.patterns.avgShotLengthSec,
-    targetPacingSec,
-  });
+  // Rapid Numbered List format: when chosen, the format sets the pacing
+  // plan (point count × per-point seconds) instead of learned/default
+  // pacing. Config clamps are disclosed in generationRepairs below.
+  const rapidListNormalized = rapidList ? normalizeRapidListConfig(rapidList) : null;
+  const rapidListConfig = rapidListNormalized?.config ?? null;
+  const pacing = rapidListConfig
+    ? {
+        plan: rapidListPacingPlan(rapidListConfig),
+        source: 'rapid_list_format' as const,
+        citation: RAPID_LIST_PACING_CITATION,
+      }
+    : resolvePacingPlan({
+        learnedAvgShotLengthSec: learnedStyle?.patterns.avgShotLengthSec,
+        targetPacingSec,
+      });
   const pacingPlan = pacing.plan;
+  // Engine brain (2026-12-12): techniques distilled from research select
+  // hook family, structure, CTA, cadence and caption mode automatically by
+  // niche + goal. User choices (rapid-list toggle, caption mode) always
+  // win; the plan fills only what was not chosen and discloses its reasons.
+  const brainPlan: BrainPlan = selectBrainPlan({
+    topic: `${topic ?? ''} ${safeFocus}`.trim(),
+    niche: workspace.niche,
+    goal: params.goal,
+    captionMode: params.captionLanguageMode,
+    rapidListRequested: Boolean(rapidListConfig),
+  });
   const generationRepairs: string[] = [];
+  generationRepairs.push(
+    `Engine brain plan: hook ${brainPlan.hookFamily.replace(/_/g, ' ')} (${brainPlan.hookTriggers.join(' + ')}), structure ${brainPlan.structure.replace(/_/g, ' ')}, CTA ${brainPlan.cta.type}, cadence ${brainPlan.cadenceProfile}, captions ${brainPlan.captionMode.replace(/_/g, ' ')}. ${brainPlan.reasons.join(' ')}`
+  );
+  if (brainPlan.suggestedFormat === 'rapid_list' && !rapidListConfig) {
+    generationRepairs.push(
+      'Engine brain suggestion (not applied without your choice): this topic fits the Rapid Numbered List format — enable it in Studio to use it.'
+    );
+  }
+  if (rapidListNormalized) {
+    generationRepairs.push(
+      ...rapidListNormalized.notes.map((n) => `Rapid numbered list config: ${n}`)
+    );
+  }
   const kbContext = resolveKnowledgeBookContextForRun({
     focusPrompt: safeFocus,
     karaokeStyle: effectiveKaraokeStyle,
     musicMood: activeBrandKit.defaultMusicMood,
   });
-  const imageAssets = commercialMaterials.filter(
+  const imageAssets = creatorMaterials.filter(
     (m) =>
       m.mediaUrl &&
       m.kind !== 'licensed_music_track' &&
@@ -1518,8 +1601,8 @@ INSTRUCTIONS:
    - ZERO colon headings (no "Lesson:", "Hook:").
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
-4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
-${buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '' }) + '\n'}   Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${rapidListConfig ? rapidListWordBudget(rapidListConfig.perPointSec).maxWords : pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook ${rapidListConfig ? 'obeys the rapid-list title length rule below' : 'is at most 9 words'}, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. ${rapidListConfig ? 'Ending is the rapid-list follow CTA point (see format rules below) — NEVER "follow for more".' : 'Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".'}
+${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -1733,12 +1816,18 @@ Return structured JSON matching the exact schema.`;
   let rejectedHook: string | null = null;
   let rejectedReason = '';
   let hookGuardRetries = 0;
+  // Rapid-list cadence/title guard: one bounded Stage-2 retry when the
+  // script itself cannot fit the format (over-budget spoken lines,
+  // over-long title, wrong point count) — discovered here, before
+  // sourcing/TTS, not after voice re-timing stretches every point.
+  let rapidScriptRetries = 0;
+  let stage2RetryNote: string | null = null;
 
   for (;;) {
     const hookKeywordList = topicKeywords(reelTopic);
-    const promptText = rejectedHook
-      ? `${stage2Prompt}\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook of at most 9 words, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.` +
-        (hookKeywordList.length
+    const promptText = stage2RetryNote
+      ? `${stage2Prompt}${stage2RetryNote}` +
+        (rejectedHook && hookKeywordList.length
           ? ` The hook MUST contain at least one of these topic keywords verbatim: ${hookKeywordList.join(', ')}.`
           : '')
       : stage2Prompt;
@@ -1816,6 +1905,33 @@ Return structured JSON matching the exact schema.`;
     try {
       assertHookIsFresh(stage2Data.hook ?? '', hookExemplars, reelTopic);
       assertHookQuality(stage2Data.hook ?? '');
+      if (rapidListConfig) {
+        const violations = rapidListScriptViolations({
+          config: rapidListConfig,
+          hook: stage2Data.hook ?? '',
+          spokenLines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+        });
+        if (violations.length > 0 && rapidScriptRetries < 1) {
+          logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
+            reason: 'rapid-list script cannot fit the format cadence/title',
+            violations,
+            repair: 'one bounded retry with the exact over-budget lines quoted',
+          });
+          stage2RetryNote =
+            `\n\nRAPID LIST SCRIPT SENT BACK — it cannot fit the format. Fix every item and reply with the full corrected JSON script (same topic, hook still fresh, every other format rule unchanged):\n- ${violations.join('\n- ')}`;
+          rapidScriptRetries += 1;
+          continue;
+        }
+        if (violations.length > 0) {
+          generationRepairs.push(
+            `Rapid numbered list script still violates the format after one retry (${violations.join(' ')}); the format lint and pacing audit will judge it — approval stays gated.`
+          );
+        } else if (rapidScriptRetries > 0) {
+          generationRepairs.push(
+            'Rapid numbered list script was sent back once for over-budget spoken lines / title length; the retry fits the word budget and title limit.'
+          );
+        }
+      }
       break;
     } catch (guardErr) {
       if (!(guardErr instanceof HookFreshnessError)) throw guardErr;
@@ -1851,6 +1967,7 @@ Return structured JSON matching the exact schema.`;
       });
       rejectedHook = stage2Data.hook;
       rejectedReason = guardErr.reason;
+      stage2RetryNote = `\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook of at most 9 words, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.`;
       hookGuardRetries += 1;
     }
   }
@@ -1977,6 +2094,7 @@ Return structured JSON matching the exact schema.`;
       scenes: draftScenes,
       reelTitle: stage2Data.title,
       recipe: effectiveRecipe,
+      videoSourcing: params.videoSourcing !== false,
     });
     sourcedScenes = sourced.scenes;
     sceneVisualRecords = sourced.sceneVisualRecords;
@@ -2064,13 +2182,25 @@ Return structured JSON matching the exact schema.`;
 
   if (includeVoiceover && fullNarration.trim().length > 0 && checkBudget(ESTIMATED_TTS_STAGE_USD).allowed) {
     const chosenVoice = sanitizeGeminiVoiceName(ttsVoiceName || workspace.voiceProfile.ttsVoiceName);
-    const ttsStyle = `${workspace.voiceProfile.ttsStyleDirection}. Speak naturally like a young Indian person talking quietly at night, clear Hindi/Hinglish pronunciation, never theatrical or robotic.`;
+    // Rapid list cadence: the calm quiet-night direction measured
+    // ~1.9 words/sec in the live test and stretched 1.5s points to
+    // ~2.7s. This format overrides pace (not voice identity): brisk
+    // list delivery, short pauses, plus a capped pitch-preserved tempo
+    // correction in the voice chain if the measured voice still runs
+    // long. Speech is never rushed past the cap to fake the cadence.
+    const ttsStyle = rapidListConfig
+      ? `${workspace.voiceProfile.ttsStyleDirection}. Pace override for the rapid numbered list format: brisk, energetic list delivery at about one hundred sixty words per minute, short pauses between points, clear Hindi/Hinglish pronunciation, natural and human, never theatrical, never robotic, and NOT a slow quiet night-time pace.`
+      : `${workspace.voiceProfile.ttsStyleDirection}. Speak naturally like a young Indian person talking quietly at night, clear Hindi/Hinglish pronunciation, never theatrical or robotic.`;
     const voiceResult = await generateVoiceoverWithChain({
       text: fullNarration,
       voiceName: chosenVoice,
       styleDirection: ttsStyle,
       keySource,
       timeoutMs: STAGE_TIMEOUTS_MS.stage3Tts,
+      targetDurationSec: rapidListConfig
+        ? rapidListConfig.pointCount * rapidListConfig.perPointSec
+        : undefined,
+      maxTempo: rapidListConfig ? RAPID_LIST_TTS_MAX_TEMPO : undefined,
     });
     audioWavBase64 = voiceResult.audioWavBase64;
     audioMimeType = voiceResult.audioMimeType;
@@ -2084,6 +2214,12 @@ Return structured JSON matching the exact schema.`;
       attemptedChain: voiceResult.attemptedChain,
       costUsd: voiceResult.stageCost.costUsd,
     });
+    if (rapidListConfig && audioLoudness?.durationSec) {
+      const targetSec = rapidListConfig.pointCount * rapidListConfig.perPointSec;
+      generationRepairs.push(
+        `Rapid numbered list voice cadence: measured ${audioLoudness.durationSec.toFixed(1)}s vs ${targetSec.toFixed(1)}s target (${(audioLoudness.durationSec / rapidListConfig.pointCount).toFixed(2)}s/point vs ${rapidListConfig.perPointSec}s). ${audioVoicePathDetail}`
+      );
+    }
   }
 
   // ── Re-time scenes to the voice (Round 12 §2.3) ─
@@ -2101,7 +2237,12 @@ Return structured JSON matching the exact schema.`;
     if (derived) {
       voiceLineTimings = derived.timings;
       voiceTimingSource = derived.voiceTimingSource;
-      const reTimed = retimeScenesToVoice(normalizedScenes, voiceLineTimings, beatTimestampsSec);
+      const reTimed = retimeScenesToVoice(
+        normalizedScenes,
+        voiceLineTimings,
+        beatTimestampsSec,
+        rapidListConfig ? rapidListConfig.perPointSec : undefined
+      );
       normalizedScenes = reTimed.scenes.map((s) => ({
         ...s,
         // Punch-ins were placed on the old durations — clamp inside the new window.
@@ -2128,13 +2269,16 @@ Return structured JSON matching the exact schema.`;
 
   // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
   onProgress?.({ stage: '3B. Eyes & Ears Inspection', progress: 72 });
-  const usedMaterials = workspace.materials.filter(
-    (m) =>
-      (stage2Data.usedCreatorMaterialIds ?? []).includes(m.id) ||
-      normalizedScenes.some((s) => s.visualAssetId === m.id) ||
-      (musicAsset && m.id === musicAsset.id)
+  let usedMaterials = selectUsedMaterialsForRun(
+    {
+      scenes: normalizedScenes,
+      usedCreatorMaterialIds: stage2Data.usedCreatorMaterialIds ?? [],
+      licensedMusicAssetId: musicAsset?.id,
+      musicTrack,
+    },
+    workspace.materials
   );
-  const technicalChecks = buildTechnicalChecks({
+  let technicalChecks = buildTechnicalChecks({
     scenes: normalizedScenes,
     audioWavBase64,
     hasLicensedMusic: Boolean(musicTrack),
@@ -2350,6 +2494,82 @@ Return structured JSON matching the exact schema.`;
     failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
     vision: visionStatusLabel(eyesAndEars),
   });
+
+  // Rapid Numbered List: build points from the final scenes, source meme
+  // cards (licence unknown, disclosed), then layout + format lint. Card
+  // sourcing failure is a disclosed fallback, never terminal.
+  let rapidListRecord: RapidListRunRecord | undefined;
+  if (rapidListConfig) {
+    const points = rapidListPointsFromScenes(normalizedScenes);
+    let cardLaneNote: string;
+    if (rapidListConfig.cardSource === 'meme') {
+      const status = memeCardStatus();
+      try {
+        const sourced = await sourceMemeCardsForPoints({ workspace, points });
+        generationRepairs.push(...sourced.notes);
+        cardLaneNote = `${status.note} Sourced ${sourced.sourcedCount} meme card(s) for this run.`;
+      } catch (cardErr) {
+        const reason = cardErr instanceof Error ? cardErr.message : 'meme card sourcing failed';
+        generationRepairs.push(
+          `Meme card sourcing failed (${reason}); card slots fall back to scene visuals.`
+        );
+        cardLaneNote = `${status.note} Sourcing failed this run (${reason}).`;
+      }
+    } else if (rapidListConfig.cardSource === 'stock') {
+      cardLaneNote =
+        'Card source set to stock: the upper-right slot reuses each scene visual; no meme lane used.';
+      points.forEach((p) => {
+        const sc = normalizedScenes[p.index - 1];
+        if (sc?.visualAssetId) {
+          p.cardAssetId = sc.visualAssetId;
+          p.cardSource = 'Scene stock visual (reused as card)';
+          const asset = workspace.materials.find((m) => m.id === sc.visualAssetId);
+          p.cardLicence = asset?.licence ?? 'licence unknown';
+        }
+      });
+    } else {
+      cardLaneNote = 'Card source set to none: no upper-right card images on this run.';
+    }
+    rapidListRecord = buildRapidListRecord({
+      config: rapidListConfig,
+      configNotes: rapidListNormalized?.notes ?? [],
+      titleHook: stage2Data.hook,
+      handle: workspace.handle,
+      points,
+      cardLaneNote,
+    });
+    generationRepairs.push(
+      ...rapidListRecord.layout.warnings.map((w) => `Rapid numbered list layout: ${w}`),
+      ...rapidListRecord.lint.issues.map(
+        (i) => `Rapid numbered list ${i.severity === 'fail' ? 'FAIL' : 'warning'}: ${i.note}`
+      )
+    );
+    logStage(runId, '3C. Rapid Numbered List Lint', rapidListRecord.lint.passed ? 'OK' : 'FAIL', {
+      points: points.length,
+      issues: rapidListRecord.lint.issues,
+      cardLaneNote,
+    });
+    // Cards are sourced after the first technical-check pass. Refresh the
+    // used-material set from actual references so meme/stock cards are
+    // rights-recorded and stale model claims cannot re-enter the run.
+    usedMaterials = selectUsedMaterialsForRun(
+      {
+        scenes: normalizedScenes,
+        usedCreatorMaterialIds: stage2Data.usedCreatorMaterialIds ?? [],
+        licensedMusicAssetId: musicAsset?.id,
+        musicTrack,
+        rapidList: rapidListRecord,
+      },
+      workspace.materials
+    );
+    technicalChecks = buildTechnicalChecks({
+      scenes: normalizedScenes,
+      audioWavBase64,
+      hasLicensedMusic: Boolean(musicTrack),
+      musicTrack,
+      usedMaterials,
+    });
+  }
   const pacingAcceptanceResult: PacingAcceptance = {
     ...pacingAcceptance(normalizedScenes, pacingPlan),
     source: pacing.source,
@@ -2360,11 +2580,27 @@ Return structured JSON matching the exact schema.`;
     ...pacingAcceptanceResult,
   });
 
+  // Engine brain audit: hook stack, four-mistake diagnostic, first second,
+  // open loops, cadence profile, caption readability + language mode.
+  // Advisory (disclosed + shown to the judge); existing hard gates unchanged.
+  const brainIssues: BrainIssue[] = auditBrain({
+    scenes: normalizedScenes,
+    title: stage2Data.title,
+    plan: brainPlan,
+  });
+  generationRepairs.push(
+    ...brainIssues.map((i) => `Engine brain ${i.severity}: ${i.message}`)
+  );
+  logStage(runId, '3C. Engine Brain Audit', brainIssues.length === 0 ? 'OK' : 'FALLBACK', {
+    issues: brainIssues,
+  });
+
   onProgress?.({ stage: '3C. Coherence Lint & Repairs', progress: 78, repairs: [...generationRepairs] });
   onProgress?.({ stage: '4. Independent Stranger Critique', progress: 82 });
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
 - Title: ${stage2Data.title}
+- Engine brain plan: hook ${brainPlan.hookFamily.replace(/_/g, ' ')}, structure ${brainPlan.structure.replace(/_/g, ' ')}, CTA ${brainPlan.cta.type}, captions ${brainPlan.captionMode.replace(/_/g, ' ')}. Brain audit issues: ${brainIssues.length === 0 ? 'none' : brainIssues.map((i) => i.message).join(' | ')}
 - Recommended format: ${recommendedFormat}
 - Hook at 0.0s: "${stage2Data.hook}"
 - Captions: ${captionOptions.map((c) => `[${c.label}] ${c.text}`).join(' | ')}
@@ -2383,7 +2619,7 @@ Return structured JSON matching the exact schema.`;
 - Scenes:
 ${normalizedScenes.map((s) => `  S${s.sceneNumber} (${s.durationSec}s${s.beatSynced ? `, ${s.beatCount} beats` : ''}, ${s.visualSourceType}): SCREEN="${s.onScreenCaption}" | ${audioWavBase64 ? `VOICE="${s.voiceoverLine}"` : 'VOICE=none (text-led)'}`).join('\n')}
 
-${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptStructure(stage2Data.hook, normalizedScenes).notes) + ' ' + JSON.stringify(directorLint(stage2Data.hook, normalizedScenes)) + ' DIRECTOR TIMELINE: ' + JSON.stringify(directorTimeline(normalizedScenes)) + ' REPAIR DIRECTIVES (judge whether script needs these; do not invent scores): ' + JSON.stringify(scriptRepairDirectives(stage2Data.hook, normalizedScenes))}\n\n${JUDGE_RUBRIC}`;
+${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptStructure(stage2Data.hook, normalizedScenes).notes) + ' ' + JSON.stringify(directorLint(stage2Data.hook, normalizedScenes)) + ' DIRECTOR TIMELINE: ' + JSON.stringify(directorTimeline(normalizedScenes)) + ' REPAIR DIRECTIVES (judge whether script needs these; do not invent scores): ' + JSON.stringify(scriptRepairDirectives(stage2Data.hook, normalizedScenes))}${rapidListRecord ? `\nRAPID NUMBERED LIST FORMAT: ${rapidListRecord.points.length} points, title hook "${rapidListRecord.titleHook}", format lint ${rapidListRecord.lint.passed ? 'PASS' : 'FAIL'} ${JSON.stringify(rapidListRecord.lint.issues)}. Judge it as a rapid list: short specific points, strongest last, final follow CTA is the format's ending (not a follow-beg defect). Card lane: ${rapidListRecord.cardLaneNote}` : ''}\n\n${JUDGE_RUBRIC}`;
 
   const budgetBeforeS4 = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
   if (!budgetBeforeS4.allowed) {
@@ -2718,13 +2954,16 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     keySource,
     keySourceLabel,
     pacingAcceptance: pacingAcceptanceResult,
+    rapidList: rapidListRecord,
+    brain: { plan: brainPlan, issues: brainIssues },
     editPlan: buildSceneEditPlan({
       title: stage2Data.title,
       scenes: normalizedScenes,
       perSceneSec: pacingPlan.perSceneSec,
       creditEnabled: Boolean(musicTrack?.creatorCredit),
     }),
-    // Status-honest: pending only when critique, lint and pacing all pass.
+    // Status-honest: pending only when critique, lint, pacing and the
+    // rapid-list format lint (when the format was chosen) all pass.
     approvalStatus:
       critique.verdict !== 'PASS'
         ? 'blocked_failed_critique'
@@ -2732,7 +2971,9 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
           ? 'blocked_failed_lint'
           : !pacingAcceptanceResult.passed
             ? 'blocked_failed_pacing'
-            : 'pending_creator_approval',
+            : rapidListRecord && !rapidListRecord.lint.passed
+              ? 'blocked_failed_format'
+              : 'pending_creator_approval',
   };
 }
 
@@ -2952,7 +3193,8 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
       coherenceLint: updatedRun.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
     }));
   }
-  const usedMaterials = workspace.materials.filter((m) => updatedRun.usedCreatorMaterialIds.includes(m.id));
+  const usedMaterials = selectUsedMaterialsForRun(updatedRun, workspace.materials);
+  updatedRun.usedCreatorMaterialIds = referencedAssetIdsForRun(updatedRun, workspace.materials);
   updatedRun.technicalChecks = buildTechnicalChecks({
     scenes: updatedRun.scenes,
     audioWavBase64: updatedRun.audioWavBase64,

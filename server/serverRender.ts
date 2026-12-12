@@ -19,6 +19,7 @@ import { getTransitionDurationSec } from '../src/lib/editingEffects';
 import { computeMusicDuckingGain } from '../src/lib/mediaSourcing';
 import { measureLoudnessWithFfmpeg, measureLoudnessWithFfmpegAsync, type LoudnessResult } from './loudnessMeasure';
 import { compileEditPlan } from '../src/lib/editPlan';
+import { resolveMediaPath } from './stockMedia';
 
 
 /** Edit-plan execution report: which compiled steps this render actually
@@ -216,7 +217,7 @@ interface ResolvedSceneMedia {
   isTextCard: boolean;
 }
 
-function resolveLocalMediaFile(
+export function resolveLocalMediaFile(
   creatorId: string,
   mediaUrl: string | undefined,
   tempDir: string,
@@ -243,6 +244,23 @@ function resolveLocalMediaFile(
     if (fs.existsSync(p)) {
       const lower = fileName.toLowerCase();
       return { filePath: p, isVideo: !lower.endsWith('.png') && !lower.endsWith('.jpg') && !lower.endsWith('.webp') };
+    }
+    return null;
+  }
+
+  // Stock downloads and sourced clips land under media/ (see
+  // stockMedia.resolveMediaPath); without this prefix every reel with
+  // stock visuals failed server render (live test, 12 Dec 2026).
+  const mediaPrefix = `/api/creators/${creatorId}/media/`;
+  if (mediaUrl.startsWith(mediaPrefix)) {
+    const fileName = mediaUrl.slice(mediaPrefix.length);
+    if (!/^[a-zA-Z0-9._-]+$/.test(fileName)) return null;
+    const p = path.resolve(DATA_ROOT, creatorId, 'media', fileName);
+    if (!p.startsWith(path.resolve(DATA_ROOT, creatorId, 'media') + path.sep)) return null;
+    if (fs.existsSync(p)) {
+      const lower = fileName.toLowerCase();
+      const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.gif'].some((e) => lower.endsWith(e));
+      return { filePath: p, isVideo: !isImage };
     }
     return null;
   }
@@ -389,6 +407,42 @@ function escapePathForAssFilter(filePath: string): string {
     .replace(/'/g, "\\'");
 }
 
+
+/**
+ * Caption backing band for this run/frame, or null when no band should
+ * be drawn. Standard runs: band behind the MainCap headline zone.
+ * Rapid-list runs: the headline is the accumulating list and the only
+ * caption text is the spoken subtitle at 88% height, so the band sits
+ * behind that — and is omitted entirely when the karaoke style shows
+ * no spoken subtitle (or no scene has a spoken line), instead of
+ * floating empty mid-frame (12 Dec 2026 live render defect).
+ */
+export function resolveCaptionBacking(params: {
+  run: Pick<ReelRun, 'rapidList' | 'scenes' | 'karaokeStyle'>;
+  karaokeStyle?: KaraokeCaptionStyleId;
+  brandKit: BrandKit;
+  renderW: number;
+  renderH: number;
+}): { xFrac: number; yFrac: number; wFrac: number; hFrac: number } | null {
+  const { run, brandKit } = params;
+  const captionSpec =
+    KARAOKE_STYLES[params.karaokeStyle ?? run.karaokeStyle ?? brandKit.defaultCaptionStyle];
+  if (run.rapidList) {
+    const hasSpokenSubtitle =
+      captionSpec.showSpokenSubtitle &&
+      run.scenes.some((sc) => sc.voiceoverLine?.trim());
+    if (!hasSpokenSubtitle) return null;
+  }
+  return captionLayoutForFrame({
+    playResX: params.renderW,
+    playResY: params.renderH,
+    baseFontSizePx: captionSpec.fontSizePx,
+    uppercase: captionSpec.uppercase,
+    extraMargin: brandKit.safeZonePreset === 'extra_margin_night',
+    captionMode: run.rapidList ? 'rapid_list' : 'standard',
+  }).backing;
+}
+
 /**
  * Renders a complete 1080x1920 H.264 MP4 reel on the server using FFmpeg:
  * - Real verified visuals per scene (refuses black screens loudly)
@@ -519,6 +573,25 @@ export async function renderRunToServerMp4(params: {
       }
     }
 
+    // Rapid Numbered List card overlays: one upper-right card image per
+    // point, swapped on the point's window. Missing files skip that card
+    // (scene visual remains) — never a black box, never a failed render.
+    const cardOverlays: { filePath: string; startSec: number; endSec: number }[] = [];
+    if (run.rapidList) {
+      let cardCursor = 0;
+      run.scenes.forEach((sc, idx) => {
+        const startSec = cardCursor;
+        cardCursor += resolvedScenes[idx]?.durationSec ?? sc.durationSec;
+        const point = run.rapidList!.points[idx];
+        if (!point?.cardAssetId || point.kind === 'cta') return;
+        const asset = workspace.materials.find((m) => m.id === point.cardAssetId);
+        const filePath = asset ? resolveMediaPath(workspace.id, asset.mediaUrl) : null;
+        if (filePath && fs.existsSync(filePath)) {
+          cardOverlays.push({ filePath, startSec, endSec: cardCursor });
+        }
+      });
+    }
+
     // Measure each audio source before the mix (voiced/music path):
     // honest nulls when a source is absent or near-silent.
     const sourceLoudness = {
@@ -559,6 +632,11 @@ export async function renderRunToServerMp4(params: {
     if (musicPath) {
       ffmpegArgs.push('-stream_loop', '-1', '-t', String(totalDurationSec + 0.5), '-i', musicPath);
     }
+    const cardInputStartIdx =
+      resolvedScenes.length + (voicePath ? 1 : 0) + (musicPath ? 1 : 0);
+    cardOverlays.forEach((card) => {
+      ffmpegArgs.push('-loop', '1', '-t', String(totalDurationSec + 0.5), '-i', card.filePath);
+    });
 
     const filterParts: string[] = [];
     resolvedScenes.forEach((sc, i) => {
@@ -612,25 +690,45 @@ export async function renderRunToServerMp4(params: {
       transitionsUsed.push('crossfade');
     }
 
-    // Caption backing only — a translucent band behind the caption zone
-    // (x 4%..86% clear of the right action rail, y 39.5%..56.5%), NOT a
-    // full-frame black scrim darkening the whole picture. Alpha capped so
-    // footage stays visible through it.
+    // Rapid Numbered List card overlays (upper-right slot from the run's
+    // layout geometry, scaled to this frame), each enabled only on its
+    // point's window — the per-point pattern interrupt.
+    if (run.rapidList && cardOverlays.length) {
+      const geo = run.rapidList.layout;
+      const cardW = Math.max(2, Math.round((geo.card.w / geo.frameW) * renderW));
+      const cardH = Math.max(2, Math.round((geo.card.h / geo.frameH) * renderH));
+      const cardX = Math.round((geo.card.x / geo.frameW) * renderW);
+      const cardY = Math.round((geo.card.y / geo.frameH) * renderH);
+      cardOverlays.forEach((card, i) => {
+        filterParts.push(
+          `[${cardInputStartIdx + i}:v]scale=${cardW}:${cardH}:force_original_aspect_ratio=increase,crop=${cardW}:${cardH},setsar=1[card${i}]`
+        );
+        const outLabel = `[vcard${i}]`;
+        filterParts.push(
+          `${currentVLabel}[card${i}]overlay=x=${cardX}:y=${cardY}:enable='between(t,${card.startSec.toFixed(3)},${card.endSec.toFixed(3)})'${outLabel}`
+        );
+        currentVLabel = outLabel;
+      });
+    }
+
+    // Caption backing only — a translucent band behind the actual
+    // caption text, NOT a full-frame black scrim. Standard runs keep
+    // the mid-frame headline band; rapid-list runs get the band behind
+    // the spoken subtitle at 88% height (or no band when no spoken
+    // subtitle renders). Alpha capped so footage stays visible.
     const backingAlpha = Math.max(0.12, Math.min(0.30, brandKit.scrimOpacity)).toFixed(2);
     const escapedAss = escapePathForAssFilter(assPath);
-    // Backing band follows the caption reflow for this frame (v4):
-    // vertical keeps the original band; square/landscape move with the
-    // caption instead of leaving it behind in the cropped-out zone.
-    const captionSpec = KARAOKE_STYLES[params.karaokeStyle ?? run.karaokeStyle ?? brandKit.defaultCaptionStyle];
-    const backing = captionLayoutForFrame({
-      playResX: renderW,
-      playResY: renderH,
-      baseFontSizePx: captionSpec.fontSizePx,
-      uppercase: captionSpec.uppercase,
-      extraMargin: brandKit.safeZonePreset === 'extra_margin_night',
-    }).backing;
+    const backing = resolveCaptionBacking({
+      run,
+      karaokeStyle: params.karaokeStyle,
+      brandKit,
+      renderW,
+      renderH,
+    });
     filterParts.push(
-      `${currentVLabel}drawbox=x=iw*${backing.xFrac}:y=ih*${backing.yFrac}:w=iw*${backing.wFrac}:h=ih*${backing.hFrac}:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
+      backing
+        ? `${currentVLabel}drawbox=x=iw*${backing.xFrac}:y=ih*${backing.yFrac}:w=iw*${backing.wFrac}:h=ih*${backing.hFrac}:color=black@${backingAlpha}:t=fill,ass='${escapedAss}'[vout]`
+        : `${currentVLabel}ass='${escapedAss}'[vout]`
     );
 
     // Audio mix: voiceover 100%, music ducked 20-26 dB under voice (8%) or solo 38%

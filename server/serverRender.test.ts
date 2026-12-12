@@ -6,8 +6,11 @@ import {
   parseRenderProbeJson,
   planSeamlessLoop,
   renderRunToServerMp4,
+  resolveCaptionBacking,
+  resolveLocalMediaFile,
   serverRenderTimeoutMs,
 } from './serverRender';
+import { createDefaultBrandKit } from '../src/lib/desktopFeatures';
 import { buildAssSubtitleForRun } from '../src/lib/assBuilder';
 
 /** Synthetic 16-bit PCM WAV (sine tone) — test media only, no real voice. */
@@ -34,6 +37,23 @@ function syntheticWavBase64(seconds: number, freq = 440): string {
 }
 
 describe('server render helpers (pure)', () => {
+  it('resolves stock visuals under the media/ prefix (live-test regression)', () => {
+    const creatorId = `synthetic-media-prefix-${process.pid}`;
+    const dir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      fs.writeFileSync(path.join(dir, 'mat-stock-1.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+      fs.writeFileSync(path.join(dir, 'mat-stock-2.mp4'), Buffer.from([0, 0, 0, 24]));
+      const img = resolveLocalMediaFile(creatorId, `/api/creators/${creatorId}/media/mat-stock-1.jpg`, dir, 0);
+      assert.ok(img && img.isVideo === false && img.filePath.endsWith('mat-stock-1.jpg'));
+      const vid = resolveLocalMediaFile(creatorId, `/api/creators/${creatorId}/media/mat-stock-2.mp4`, dir, 1);
+      assert.ok(vid && vid.isVideo === true && vid.filePath.endsWith('mat-stock-2.mp4'));
+      assert.equal(resolveLocalMediaFile(creatorId, `/api/creators/${creatorId}/media/../workspace.json`, dir, 2), null);
+    } finally {
+      fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
+    }
+  });
+
   it('timeout scales with duration and is capped', () => {
     assert.ok(serverRenderTimeoutMs(30) > serverRenderTimeoutMs(10));
     assert.ok(serverRenderTimeoutMs(30) > 45_000, 'old fixed 45s cap is gone');
@@ -226,5 +246,35 @@ describe('square + landscape export reflow (synthetic media only)', () => {
     } finally {
       fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
     }
+  });
+});
+
+describe('caption backing resolution (live-test defect: floating band)', () => {
+  const brandKit = createDefaultBrandKit();
+  const scenes = [{ voiceoverLine: 'Banks pay almost nothing' }] as never;
+  const rapidRun = { rapidList: {}, scenes, karaokeStyle: 'quiet_11pm' } as never;
+  const standardRun = { scenes, karaokeStyle: 'quiet_11pm' } as never;
+
+  it('rapid list + spoken subtitle: band behind the 88% subtitle', () => {
+    const backing = resolveCaptionBacking({
+      run: rapidRun, brandKit, renderW: 1080, renderH: 1920,
+    });
+    assert.ok(backing);
+    assert.ok(backing.yFrac > 0.8, `yFrac ${backing.yFrac} (old floating band was 0.395)`);
+    assert.ok(backing.yFrac < 0.88 && 0.88 < backing.yFrac + backing.hFrac);
+  });
+
+  it('rapid list + style without spoken subtitle: no band drawn', () => {
+    const backing = resolveCaptionBacking({
+      run: rapidRun, karaokeStyle: 'bold_pop', brandKit, renderW: 1080, renderH: 1920,
+    });
+    assert.equal(backing, null);
+  });
+
+  it('standard run keeps the mid-frame headline band', () => {
+    const backing = resolveCaptionBacking({
+      run: standardRun, brandKit, renderW: 1080, renderH: 1920,
+    });
+    assert.deepEqual(backing, { xFrac: 0.04, yFrac: 0.395, wFrac: 0.82, hFrac: 0.17 });
   });
 });

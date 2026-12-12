@@ -3,7 +3,10 @@ export type AssetOrigin =
   | 'licensed_stock'
   | 'ai_generated_reference'
   | 'licensed_audio'
-  | 'text_card';
+  | 'text_card'
+  /** Third-party material with no licence grant (e.g. meme templates).
+   * Always licence "licence unknown", commercialAllowed false. */
+  | 'third_party_reference';
 
 import type { SceneCoherenceLint } from '../lib/coherenceLint';
 import type { ReelRecipe, ReelVisualIntent } from '../lib/reelRecipe';
@@ -137,7 +140,7 @@ export interface ReelScene {
   /** Concrete nouns the footage must show (used to rank candidates and for lint L2). */
   concreteNouns?: string[];
   /** Which rung of the fallback ladder supplied this scene's visual: a ranked candidate, a re-query, or a text card. */
-  fallbackRung?: 'candidate' | 'requery' | 'text_card';
+  fallbackRung?: 'candidate' | 'requery' | 'youtube' | 'text_card';
   /** Deterministic coherence lint for this scene (L1–L6). A failure blocks approval. */
   coherenceLint?: SceneCoherenceLint;
   /** Measured or estimated window of the spoken line inside the reel timeline. */
@@ -282,6 +285,7 @@ export type ReelApprovalStatus =
   | 'blocked_failed_critique'
   | 'blocked_failed_pacing'
   | 'blocked_failed_lint'
+  | 'blocked_failed_format'
   | 'passed_no_reel'
   | 'stopped_cost_limit';
 
@@ -445,6 +449,14 @@ export interface ReelRun {
   /** Creative Powerhouse selection + user instructions used for this draft. */
   powerhouse?: import('../lib/powerhouse').PowerhouseInfo;
   instructions?: string;
+  /** Rapid Numbered List format record (config, points, layout, lint) when
+   * the run was generated in that format. Absent on ordinary runs. */
+  rapidList?: import('../lib/rapidListFormat').RapidListRunRecord;
+  /** Engine brain plan + audit for this run (automatic technique selection). */
+  brain?: {
+    plan: import('../lib/brainRules').BrainPlan;
+    issues: import('../lib/brainRules').BrainIssue[];
+  };
 }
 
 export type InboxCategory =

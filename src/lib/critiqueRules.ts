@@ -142,7 +142,7 @@ export function shouldPassToday(council: CouncilArgument[], strictMode: boolean)
 }
 
 export function canApproveReel(
-  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint' | 'pacingAcceptance'>
+  run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint' | 'pacingAcceptance' | 'rapidList'>
 ): {
   allowed: boolean;
   reason?: string;
@@ -187,6 +187,19 @@ export function canApproveReel(
     return {
       allowed: false,
       reason: `Pacing check failed: scenes average ${run.pacingAcceptance.avgSceneSec}s vs the plan's ${run.pacingAcceptance.toleranceSec[0]}–${run.pacingAcceptance.toleranceSec[1]}s band. Rework the reel so the pacing plan drives scene length.`,
+    };
+  }
+  // Rapid numbered list format lint FAIL blocks: the numbered promise,
+  // point structure or CTA did not hold, so the reel is not the format
+  // it claims to be. Warnings do not block.
+  if (run.rapidList && !run.rapidList.lint.passed) {
+    const failed = run.rapidList.lint.issues
+      .filter((i) => i.severity === 'fail')
+      .map((i) => i.note)
+      .join(' ');
+    return {
+      allowed: false,
+      reason: `Rapid numbered list check failed: ${failed}`,
     };
   }
   if (!run.hookScore) {

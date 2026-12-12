@@ -82,7 +82,7 @@ export interface SuggestionInput {
   limit?: number;
 }
 
-const BLOCKED = new Set(['blocked_failed_critique', 'blocked_failed_lint', 'blocked_failed_pacing']);
+const BLOCKED = new Set(['blocked_failed_critique', 'blocked_failed_lint', 'blocked_failed_pacing', 'blocked_failed_format']);
 const PROVIDER_BAD = new Set(['Failed', 'Unavailable', 'Needs key']);
 
 /** Normalise a repair/reason string so repeats group together. */

@@ -1,6 +1,7 @@
 import type { ProviderProbeResult, ReelRun } from '../types/studio';
 import { canApproveReel, MIN_PASSING_OVERALL_SCORE } from './critiqueRules';
 import { planLearnedPacing } from './generationQuality';
+import { sanitizedClaimedCreatorMaterialIds } from './runAssetReferences';
 
 /**
  * Plain-language UI state for Studio / approval / providers.
@@ -511,7 +512,10 @@ export interface ApprovalAsset {
 }
 
 export function buildApprovalAssets(
-  run: Pick<ReelRun, 'scenes' | 'usedCreatorMaterialIds' | 'musicTrack' | 'audioTrackNote'>,
+  run: Pick<
+    ReelRun,
+    'scenes' | 'usedCreatorMaterialIds' | 'musicTrack' | 'audioTrackNote' | 'rapidList' | 'licensedMusicAssetId'
+  >,
   materials: Array<{
     id: string; title: string; licence: string; creatorCredit: string;
     sourcePageUrl?: string; mediaUrl?: string; origin: string;
@@ -553,13 +557,45 @@ export function buildApprovalAssets(
       );
     }
   }
-  for (const id of run.usedCreatorMaterialIds) {
+  for (const point of run.rapidList?.points ?? []) {
+    const mat = point.cardAssetId ? byId.get(point.cardAssetId) : undefined;
+    if (mat) {
+      push(
+        {
+          title: mat.title,
+          role: `Rapid-list point ${point.index} card`,
+          licence: mat.licence || 'licence unknown',
+          credit: mat.creatorCredit || null,
+          sourceUrl: mat.sourcePageUrl ?? mat.mediaUrl ?? null,
+          licenceUnknown: !mat.licence || /unknown/i.test(mat.licence),
+        },
+        mat.id
+      );
+    }
+  }
+  for (const id of sanitizedClaimedCreatorMaterialIds(run.usedCreatorMaterialIds, materials as never)) {
     const mat = byId.get(id);
     if (mat) {
       push(
         {
           title: mat.title,
           role: 'Creator material',
+          licence: mat.licence || 'licence unknown',
+          credit: mat.creatorCredit || null,
+          sourceUrl: mat.sourcePageUrl ?? mat.mediaUrl ?? null,
+          licenceUnknown: !mat.licence || /unknown/i.test(mat.licence),
+        },
+        mat.id
+      );
+    }
+  }
+  if (!run.musicTrack && run.licensedMusicAssetId) {
+    const mat = byId.get(run.licensedMusicAssetId);
+    if (mat) {
+      push(
+        {
+          title: mat.title,
+          role: 'Music',
           licence: mat.licence || 'licence unknown',
           credit: mat.creatorCredit || null,
           sourceUrl: mat.sourcePageUrl ?? mat.mediaUrl ?? null,

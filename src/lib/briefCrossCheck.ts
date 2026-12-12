@@ -11,6 +11,7 @@ import { runCalibrationYardstick } from './critiqueRules';
 import { checkCostLimits, ESTIMATED_REEL_START_USD } from './costCalculator';
 import { runDeterministicInboxTriage, sanitizeUntrustedText, validateSafeInboxDraft } from './inboxTriage';
 import { computeProofSummary } from './proofStats';
+import { referencedAssetIdsForRun } from './runAssetReferences';
 
 const UNVERIFIED_LICENCE_PATTERNS = [
   /verify\s+commercial\s+licence/i,
@@ -91,11 +92,7 @@ export function buildReelDisclosureManifest(
   materials: AssetProvenance[],
   creatorHandle: string
 ): Record<string, unknown> {
-  const usedIds = new Set<string>([
-    ...(run.usedCreatorMaterialIds ?? []),
-    ...run.scenes.map((s) => s.visualAssetId).filter((id): id is string => Boolean(id)),
-    ...(run.licensedMusicAssetId ? [run.licensedMusicAssetId] : []),
-  ]);
+  const usedIds = new Set<string>(referencedAssetIdsForRun(run, materials));
   const usedAssets = materials
     .filter((m) => usedIds.has(m.id))
     .map((m) => ({

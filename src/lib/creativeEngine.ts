@@ -161,7 +161,9 @@ export function creativeEnginePromptBlock(plan: { targetSceneCount: number; targ
     `- Edit directing, every scene (~${plan.perSceneSec}s): change something visible — shot scale, motion, visual intent (literal/metaphor/textCard), or caption emphasis. No two adjacent scenes share the same visual intent and framing.`,
     '- Sound directing: voice carries meaning, music ducks under voice, silence beat before the payoff line, sound effects only on a real interrupt — never decoration.',
     '- Captions are headlines, voice is the sentence underneath; a muted viewer must get the promise from captions alone.',
-    '- Never answer the hook question early; never end on follow/like begging.',
+    structure === 'rapid_list'
+      ? '- Rapid list ending: strongest point last, final point is the follow CTA written as the biggest numbered reason — never the phrase "follow for more", never give the payoff early.'
+      : '- Never answer the hook question early; never end on follow/like begging.',
     `- STRUCTURE (chosen before wording): ${SCRIPT_STRUCTURES[structure].name} — ${beats}. Declare this structure + one target emotion; do not drift to a generic list.`,
     `- SPOKEN WORD BUDGET: ${budget.min}–${budget.max} voiceover words total (2.2–2.5 wps, 140–160wpm). Count them; over-budget voice cannot fit the cuts.`,
     '- HOOK TRIPLE, layers must differ: frame-1 visual shows the stake, spoken hook ≤9 words completes by ~2.5s, on-screen overlay ≤8 words and NOT a copy of the spoken line. Fair open loop: name the specific missing thing, pay it off in this reel.',
@@ -185,9 +187,10 @@ export function hookVariantArchetypeBlock(seedText = ''): string {
 
 /* ---- Research upgrades 1–7 (SCRIPT_HOOK_DIRECTING_RESEARCH_2026-12-11) ---- */
 
-export type ScriptStructure = 'map' | 'binary' | 'pas' | 'mistake_fix';
+export type ScriptStructure = 'map' | 'binary' | 'pas' | 'mistake_fix' | 'rapid_list';
 export const SCRIPT_STRUCTURES: Record<ScriptStructure, { name: string; beats: string[]; bestFor: string }> = {
   map: { name: 'Map / checklist', beats: ['hook: journey + count', 'beat 1', 'beat 2 escalate', 'rehook: the surprising one', 'payoff: best last', 'loop/send'], bestFor: 'educational/list' },
+  rapid_list: { name: 'Rapid numbered list', beats: ['hook: numbered promise stays on screen', 'points land fast, list accumulates', 'card swap interrupt every point', 'rehook: the surprising one', 'payoff: strongest point last', 'follow CTA as biggest reason'], bestFor: 'mistakes/reasons list, fast cuts' },
   binary: { name: 'Unresolved binary', beats: ['hook: will it work?', 'stakes', 'attempt escalates', 'rehook: near-fail', 'payoff: answer withheld to end', 'loop/send'], bestFor: 'demo/transformation/test' },
   pas: { name: 'Problem → Agitate → Solution', beats: ['hook: pain named', 'cost of inaction', 'mechanism', 'rehook: hidden cost', 'payoff: proof', 'loop/send'], bestFor: 'finance/fitness/business' },
   mistake_fix: { name: 'Mistake → Fix → Proof', beats: ['hook: negative warning', 'the mistake shown', 'one correction', 'rehook: second-order effect', 'payoff: visible result', 'loop/send'], bestFor: 'tips/how-to' },
@@ -273,6 +276,9 @@ export function directorLint(hook: string, scenes: ScriptSceneLike[]): Structure
 
 /** Pick structure from topic/format signals; deterministic, explainable. */
 export function chooseScriptStructure(topic: string, format?: string): ScriptStructure {
+  // An explicitly chosen format wins over topic signals: the rapid
+  // numbered list is a format decision, not a topic guess.
+  if (/rapid|numbered list/i.test(format ?? '')) return 'rapid_list';
   const t = `${topic} ${format ?? ''}`.toLowerCase();
   if (/\b(test|try|challenge|transform|before|after|demo|build|experiment|will it)\b/.test(t)) return 'binary';
   if (/\b(mistake|wrong|fix|stop|error|avoid|tip|how to|hack)\b/.test(t)) return 'mistake_fix';

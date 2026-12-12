@@ -36,6 +36,12 @@ import {
   type ReelRecipePresetId,
 } from '../lib/reelRecipe';
 import {
+  TYPE_SCALE_PRESETS,
+  TYPE_SCALE_PRESET_IDS,
+  suggestTypeScalePreset,
+  type TypeScalePresetId,
+} from '../lib/typeScale';
+import {
   buildClipHandoverPack,
   buildSafeHashtagPack,
   computeClipRetentionCurve,
@@ -274,6 +280,63 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
     }
   };
   const [recipeTouched, setRecipeTouched] = useState(false);
+  // Rapid Numbered List format toggle (off by default). When on, the
+  // format sets pacing/layout/lint server-side; point count and type
+  // scale preset are creator choices, suggested preset is overridable.
+  const [rapidListEnabled, setRapidListEnabled] = useState(false);
+  const [rapidListPoints, setRapidListPoints] = useState(7);
+  const [rapidListTypeScale, setRapidListTypeScale] = useState<TypeScalePresetId>('perfect_fourth');
+  // Video sourcing compact status (YouTube rung + Instagram pasted URL).
+  // Plain language from the server: what is on, what is off, and why.
+  const [videoSourcingNote, setVideoSourcingNote] = useState<string | null>(null);
+  const [instagramUrl, setInstagramUrl] = useState('');
+  const [instagramPullNote, setInstagramPullNote] = useState<string | null>(null);
+  const [instagramPulling, setInstagramPulling] = useState(false);
+  // Caption language mode: brain default English; creator can override to
+  // Devanagari Hindi or Roman Hinglish. Preview line shows the script.
+  const [captionLanguageMode, setCaptionLanguageMode] = useState<
+    'english' | 'devanagari_hindi' | 'roman_hinglish'
+  >('english');
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/video-sourcing/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setVideoSourcingNote(
+          `${data.youtube?.note ?? ''} ${data.instagram?.note ?? ''}`.trim()
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setVideoSourcingNote('Video sourcing status could not be loaded.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const pullInstagramClip = async () => {
+    if (!instagramUrl.trim() || instagramPulling) return;
+    setInstagramPulling(true);
+    setInstagramPullNote(null);
+    try {
+      const resp = await fetch(`/api/creators/${workspace.id}/video-sourcing/instagram`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: instagramUrl.trim() }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setInstagramPullNote(data?.error ?? 'Instagram clip pull failed.');
+      } else {
+        setInstagramPullNote(data?.note ?? 'Clip pulled into materials.');
+        setInstagramUrl('');
+      }
+    } catch {
+      setInstagramPullNote('Instagram clip pull failed — server unreachable.');
+    } finally {
+      setInstagramPulling(false);
+    }
+  };
   const suggestedRecipe = useMemo(
     () =>
       suggestRecipePreset({
@@ -476,6 +539,10 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+            rapidList: rapidListEnabled
+              ? { pointCount: rapidListPoints, typeScalePreset: rapidListTypeScale, cardSource: 'meme' as const }
+              : undefined,
+            captionLanguageMode,
         },
         {
           onProgress: (job) => {
@@ -538,6 +605,10 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+            rapidList: rapidListEnabled
+              ? { pointCount: rapidListPoints, typeScalePreset: rapidListTypeScale, cardSource: 'meme' as const }
+              : undefined,
+            captionLanguageMode,
         },
         {
           onProgress: (job) => {
@@ -781,7 +852,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
   }
 
   const isPassedToday = selectedRun ? selectedRun.decision === 'nothing_worth_making' : false;
-  const isFailedCritique = selectedRun ? ['blocked_failed_critique','blocked_failed_lint','blocked_failed_pacing'].includes(selectedRun.approvalStatus) : false;
+  const isFailedCritique = selectedRun ? ['blocked_failed_critique','blocked_failed_lint','blocked_failed_pacing','blocked_failed_format'].includes(selectedRun.approvalStatus) : false;
   const isApproved = selectedRun
     ? selectedRun.approvalStatus === 'approved_ready_to_post' ||
       selectedRun.approvalStatus === 'posted_manually'
@@ -1349,6 +1420,118 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 ? ` · Override: ${RECIPE_PRESET_LABELS[recipePresetId]} (logged as a human choice).`
                 : ' · The same suggestion is used automatically if you leave this on Auto.'}
             </p>
+          </div>
+
+          {/* RAPID NUMBERED LIST — format toggle. Numbered-promise hook,
+              points accumulate on the left, meme card swaps upper-right,
+              follow CTA last. Reference: @realahmadbranding reel, n=1. */}
+          <div className="border-t border-[#C6CCE4] pt-3">
+            <label htmlFor="run-setting-rapid-list" className="block text-sm font-medium text-[#2B3049] mb-1">
+              Rapid Numbered List format
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                id="run-setting-rapid-list"
+                value={rapidListEnabled ? 'on' : 'off'}
+                onChange={(e) => setRapidListEnabled(e.target.value === 'on')}
+                className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono"
+              >
+                <option value="off">Off — normal reel</option>
+                <option value="on">On — numbered points, meme cards, follow CTA last</option>
+              </select>
+              {rapidListEnabled && (
+                <>
+                  <select
+                    aria-label="Number of points"
+                    value={rapidListPoints}
+                    onChange={(e) => setRapidListPoints(Number(e.target.value))}
+                    className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+                  >
+                    {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                      <option key={n} value={n}>
+                        {n} points
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Type scale preset"
+                    value={rapidListTypeScale}
+                    onChange={(e) => setRapidListTypeScale(e.target.value as TypeScalePresetId)}
+                    className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+                  >
+                    {TYPE_SCALE_PRESET_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {TYPE_SCALE_PRESETS[id].name} {TYPE_SCALE_PRESETS[id].ratio}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+            <p className="text-[11px] font-mono text-[#4E5570] mt-1">
+              {rapidListEnabled
+                ? `${rapidListPoints} points at ~1.5s each (~${Math.round(rapidListPoints * 1.5)}s). Meme cards from Imgflip (licence unknown, approval still required). Type scale: ${TYPE_SCALE_PRESETS[rapidListTypeScale].name} — ${TYPE_SCALE_PRESETS[rapidListTypeScale].vibe}. Suggested for this topic: ${TYPE_SCALE_PRESETS[suggestTypeScalePreset(createTopic).presetId].name} (your choice wins).`
+                : 'Off: pacing and structure follow the theme/recipe above.'}
+            </p>
+          </div>
+
+          {/* VIDEO SOURCING — compact status + Instagram pasted URL.
+              YouTube is a per-scene rung in generation (licence unknown,
+              approval is the control); Instagram has no search API. */}
+          <div className="border-t border-[#C6CCE4] pt-3">
+            <label htmlFor="instagram-reel-url" className="block text-sm font-medium text-[#2B3049] mb-1">
+              Video sourcing
+            </label>
+            <p className="text-[11px] font-mono text-[#4E5570]">
+              {videoSourcingNote ?? 'Checking video sourcing status…'}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <input
+                id="instagram-reel-url"
+                type="url"
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
+                placeholder="Paste an Instagram reel URL to pull it as a clip"
+                className="flex-1 min-w-[220px] px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={pullInstagramClip}
+                disabled={instagramPulling || !instagramUrl.trim()}
+                className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono disabled:opacity-50"
+              >
+                {instagramPulling ? 'Pulling…' : 'Pull clip'}
+              </button>
+            </div>
+            {instagramPullNote && (
+              <p className="text-[11px] font-mono text-[#4E5570] mt-1">{instagramPullNote}</p>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <label htmlFor="caption-language-mode" className="text-[11px] font-mono text-[#4E5570]">
+                Caption language
+              </label>
+              <select
+                id="caption-language-mode"
+                value={captionLanguageMode}
+                onChange={(e) =>
+                  setCaptionLanguageMode(
+                    e.target.value as 'english' | 'devanagari_hindi' | 'roman_hinglish'
+                  )
+                }
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+              >
+                <option value="english">English</option>
+                <option value="roman_hinglish">Hinglish (Roman script)</option>
+                <option value="devanagari_hindi">Hindi (Devanagari)</option>
+              </select>
+              <span className="text-[11px] font-mono text-[#4E5570]">
+                {captionLanguageMode === 'roman_hinglish'
+                  ? 'Preview: "yeh galti aapko mehngi padegi"'
+                  : captionLanguageMode === 'devanagari_hindi'
+                    ? 'Preview: "यह गलती आपको महंगी पड़ेगी"'
+                    : 'Preview: "this mistake is costing you"'}
+              </span>
+            </div>
           </div>
         </section>
       )}
