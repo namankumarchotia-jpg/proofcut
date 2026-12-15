@@ -275,3 +275,50 @@ test('parseBatchTopicsInput splits bulleted/numbered multi-line input cleanly', 
     'Phone face down',
   ]);
 });
+
+// ── Batch 8: handover pack never exports a contradictory disclosure ─
+test('handover pack: human take labelled synthetic is corrected in the pack', () => {
+  const run = makeSampleRun({
+    audioVoicePath: 'human_take',
+    audioWavBase64: 'AAAA',
+    audioVoiceName: 'Human recorded take',
+    aiDisclosure: {
+      usesAiVisuals: false,
+      usesAiVoice: true,
+      voiceCloned: false,
+      disclosureText:
+        'AI Disclosure: Uses prebuilt synthetic voice (Human recorded take, never cloned). Keep platform AI disclosure enabled when uploading.',
+      platformFlags: ['Instagram: Enable "AI Info" label'],
+    },
+  } as Partial<ReelRun>);
+  const pack = buildClipHandoverPack(run, '@creator', createDefaultBrandKit(), false) as {
+    aiDisclosure: { usesAiVoice: boolean; disclosureText: string };
+    voiceDisclosure: { kind: string };
+  };
+  assert.equal(pack.aiDisclosure.usesAiVoice, false);
+  assert.match(pack.aiDisclosure.disclosureText, /human-recorded voice/);
+  assert.equal(pack.voiceDisclosure.kind, 'human_recorded');
+});
+
+test('handover pack: TTS stays synthetic-disclosed', () => {
+  const run = makeSampleRun({
+    audioVoicePath: 'gemini_tts',
+    audioWavBase64: 'AAAA',
+    audioVoiceName: 'Charon',
+    aiDisclosure: {
+      usesAiVisuals: false,
+      usesAiVoice: true,
+      voiceCloned: false,
+      disclosureText:
+        'AI Disclosure: Uses prebuilt synthetic voice (Charon, never cloned). Keep platform AI disclosure enabled when uploading.',
+      platformFlags: ['Instagram: Enable "AI Info" label'],
+    },
+  } as Partial<ReelRun>);
+  const pack = buildClipHandoverPack(run, '@creator', createDefaultBrandKit(), false) as {
+    aiDisclosure: { usesAiVoice: boolean; disclosureText: string };
+    voiceDisclosure: { kind: string };
+  };
+  assert.equal(pack.aiDisclosure.usesAiVoice, true);
+  assert.match(pack.aiDisclosure.disclosureText, /prebuilt synthetic voice/);
+  assert.equal(pack.voiceDisclosure.kind, 'synthetic_tts');
+});

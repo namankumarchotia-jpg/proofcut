@@ -25,29 +25,21 @@ describe('distilled profile aggregation (62 profiles, 8-9 Dec 2026)', () => {
     assert.equal(count(3), 13);
     assert.equal(count(2), 6);
     assert.equal(count(1), 11);
+    // Batch 30: eligibility is n>=3 AND >=2 creators. Every n=3 niche
+    // here is one creator x3, so none is eligible for a per-niche entry.
     assert.deepEqual(
       evidence.filter((e) => e.eligibleForPerNicheEntry).map((e) => e.niche),
-      [
-        'beauty-skincare',
-        'career-corporate-life',
-        'cars-automotive',
-        'comedy-sketch',
-        'dating-relationships',
-        'education-learning',
-        'fashion-styling',
-        'food-quick-recipes',
-        'gaming',
-        'home-interior-diy',
-        'pets-animals',
-        'science-fun-facts',
-        'travel-destinations',
-      ]
+      []
     );
+    assert.equal(evidence.filter((e) => e.singleCreatorPattern).length, 13);
   });
 
   it('every n=3 niche is one creator x3, so entries must not claim a niche rule', () => {
     for (const e of evidence.filter((x) => x.n === 3)) {
       assert.equal(e.creators.length, 1, e.niche);
+      assert.equal(e.distinctCreators, 1, e.niche);
+      assert.equal(e.singleCreatorPattern, true, e.niche);
+      assert.equal(e.eligibleForPerNicheEntry, false, e.niche);
     }
     const comedy = byNiche.get('comedy-sketch');
     assert.equal(comedy?.medianAvgShotSec, 4.5);

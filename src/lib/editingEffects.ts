@@ -6,6 +6,43 @@ import type {
   SceneTransitionType,
 } from '../types/studio';
 import type { ReelRecipe } from './reelRecipe';
+import { captionHasSensitivePattern, stripCaptionInvisible } from './captionRules';
+
+// Batch 47A (batch46 hunt #2): corrupt inputs degrade with the
+// problem NAMED in a disclosure, never silently defaulted and
+// never NaN geometry; catalogue tables are frozen so a mutated
+// entry cannot re-time/redefine craft for every later caller.
+const isRec = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const fin = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+// Batch 69 owner fix (batch68 hunt #4): phone/guarantee caption
+// and spoken lines passed verbatim, forged animation/preset/
+// transition ids echoed in disclosures (and the transition throw),
+// and a phone caption triggered number_count_up. Text is screened
+// on an NFKC / invisible-stripped / separator-normalised fold and
+// withheld; disclosures name the problem class, never the value.
+const INVISIBLE_B69 = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const CLAIM_B69 = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted|commercial use allowed)\b/i;
+const INJECTION_B69 = /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool call)\s*>/i;
+function unsafeTextB69(v: unknown, max: number): boolean {
+  if (typeof v !== 'string' || v.length > max
+    || INVISIBLE_B69.test(v.replace(/[\t\n\r]/g, ''))) return true;
+  const folded = stripCaptionInvisible(v.normalize('NFKC'))
+    .replace(/[-_/]+/g, ' ')
+    .replace(/\b(?:[a-z] )+[a-z]\b/gi, (m) => m.replace(/ /g, ''));
+  return captionHasSensitivePattern(v) || CLAIM_B69.test(folded)
+    || INJECTION_B69.test(folded)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\d[\d .-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+const cleanLineB69 = (v: unknown, max = 2000): string =>
+  typeof v === 'string' && !unsafeTextB69(v, max) ? v : '';
+/** Finite progress clamped to 0..1; NaN/corrupt degrades to 0. */
+const clampProgress = (v: unknown): number =>
+  fin(v) ? Math.max(0, Math.min(1, v)) : 0;
+export const MAX_EDITING_SCENES = 30;
 
 export interface CaptionAnimationSpec {
   id: CaptionAnimationStyleId;
@@ -81,7 +118,7 @@ export const CAPTION_ANIMATION_SPECS: ReadonlyArray<CaptionAnimationSpec> = [
     id: 'number_count_up',
     label: 'Number Count-Up',
     kbId: 'kb-anim-number-count-up',
-    description: 'Numeric stats roll up briskly to lock onto the exact figure.',
+    description: 'Supplied figure shown verbatim and held; no invented intermediate figures are ever displayed.',
     bestFor: 'Percentages, rupees/dollars, view counts',
   },
   {
@@ -148,12 +185,14 @@ export const CAPTION_ANIMATION_SPECS: ReadonlyArray<CaptionAnimationSpec> = [
     bestFor: 'Contrarian myth-busting hooks',
   },
 ];
+for (const spec of CAPTION_ANIMATION_SPECS) Object.freeze(spec);
+Object.freeze(CAPTION_ANIMATION_SPECS);
 
 export const CAPTION_ANIMATION_IDS: ReadonlyArray<CaptionAnimationStyleId> =
-  CAPTION_ANIMATION_SPECS.map((s) => s.id);
+  Object.freeze(CAPTION_ANIMATION_SPECS.map((s) => s.id));
 
 export const CAPTION_ANIMATION_MAP: Record<CaptionAnimationStyleId, CaptionAnimationSpec> =
-  Object.fromEntries(CAPTION_ANIMATION_SPECS.map((s) => [s.id, s])) as Record<
+  Object.freeze(Object.fromEntries(CAPTION_ANIMATION_SPECS.map((s) => [s.id, s]))) as Record<
     CaptionAnimationStyleId,
     CaptionAnimationSpec
   >;
@@ -168,15 +207,17 @@ export const SCENE_TRANSITIONS: ReadonlyArray<{
   { id: 'whip_pan', label: 'Whip Pan', durationSec: 0.28, ffmpegXfade: 'slideleft' },
   { id: 'zoom_cut', label: 'Zoom Cut', durationSec: 0.26, ffmpegXfade: 'smoothleft' },
 ];
+for (const spec of SCENE_TRANSITIONS) Object.freeze(spec);
+Object.freeze(SCENE_TRANSITIONS);
 
-export const KEN_BURNS_PRESETS: ReadonlyArray<KenBurnsPreset> = [
+export const KEN_BURNS_PRESETS: ReadonlyArray<KenBurnsPreset> = Object.freeze([
   'zoom_in_center',
   'pan_left_to_right',
   'zoom_out_center',
   'pan_right_to_left',
   'zoom_in_top',
   'zoom_in_bottom',
-];
+]);
 
 /**
  * Picks a sensible default animation from the 18 Knowledge Book styles
@@ -188,8 +229,12 @@ export function getDefaultCaptionAnimationForTheme(params: {
   sceneCaption?: string;
   sceneIndex?: number;
 }): CaptionAnimationStyleId {
-  const text = (params.sceneCaption || '').trim();
-  const idx = params.sceneIndex ?? 0;
+  const raw: Record<string, unknown> = isRec(params) ? params : {};
+  // Sensitive/guarantee captions give no signal (a phone caption
+  // must not trigger number_count_up / split_flap).
+  const text = cleanLineB69(raw.sceneCaption, 2000).trim();
+  const idx = fin(raw.sceneIndex) && raw.sceneIndex >= 0 && raw.sceneIndex <= 200
+    ? Math.floor(raw.sceneIndex) : 0;
 
   if (/\b\d{1,2}:\d{2}\b/.test(text)) {
     return 'split_flap';
@@ -198,7 +243,7 @@ export function getDefaultCaptionAnimationForTheme(params: {
     return 'number_count_up';
   }
 
-  switch (params.karaokeStyle) {
+  switch (raw.karaokeStyle) {
     case 'quiet_11pm':
       return idx === 0 ? 'typewriter' : idx % 2 === 1 ? 'mask_rise' : 'scroll_reveal';
     case 'minimal':
@@ -212,6 +257,8 @@ export function getDefaultCaptionAnimationForTheme(params: {
 }
 
 export interface KenBurnsTransform {
+  /** Set when input was corrupt/unknown: what degraded, named. */
+  disclosure?: string;
   scale: number;
   offsetXFrac: number; // -0.08..0.08 of frame width
   offsetYFrac: number; // -0.08..0.08 of frame height
@@ -226,7 +273,16 @@ export function computeKenBurnsTransform(params: {
   sceneElapsedSec: number;
   punchInAtSec?: number | null;
 }): KenBurnsTransform {
-  const t = Math.max(0, Math.min(1, params.sceneProgress));
+  const raw: Record<string, unknown> = isRec(params) ? params : {};
+  const notes: string[] = [];
+  if (!isRec(params)) notes.push('params corrupt — default zoom_in_center at progress 0');
+  if (!fin(raw.sceneProgress)) notes.push('sceneProgress corrupt — degraded to 0, never NaN scale');
+  const presetKnown = raw.preset === undefined
+    || (KEN_BURNS_PRESETS as readonly unknown[]).includes(raw.preset);
+  if (!presetKnown) {
+    notes.push('preset unknown (withheld) — degraded to zoom_in_center, named not silently defaulted');
+  }
+  const t = clampProgress(raw.sceneProgress);
   // Smooth cosine ease in-out
   const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
 
@@ -234,7 +290,7 @@ export function computeKenBurnsTransform(params: {
   let offsetXFrac = 0;
   let offsetYFrac = 0;
 
-  switch (params.preset ?? 'zoom_in_center') {
+  switch (presetKnown ? (raw.preset as KenBurnsPreset | undefined) ?? 'zoom_in_center' : 'zoom_in_center') {
     case 'zoom_in_center':
       scale = 1.04 + eased * 0.14; // 1.04 -> 1.18
       break;
@@ -260,8 +316,8 @@ export function computeKenBurnsTransform(params: {
   }
 
   // Zoom punch-in: rapid +0.10 pop at key line / beat drop that settles smoothly over 0.35s
-  if (typeof params.punchInAtSec === 'number' && Number.isFinite(params.punchInAtSec)) {
-    const dt = params.sceneElapsedSec - params.punchInAtSec;
+  if (fin(raw.punchInAtSec) && raw.punchInAtSec >= 0 && fin(raw.sceneElapsedSec)) {
+    const dt = (raw.sceneElapsedSec as number) - raw.punchInAtSec;
     if (dt >= 0 && dt <= 0.42) {
       const attack = Math.min(1, dt / 0.07);
       const settle = 1 - Math.min(1, Math.max(0, (dt - 0.07) / 0.35));
@@ -270,6 +326,7 @@ export function computeKenBurnsTransform(params: {
   }
 
   return {
+    ...(notes.length ? { disclosure: notes.join('; ') } : {}),
     scale: Math.round(scale * 10000) / 10000,
     offsetXFrac: Math.round(offsetXFrac * 10000) / 10000,
     offsetYFrac: Math.round(offsetYFrac * 10000) / 10000,
@@ -277,6 +334,8 @@ export function computeKenBurnsTransform(params: {
 }
 
 export interface TransitionFrameState {
+  /** Set when type/elapsed was corrupt/unknown: named, not crossfaded. */
+  disclosure?: string;
   active: boolean;
   type: SceneTransitionType;
   progress: number; // 0 (outgoing) -> 1 (incoming)
@@ -289,8 +348,20 @@ export interface TransitionFrameState {
 }
 
 export function getTransitionDurationSec(type: SceneTransitionType): number {
+  // Absent type = the documented crossfade default (callers pass
+  // scene.transitionIn which may be unset); a PRESENT unknown type
+  // is named in a throw, never silently re-timed as 0.32s.
+  if (type === undefined || type === null) {
+    return SCENE_TRANSITIONS.find((s) => s.id === 'crossfade')!.durationSec;
+  }
   const spec = SCENE_TRANSITIONS.find((s) => s.id === type);
-  return spec?.durationSec ?? 0.32;
+  if (!spec) {
+    throw new Error(
+      'getTransitionDurationSec: transition unknown (withheld) — ' +
+        'refusing to silently substitute a crossfade duration.'
+    );
+  }
+  return spec.durationSec;
 }
 
 /**
@@ -300,6 +371,27 @@ export function computeTransitionState(
   type: SceneTransitionType,
   sceneElapsedSec: number
 ): TransitionFrameState {
+  const known = SCENE_TRANSITIONS.some((s) => s.id === type);
+  if (!known || !fin(sceneElapsedSec)) {
+    // Unknown type / NaN elapsed: inactive, finite alphas, the
+    // problem named — never a silent crossfade, never NaN blend.
+    return {
+      disclosure: !known
+        ? 'transition unknown (withheld) — no blend rendered, named not silently crossfaded'
+        : 'sceneElapsedSec corrupt — no blend rendered, never NaN alphas',
+      active: false,
+      // Forged type withheld: inactive crossfade placeholder,
+      // disclosure above is the honest read.
+      type: known ? type : 'crossfade',
+      progress: 0,
+      outgoingAlpha: 1,
+      incomingAlpha: 0,
+      outgoingOffsetXFrac: 0,
+      incomingOffsetXFrac: 0,
+      outgoingScaleBoost: 1,
+      incomingScaleBoost: 1,
+    };
+  }
   const dur = getTransitionDurationSec(type);
   if (sceneElapsedSec < 0 || sceneElapsedSec >= dur) {
     return {
@@ -371,15 +463,41 @@ export function transformTextForAnimation(params: {
   displayText: string;
   revealRatio: number;
   struckWord?: string;
+  /** Set when animation/progress was corrupt/unknown: named. */
+  disclosure?: string;
 } {
-  const { animation, text, sceneProgress } = params;
-  const p = Math.max(0, Math.min(1, sceneProgress));
+  const raw: Record<string, unknown> = isRec(params) ? params : {};
+  const animation = raw.animation as CaptionAnimationStyleId;
+  const text = typeof raw.text === 'string' ? raw.text : '';
+  const p = clampProgress(raw.sceneProgress);
+  if (unsafeTextB69(text, 2000)) {
+    return {
+      displayText: '',
+      revealRatio: 0,
+      disclosure: 'caption text sensitive/guarantee/corrupt — withheld, never rendered or echoed',
+    };
+  }
+  if (!(CAPTION_ANIMATION_IDS as readonly unknown[]).includes(animation)) {
+    // Garbage animation is named as a class (value withheld) and
+    // clean supplied text shown verbatim — never silently
+    // rendered as a plain/default style.
+    return {
+      displayText: text,
+      revealRatio: 1,
+      disclosure: 'caption animation unknown (withheld) — supplied text shown verbatim, garbage not rendered',
+    };
+  }
+  const progressNote = fin(raw.sceneProgress)
+    ? undefined
+    : 'sceneProgress corrupt — degraded to 0, never NaN reveal';
+  const withNote = <T extends object>(r: T): T =>
+    progressNote ? { ...r, disclosure: progressNote } : r;
 
   if (animation === 'typewriter') {
     const reveal = Math.min(1, p / 0.68);
     const chars = Math.max(1, Math.ceil(text.length * reveal));
     const cursor = p < 0.92 && Math.floor(p * 10) % 2 === 0 ? '|' : '';
-    return { displayText: text.slice(0, chars) + cursor, revealRatio: reveal };
+    return withNote({ displayText: text.slice(0, chars) + cursor, revealRatio: reveal });
   }
 
   if (animation === 'scramble_decode') {
@@ -396,7 +514,7 @@ export function transformTextForAnimation(params: {
         out += alphabet[(i * 7 + tick) % alphabet.length];
       }
     }
-    return { displayText: out, revealRatio: reveal };
+    return withNote({ displayText: out, revealRatio: reveal });
   }
 
   if (animation === 'split_flap') {
@@ -413,19 +531,17 @@ export function transformTextForAnimation(params: {
         out += alphabet[(ch.charCodeAt(0) + step + i) % alphabet.length];
       }
     }
-    return { displayText: out, revealRatio: reveal };
+    return withNote({ displayText: out, revealRatio: reveal });
   }
 
   if (animation === 'number_count_up') {
+    // Batch 47A figure honesty: the old roll displayed invented
+    // intermediate figures (rent 5000 read 750 at progress 0; a
+    // phone-shaped caption morphed through fake numbers). The
+    // supplied figure is shown verbatim at every progress; the
+    // reveal ratio still drives emphasis/hold timing only.
     const roll = Math.min(1, p / 0.52);
-    const displayText = text.replace(/\d+(?:\.\d+)?/g, (numStr) => {
-      const target = Number(numStr);
-      if (!Number.isFinite(target)) return numStr;
-      const hasDot = numStr.includes('.');
-      const cur = target * (0.15 + 0.85 * roll);
-      return hasDot ? cur.toFixed(1) : String(Math.round(cur));
-    });
-    return { displayText, revealRatio: roll };
+    return withNote({ displayText: text, revealRatio: roll });
   }
 
   if (animation === 'rotating_word') {
@@ -435,18 +551,18 @@ export function transformTextForAnimation(params: {
       const slot = Math.min(alts.length - 1, Math.floor((p / 0.72) * alts.length));
       const copy = [...words];
       copy[copy.length - 1] = alts[slot];
-      return { displayText: copy.join(' '), revealRatio: p };
+      return withNote({ displayText: copy.join(' '), revealRatio: p });
     }
-    return { displayText: text, revealRatio: 1 };
+    return withNote({ displayText: text, revealRatio: 1 });
   }
 
   if (animation === 'strike_and_replace') {
     const words = text.trim().split(/\s+/).filter(Boolean);
     const struckWord = words[0];
-    return { displayText: text, revealRatio: Math.min(1, p / 0.45), struckWord };
+    return withNote({ displayText: text, revealRatio: Math.min(1, p / 0.45), struckWord });
   }
 
-  return { displayText: text, revealRatio: Math.min(1, p / 0.45) };
+  return withNote({ displayText: text, revealRatio: Math.min(1, p / 0.45) });
 }
 
 /**
@@ -465,49 +581,145 @@ export function assignEditingCraftToScenes(params: {
   preferredTransition?: SceneTransitionType;
   themeId?: string;
   recipe?: ReelRecipe;
+  /** Batch 7 verdict pacing: zoom punch at each long point's midpoint. */
+  midPointInterrupts?: boolean;
 }): ReelScene[] {
-  const { scenes, karaokeStyle, captionAnimationOverride, preferredTransition, themeId, recipe } = params;
+  // Batch 47A validation (batch46 hunt #2): null/corrupt params
+  // degrade to no scenes; garbage animation/transition/preset
+  // values are dropped, never kept or assigned; empty/garbage
+  // recipe cycles fall back to the theme cycles instead of
+  // assigning undefined; punch-ins are never negative or outside
+  // their scene; midPointInterrupts and recipe punchIns are
+  // exact booleans ("false" the string never punches in).
+  if (!isRec(params) || !Array.isArray(params.scenes)) return [];
+  const scenes = params.scenes as ReelScene[];
+  if (scenes.length > MAX_EDITING_SCENES) {
+    throw new Error(
+      `assignEditingCraftToScenes: ${scenes.length} scenes over the ${MAX_EDITING_SCENES}-scene bound — refusing unbounded craft assignment.`
+    );
+  }
+  const karaokeStyle = (
+    ['quiet_11pm', 'minimal', 'hinglish', 'bold_pop'] as readonly unknown[]
+  ).includes(params.karaokeStyle)
+    ? (params.karaokeStyle as KaraokeCaptionStyleId)
+    : 'bold_pop';
+  const validAnimation = (v: unknown): CaptionAnimationStyleId | undefined =>
+    (CAPTION_ANIMATION_IDS as readonly unknown[]).includes(v)
+      ? (v as CaptionAnimationStyleId)
+      : undefined;
+  const validTransition = (v: unknown): SceneTransitionType | undefined =>
+    SCENE_TRANSITIONS.some((t) => t.id === v)
+      ? (v as SceneTransitionType)
+      : undefined;
+  const validPreset = (v: unknown): KenBurnsPreset | undefined =>
+    (KEN_BURNS_PRESETS as readonly unknown[]).includes(v)
+      ? (v as KenBurnsPreset)
+      : undefined;
+  const captionAnimationOverride = validAnimation(params.captionAnimationOverride);
+  const preferredTransition = validTransition(params.preferredTransition);
+  const themeId = typeof params.themeId === 'string'
+    && !unsafeTextB69(params.themeId, 80) ? params.themeId : undefined;
+  const midPointInterrupts = params.midPointInterrupts === true;
+  const recipeRaw = isRec(params.recipe) ? params.recipe : undefined;
+  const recipeEdit = recipeRaw && isRec(recipeRaw.edit) ? recipeRaw.edit : undefined;
+  const recipeCaption =
+    recipeRaw && isRec(recipeRaw.caption) ? recipeRaw.caption : undefined;
+  const recipe = recipeEdit && recipeCaption ? (params.recipe as ReelRecipe) : undefined;
+  const recipeTransitions = recipeEdit && Array.isArray(recipeEdit.transitionSet)
+    ? recipeEdit.transitionSet.slice(0, 50)
+        .map(validTransition)
+        .filter((t): t is SceneTransitionType => t !== undefined)
+    : [];
+  const recipeKenBurns = recipeEdit && Array.isArray(recipeEdit.kenBurns)
+    ? recipeEdit.kenBurns.slice(0, 50)
+        .map(validPreset)
+        .filter((k): k is KenBurnsPreset => k !== undefined)
+    : [];
+  const recipeStyle = recipeCaption ? validAnimation(recipeCaption.style) : undefined;
+  const recipePunchIns = recipe ? recipeEdit!.punchIns === true : true;
   const transitionCycle: readonly SceneTransitionType[] =
-    recipe?.edit.transitionSet ??
-    (karaokeStyle === 'quiet_11pm' || karaokeStyle === 'minimal'
-      ? ['crossfade', 'crossfade', 'zoom_cut']
-      : ['whip_pan', 'zoom_cut', 'crossfade']);
-  const kenBurnsCycle: readonly KenBurnsPreset[] = recipe?.edit.kenBurns ?? KEN_BURNS_PRESETS;
+    recipeTransitions.length
+      ? recipeTransitions
+      : karaokeStyle === 'quiet_11pm' || karaokeStyle === 'minimal'
+        ? ['crossfade', 'crossfade', 'zoom_cut']
+        : ['whip_pan', 'zoom_cut', 'crossfade'];
+  const kenBurnsCycle: readonly KenBurnsPreset[] =
+    recipeKenBurns.length ? recipeKenBurns : KEN_BURNS_PRESETS;
 
-  return scenes.map((sc, idx) => {
+  return scenes.map((rawScene, idx) => {
+    if (!isRec(rawScene)) {
+      throw new Error(
+        `assignEditingCraftToScenes: scene ${idx + 1} is not an object — craft assignment withheld, never invented.`
+      );
+    }
+    const sc = rawScene as ReelScene;
+    // Sensitive/guarantee spoken/caption/visual lines withheld
+    // (empty), never preserved verbatim into the craft plan.
+    const caption = cleanLineB69(sc.onScreenCaption);
+    const durationOk = fin(sc.durationSec) && sc.durationSec > 0 && sc.durationSec <= 60;
     const captionAnimation =
       captionAnimationOverride ??
-      sc.captionAnimation ??
-      recipe?.caption.style ??
+      validAnimation(sc.captionAnimation) ??
+      recipeStyle ??
       getDefaultCaptionAnimationForTheme({
         karaokeStyle,
         themeId,
-        sceneCaption: sc.onScreenCaption,
+        sceneCaption: caption,
         sceneIndex: idx,
       });
 
     const transitionIn: SceneTransitionType | undefined =
       idx === 0
         ? undefined
-        : sc.transitionIn ?? preferredTransition ?? transitionCycle[(idx - 1) % transitionCycle.length];
+        : validTransition(sc.transitionIn) ??
+          preferredTransition ??
+          transitionCycle[(idx - 1) % transitionCycle.length];
 
     const kenBurnsPreset =
-      sc.kenBurnsPreset ?? kenBurnsCycle[idx % kenBurnsCycle.length];
+      validPreset(sc.kenBurnsPreset) ?? kenBurnsCycle[idx % kenBurnsCycle.length];
 
     // Add zoom punch-in on hook (scene 1) or key emphasis scenes (numbers, questions, reveals)
     // — only when the recipe allows punch-ins (a calm recipe never gets them).
+    // A supplied punch-in is kept only inside its own scene; a
+    // negative/NaN/out-of-scene value is dropped, never kept.
     const hasKeyPunchSignal =
       idx === 0 ||
-      /\d|%|\?|!|stop|never|why|actually|truth|secret/i.test(sc.onScreenCaption);
-    const punchInAtSec =
-      typeof sc.punchInAtSec === 'number'
-        ? sc.punchInAtSec
-        : hasKeyPunchSignal && (recipe ? recipe.edit.punchIns : true)
-        ? Math.round(Math.min(Math.max(0.35, sc.durationSec * 0.38), sc.durationSec - 0.5) * 100) / 100
-        : null;
+      /\d|%|\?|!|stop|never|why|actually|truth|secret/i.test(caption);
+    const punchInAtSec = !durationOk
+      ? null
+      : fin(sc.punchInAtSec)
+        ? sc.punchInAtSec >= 0 && sc.punchInAtSec <= sc.durationSec
+          ? sc.punchInAtSec
+          : null
+        : midPointInterrupts && sc.durationSec >= 2.0 && recipePunchIns
+          ? Math.round((sc.durationSec / 2) * 100) / 100
+          : hasKeyPunchSignal && recipePunchIns
+            ? Math.round(
+                Math.max(
+                  0,
+                  Math.min(
+                    Math.max(0.35, sc.durationSec * 0.38),
+                    sc.durationSec - 0.5,
+                    sc.durationSec
+                  )
+                ) * 100
+              ) / 100
+            : null;
 
     return {
       ...sc,
+      onScreenCaption: caption,
+      voiceoverLine: cleanLineB69(sc.voiceoverLine),
+      visualDescription: cleanLineB69(sc.visualDescription),
+      soundCue: cleanLineB69(sc.soundCue),
+      safeZoneNote: cleanLineB69(sc.safeZoneNote),
+      ...(Array.isArray(sc.concreteNouns)
+        ? { concreteNouns: sc.concreteNouns.slice(0, 50)
+            .filter((n) => typeof n === 'string' && !unsafeTextB69(n, 120)) }
+        : {}),
+      ...(typeof sc.visualAssetId === 'string'
+        && unsafeTextB69(sc.visualAssetId, 200)
+        ? { visualAssetId: undefined } : {}),
       captionAnimation,
       transitionIn,
       kenBurnsPreset,

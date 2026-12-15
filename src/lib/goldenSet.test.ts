@@ -69,32 +69,30 @@ test('guard caps bite even when the critique itself passes', () => {
   assert.equal(byId.get('licence-known-cc0-pass')!.systemOutcome, 'pass');
 });
 
-test('agreement report lists disagreements with both reasons, inventing no score', () => {
+test('agreement report is canonical-only: flipped/forged rows are blocked, no score invented', () => {
   const results = runGoldenSet();
-  // Flip one human label (as a real labeller might) and confirm it is listed.
+  // Batch 49 flip: a flipped human label (tampered case) can no longer
+  // be reported as a disagreement — it is not canonical, so it throws.
   const flipped = results.map((r) =>
     r.case.id === 'licence-unknown-blocked'
       ? { ...r, case: { ...r.case, humanLabel: 'pass' as const }, agreed: false }
       : r
   );
-  const report = buildAgreementReport(flipped);
-  assert.equal(report.agreed, 19);
-  assert.equal(report.agreementPct, 95);
-  assert.equal(report.confusion['pass->blocked'], 1);
-  assert.equal(report.disagreements.length, 1);
-  assert.equal(report.disagreements[0].id, 'licence-unknown-blocked');
-  assert.equal(report.disagreements[0].humanLabel, 'pass');
-  assert.equal(report.disagreements[0].systemOutcome, 'blocked');
-  assert.ok(report.disagreements[0].systemReasons.some((s) => s.includes('Licence guard')));
+  assert.throws(() => buildAgreementReport(flipped), /not canonical/);
+  // A forged agreed flag / outcome on canonical cases also throws.
+  const forged = results.map((r, i) => (i === 0 ? { ...r, agreed: !r.agreed } : r));
+  assert.throws(() => buildAgreementReport(forged), /forged agreement blocked/);
   // Counts/agreement only — no derived quality score anywhere in the report.
+  const report = buildAgreementReport(results);
   assert.ok(!('score' in report));
   assert.ok(!JSON.stringify(report).includes('qualityScore'));
 });
 
-test('empty agreement report invents no percentage; unavailable critique invents no score', () => {
-  const empty = buildAgreementReport([]);
-  assert.equal(empty.total, 0);
-  assert.equal(empty.agreementPct, null);
+test('empty/partial agreement report is blocked; unavailable critique invents no score', () => {
+  // Batch 49 flip: no percentage for an empty set is now enforced by
+  // refusing partial reports outright (canonical 20 or nothing).
+  assert.throws(() => buildAgreementReport([]), /full canonical/);
+  assert.throws(() => buildAgreementReport(runGoldenSet().slice(0, 1)), /full canonical/);
   const unavailable = evaluateGoldenCase(
     GOLDEN_SET_CASES.find((c) => c.id === 'critique-unavailable')!
   );

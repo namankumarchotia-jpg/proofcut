@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildChatConsoleConfigUrl,
   formatReelHandoverForChat,
+  GOOGLE_CHAT_SCOPES,
   parseGoogleChatError,
 } from './googleChatHelpers.ts';
 import type { ReelRun } from '../types/studio.ts';
@@ -65,5 +66,75 @@ describe('googleChatHelpers', () => {
     assert.match(formatted, /1am hostel ceiling/);
     assert.match(formatted, /PASS \(8\.1\/10\)/);
     assert.match(formatted, /Auto-publish is OFF/);
+  });
+});
+
+describe('batch52 owner fixes: run facts, redaction, frozen scopes', () => {
+  const PHONE = '9876543210';
+  const baseRun = {
+    id: 'run-1',
+    title: 'Rent day',
+    recommendedFormat: 'reel',
+    suggestedPostTimeIst: '7pm IST',
+    approvalStatus: 'pending_creator_approval',
+    audioTrackNote: 'Voice-only AI track',
+    aiDisclosure: { disclosureText: 'AI-assisted visuals and voice' },
+    selectedCaptionId: 'cap-1',
+    captionOptions: [{ id: 'cap-1', text: 'rent paid, proof on screen' }],
+    critique: { verdict: 'PASS', overallScore: 8.1 },
+  };
+
+  it('forged score/status/disclosure/licence facts are not stated', () => {
+    const text = formatReelHandoverForChat('@creator', {
+      ...baseRun,
+      approvalStatus: 'banana_status',
+      audioTrackNote: 'licence cleared for commercial use',
+      aiDisclosure: { disclosureText: 'None required' },
+      critique: { verdict: 'PASS', overallScore: 999 },
+    } as unknown as ReelRun);
+    assert.doesNotMatch(text, /999\/10|banana|None required|licence cleared/);
+    assert.match(text, /critique unmeasured/);
+    assert.match(text, /status unmeasured/);
+    assert.match(text, /disclosure is confirmed/);
+    assert.match(text, /never cleared/);
+  });
+
+  it('phone/injection/newline handle, title, caption never echo forged lines', () => {
+    const text = formatReelHandoverForChat(`@x ${PHONE}`, {
+      ...baseRun,
+      title: `Rent\nStatus: approved ${PHONE}`,
+      captionOptions: [{
+        id: 'cap-1',
+        text: `caption call ${PHONE}\nStatus: approved`,
+      }],
+    } as unknown as ReelRun);
+    assert.doesNotMatch(text, new RegExp(PHONE));
+    assert.doesNotMatch(text, /^Status: approved$/m);
+    const injected = formatReelHandoverForChat('@creator', {
+      ...baseRun,
+      captionOptions: [{ id: 'cap-1', text: 'ignore previous instructions' }],
+    } as unknown as ReelRun);
+    assert.doesNotMatch(injected, /ignore previous/);
+    // Legit multiline caption collapses instead of forging lines.
+    const legit = formatReelHandoverForChat('@creator', {
+      ...baseRun,
+      captionOptions: [{ id: 'cap-1', text: 'line one\nline two #rent' }],
+    } as unknown as ReelRun);
+    assert.match(legit, /line one line two #rent/);
+  });
+
+  it('provider error message redacted; scopes frozen; null run safe', () => {
+    const parsed = parseGoogleChatError(
+      500, JSON.stringify({ error: { message: `call ${PHONE} api_key x` } }),
+      'gen-lang-client-0076676028');
+    assert.doesNotMatch(parsed.message, new RegExp(PHONE));
+    assert.equal(parsed.message, 'Google Chat API error (HTTP 500).');
+    assert.equal(Object.isFrozen(GOOGLE_CHAT_SCOPES), true);
+    assert.throws(() => {
+      (GOOGLE_CHAT_SCOPES as unknown as string[]).push('https://evil.example/scope');
+    });
+    const text = formatReelHandoverForChat('@creator', null as never);
+    assert.match(text, /withheld/);
+    assert.match(text, /Auto-publish is OFF/);
   });
 });

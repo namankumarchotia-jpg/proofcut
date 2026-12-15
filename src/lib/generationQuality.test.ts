@@ -171,22 +171,31 @@ describe('caption/voiceover guard (PR-A #3 / sell-ready #7)', () => {
     }
   });
 
-  it('repairs copied captions from concrete nouns and flags the unrepairable', () => {
+  it('repairs copied captions with a sharp complete phrase and flags the unrepairable', () => {
     const copied = scene({
       onScreenCaption: 'most people treat index funds like a casino',
       voiceoverLine: 'Most people treat index funds like a casino rather than a machine',
     });
     const repaired = repairCaptionVoiceScenes([copied]);
-    assert.equal(repaired.scenes[0].onScreenCaption, 'index fund · chart');
-    assert.equal(repaired.repairs.length, 1);
-    assert.deepEqual(
-      checkCaptionVoiceMismatch(repaired.scenes[0].onScreenCaption, repaired.scenes[0].voiceoverLine),
-      []
-    );
+    // Batch 7: noun-label fallback removed. Sharp phrase would copy the
+    // voice, so the caption is flagged for rewrite, never replaced with
+    // a noun label.
+    assert.equal(repaired.scenes[0].onScreenCaption, copied.onScreenCaption);
+    assert.equal(repaired.flags.length, 1);
+    assert.ok(!repaired.scenes[0].onScreenCaption.includes('·'));
 
+    // Batch 6: nouns no longer matter — repair comes from the spoken
+    // line's sharp phrase. Unrepairable = no sharp complete phrase at all.
     const noNouns = repairCaptionVoiceScenes([{ ...copied, concreteNouns: [] }]);
-    assert.equal(noNouns.flags.length, 1);
-    assert.equal(noNouns.scenes[0].onScreenCaption, copied.onScreenCaption);
+    assert.equal(noNouns.flags.length, 1); // no nouns + sharp phrase copies voice = unrepairable, flagged
+    const unrepairable = repairCaptionVoiceScenes([{
+      ...copied,
+      concreteNouns: [],
+      onScreenCaption: 'the thing about money stuff',
+      voiceoverLine: 'The thing about money stuff and everything',
+    }]);
+    assert.equal(unrepairable.flags.length, 1);
+    assert.equal(unrepairable.scenes[0].onScreenCaption, 'the thing about money stuff');
   });
 
   it('fails lint rule C1 when the caption copies the voice or digits remain', () => {
