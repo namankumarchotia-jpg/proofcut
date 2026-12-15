@@ -304,21 +304,19 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
   // scale preset are creator choices, suggested preset is overridable.
   const [rapidListEnabled, setRapidListEnabled] = useState(false);
   const [visualLane, setVisualLane] = useState<'auto'|'human'|'screen'|'stock_ok'>('auto');
-  // Batch 15A premise default (evidence n=1, labelled in the UI
-  // text below): B11/B12 live tight_words verdict_5 run with a
-  // vision-verified premise clip + proof card scored originality
-  // 4 vs 2 without one (overall 5.8 -> 6.2, script variance
-  // confounds). Rapid-list stance shapes therefore default premise
-  // ON; normal reels stay opt-in. The creator's explicit toggle
-  // always wins (premiseTouched), and the server policy mirror is
-  // premiseClipDefaultForShape/resolvePremiseClipHook in
+  // Blocker B: YouTube downloading is OFF by default in agency
+  // and personal mode (reference-link only) — rapid-list no
+  // longer turns the premise clip on. Both rungs are separate
+  // explicit opt-ins below; the n=1 rapid-list premise evidence
+  // (originality 4 vs 2, one live run) only justifies offering
+  // the premise tick. Server mirror:
+  // resolveYouTubeDownloadLane/resolvePremiseClipHook in
   // server/videoSourcing.ts. Quota budget disclosed under the
-  // toggle: at most 2 vision-lane calls, reserve protected.
+  // toggles: at most 2 vision-lane calls, reserve protected.
   const [premiseClipHook, setPremiseClipHook] = useState(false);
-  const [premiseTouched, setPremiseTouched] = useState(false);
+  const [videoSourcingOptIn, setVideoSourcingOptIn] = useState(false);
   const handleRapidListEnabled = (enabled: boolean) => {
     setRapidListEnabled(enabled);
-    if (!premiseTouched) setPremiseClipHook(enabled);
   };
   const [rapidListPoints, setRapidListPoints] = useState(7);
   const [rapidListTypeScale, setRapidListTypeScale] = useState<TypeScalePresetId>('perfect_fourth');
@@ -723,6 +721,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             buyerDetail: stakeIntake.sendableDetail || undefined,
             visualLane,
             premiseClipHook,
+            videoSourcing: videoSourcingOptIn,
         },
         {
           onProgress: (job) => {
@@ -792,6 +791,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             buyerDetail: stakeIntake.sendableDetail || undefined,
             visualLane,
             premiseClipHook,
+            videoSourcing: videoSourcingOptIn,
         },
         {
           onProgress: (job) => {
@@ -1743,11 +1743,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 <option value="stock_ok">Stock is fine</option>
               </select>
               <label className="flex items-center gap-1.5 text-xs text-[#2B3049]">
-                <input type="checkbox" checked={premiseClipHook} onChange={(e)=>{ setPremiseTouched(true); setPremiseClipHook(e.target.checked); }} className="accent-[#B92C14]" />
-                Premise-clip hook (YouTube, licence unknown)
+                <input type="checkbox" checked={premiseClipHook} onChange={(e)=>setPremiseClipHook(e.target.checked)} className="accent-[#B92C14]" />
+                Premise-clip hook — download from YouTube (licence unknown, off by default)
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-[#2B3049]">
+                <input type="checkbox" checked={videoSourcingOptIn} onChange={(e)=>setVideoSourcingOptIn(e.target.checked)} className="accent-[#B92C14]" />
+                YouTube scene clips — download when stock fails (licence unknown, off by default)
               </label>
             </div>
-            <p className="text-[11px] font-mono text-[#4E5570] mt-1">Upload footage in Upload to Reel and label it on-camera/screen-proof; Studio assigns it before stock. Premise clips are credited only when actually sourced and vision-verified. {rapidListEnabled && !premiseTouched ? 'Premise defaults ON for rapid-list stance shapes (evidence n=1: one live verdict run scored originality 4 with a verified premise clip vs 2 without); untick to turn it off — your choice then sticks. ' : 'Premise defaults on only for rapid-list stance shapes (evidence n=1); normal reels are opt-in. '}Quota budget when on: at most 2 vision-lane calls per run (shared vision lane, default cap 3/day; the protected generation/critique reserve is never used). Quota-blocked or unverified premise sourcing falls back disclosed, with no premise credit.</p>
+            <p className="text-[11px] font-mono text-[#4E5570] mt-1">Upload footage in Upload to Reel and label it on-camera/screen-proof; Studio assigns it before stock. YouTube downloading is off by default in agency and personal mode (reference-link only) — tick a box above to opt in for this run; each tick enables only its own rung. Premise evidence is n=1 (one live verdict run scored originality 4 with a verified premise clip vs 2 without), which is why the premise tick is offered, never pre-ticked. Premise clips are credited only when actually sourced and vision-verified. Quota budget when premise is on: at most 2 vision-lane calls per run (shared vision lane, default cap 3/day; the protected generation/critique reserve is never used). Quota-blocked or unverified premise sourcing falls back disclosed, with no premise credit.</p>
           </div>
 
           {/* VIDEO SOURCING — compact status + Instagram pasted URL.

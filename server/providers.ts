@@ -496,30 +496,30 @@ export function getAllProvidersStatus(rawKeySource: GeminiKeySource = 'platform'
     },
     {
       id: 'edge-tts',
-      name: 'edge-tts (Free Local Voiceover Fallback)',
+      name: 'edge-tts (Microsoft online voice via local CLI — free fallback)',
       category: 'voice',
       status: edgeInstalled ? 'Working' : 'Unavailable',
-      envVar: 'Local CLI (no API key needed)',
+      envVar: 'Local CLI to Microsoft online service (no API key needed)',
       configured: edgeInstalled,
-      maskedKey: edgeInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
-      commercialNote: 'Free fallback voiceover path when ElevenLabs Paid and Gemini TTS are unavailable.',
+      maskedKey: edgeInstalled ? 'CLI installed locally' : 'Not installed in AI Studio preview',
+      commercialNote: 'Free fallback voiceover path when ElevenLabs Paid and Gemini TTS are unavailable. Synthesis is Microsoft\'s online Edge service, not local/offline synthesis; script text goes to that service.',
       detail: edgeInstalled
-        ? 'edge-tts CLI detected locally and ready as free fallback.'
-        : 'Unavailable in this AI Studio cloud preview container (install edge-tts locally on desktop). Gemini TTS is active.',
+        ? 'edge-tts CLI detected locally and ready as free fallback (Microsoft online synthesis via the local CLI, not local synthesis).'
+        : 'Unavailable in this AI Studio cloud preview container (install the edge-tts CLI locally on desktop; synthesis is Microsoft\'s online service). Gemini TTS is active.',
       checkedAt: now,
     },
     {
       id: 'piper',
-      name: 'Piper Local Neural TTS (Offline Voiceover Fallback)',
+      name: 'Piper Local Neural TTS (detected only — not in default voice chain)',
       category: 'voice',
       status: piperInstalled ? 'Working' : 'Unavailable',
       envVar: 'Local binary / Python piper-tts (no API key needed)',
       configured: piperInstalled,
       maskedKey: piperInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
-      commercialNote: 'Fast offline open-source neural TTS for desktop runs. Gemini TTS handles narration in cloud preview.',
+      commercialNote: 'Offline open-source neural TTS binary; detection/listing only — Piper is not a default and not wired into the default voice chain. Gemini TTS handles narration in cloud preview.',
       detail: piperInstalled
-        ? 'Piper TTS binary detected locally and ready.'
-        : 'Unavailable in this AI Studio cloud preview container (not installed on host). Gemini TTS is active.',
+        ? 'Piper TTS binary detected locally (detection only; not in the default voice chain).'
+        : 'Unavailable in this AI Studio cloud preview container (not installed on host; not in the default voice chain either way). Gemini TTS is active.',
       checkedAt: now,
     },
     {
@@ -965,8 +965,8 @@ export async function probeSingleProvider(
       ...template,
       status: installed ? 'Working' : 'Unavailable',
       detail: installed
-        ? 'edge-tts binary verified locally.'
-        : 'Unavailable: edge-tts is not installed in AI Studio preview container (available on local desktop).',
+        ? 'edge-tts CLI verified locally (synthesis is Microsoft\'s online service, not local synthesis).'
+        : 'Unavailable: edge-tts CLI is not installed in AI Studio preview container (install the CLI on local desktop; synthesis is Microsoft\'s online service).',
       checkedAt,
     };
     return finish(result);
@@ -978,8 +978,8 @@ export async function probeSingleProvider(
       ...template,
       status: installed ? 'Working' : 'Unavailable',
       detail: installed
-        ? 'Piper TTS binary verified locally.'
-        : 'Unavailable: Piper TTS is not installed in AI Studio preview container (available on local desktop).',
+        ? 'Piper TTS binary verified locally (detection only; not in the default voice chain).'
+        : 'Unavailable: Piper TTS is not installed in AI Studio preview container (detection only; not in the default voice chain).',
       checkedAt,
     };
     return finish(result);

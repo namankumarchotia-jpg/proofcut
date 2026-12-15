@@ -35,7 +35,16 @@ import type { FfprobeRunner } from './ffprobeVerify';
 const creatorId = `batch32-stock-${Date.now()}`;
 const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'batch32-stock-'));
+// Hermetic Pixabay cache: mock searches must never read/write the
+// operator's real data/cache/pixabay_search_cache.json (a fresh 24h
+// entry would cache-hit past the mock, and test queries fill its
+// 200-entry cap). Restored in afterAll; bun test shares one process.
+const pixabayCacheFile = path.join(tmp, 'pixabay_search_cache.json');
+const savedPixabayCacheEnv = process.env.PROOFCUT_PIXABAY_CACHE_FILE;
+process.env.PROOFCUT_PIXABAY_CACHE_FILE = pixabayCacheFile;
 afterAll(() => {
+  if (savedPixabayCacheEnv === undefined) delete process.env.PROOFCUT_PIXABAY_CACHE_FILE;
+  else process.env.PROOFCUT_PIXABAY_CACHE_FILE = savedPixabayCacheEnv;
   fs.rmSync(path.resolve(process.cwd(), 'data', 'creators', creatorId), { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
 });
@@ -81,6 +90,22 @@ function fakeResponse(init: {
     },
     json: async () => init.json,
   } as unknown as Response;
+}
+
+/**
+ * Unique Pixabay query that survives cleanStockQuery screening.
+ * A numeric suffix (Date.now()/Math.random()) is phone-shaped, so
+ * screenedOwnerText withholds the whole query and the search falls
+ * back to 'city night' — every test search then shares one cache
+ * key, and in a clean cache the second search cache-hits past the
+ * mock fetch (the dirty real cache masked this: full at its
+ * 200-entry cap, the 'city night' write was sliced off on save).
+ * Letters only: no digit run for the phone screen to trip on.
+ */
+function uniqueStockQuery(prefix: string): string {
+  const letters = Array.from({ length: 10 }, () =>
+    'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
+  return `${prefix} ${letters}`;
 }
 
 async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
@@ -148,7 +173,9 @@ describe('batch32 stock search key gating + licence labels', () => {
 
   test('Pixabay video: unsafe clip URLs filtered, licence label fixed, HTTP failure disclosed', async () => {
     await withEnv({ PIXABAY_API_KEY: 'test-key' }, async () => {
-      const q = `batch32-${Date.now()}-${Math.random()}`; // dodge the 24h disk cache
+      // Unique per run: the temp cache above is per-file, so an
+      // in-process rerun must not cache-hit past the mock fetch.
+      const q = uniqueStockQuery('batchthirtytwo city');
       const fetchImpl = (async () => fakeResponse({
         json: {
           hits: [
@@ -168,6 +195,31 @@ describe('batch32 stock search key gating + licence labels', () => {
       const failing = (async () => fakeResponse({ status: 500 })) as unknown as typeof fetch;
       expect(await searchPixabayVideos(`${q}-fail`, { fetchImpl: failing, onNote: (n) => notes.push(n) })).toEqual([]);
       expect(notes.join(' ')).toContain('HTTP 500');
+    });
+  });
+
+  test('Pixabay cache is hermetic: writes land in the injected temp file, repeat query cache-hits there', async () => {
+    await withEnv({ PIXABAY_API_KEY: 'test-key' }, async () => {
+      const q = uniqueStockQuery('batchthirtytwo hermetic city');
+      let fetches = 0;
+      const fetchImpl = (async () => {
+        fetches += 1;
+        return fakeResponse({
+          json: {
+            hits: [{ id: 7, tags: 'city, night', pageURL: 'https://pixabay.com/videos/7', user: 'Ann',
+              videos: { large: { url: 'https://cdn.pixabay.com/video/7.mp4' } } }],
+          },
+        });
+      }) as unknown as typeof fetch;
+      expect((await searchPixabayVideos(q, { fetchImpl })).length).toBe(1);
+      expect(fetches).toBe(1);
+      // The write went to the injected temp file, keyed by the query.
+      const onDisk = JSON.parse(fs.readFileSync(pixabayCacheFile, 'utf8')) as Record<string, unknown>;
+      expect(onDisk[`video:${q.toLowerCase()}`]).toBeDefined();
+      const notes: string[] = [];
+      expect((await searchPixabayVideos(q, { fetchImpl, onNote: (n) => notes.push(n) })).length).toBe(1);
+      expect(fetches).toBe(1); // second call served from the temp cache
+      expect(notes.join(' ')).toContain('24h cache');
     });
   });
 

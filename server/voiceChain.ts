@@ -497,7 +497,8 @@ export interface VoiceChainResult {
  * Generates normalized voiceover through the honest 3-path Voice Chain:
  *   1. ElevenLabs Paid (only if configured + Paid tier + balance verified BEFORE generation)
  *   2. Gemini TTS (gemini-3.8-flash-lite-tts, prebuilt non-cloned voice, normalized)
- *   3. Free local edge-tts fallback (when installed on desktop)
+ *   3. Free edge-tts fallback (Microsoft online service via a locally
+ *      installed CLI — not local synthesis; when CLI installed on desktop)
  *   4. Clean text-led fallback (never fails the reel or leaves a half-finished track)
  */
 export async function generateVoiceoverWithChain(params: {
@@ -808,7 +809,7 @@ export async function generateVoiceoverWithChain(params: {
     }
   }
 
-  // 3. Free Local Fallback Path: edge-tts (if installed on desktop)
+  // 3. Free Fallback Path: edge-tts (Microsoft online service via local CLI, not local synthesis; if CLI installed on desktop)
   if (remainingMs() < 2_000) {
     noteBudgetSkip('edge-tts');
   } else if (isEdgeTtsInstalled()) {
@@ -846,7 +847,7 @@ export async function generateVoiceoverWithChain(params: {
         ...(budgetNote ? { budgetNote } : {}),
         voicePath: 'edge_tts',
         fallbackNotes: [...notes],
-        voicePathDetail: `edge-tts free fallback (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}${fallbackSuffix()}`,
+        voicePathDetail: `edge-tts free fallback — Microsoft online service via local CLI, not local synthesis (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}${fallbackSuffix()}`,
         loudness: normalized.report,
         tempoFactor: tempoResult.tempoFactor,
         attemptedChain,

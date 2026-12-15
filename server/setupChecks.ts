@@ -187,23 +187,23 @@ export function getStaticIntegrationChecks(): SetupServiceCheck[] {
     },
     {
       id: 'local-piper-tts',
-      name: 'Piper Local Neural TTS',
+      name: 'Piper Local Neural TTS (detected only — not a default)',
       category: 'local_tool',
       status: hasPiper ? 'Working' : 'Unavailable',
       checkedAt,
       detail: hasPiper
-        ? 'Piper TTS detected locally.'
-        : 'Unavailable in AI Studio cloud preview container — offline desktop fallback. Gemini TTS handles narration.',
+        ? 'Piper TTS detected locally (detection only; not in the default voice chain).'
+        : 'Unavailable in AI Studio cloud preview container — detection only, not a default voice path. Gemini TTS handles narration.',
     },
     {
       id: 'local-edge-tts',
-      name: 'edge-tts Voiceover Fallback',
+      name: 'edge-tts Voiceover Fallback (Microsoft online via local CLI)',
       category: 'local_tool',
       status: hasEdgeTts ? 'Working' : 'Unavailable',
       checkedAt,
       detail: hasEdgeTts
-        ? 'edge-tts CLI detected locally.'
-        : 'Unavailable in AI Studio cloud preview container — desktop CLI fallback. Gemini TTS handles narration.',
+        ? 'edge-tts CLI detected locally; synthesis is Microsoft\'s online Edge service, not local/offline synthesis.'
+        : 'Unavailable in AI Studio cloud preview container — desktop CLI fallback (Microsoft online synthesis, not local). Gemini TTS handles narration.',
     },
     {
       id: 'elevenlabs-api',

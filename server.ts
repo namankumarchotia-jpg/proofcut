@@ -2353,7 +2353,12 @@ const app = express();
         buyerDetail,
         voiceTakeFilePath,
         visualLane: ['auto','human','screen','stock_ok'].includes(req.body?.visualLane) ? req.body.visualLane : undefined,
-        premiseClipHook: req.body?.premiseClipHook === true,
+        // Blocker B: YouTube downloading opt-ins are exact-boolean
+        // only and absent stays absent (off by default in agency
+        // and personal mode, reference-link only). A non-boolean
+        // value is not an opt-in and never enables a download rung.
+        premiseClipHook: typeof req.body?.premiseClipHook === 'boolean' ? req.body.premiseClipHook : undefined,
+        videoSourcing: typeof req.body?.videoSourcing === 'boolean' ? req.body.videoSourcing : undefined,
         // Batch 33C: resolved server mode (never raw req.body.mode) so
         // the meme-card download/probe gate warns in personal and
         // blocks unmeasured in agency. Batch-queue caller has no

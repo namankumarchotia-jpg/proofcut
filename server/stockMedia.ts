@@ -82,10 +82,25 @@ import {
   SOURCING_PREMISE_BUDGET_MS,
   type SourcingBudget,
 } from './sourcingDeadline';
+import { resolveYouTubeDownloadLane } from './videoSourcing';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
-const PIXABAY_CACHE_FILE = path.resolve(process.cwd(), 'data', 'cache', 'pixabay_search_cache.json');
+/**
+ * Pixabay 24h search-cache file. Resolved per call (not at import)
+ * so tests/CI can inject a hermetic temp file via
+ * PROOFCUT_PIXABAY_CACHE_FILE — same seam as PROOFCUT_MEME_CACHE_FILE
+ * in memeCard.ts. Without it, batch32/33 mock searches read/write the
+ * operator's real data/cache file: a fresh entry cache-hits instead
+ * of exercising the mock transport, and test queries fill the
+ * 200-entry cap so real entries are sliced off on save.
+ */
+function pixabayCacheFile(): string {
+  const override = process.env.PROOFCUT_PIXABAY_CACHE_FILE?.trim();
+  return override
+    ? path.resolve(override)
+    : path.resolve(process.cwd(), 'data', 'cache', 'pixabay_search_cache.json');
+}
 const PIXABAY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_MEDIA_DOWNLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per downloaded clip/photo
 /** Batch 14E: a pasted-URL Instagram pull is auto-assigned only within
@@ -211,6 +226,11 @@ interface PixabayCacheEntry {
 }
 
 let pixabayCacheMem: Record<string, PixabayCacheEntry> | null = null;
+/** File pixabayCacheMem was loaded from / last saved to. The memo is
+ * only valid for that file: if PROOFCUT_PIXABAY_CACHE_FILE changes
+ * mid-process (test files share one bun process), reload instead of
+ * serving another file's entries. */
+let pixabayCacheMemFile: string | null = null;
 
 /** Batch 89 (batch88 hunt #3): provider-hit bounds + cache clock. */
 export const MAX_STOCK_HITS = 12;
@@ -225,13 +245,13 @@ function cacheEntryFresh(entry: unknown): entry is PixabayCacheEntry {
     && now - e.cachedAt < PIXABAY_CACHE_TTL_MS
     && Array.isArray(e.items);
 }
-function loadPixabayCache(): Record<string, PixabayCacheEntry> {
-  if (pixabayCacheMem) return pixabayCacheMem;
+function loadPixabayCache(file: string): Record<string, PixabayCacheEntry> {
+  if (pixabayCacheMem && pixabayCacheMemFile === file) return pixabayCacheMem;
   try {
-    if (fs.existsSync(PIXABAY_CACHE_FILE)
-      && fs.statSync(PIXABAY_CACHE_FILE).size <= 5_000_000) {
+    if (fs.existsSync(file)
+      && fs.statSync(file).size <= 5_000_000) {
       const parsed: unknown = JSON.parse(
-        fs.readFileSync(PIXABAY_CACHE_FILE, 'utf8'));
+        fs.readFileSync(file, 'utf8'));
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const clean: Record<string, PixabayCacheEntry> = {};
         for (const [k, v] of Object.entries(
@@ -244,6 +264,7 @@ function loadPixabayCache(): Record<string, PixabayCacheEntry> {
           }
         }
         pixabayCacheMem = clean;
+        pixabayCacheMemFile = file;
         return pixabayCacheMem;
       }
     }
@@ -251,12 +272,16 @@ function loadPixabayCache(): Record<string, PixabayCacheEntry> {
     // ignore corrupt cache and recreate cleanly
   }
   pixabayCacheMem = {};
+  pixabayCacheMemFile = file;
   return pixabayCacheMem;
 }
 
-function savePixabayCache(cache: Record<string, PixabayCacheEntry>): void {
+function savePixabayCache(
+  cache: Record<string, PixabayCacheEntry>,
+  file: string,
+): void {
   try {
-    fs.mkdirSync(path.dirname(PIXABAY_CACHE_FILE), { recursive: true });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     // Prune expired entries so cache stays small
     const cleaned: Record<string, PixabayCacheEntry> = {};
     for (const [k, v] of Object.entries(cache).slice(0, 200)) {
@@ -266,7 +291,8 @@ function savePixabayCache(cache: Record<string, PixabayCacheEntry>): void {
       }
     }
     pixabayCacheMem = cleaned;
-    fs.writeFileSync(PIXABAY_CACHE_FILE, JSON.stringify(cleaned));
+    pixabayCacheMemFile = file;
+    fs.writeFileSync(file, JSON.stringify(cleaned));
   } catch {
     // non-fatal cache write error
   }
@@ -722,7 +748,8 @@ export async function searchPixabayVideos(
   const cleanQ = cleanStockQuery(query, 'city night');
   if (!cleanQ) return [];
   const cacheKey = `video:${cleanQ.toLowerCase()}`;
-  const cache = loadPixabayCache();
+  const cacheFile = pixabayCacheFile();
+  const cache = loadPixabayCache(cacheFile);
   const cached = cache[cacheKey];
   if (cacheEntryFresh(cached)) {
     opts?.onNote?.(
@@ -790,7 +817,7 @@ export async function searchPixabayVideos(
     if (cand) items.push(cand);
   }
   cache[cacheKey] = { cachedAt: Date.now(), items };
-  savePixabayCache(cache);
+  savePixabayCache(cache, cacheFile);
   return items;
 }
 
@@ -808,7 +835,8 @@ export async function searchPixabayImages(
   const cleanQ = cleanStockQuery(query, 'city night');
   if (!cleanQ) return [];
   const cacheKey = `image:${cleanQ.toLowerCase()}`;
-  const cache = loadPixabayCache();
+  const cacheFile = pixabayCacheFile();
+  const cache = loadPixabayCache(cacheFile);
   const cached = cache[cacheKey];
   if (cacheEntryFresh(cached)) {
     opts?.onNote?.(
@@ -875,7 +903,7 @@ export async function searchPixabayImages(
     if (cand) items.push(cand);
   }
   cache[cacheKey] = { cachedAt: Date.now(), items };
-  savePixabayCache(cache);
+  savePixabayCache(cache, cacheFile);
   return items;
 }
 
@@ -1432,7 +1460,8 @@ export async function downloadAndCacheStockAsset(params: {
     declaredKind: candidate.mediaType,
     sizeBytes: buf.byteLength,
     wholeFileSha256: createHash('sha256').update(buf).digest('hex'),
-    mode: params.mode ?? 'agency',
+    // Exact personal only; corrupt/omitted mode probes agency-strict.
+    mode: params.mode === 'personal' ? 'personal' : 'agency',
     runner: params.probeRunner,
   });
   if (!probeGate.allowed) {
@@ -1463,12 +1492,24 @@ export async function sourceRealVisualsForScenes(params: {
   /** The run's Reel Recipe. Its visual.textCardAllowed decides the last fallback rung. */
   recipe?: ReelRecipe | null;
   /**
-   * YouTube per-scene rung (2026-12-12): after licensed stock fails and
+   * YouTube per-scene downloading rung: after licensed stock fails and
    * before the text-card last rung, search YouTube and download a clip
-   * (licence unknown, human approval is the control). Default off here;
-   * the generation pipeline turns it on.
+   * (licence unknown, human approval is the control). Blocker B:
+   * OFF by default in agency AND personal mode (reference-link
+   * only) — only an exact `true` here is the creator's explicit
+   * opt-in for this run; absent/false/non-boolean never downloads,
+   * and a corrupt mode fails closed even with `true`.
    */
   videoSourcing?: boolean;
+  /**
+   * Premise-clip downloading opt-in, separate from the generic
+   * rung so ticking premise never silently enables per-scene
+   * YouTube downloads (and vice versa). Same blocker-B rules as
+   * videoSourcing. When omitted, premise falls back to the
+   * videoSourcing opt-in for legacy callers that passed one flag
+   * for the whole lane.
+   */
+  premiseClipOptIn?: boolean;
   /** Injectable YouTube rung for tests; defaults to the real implementation. */
   youtubeRung?: (args: {
     workspace: CreatorWorkspace;
@@ -1585,7 +1626,21 @@ export async function sourceRealVisualsForScenes(params: {
 }> {
   const { workspace, scenes, reelTitle, recipe } = params;
   const budget = params.sourcingBudget ?? createSourcingBudget();
-  const mode: LicenceUseMode = params.mode ?? 'agency';
+  // Blocker B: exact mode only. A corrupt/typo mode ('Personal',
+  // 'agency ', non-string) reads agency-strict for licence
+  // filtering and fails the YouTube downloading lane closed —
+  // it must never fall into the personal-lenient branch by
+  // failing an `=== 'agency'` comparison.
+  const genericYouTubeLane = resolveYouTubeDownloadLane({
+    mode: params.mode, explicit: params.videoSourcing,
+  });
+  const premiseYouTubeLane = resolveYouTubeDownloadLane({
+    mode: params.mode,
+    explicit: params.premiseClipOptIn ?? params.videoSourcing,
+  });
+  const mode: LicenceUseMode = genericYouTubeLane.mode;
+  const genericYouTubeEnabled = genericYouTubeLane.enabled;
+  const premiseYouTubeEnabled = premiseYouTubeLane.enabled;
   const textCardAllowed = recipe ? recipe.visual.textCardAllowed : true;
   const fetchedAssets: AssetProvenance[] = [];
   const providersUsed = new Set<string>();
@@ -1630,7 +1685,7 @@ export async function sourceRealVisualsForScenes(params: {
   // rung summary below can disclose a non-attempt (no plan supplied /
   // video sourcing off / creator covers scene 1) instead of silence.
   const premiseRungFired = Boolean(
-    params.premiseHook && !laneAssignments.has(0) && params.videoSourcing
+    params.premiseHook && !laneAssignments.has(0) && premiseYouTubeEnabled
   );
   if (premiseRungFired) {
     const rung = params.premiseRung ?? (async (args) => {
@@ -1743,12 +1798,12 @@ export async function sourceRealVisualsForScenes(params: {
       ? 'premise YouTube attempted for scene 1 only (vision-verified or rejected disclosed above; quota budget at most 2 vision-lane calls, capped lane, protected reserve never drawn)'
       : params.premiseHook && laneAssignments.has(0)
         ? 'premise YouTube not attempted — creator material already covers scene 1'
-        : params.premiseHook && !params.videoSourcing
-          ? 'premise YouTube not attempted — video sourcing is off for this run, although a premise hook plan was supplied'
-          : 'premise YouTube not attempted — no premise hook plan supplied for this run (the pipeline supplies one only when the premise-clip hook is requested or the winning hook family is premise_clip); scene 1 uses the generic ladder below';
-    const genericState = params.videoSourcing
-      ? 'generic YouTube on — tried per scene only after licensed stock fails, never on script-marked text-card scenes, stock-demotion-cap scenes, or scene 1 after a premise attempt; scene-1 generic candidates are vision-scored against the hook before acceptance (one vision call max, clear >= 0.45 / partial >= 0.65, rejected or unscored hook-cards disclosed); licence unknown, human approval is the control'
-      : 'generic YouTube OFF for this run (videoSourcing disabled) — scenes that stock cannot fill become text cards; no YouTube search or download is attempted';
+        : params.premiseHook && !premiseYouTubeEnabled
+          ? `premise YouTube not attempted — ${premiseYouTubeLane.reason}, although a premise hook plan was supplied`
+          : 'premise YouTube not attempted — no premise hook plan supplied for this run (the pipeline supplies one only on the creator\'s explicit premise opt-in; a premise_clip hook family alone never downloads); scene 1 uses the generic ladder below';
+    const genericState = genericYouTubeEnabled
+      ? 'generic YouTube ON by explicit creator opt-in — tried per scene only after licensed stock fails, never on script-marked text-card scenes, stock-demotion-cap scenes, or scene 1 after a premise attempt; scene-1 generic candidates are vision-scored against the hook before acceptance (one vision call max, clear >= 0.45 / partial >= 0.65, rejected or unscored hook-cards disclosed); licence unknown, human approval is the control'
+      : `generic YouTube OFF for this run — ${genericYouTubeLane.reason}; scenes that stock cannot fill become text cards and no YouTube search or download is attempted`;
     const proofState =
       proofDecision.kind === 'proof_card'
         ? `proof card assigned to scene ${proofDecision.sceneIndex + 1} from buyer-supplied figures`
@@ -2231,13 +2286,13 @@ export async function sourceRealVisualsForScenes(params: {
       );
     }
 
-    // Batch 14E: a premise attempt only happened when video sourcing
-    // was on (the premise gate above). Previously a supplied premise
-    // plan with videoSourcing off still counted as "attempted", which
-    // both blocked the generic rung on a false premise and disclosed
-    // a misleading reason.
+    // Batch 14E + blocker B: a premise attempt only happened when
+    // the premise downloading opt-in was on (the premise gate
+    // above). A supplied premise plan without opt-in does not
+    // count as "attempted", so it neither blocks the generic rung
+    // on a false premise nor discloses a misleading reason.
     const premiseAttemptedSceneOne =
-      i === 0 && Boolean(params.premiseHook) && !laneAssignments.has(0) && Boolean(params.videoSourcing);
+      i === 0 && Boolean(params.premiseHook) && !laneAssignments.has(0) && premiseYouTubeEnabled;
     if (premiseAttemptedSceneOne) {
       visualFallbackNotes.push(
         cachedAsset
@@ -2246,7 +2301,7 @@ export async function sourceRealVisualsForScenes(params: {
       );
     }
     if (
-      !cachedAsset && !wantsTextCard && params.videoSourcing && !premiseAttemptedSceneOne &&
+      !cachedAsset && !wantsTextCard && genericYouTubeEnabled && !premiseAttemptedSceneOne &&
       (budget.exhausted() || budget.isTripped(HOST_CLASS_YOUTUBE_DOWNLOAD))
     ) {
       // Batch 12A: do not even enter the YouTube rung when the total
@@ -2256,7 +2311,7 @@ export async function sourceRealVisualsForScenes(params: {
       visualFallbackNotes.push(
         `Scene ${sceneNumber}: YouTube rung skipped (${budget.exhausted() ? 'sourcing deadline budget exhausted' : 'youtube-download circuit breaker tripped earlier this run'}); fell back to a labelled text card.`
       );
-    } else if (!cachedAsset && !wantsTextCard && params.videoSourcing && !premiseAttemptedSceneOne) {
+    } else if (!cachedAsset && !wantsTextCard && genericYouTubeEnabled && !premiseAttemptedSceneOne) {
       // YouTube rung (2026-12-12): a REAL rung after licensed stock and
       // before the text card — never searched-but-skipped. The old lane's
       // rank-loop break killed late rungs; this rung runs regardless of

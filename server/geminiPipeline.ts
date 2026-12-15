@@ -183,7 +183,7 @@ import { nichePromptBlock, resolveNicheId } from '../src/lib/nicheGenerality';
 import { auditCaptionGate, deriveCaptionFromSpeech, selectCaptionGrammar } from '../src/lib/captionGrammar';
 import { buildStockLicencePicks } from '../src/lib/stockLicenceRecord';
 import { localAssetFileExists, resolveMediaPath, sourceRealVisualsForScenes } from './stockMedia';
-import { resolvePremiseClipHook } from './videoSourcing';
+import { resolvePremiseClipHook, resolveYouTubeDownloadLane } from './videoSourcing';
 import {
   createSourcingBudget,
   SOURCING_PREMISE_BUDGET_MS,
@@ -1438,13 +1438,17 @@ export async function generateFullReelRun(params: {
    * format sets pacing (point count × per-point seconds), Stage 2 rules,
    * layout and the format lint. Values are clamped with disclosure. */
   rapidList?: Partial<RapidListConfig> | null;
-  /** YouTube per-scene sourcing rung. Default ON (brain-driven): after
-   * licensed stock fails, a YouTube clip is tried before the text card.
-   * Licence unknown; human approval is the control. Set false to disable. */
+  /** YouTube per-scene downloading rung. Blocker B: OFF by default
+   * in agency AND personal mode (reference-link only) — only an
+   * exact `true` is the creator's explicit opt-in for this run,
+   * after which a YouTube clip is tried when licensed stock fails.
+   * Licence unknown; human approval is the control. */
   videoSourcing?: boolean;
   /** Batch 7 visual lane preference. */
   visualLane?: 'auto'|'human'|'screen'|'stock_ok';
-  /** Batch 7: explicitly attempt a premise clip for scene 1. */
+  /** Explicit premise-clip opt-in for scene 1 (blocker B: off by
+   * default in both modes, rapid-list shape included; exact
+   * `true` only, and it does not enable the generic rung). */
   premiseClipHook?: boolean;
   /** Caption language mode (English / Devanagari Hindi / Roman Hinglish).
    * The brain applies it via prompt + audit; no transliteration engine. */
@@ -1459,9 +1463,10 @@ export async function generateFullReelRun(params: {
   bgmSourcing?: boolean;
   /**
    * Batch 33C: resolved run mode (server.ts serverMode, never raw
-   * request text). Default agency. Currently threaded to the
-   * meme-card download/probe gate; stock/BGM sourcing still run
-   * agency-default inside this pipeline (owed, disclosed in report).
+   * request text). Default agency; a corrupt runtime value reads
+   * agency-strict and fails the YouTube downloading lane closed
+   * (blocker B). Threaded to the meme-card gate and to scene
+   * sourcing (licence filtering + downloading-lane opt-in).
    */
   mode?: 'personal' | 'agency';
   /** Batch 4 buyer-detail loop: the buyer's own number/mistake/example,
@@ -1947,19 +1952,28 @@ Return ONLY valid JSON:
     pacing = { plan: rapidListPacingPlan(rapidListConfig), source: 'rapid_list_format' as const, citation: RAPID_LIST_PACING_CITATION };
     pacingPlan = pacing.plan;
   }
-  // Batch 15A: premise default-on for rapid-list stance shapes
-  // (verdict_5/two_tier/classic_terse; B11/B12 originality 2->4 combo,
-  // n=1). Explicit creator choice always wins; normal reels opt-in.
+  // Blocker B: YouTube downloading (generic + premise) is OFF by
+  // default in agency and personal mode — reference-link only.
+  // The rapid-list stance-shape premise evidence (n=1) now only
+  // justifies offering the opt-in; only the creator's exact
+  // explicit opt-in enables a rung, and a corrupt mode fails
+  // closed. The brain/hook family can suggest premise_clip but
+  // never downloads on its own (plan sites below).
+  const youtubeDownloadLane = resolveYouTubeDownloadLane({
+    mode: params.mode, explicit: params.videoSourcing,
+  });
   const premiseClipHookResolved = resolvePremiseClipHook({
     explicit: params.premiseClipHook,
     variant: rapidListConfig?.variant,
     rapidListEnabled: Boolean(rapidListConfig),
+    mode: params.mode,
   });
   const generationRepairs: string[] = [];
   generationRepairs.push(
     `Engine brain plan: hook ${brainPlan.hookFamily.replace(/_/g, ' ')} (${brainPlan.hookTriggers.join(' + ')}), structure ${brainPlan.structure.replace(/_/g, ' ')}, CTA ${brainPlan.cta.type}, cadence ${brainPlan.cadenceProfile}, captions ${brainPlan.captionMode.replace(/_/g, ' ')}. ${brainPlan.reasons.join(' ')}`
   );
-  generationRepairs.push(`Premise clip hook ${premiseClipHookResolved.enabled ? 'ON' : 'off'}: ${premiseClipHookResolved.reason}. ${premiseClipHookResolved.quotaNote}`);
+  generationRepairs.push(`Premise clip hook ${premiseClipHookResolved.enabled ? 'ON (explicit opt-in)' : 'off'}: ${premiseClipHookResolved.reason}. ${premiseClipHookResolved.quotaNote}`);
+  generationRepairs.push(`YouTube scene-clip downloading ${youtubeDownloadLane.enabled ? 'ON (explicit opt-in)' : 'off'}: ${youtubeDownloadLane.reason}.`);
   if (brainPlan.suggestedFormat === 'rapid_list' && !rapidListConfig) {
     generationRepairs.push(
       'Engine brain suggestion (not applied without your choice): this topic fits the Rapid Numbered List format — enable it in Studio to use it.'
@@ -2688,12 +2702,12 @@ Return structured JSON matching the exact schema.`;
             `Hook tournament: ${tourney.reasoning}${tourney.warning ? ` (${tourney.warning})` : ''}`
           );
           const winner = tourney.winner.candidate;
-        if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
+        // Blocker B: only the creator's explicit premise opt-in
+        // creates a download plan — a premise_clip winner/brain
+        // family is a reference suggestion, never a download.
+        if (premiseClipHookResolved.enabled) {
           premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
         }
-          if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
-            premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
-          }
           if (winner.id !== 'script-hook' && winner.text.trim() !== (stage2Data.hook ?? '').trim()) {
             const prevHook = stage2Data.hook;
             stage2Data.hook = winner.text;
@@ -2947,7 +2961,7 @@ Return structured JSON matching the exact schema.`;
         generationRepairs.push(`Hook tournament candidates scored: ${tourney.ranked.map((r) => `"${r.candidate.text}" (${r.candidate.family}) ${r.total}/10`).join(' | ')}.`);
         generationRepairs.push(`Hook tournament: ${tourney.reasoning}${tourney.warning ? ` (${tourney.warning})` : ''}`);
         const winner = tourney.winner.candidate;
-        if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
+        if (premiseClipHookResolved.enabled) {
           premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
         }
         if (winner.id !== 'script-hook' && winner.text.trim() !== (stage2Data.hook ?? '').trim()) {
@@ -3416,7 +3430,12 @@ Return structured JSON matching the exact schema.`;
       scenes: draftScenes,
       reelTitle: stage2Data.title,
       recipe: effectiveRecipe,
-      videoSourcing: params.videoSourcing !== false,
+      // Blocker B: resolved opt-ins only — never `!== false`.
+      // Premise and generic are separate opt-ins; mode threads
+      // through for licence filtering + corrupt-mode fail-closed.
+      videoSourcing: youtubeDownloadLane.enabled,
+      premiseClipOptIn: premiseClipHookResolved.enabled,
+      mode: params.mode,
       visualPolicy: { lane: params.visualLane ?? 'auto' },
       premiseHook: premiseHookPlan ?? undefined,
       // Batch 15A: scene-1 generic YouTube vision-scored vs real hook.
@@ -3442,7 +3461,7 @@ Return structured JSON matching the exact schema.`;
         : undefined;
       const decision = decideHookVisualMatch({
         hookText: stage2Data.hook,
-        premiseAttempted: Boolean(premiseHookPlan && params.videoSourcing !== false),
+        premiseAttempted: Boolean(premiseHookPlan && premiseClipHookResolved.enabled),
         scene1,
         premiseVisionVerified: Boolean(boundAsset?.tags?.includes('premise_vision_verified')),
         // Batch 46: markers keep only with a declaration from

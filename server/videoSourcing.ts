@@ -1476,33 +1476,90 @@ export const PREMISE_VISION_MAX_CALLS = 2;
 export const PREMISE_VISION_FRAME_COUNT = 3;
 
 /**
- * Batch 15A premise-clip default, evidence-based (n=1, labelled).
+ * YouTube downloading lane policy (blocker B, 15 Dec 2026):
+ * OFF by default in BOTH modes. A default agency run is
+ * reference-link only for YouTube — no search-download, no
+ * premise clip, zero licence-unknown assets from this lane.
+ * Personal mode is explicit opt-in too (it previously defaulted
+ * on through the pipeline's `videoSourcing !== false` and the
+ * rapid-list premise shape default). Only an exact boolean
+ * `true` opt-in enables a download rung; an absent/false/
+ * non-boolean choice stays off, and an explicit choice is
+ * preserved as-is. A corrupt mode value (present but not
+ * exactly 'personal'/'agency') fails closed: the lane stays
+ * off even with an opt-in, and the mode reads agency-strict.
+ * An omitted mode keeps the existing agency-default contract.
  *
- * Evidence: B11/B12 live run, tight_words verdict_5 shape, premise
- * clip vision-verified on scene 1 + proof card combo — originality
- * 2 -> 4 vs the B10 same-shape run without a premise clip (overall
- * 5.8 -> 6.2; script variance confounds, one run each, hook stayed
- * 3 — this is a lead, not a law). No comparable live evidence exists
- * for normal (non-list) reels, so those stay opt-in.
- *
- * Default-on therefore covers the rapid-list stance shapes only:
- * verdict_5 and two_tier (stance floor 0.8, fail severity) and
- * classic_terse (stance warn) — Studio cannot know which variant
- * the brain will pick when the creator toggles rapid list on, so
- * the Studio toggle defaults on with rapid list and the creator can
- * turn it off (their explicit choice always wins, see
- * resolvePremiseClipHook). Quota budget disclosed wherever the
- * default surfaces: premise verification draws at most
- * PREMISE_VISION_MAX_CALLS (2) calls from the shared vision lane
- * (default cap 3/day; vision is a capped lane and can never draw
- * the protected generation/critique reserve), quota-first before
- * stock vision. Licence stays unknown, human approval is the
- * control, and an unverified premise clip is still never credited.
+ * Historical premise evidence (n=1, labelled): B11/B12 live run,
+ * tight_words verdict_5 shape, premise clip vision-verified on
+ * scene 1 + proof card combo — originality 2 -> 4 vs the B10
+ * same-shape run without a premise clip (overall 5.8 -> 6.2;
+ * script variance confounds, one run each, hook stayed 3 — a
+ * lead, not a law). That evidence now only justifies OFFERING
+ * the opt-in on rapid-list stance shapes; it never turns the
+ * downloading lane on by itself. Quota budget disclosed
+ * wherever the opt-in surfaces: premise verification draws at
+ * most PREMISE_VISION_MAX_CALLS (2) calls from the shared
+ * vision lane (default cap 3/day; vision is a capped lane and
+ * can never draw the protected generation/critique reserve),
+ * quota-first before stock vision. Licence stays unknown,
+ * human approval is the control, and an unverified premise
+ * clip is still never credited.
  */
 export const PREMISE_DEFAULT_EVIDENCE_NOTE =
-  'Premise-clip default evidence (n=1): B11/B12 live tight_words verdict_5 run with a vision-verified premise clip + proof card scored originality 4 vs 2 for the B10 same-shape run without one (overall 5.8 -> 6.2; script variance confounds, hook stayed 3). Rapid-list stance shapes default premise on; normal reels stay opt-in for lack of evidence.';
+  'Premise-clip evidence (n=1): B11/B12 live tight_words verdict_5 run with a vision-verified premise clip + proof card scored originality 4 vs 2 for the B10 same-shape run without one (overall 5.8 -> 6.2; script variance confounds, hook stayed 3). The downloading lane is nevertheless off by default in agency and personal mode; that evidence only justifies offering the explicit opt-in.';
 export const PREMISE_QUOTA_BUDGET_NOTE =
   `Premise quota budget: at most ${PREMISE_VISION_MAX_CALLS} vision-lane call(s) per run for premise verification (shared vision lane, default cap 3/day, spent quota-first before stock vision; the protected generation/critique reserve is never drawn by vision). Quota-blocked or unverified premise sourcing falls back disclosed — no premise credit.`;
+
+export type YouTubeDownloadLaneMode = 'personal' | 'agency';
+
+export interface YouTubeDownloadLaneDecision {
+  enabled: boolean;
+  /** Resolved mode: exact 'personal' stays personal; omitted/corrupt reads agency. */
+  mode: YouTubeDownloadLaneMode;
+  /** True when a mode value was supplied but was not exactly personal/agency. */
+  corruptMode: boolean;
+  source: 'explicit_opt_in' | 'explicit_off' | 'opt_in_required' | 'corrupt_mode';
+  reason: string;
+}
+
+/**
+ * Single gate for every YouTube downloading rung (generic
+ * per-scene and premise). `explicit` must be the creator's own
+ * opt-in for this run — never a shape/brain/default inference.
+ */
+export function resolveYouTubeDownloadLane(params: {
+  mode?: unknown;
+  explicit?: unknown;
+}): YouTubeDownloadLaneDecision {
+  const rawMode = params?.mode;
+  const corruptMode =
+    rawMode !== undefined && rawMode !== null
+    && rawMode !== 'personal' && rawMode !== 'agency';
+  const mode: YouTubeDownloadLaneMode = rawMode === 'personal' ? 'personal' : 'agency';
+  if (corruptMode) {
+    return {
+      enabled: false, mode, corruptMode, source: 'corrupt_mode',
+      reason: 'mode value is corrupt (not exactly personal/agency) — YouTube downloading lane fails closed (reference-link only), opt-in not honoured until the mode resolves cleanly',
+    };
+  }
+  if (params?.explicit === true) {
+    return {
+      enabled: true, mode, corruptMode, source: 'explicit_opt_in',
+      reason: `creator explicitly opted in to YouTube clip downloading for this ${mode} run (licence unknown, human approval is the control)`,
+    };
+  }
+  if (params?.explicit === false) {
+    return {
+      enabled: false, mode, corruptMode, source: 'explicit_off',
+      reason: `creator explicitly turned YouTube clip downloading off for this ${mode} run (reference-link only)`,
+    };
+  }
+  return {
+    enabled: false, mode, corruptMode, source: 'opt_in_required',
+    reason: `no explicit opt-in — YouTube downloading lane is off by default in ${mode} mode (reference-link only; licence-unknown clips are never downloaded by default)`,
+  };
+}
 
 export interface PremiseDefaultDecision {
   defaultOn: boolean;
@@ -1512,56 +1569,61 @@ export interface PremiseDefaultDecision {
 }
 
 /**
- * Shape-based premise default. `variant` is the rapid-list variant
- * when known server-side (brain-picked); Studio passes only
- * rapidListEnabled because the variant is not chosen yet there.
+ * Shape-based premise default: always OFF now (blocker B).
+ * Rapid-list stance shapes (verdict_5/two_tier/classic_terse)
+ * are where the n=1 evidence suggests offering the opt-in;
+ * the shape itself never enables downloading.
  */
 export function premiseClipDefaultForShape(shape: {
   rapidListEnabled?: boolean;
   variant?: string | null;
+  mode?: unknown;
 }): PremiseDefaultDecision {
-  const variant = shape.variant ?? null;
+  const variant = shape?.variant ?? null;
   const stanceShape =
     variant === 'verdict_5' || variant === 'two_tier' || variant === 'classic_terse';
-  if (stanceShape || shape.rapidListEnabled) {
-    return {
-      defaultOn: true,
-      reason:
-        `rapid-list stance shape${variant ? ` (${variant})` : ''} — premise clip defaults on (creator can turn it off)`,
-      quotaNote: PREMISE_QUOTA_BUDGET_NOTE,
-      evidenceNote: PREMISE_DEFAULT_EVIDENCE_NOTE,
-    };
-  }
+  const lane = resolveYouTubeDownloadLane({ mode: shape?.mode });
   return {
     defaultOn: false,
-    reason:
-      'normal reel shape — no live evidence premise earns credit here, so it stays opt-in',
+    reason: lane.corruptMode
+      ? lane.reason
+      : stanceShape || shape?.rapidListEnabled
+        ? `rapid-list stance shape${variant ? ` (${variant})` : ''} — premise clip is offered as an explicit opt-in (n=1 evidence) but defaults OFF in ${lane.mode} mode; no download without the creator turning it on`
+        : `premise clip defaults OFF in ${lane.mode} mode — explicit opt-in required before any YouTube download`,
     quotaNote: PREMISE_QUOTA_BUDGET_NOTE,
     evidenceNote: PREMISE_DEFAULT_EVIDENCE_NOTE,
   };
 }
 
 /**
- * Explicit creator choice always wins over the shape default;
- * only an absent choice falls through to the evidence-based
- * default. Server callers that omit premiseClipHook should resolve
- * through here so the server default matches the Studio toggle.
+ * Premise hook resolution: enabled ONLY on the creator's exact
+ * explicit opt-in in a cleanly resolved mode. Absent choice,
+ * explicit off, non-boolean choice and corrupt mode all stay
+ * off — the brain/shape can suggest, never download.
  */
 export function resolvePremiseClipHook(params: {
   explicit?: boolean | null;
   rapidListEnabled?: boolean;
   variant?: string | null;
-}): PremiseDefaultDecision & { enabled: boolean; source: 'explicit' | 'shape_default' } {
+  mode?: unknown;
+}): PremiseDefaultDecision & {
+  enabled: boolean;
+  source: 'explicit' | 'opt_in_required' | 'corrupt_mode';
+} {
   const decision = premiseClipDefaultForShape(params);
-  if (typeof params.explicit === 'boolean') {
+  const lane = resolveYouTubeDownloadLane({ mode: params?.mode, explicit: params?.explicit });
+  if (lane.corruptMode) {
+    return { ...decision, enabled: false, source: 'corrupt_mode', reason: lane.reason };
+  }
+  if (typeof params?.explicit === 'boolean') {
     return {
       ...decision,
-      enabled: params.explicit,
+      enabled: lane.enabled,
       source: 'explicit',
-      reason: `creator explicitly turned premise clip ${params.explicit ? 'on' : 'off'}; shape default (${decision.defaultOn ? 'on' : 'off'}) not applied`,
+      reason: lane.reason,
     };
   }
-  return { ...decision, enabled: decision.defaultOn, source: 'shape_default' };
+  return { ...decision, enabled: false, source: 'opt_in_required' };
 }
 const MAX_FRAME_BYTES = 1_200_000;
 
@@ -2802,7 +2864,7 @@ export async function videoSourcingStatus(params?: {
     ? 'YouTube sourcing off: YOUTUBE_API_KEY is not set.'
     : !ytDlp.available
       ? `YouTube sourcing off: ${ytDlp.note}`
-      : 'YouTube sourcing on: per-scene search + download, licence unknown, human approval is the control.';
+      : 'YouTube downloading available but OFF by default (agency and personal, reference-link only): per-scene/premise search + download runs only on explicit opt-in for the run, licence unknown, human approval is the control.';
   return {
     youtube: { apiKeyConfigured, ytDlpAvailable: ytDlp.available, note: youtubeNote },
     instagram: {

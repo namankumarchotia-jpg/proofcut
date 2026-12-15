@@ -388,7 +388,7 @@ export function checkMicSupport(nav?: Partial<Navigator>): MicErrorResult | null
  * 1. Human take (only a validated take — see humanTakeProblems)
  * 2. ElevenLabs (if paid commercial tier)
  * 3. Gemini TTS (if available)
- * 4. edge-tts (local free fallback)
+ * 4. edge-tts (free fallback: Microsoft online service via local CLI, not local synthesis)
  * Batch 34: availability is boolean-exact (the string "false" is not
  * available), and when every source is unavailable the verdict is
  * 'none' / blocked — legacy still returned edge-tts.

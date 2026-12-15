@@ -173,7 +173,7 @@ export const MODEL_RATES: Record<string, ModelRateCard> = {
     inputPerMillionUsd: 0,
     outputPerMillionUsd: 0,
     groundingPerRequestUsd: 0,
-    sourceNote: 'Free local edge-tts fallback ($0.00)',
+    sourceNote: 'edge-tts free fallback via local CLI to Microsoft online service — not local synthesis ($0.00)',
   },
 };
 
@@ -456,8 +456,9 @@ export function resolveModelRate(
       const free = card.inputPerMillionUsd === 0 && card.outputPerMillionUsd === 0 && card.groundingPerRequestUsd === 0;
       // A $0 rate card is a free SEAT, not a free model id: the
       // ':free' cards are OpenRouter seats and 'edge-tts' is the
-      // local edge_tts seat. On any other (or no) provider the same
-      // id is unknown — never known+free (batch40).
+      // edge_tts seat (local CLI, Microsoft online synthesis). On any
+      // other (or no) provider the same id is unknown — never
+      // known+free (batch40).
       if (free && !isKnownFreeSeat(model, provider)) {
         return { rate: UNKNOWN_RATE, known: false, free: false };
       }
@@ -467,7 +468,7 @@ export function resolveModelRate(
     return { rate: UNKNOWN_RATE, known: false, free: false };
   }
   // Exact verified free seats only (catalogued OpenRouter ':free'
-  // models on openrouter, Groq/Cloudflare gpt-oss, local edge-tts).
+  // models on openrouter, Groq/Cloudflare gpt-oss, edge-tts via local CLI).
   // A ':free' suffix on anything else is unknown, not free.
   if (isKnownFreeSeat(model, provider)) return { rate: FREE_RATE, known: true, free: true };
   return { rate: UNKNOWN_RATE, known: false, free: false };

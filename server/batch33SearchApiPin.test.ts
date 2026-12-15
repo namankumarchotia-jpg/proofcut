@@ -8,7 +8,10 @@
  * Mock only: injected resolver/connector/fetch, zero network/quota.
  */
 // @ts-expect-error bun:test types not in tsconfig; runtime is bun test
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { fetchSearchApi, redactSearchSecrets } from './searchApiFetch';
 import type { DnsResolver, PinnedConnector } from './dnsPin';
 import {
@@ -18,6 +21,20 @@ import {
 } from './stockMedia';
 import { searchYouTubeCandidates } from './videoSourcing';
 import { searchOpenverseAudio } from './bgmSourcing';
+
+// Hermetic Pixabay cache: the pinned Pixabay search below must never
+// read/write the operator's real data/cache/pixabay_search_cache.json
+// (a fresh 24h entry would cache-hit past the pinned connector and
+// the DNS-pinned note would never fire; test queries also fill its
+// 200-entry cap). Restored in afterAll; bun test shares one process.
+const pixabayCacheTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'batch33-pixabay-cache-'));
+const savedPixabayCacheEnv = process.env.PROOFCUT_PIXABAY_CACHE_FILE;
+process.env.PROOFCUT_PIXABAY_CACHE_FILE = path.join(pixabayCacheTmp, 'pixabay_search_cache.json');
+afterAll(() => {
+  if (savedPixabayCacheEnv === undefined) delete process.env.PROOFCUT_PIXABAY_CACHE_FILE;
+  else process.env.PROOFCUT_PIXABAY_CACHE_FILE = savedPixabayCacheEnv;
+  fs.rmSync(pixabayCacheTmp, { recursive: true, force: true });
+});
 
 const publicResolver: DnsResolver = async () => [
   { address: '93.184.216.34', family: 4, ttlSec: 120 },
@@ -36,6 +53,21 @@ const jsonConnector = (
     tlsServernameUsed: req.sniServername,
   };
 };
+
+/**
+ * Unique Pixabay query that survives cleanStockQuery screening.
+ * A numeric suffix (Date.now()/Math.random()) is phone-shaped, so
+ * screenedOwnerText withholds the whole query and the search falls
+ * back to 'city night' — one shared cache key, and in a clean
+ * cache a repeat search cache-hits past the pinned connector (the
+ * dirty real cache masked this: full at its 200-entry cap, the
+ * 'city night' write was sliced off on save). Letters only.
+ */
+function uniqueStockQuery(prefix: string): string {
+  const letters = Array.from({ length: 10 }, () =>
+    'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
+  return `${prefix} ${letters}`;
+}
 
 async function withEnv<T>(env: Record<string, string>, fn: () => Promise<T>): Promise<T> {
   const saved = new Map<string, string | undefined>();
@@ -244,7 +276,9 @@ describe('batch33 search call sites take the pinned route', () => {
   test('Pixabay + Openverse image searches pinned; injected stock search disclosed unpinned', async () => {
     await withEnv({ PIXABAY_API_KEY: 'pixabay-test-key' }, async () => {
       const notes: string[] = [];
-      const q = `batch33-${Date.now()}-${Math.random()}`; // dodge the 24h disk cache
+      // Unique per run: the temp cache above is per-file, so an
+      // in-process rerun must not cache-hit past the pinned connector.
+      const q = uniqueStockQuery('batchthirtythree city');
       const items = await searchPixabayVideos(q, {
         pinnedResolver: publicResolver,
         pinnedConnector: jsonConnector({

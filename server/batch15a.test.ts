@@ -6,9 +6,10 @@
  * scoring (kept / partial-floor rejected / quota-blocked unscored /
  * provider-error unscored, one call max, reserve-protecting capped
  * lane, no premise credit), stockMedia carry-through of the score
- * as visionRelevance; (2) evidence-based premise default policy
- * (rapid-list stance shapes on, normal opt-in, explicit wins,
- * quota budget + n=1 evidence disclosed); (3) comedy/food/travel
+ * as visionRelevance; (2) premise opt-in policy (blocker B: off
+ * by default in both modes incl. rapid-list stance shapes,
+ * explicit opt-in wins, quota budget + n=1 evidence disclosed);
+ * (3) comedy/food/travel
  * premise synonyms, presenter markers, niche templates/exclusions,
  * no finance leakage.
  */
@@ -398,27 +399,38 @@ describe('batch15a stockMedia scene-1 score carry-through', () => {
   });
 });
 
-describe('batch15a premise default policy', () => {
-  it('rapid-list stance shapes default on; normal reel opt-in', () => {
-    assert.equal(premiseClipDefaultForShape({ variant: 'verdict_5' }).defaultOn, true);
-    assert.equal(premiseClipDefaultForShape({ variant: 'two_tier' }).defaultOn, true);
-    assert.equal(premiseClipDefaultForShape({ variant: 'classic_terse' }).defaultOn, true);
-    assert.equal(premiseClipDefaultForShape({ rapidListEnabled: true }).defaultOn, true);
-    assert.equal(premiseClipDefaultForShape({ rapidListEnabled: false }).defaultOn, false);
-    assert.equal(premiseClipDefaultForShape({}).defaultOn, false);
-    assert.equal(premiseClipDefaultForShape({ variant: 'unknown_shape' }).defaultOn, false);
+describe('batch15a premise opt-in policy (blocker B)', () => {
+  it('defaults OFF for every shape and mode, rapid-list stance included', () => {
+    for (const shape of [
+      { variant: 'verdict_5' }, { variant: 'two_tier' },
+      { variant: 'classic_terse' }, { rapidListEnabled: true },
+      { rapidListEnabled: false }, {}, { variant: 'unknown_shape' },
+      { variant: 'verdict_5', mode: 'personal' },
+      { variant: 'verdict_5', mode: 'agency' },
+    ]) {
+      assert.equal(premiseClipDefaultForShape(shape).defaultOn, false, JSON.stringify(shape));
+    }
+    assert.match(
+      premiseClipDefaultForShape({ variant: 'verdict_5' }).reason,
+      /explicit opt-in.*defaults OFF/
+    );
   });
 
-  it('explicit creator choice always wins; absent choice uses shape default', () => {
+  it('only exact explicit opt-in enables; absent/off/corrupt stay off', () => {
     const off = resolvePremiseClipHook({ explicit: false, variant: 'verdict_5' });
     assert.equal(off.enabled, false);
     assert.equal(off.source, 'explicit');
     const on = resolvePremiseClipHook({ explicit: true, rapidListEnabled: false });
     assert.equal(on.enabled, true);
     assert.equal(on.source, 'explicit');
-    const shape = resolvePremiseClipHook({ variant: 'verdict_5' });
-    assert.equal(shape.enabled, true);
-    assert.equal(shape.source, 'shape_default');
+    const personal = resolvePremiseClipHook({ explicit: true, mode: 'personal' });
+    assert.equal(personal.enabled, true);
+    const absent = resolvePremiseClipHook({ variant: 'verdict_5' });
+    assert.equal(absent.enabled, false);
+    assert.equal(absent.source, 'opt_in_required');
+    const corrupt = resolvePremiseClipHook({ explicit: true, mode: 'Personal' });
+    assert.equal(corrupt.enabled, false);
+    assert.equal(corrupt.source, 'corrupt_mode');
   });
 
   it('quota budget and n=1 evidence disclosed in every decision', () => {
@@ -430,6 +442,7 @@ describe('batch15a premise default policy', () => {
       assert.match(d.quotaNote, /reserve is never drawn/);
       assert.match(d.evidenceNote, /n=1/);
       assert.match(d.evidenceNote, /originality 4 vs 2/);
+      assert.match(d.evidenceNote, /off by default in agency and personal mode/);
     }
   });
 });

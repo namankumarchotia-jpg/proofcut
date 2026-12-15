@@ -154,7 +154,7 @@ describe('batch14e rung disclosure summary', () => {
       assert.equal(premiseCalls, 0);
       assert.equal(youtubeCalls, 0);
       const notes = out.visualFallbackNotes.join('\n');
-      assert.match(notes, /premise YouTube not attempted — video sourcing is off/);
+      assert.match(notes, /premise YouTube not attempted — creator explicitly turned YouTube clip downloading off/);
       assert.match(notes, /generic YouTube OFF for this run/);
       // The old misleading disclosure must not appear: no premise
       // verification ever ran.

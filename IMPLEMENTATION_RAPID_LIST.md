@@ -9321,3 +9321,10 @@ depth/wall/relight limits as before; long manga many-scene
 render memory as above. Gap: creator material 0/8; live
 panel quota-first 16 Dec; merge/capture (Naman); ML 2nd
 creator/niche.
+
+## Claude merge blockers fixed — 15 Dec 2026
+- README/check:claims: yt-dlp lane disclosed, YouTube/Instagram licence unknown, agency default OFF reference-only, personal explicit opt-in; Openverse music licence-filtered mood/BPM only, no key detection/matching; edge-tts Microsoft online service via local CLI, not local synthesis; Kokoro/Piper not default.
+- YouTube/premise download lane OFF by default agency+personal, exact explicit opt-in only, corrupt mode fail-closed; default agency test 0 downloads / 0 licence-unknown fetched assets.
+- Pixabay batch32/33 hermetic via PROOFCUT_PIXABAY_CACHE_FILE temp injection; clean-cache proof.
+- CI workflow .github/workflows/ci.yml added (typecheck, check:claims, test, build; pixabay cache under runner.temp). Push may need workflow permission.
+- CC-BY attribution recorded in manifest; auto export-caption credit not yet wired (follow-up).
