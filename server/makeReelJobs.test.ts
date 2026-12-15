@@ -260,3 +260,297 @@ describe('makeReelJobs process events (v4 behind-the-scenes)', () => {
     assert.match(last.narration, /Voice provider unavailable/);
   });
 });
+
+describe('batch42 makeReelJobs owner fixes', () => {
+  it('cap/watchdog/kind/creator exact-validated', () => {
+    const exec = async () => ({ statusCode: 201, body: {} });
+    assert.throws(() => new MakeReelJobStore({ maxConcurrentPerCreator: Number.NaN }));
+    assert.throws(() => new MakeReelJobStore({ maxConcurrentPerCreator: Infinity }));
+    assert.throws(() => new MakeReelJobStore({ maxJobMs: 0 }));
+    const store = new MakeReelJobStore();
+    assert.throws(() => store.start('c', exec, { maxConcurrentPerCreator: 1.5 }));
+    assert.throws(() => store.start('c', exec, { maxJobMs: Number.NaN }));
+    assert.throws(() => store.start('c', exec, { kind: 'publish' as never }));
+    assert.throws(() => store.start('', exec));
+  });
+
+  it('idempotency: long keys hash (no truncation collision), kind binds', async () => {
+    const store = new MakeReelJobStore();
+    const exec = async () => ({ statusCode: 201, body: {} });
+    const key = 'k'.repeat(200);
+    const a = store.start('c', exec, { idempotencyKey: `${key}-A` });
+    await tick();
+    assert.notEqual(
+      store.start('c', exec, { idempotencyKey: `${key}-B` }).id, a.id);
+    await tick();
+    assert.equal(
+      store.start('c', exec, { idempotencyKey: `${key}-A` }).id, a.id);
+    assert.notEqual(store.start('c', exec,
+      { idempotencyKey: `${key}-A`, kind: 'rework' }).id, a.id);
+  });
+
+  it('null result body never finishes done; corrupt costs never within_cap', async () => {
+    const store = new MakeReelJobStore();
+    const job = store.start('c', async (report) => {
+      report({ stage: 'Script', progress: Number.NaN, costUsd: -5, costCapUsd: Infinity });
+      return { statusCode: 200, body: null } as never;
+    });
+    await tick();
+    assert.equal(store.get('c', job.id)?.status, 'error');
+    assert.equal(store.get('c', job.id)?.result?.body.code, 'JOB_RESULT_INVALID');
+    const out = serializeMakeReelJob({
+      ...job,
+      progress: { stage: 'X', progress: 999, costUsd: -5, costCapUsd: Infinity, updatedAt: 1 },
+    } as never);
+    assert.equal(out.costGuardrail, 'unmeasured');
+    assert.equal(out.progress, 100); // clamped, never 999
+    assert.doesNotThrow(() => serializeMakeReelJob(null as never));
+  });
+
+  it('persisted records validate on load: forged skipped, valid loads', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-jobs42-'));
+    const store1 = new MakeReelJobStore({ dir });
+    const good = store1.start('creator-a',
+      async () => ({ statusCode: 201, body: { run: { id: 'r1' } } }));
+    await tick();
+    const now = Date.now();
+    fs.writeFileSync(path.join(dir, 'job-forged.json'), JSON.stringify({
+      id: 'job-forged', creatorId: 'creator-a', status: 'approved_published',
+      kind: 'generation', createdAt: now, finishedAt: now,
+      progress: { stage: 'Done', progress: 100, updatedAt: now },
+      providerAttempts: [], events: [],
+      result: { statusCode: 200, body: {} }, persistedVersion: 1,
+    }));
+    fs.writeFileSync(path.join(dir, 'job-nullbody.json'), JSON.stringify({
+      id: 'job-nullbody', creatorId: 'creator-a', status: 'done',
+      kind: 'generation', createdAt: now, finishedAt: now,
+      progress: { stage: 'Done', progress: 100, updatedAt: now },
+      providerAttempts: [], events: [],
+      result: { statusCode: 200, body: null }, persistedVersion: 1,
+    }));
+    const store2 = new MakeReelJobStore({ dir });
+    assert.equal(store2.get('creator-a', good.id)?.status, 'done');
+    assert.equal(store2.get('creator-a', 'job-forged'), null);
+    assert.equal(store2.get('creator-a', 'job-nullbody'), null);
+  });
+});
+
+describe('batch80 makeReelJobs owner fixes (batch79 hunt #3)', () => {
+  const PHONE = '9876543210';
+  const BEN = '৯৮৭৬৫৪৩২১০১';
+  const noEcho = (v: unknown) => {
+    const text = typeof v === 'string' ? v : JSON.stringify(v);
+    assert.ok(!text.includes(PHONE), text.slice(0, 300));
+    assert.ok(!text.includes(BEN), text.slice(0, 300));
+    assert.ok(!/guaranteed/i.test(text), text.slice(0, 300));
+  };
+  const getter = (key: string, base: Record<string, unknown> = {}) => {
+    Object.defineProperty(base, key, {
+      get() { throw new Error(`boom guaranteed ${BEN}`); },
+    });
+    return base;
+  };
+
+  it('creatorId/idempotencyKey slug-id validated: guarantee/phone rejected, no echo, not stored', async () => {
+    const store = new MakeReelJobStore();
+    let runs = 0;
+    const exec = async () => { runs += 1; return { statusCode: 201, body: {} }; };
+    for (const badCreator of [
+      `guaranteed-${BEN}`, 'guaranteed', PHONE, `call-${PHONE}`,
+      'nine-eight-seven-six-five-four', 'creator a', 'creator/a',
+      'a@b.example', 'rights-cleared-creator', '',
+    ]) {
+      assert.throws(() => store.start(badCreator, exec),
+        (e: Error) => { noEcho(e.message); return e instanceof TypeError; });
+    }
+    for (const badKey of [
+      `guaranteed ${BEN}`, PHONE, `key-${PHONE}`, 'guaranteed',
+      'nine eight seven six five', 'key with spaces', 'key/with/slash',
+      `${'k'.repeat(200)}-guaranteed-${BEN}`,
+    ]) {
+      assert.throws(
+        () => store.start('creator-a', exec, { idempotencyKey: badKey }),
+        (e: Error) => { noEcho(e.message); return e instanceof TypeError; });
+    }
+    assert.equal(runs, 0);
+    // Legit slug/UUID ids still work; long valid keys hash, not echo.
+    const uuidKey = '123e4567-e89b-12d3-a456-426614174000';
+    const a = store.start('dead_deeds', exec, { idempotencyKey: uuidKey });
+    assert.equal(a.idempotencyKey, uuidKey);
+    await tick();
+    const longKey = 'k'.repeat(200);
+    const b = store.start('creator-1', exec, { idempotencyKey: longKey });
+    assert.match(b.idempotencyKey ?? '', /^sha256:[0-9a-f]{64}$/);
+    await tick();
+    assert.equal(runs, 2);
+    // Invalid creator lookups fail closed.
+    assert.equal(store.get(`guaranteed-${BEN}`, a.id), null);
+    assert.equal(store.cancel(PHONE, a.id), null);
+  });
+
+  it('2999/future store clock clamps to server time, disclosed; past clock honoured', async () => {
+    const forged = new MakeReelJobStore(
+      { now: () => Date.parse('2999-01-01') });
+    const job = forged.start('creator-a',
+      async () => ({ statusCode: 201, body: {} }));
+    assert.ok(job.createdAt <= Date.now() + 5 * 60_000);
+    assert.equal(job.clockClamped, true);
+    await tick();
+    const payload = serializeMakeReelJob(job);
+    assert.equal(payload.clockClamped, true);
+    assert.match(String(payload.clockNote), /clamped to server time/);
+    assert.ok((payload.elapsedMs as number) < 60_000);
+    const past = Date.parse('2026-12-14T12:00:00Z');
+    const pastStore = new MakeReelJobStore({ now: () => past });
+    const pastJob = pastStore.start('creator-a',
+      async () => ({ statusCode: 201, body: {} }));
+    assert.equal(pastJob.createdAt, past);
+    assert.equal(pastJob.clockClamped, undefined);
+    await tick();
+    // Forged serialize clocks/timestamps clamp + disclose too.
+    const ser = serializeMakeReelJob({
+      id: 'job-1', creatorId: 'c', status: 'done',
+      createdAt: Date.parse('2999-01-01'),
+      finishedAt: Date.parse('2999-01-02'),
+      progress: { stage: 'Done', progress: 100, updatedAt: past },
+      providerAttempts: [], events: [], kind: 'generation',
+      result: { statusCode: 200, body: {} },
+    } as never, Date.parse('2999-01-03'));
+    assert.equal(ser.clockClamped, true);
+    assert.equal(ser.elapsedMs, 0);
+  });
+
+  it('serialize bounded + screened echo; legit run body and media path pass', () => {
+    const ser = serializeMakeReelJob({
+      id: `job-guaranteed-${BEN}`, creatorId: 'c', status: 'done',
+      createdAt: Date.now() - 1000, finishedAt: Date.now(),
+      progress: {
+        stage: `guaranteed ${BEN}`, progress: 100,
+        message: `call ${PHONE}`, updatedAt: Date.now(),
+      },
+      providerAttempts: [
+        ...Array.from({ length: 2000 }, () => ({
+          stage: 's', provider: `guaranteed${BEN}`, model: 'm',
+          status: 'ok', ms: 1, detail: `call ${BEN}`,
+        })),
+        { stage: 'Script', provider: 'groq', model: 'openai/gpt-oss-120b',
+          status: 'ok', ms: 12, detail: `call ${BEN}` },
+      ],
+      events: Array.from({ length: 2000 }, () => ({
+        kind: 'stage', stageId: 'script', stageLabel: `guaranteed ${BEN}`,
+        narration: `call ${BEN}`, seq: 1, at: Date.now(), elapsedMs: 1,
+      })),
+      kind: 'generation',
+      result: {
+        statusCode: 200,
+        body: {
+          note: `guaranteed ${BEN}`,
+          run: { id: 'r1', mediaUrl: '/api/creators/dead_deeds/videos/1734000000000.mp4' },
+          apiKey: 'SECRET123',
+          nested: { [`guaranteed-${BEN}`]: 'x', ok: 'draft ready' },
+          clockClamped: false,
+        },
+      },
+    } as never);
+    noEcho(ser);
+    assert.ok(!JSON.stringify(ser).includes('SECRET123'));
+    assert.equal(ser.jobId, 'unknown');
+    assert.equal(ser.stage, 'Unknown');
+    assert.equal(ser.progressMessage, undefined);
+    assert.ok((ser.providerAttempts as unknown[]).length <= 50);
+    assert.ok((ser.processEvents as unknown[]).length <= 200);
+    assert.equal(ser.lastProvider, 'groq');
+    const run = ser.run as { id: string; mediaUrl: string };
+    assert.equal(run.id, 'r1');
+    assert.ok(run.mediaUrl.endsWith('.mp4'));
+    assert.equal((ser.nested as Record<string, unknown>).ok, 'draft ready');
+  });
+
+  it('getter params fail closed without throwing foreign text', async () => {
+    for (const key of ['result', 'progress', 'providerAttempts',
+      'events', 'provenance', 'status', 'id', 'createdAt']) {
+      let payload: Record<string, unknown> | undefined;
+      assert.doesNotThrow(() => {
+        payload = serializeMakeReelJob(getter(key, {
+          id: 'job-1', status: 'error', createdAt: Date.now(),
+          progress: { stage: 'Script', progress: 10, updatedAt: Date.now() },
+          providerAttempts: [], events: [], kind: 'generation',
+        }) as never);
+      });
+      noEcho(payload);
+    }
+    const store = new MakeReelJobStore();
+    let runs = 0;
+    const exec = async () => { runs += 1; return { statusCode: 201, body: {} }; };
+    assert.throws(
+      () => store.start('creator-a', exec, getter('idempotencyKey') as never),
+      (e: Error) => { noEcho(e.message); return e instanceof TypeError; });
+    assert.throws(
+      () => new MakeReelJobStore(getter('dir') as never),
+      (e: Error) => { noEcho(e.message); return e instanceof TypeError; });
+    assert.equal(runs, 0);
+    // Getter progress updates are ignored; the job still finishes.
+    const job = store.start('creator-a', async (report) => {
+      report(getter('stage', { progress: 40 }) as never);
+      report({ stage: `guaranteed ${BEN}`, message: `call ${BEN}` });
+      return { statusCode: 201, body: { note: `guaranteed ${BEN}` } };
+    });
+    await tick();
+    assert.equal(store.get('creator-a', job.id)?.status, 'done');
+    noEcho(serializeMakeReelJob(job));
+    noEcho(job.result);
+    // Sensitive executor throws become a generic stored error.
+    const failed = store.start('creator-b', async () => {
+      throw new Error(`guaranteed call ${BEN}`);
+    });
+    await tick();
+    assert.equal(store.get('creator-b', failed.id)?.status, 'error');
+    noEcho(serializeMakeReelJob(failed));
+    noEcho(failed.result);
+  });
+
+  it('persisted guarantee/phone records never load or echo; bad key dropped', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-jobs80-'));
+    try {
+      const now = Date.now();
+      const base = {
+        status: 'done', kind: 'generation', createdAt: now,
+        finishedAt: now,
+        progress: { stage: 'Done', progress: 100, updatedAt: now },
+        providerAttempts: [], events: [],
+        result: { statusCode: 200, body: {} }, persistedVersion: 1,
+      };
+      fs.writeFileSync(path.join(dir, 'job-badcreator.json'), JSON.stringify({
+        ...base, id: 'job-badcreator', creatorId: `guaranteed-${BEN}`,
+      }));
+      fs.writeFileSync(path.join(dir, 'job-future.json'), JSON.stringify({
+        ...base, id: 'job-future', creatorId: 'creator-a',
+        createdAt: Date.parse('2999-01-01'),
+        finishedAt: Date.parse('2999-01-01'),
+      }));
+      fs.writeFileSync(path.join(dir, 'job-screened.json'), JSON.stringify({
+        ...base, id: 'job-screened', creatorId: 'creator-a',
+        idempotencyKey: `guaranteed ${BEN}`,
+        progress: {
+          stage: `guaranteed ${BEN}`, progress: 100,
+          message: `call ${BEN}`, updatedAt: now,
+        },
+        providerAttempts: [{
+          stage: 's', provider: `guaranteed${BEN}`, model: 'm',
+          status: 'ok', ms: 1,
+        }],
+        result: { statusCode: 200, body: { note: `guaranteed ${BEN}` } },
+      }));
+      const store = new MakeReelJobStore({ dir });
+      assert.equal(store.get('creator-a', 'job-badcreator'), null);
+      assert.equal(store.get('creator-a', 'job-future'), null);
+      const screened = store.get('creator-a', 'job-screened');
+      assert.equal(screened?.status, 'done');
+      assert.equal(screened?.idempotencyKey, undefined);
+      noEcho(screened);
+      noEcho(serializeMakeReelJob(screened!));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

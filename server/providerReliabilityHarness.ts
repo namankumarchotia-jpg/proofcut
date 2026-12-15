@@ -26,7 +26,11 @@ import {
   type ChainStep,
   type StageResilienceRecord,
 } from '../src/lib/llmResilience';
-import { ProviderHealthRegistry } from './providerHealth';
+import {
+  ProviderHealthRegistry, isValidModelId, isValidProviderId,
+} from './providerHealth';
+import { captionHasSensitivePattern } from '../src/lib/captionRules';
+import { hasUnsafeClaimText } from '../src/lib/proofCard';
 import {
   CLOUDFLARE_FREE_MODEL,
   GEMINI_FALLBACK_MODEL,
@@ -37,7 +41,9 @@ import {
   OPENAI_FALLBACK_MODEL,
   OPENROUTER_FREE_MODELS,
 } from './multiLlm';
-import { DEFAULT_COST_LIMITS, checkCostLimits } from '../src/lib/costCalculator';
+import {
+  DEFAULT_COST_LIMITS, MAX_COST_LIMIT_USD, checkCostLimits,
+} from '../src/lib/costCalculator';
 import type { CostLimits } from '../src/types/studio';
 
 export const SIMULATION_LABEL =
@@ -174,16 +180,153 @@ export interface HarnessOptions {
 }
 
 /**
+ * Batch 81 owner fix (batch80 hunt #3): guarantee/phone seat ids
+ * echoed into the report and table and then crashed the run —
+ * llmResilience renames an unsafe provider/model label, so the
+ * stats lookup by the raw seat id missed and threw. Jobs was
+ * unbounded and fractional (2.5 reported 2.5 but ran 3), and NaN
+ * seed/successProb, negative latency/cost and getter options all
+ * passed or threw foreign text. Every option is now read once,
+ * validated and copied before any simulated job runs; corrupt
+ * input rejects whole with a screened message (the rejected value
+ * is never echoed), so a seat that reaches the chain is exactly
+ * the seat the stats map is keyed by. Bounds mirror the batch80
+ * strict guard; cost limits keep checkCostLimits semantics
+ * (explicit 0 = cap disabled, ceiling MAX_COST_LIMIT_USD).
+ */
+export const MAX_SIMULATION_JOBS = 200;
+export const MAX_SIMULATED_PROFILES = 32;
+export const MAX_SIMULATED_FAILURE_STATUSES = 16;
+export const MAX_SIMULATED_LATENCY_MS = 60_000;
+export const MAX_SIMULATED_COST_USD = 1;
+export const MAX_SIMULATION_SEED = 2 ** 31;
+
+const SPELLED81 = /\b(zero|one|two|three|four|five|six|seven|eight|nine)\b(\s+\b(zero|one|two|three|four|five|six|seven|eight|nine)\b){4,}/i;
+const INVISIBLE81 = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f]/u;
+/** Guarantee/clearance/phone (any digit script or spelled)/secret
+ * text may never ride a seat id, label or assumption line. */
+const unsafeSeatText = (v: string): boolean =>
+  captionHasSensitivePattern(v) || hasUnsafeClaimText(v)
+  || SPELLED81.test(v) || INVISIBLE81.test(v)
+  || /guarante|guar[a4]nte|clearance|rights[- ]cleared|\bbearer\b|\b(api[_-]?key|password|secret)\b/i.test(v);
+/** Simulated provider ids are plain slugs (gemini, sim-a). */
+const validSimProvider = (v: unknown): v is string =>
+  typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(v)
+  && isValidProviderId(v) && !unsafeSeatText(v);
+/** Model ids keep real shapes (openai/gpt-oss-120b,
+ * @cf/openai/gpt-oss-20b, ...:free) but stay within the
+ * llmResilience safe-label width so the chain never renames one. */
+const validSimModel = (v: unknown): v is string =>
+  typeof v === 'string' && v.length <= 100
+  && isValidModelId(v) && !unsafeSeatText(v);
+const numIn81 = (v: unknown, lo: number, hi: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const intIn81 = (v: unknown, lo: number, hi: number): v is number =>
+  Number.isInteger(v) && numIn81(v, lo, hi);
+const isRec81 = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const corruptOpts = (): Error => new Error(
+  'provider reliability simulation options corrupt — withheld '
+  + '(simulated run not started, rejected values not echoed)',
+);
+/** Read one field; a throwing getter is corrupt input, never a
+ * foreign error (or its embedded text) escaping the harness. */
+function readOpt(obj: Record<string, unknown>, key: string): unknown {
+  try {
+    return obj[key];
+  } catch {
+    throw corruptOpts();
+  }
+}
+
+function validateProfiles(raw: unknown): SimulatedSeatProfile[] {
+  if (!Array.isArray(raw) || raw.length < 1
+    || raw.length > MAX_SIMULATED_PROFILES) throw corruptOpts();
+  const seen = new Set<string>();
+  return raw.map((entry) => {
+    if (!isRec81(entry)) throw corruptOpts();
+    const provider = readOpt(entry, 'provider');
+    const model = readOpt(entry, 'model');
+    const successProb = readOpt(entry, 'successProb');
+    const failureStatuses = readOpt(entry, 'failureStatuses');
+    const latencyMs = readOpt(entry, 'latencyMs');
+    const simulatedCostUsd = readOpt(entry, 'simulatedCostUsd');
+    const quotaSuccesses = readOpt(entry, 'quotaSuccesses');
+    if (!validSimProvider(provider) || !validSimModel(model)
+      || !numIn81(successProb, 0, 1)
+      || !Array.isArray(failureStatuses)
+      || failureStatuses.length < 1
+      || failureStatuses.length > MAX_SIMULATED_FAILURE_STATUSES
+      || !failureStatuses.every((s) => intIn81(s, 100, 599))
+      || !Array.isArray(latencyMs) || latencyMs.length !== 2
+      || !numIn81(latencyMs[0], 0, MAX_SIMULATED_LATENCY_MS)
+      || !numIn81(latencyMs[1], latencyMs[0], MAX_SIMULATED_LATENCY_MS)
+      || !numIn81(simulatedCostUsd, 0, MAX_SIMULATED_COST_USD)
+      || !(quotaSuccesses === undefined
+        || intIn81(quotaSuccesses, 0, 10_000))) {
+      throw corruptOpts();
+    }
+    const seatId = `${provider}/${model}`;
+    if (seen.has(seatId)) throw corruptOpts(); // duplicate seat: stats would collapse
+    seen.add(seatId);
+    return {
+      provider, model, successProb,
+      failureStatuses: [...failureStatuses],
+      latencyMs: [latencyMs[0], latencyMs[1]] as [number, number],
+      simulatedCostUsd,
+      ...(quotaSuccesses === undefined ? {} : { quotaSuccesses }),
+    };
+  });
+}
+
+function validateCostLimits(raw: unknown): CostLimits {
+  if (raw === undefined) return { ...DEFAULT_COST_LIMITS };
+  if (!isRec81(raw)) throw corruptOpts();
+  const maxPerReelUsd = readOpt(raw, 'maxPerReelUsd');
+  const maxDailyUsd = readOpt(raw, 'maxDailyUsd');
+  const maxMonthlyUsd = readOpt(raw, 'maxMonthlyUsd');
+  if (!numIn81(maxPerReelUsd, 0, MAX_COST_LIMIT_USD)
+    || !numIn81(maxDailyUsd, 0, MAX_COST_LIMIT_USD)
+    || !numIn81(maxMonthlyUsd, 0, MAX_COST_LIMIT_USD)) {
+    throw corruptOpts();
+  }
+  return { maxPerReelUsd, maxDailyUsd, maxMonthlyUsd };
+}
+
+/**
  * Run the simulated harness. Keyless by construction: seats are local
  * functions; nothing reads env keys or touches the network.
  */
 export async function runProviderReliabilitySimulation(
   opts: HarnessOptions = {}
 ): Promise<ProviderReliabilityReport> {
-  const jobs = opts.jobs ?? 50;
-  const seed = opts.seed ?? 20261211;
-  const limits = opts.costLimits ?? DEFAULT_COST_LIMITS;
-  const profiles = opts.profiles ?? SIMULATED_SEAT_PROFILES;
+  // Batch 81: read/validate/copy every option up front. Any
+  // corrupt value or throwing getter (options, profile, nested
+  // array) rejects screened before a single simulated job runs.
+  let jobs: number;
+  let seed: number;
+  let limits: CostLimits;
+  let profiles: SimulatedSeatProfile[];
+  try {
+    if (!isRec81(opts)) throw corruptOpts();
+    const rawJobs = readOpt(opts, 'jobs');
+    const rawSeed = readOpt(opts, 'seed');
+    jobs = rawJobs === undefined ? 50 : rawJobs as number;
+    seed = rawSeed === undefined ? 20261211 : rawSeed as number;
+    if (!intIn81(jobs, 1, MAX_SIMULATION_JOBS)
+      || !intIn81(seed, 0, MAX_SIMULATION_SEED)) throw corruptOpts();
+    limits = validateCostLimits(readOpt(opts, 'costLimits'));
+    const rawProfiles = readOpt(opts, 'profiles');
+    profiles = validateProfiles(
+      rawProfiles === undefined ? SIMULATED_SEAT_PROFILES : rawProfiles,
+    );
+  } catch (err) {
+    if (err instanceof Error
+      && err.message.startsWith('provider reliability simulation options corrupt')) {
+      throw err;
+    }
+    throw corruptOpts();
+  }
   const rng = mulberry32(seed);
 
   // Fake clock: starts at a fixed epoch, advances by simulated latency,
@@ -238,7 +381,10 @@ export async function runProviderReliabilitySimulation(
       });
       if (!cap.allowed) {
         costCapHits += 1;
-        bump(costCapBlockedBy, cap.blockedBy ?? 'unknown');
+        bump(costCapBlockedBy,
+          typeof cap.blockedBy === 'string'
+            && /^[a-z][a-z0-9_]{0,63}$/.test(cap.blockedBy)
+            ? cap.blockedBy : 'unknown');
         bump(stageErrors, 'COST_CAP_EXCEEDED');
         stagesFailed += 1;
         jobOk = false;
@@ -252,7 +398,8 @@ export async function runProviderReliabilitySimulation(
         const id = `${p.provider}/${p.model}`;
         const dead = health.deadEntry(p.provider) ?? health.deadEntry(id);
         if (dead) {
-          stats.get(id)!.benchSkips += 1;
+          const benched = stats.get(id);
+          if (benched) benched.benchSkips += 1;
           benchedSeatIds.push(id);
           continue;
         }
@@ -314,25 +461,31 @@ export async function runProviderReliabilitySimulation(
         );
         const fellBack = record.fellBack || benchedBeforeWinner;
         if (fellBack) fallbackStages += 1;
-        const winner = stats.get(`${record.providerUsed}/${record.modelUsed}`)!;
-        const profile = profiles.find((p) => `${p.provider}/${p.model}` === winner.seat)!;
-        winner.simulatedCostUsd += profile.simulatedCostUsd;
-        jobSpentUsd += profile.simulatedCostUsd;
-        simulatedSpendUsd += profile.simulatedCostUsd;
-        if (fellBack) winner.fallbackWins += 1;
+        // Batch 81: validated seats cannot be renamed downstream,
+        // but a stats miss must still never crash the run.
+        const winner = stats.get(`${record.providerUsed}/${record.modelUsed}`);
+        const profile = winnerIdx >= 0 ? profiles[winnerIdx] : undefined;
+        if (winner && profile) {
+          winner.simulatedCostUsd += profile.simulatedCostUsd;
+          jobSpentUsd += profile.simulatedCostUsd;
+          simulatedSpendUsd += profile.simulatedCostUsd;
+          if (fellBack) winner.fallbackWins += 1;
+        }
       } catch (err) {
         if (!(err instanceof StageChainError)) throw err;
         record = err.record;
         stagesFailed += 1;
         jobOk = false;
         const last = record.attempts[record.attempts.length - 1];
-        bump(stageErrors, last ? `HTTP_${last.status}` : 'NO_ATTEMPT');
+        bump(stageErrors, !last ? 'NO_ATTEMPT'
+          : intIn81(last.status, 100, 599) ? `HTTP_${last.status}` : 'HTTP_UNKNOWN');
       }
 
       for (const a of record.attempts) {
-        const s = stats.get(`${a.provider}/${a.model}`)!;
+        const s = stats.get(`${a.provider}/${a.model}`);
+        if (!s) continue; // renamed/unknown seat: counted nowhere, never a crash
         s.attempts += 1;
-        s.latencyTotalMs += a.ms;
+        s.latencyTotalMs += Number.isFinite(a.ms) && a.ms > 0 ? a.ms : 0;
         if (a.status === 'ok') s.successes += 1;
         else s.failures += 1;
       }
@@ -373,42 +526,96 @@ export async function runProviderReliabilitySimulation(
   };
 }
 
-/** Markdown table, labelled SIMULATED in the title, header and footer. */
+/**
+ * Markdown table, labelled SIMULATED in the title, header and
+ * footer. Batch 81: a forged/corrupt report cannot echo a
+ * guarantee/phone seat or assumption, crash on NaN/Infinity
+ * money, or throw through a getter — fields are read once,
+ * screened and bounded, and a corrupt report withholds whole.
+ * The label is always SIMULATION_LABEL, never the report's own.
+ */
 export function formatProviderReliabilityTable(r: ProviderReliabilityReport): string {
-  const lines: string[] = [];
-  lines.push(`# Provider reliability — ${r.label}`);
-  lines.push('');
-  lines.push(
-    `Simulated jobs: ${r.jobs} (${r.stagesPerJob} stages each, seed ${r.seed}) · ` +
-      `jobs ok ${r.jobsOk}/${r.jobs} · stages ok ${r.stagesOk}, failed ${r.stagesFailed} · ` +
-      `fallback stages ${r.fallbackStages} · cost-cap hits ${r.costCapHits} · ` +
-      `simulated spend $${r.simulatedSpendUsd.toFixed(2)}`
-  );
-  lines.push('');
-  lines.push('| Seat (simulated) | Attempts | Success | Fail | Bench skips | Fallback wins | Avg latency (sim) | Sim cost |');
-  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
-  for (const s of r.seats) {
+  const withheld = `# Provider reliability — ${SIMULATION_LABEL}\n\n`
+    + 'Report corrupt — table withheld (simulated run not evidenced).\n\n'
+    + `_${SIMULATION_LABEL}. A live table requires real keys and real jobs._`;
+  try {
+    if (!isRec81(r)) return withheld;
+    const count = (v: unknown): number =>
+      intIn81(v, 0, 1_000_000) ? v : 0;
+    const money = (v: unknown): number =>
+      numIn81(v, 0, 1_000_000) ? v : 0;
+    const jobs = count(readOpt(r, 'jobs'));
+    const stagesPerJob = count(readOpt(r, 'stagesPerJob'));
+    const seedRaw = readOpt(r, 'seed');
+    const seed = intIn81(seedRaw, 0, MAX_SIMULATION_SEED) ? seedRaw : 0;
+    const jobsOk = count(readOpt(r, 'jobsOk'));
+    const stagesOk = count(readOpt(r, 'stagesOk'));
+    const stagesFailed = count(readOpt(r, 'stagesFailed'));
+    const fallbackStages = count(readOpt(r, 'fallbackStages'));
+    const costCapHits = count(readOpt(r, 'costCapHits'));
+    const spend = money(readOpt(r, 'simulatedSpendUsd'));
+    const rawSeats = readOpt(r, 'seats');
+    const rawErrors = readOpt(r, 'stageErrors');
+    const rawBlocked = readOpt(r, 'costCapBlockedBy');
+    const rawAssumptions = readOpt(r, 'assumptions');
+    const lines: string[] = [];
+    lines.push(`# Provider reliability — ${SIMULATION_LABEL}`);
+    lines.push('');
     lines.push(
-      `| ${s.seat} | ${s.attempts} | ${s.successes} | ${s.failures} | ${s.benchSkips} | ${s.fallbackWins} | ` +
-        `${s.avgLatencyMs === null ? 'not attempted' : `${s.avgLatencyMs}ms`} | $${s.simulatedCostUsd.toFixed(2)} |`
+      `Simulated jobs: ${jobs} (${stagesPerJob} stages each, seed ${seed}) · ` +
+        `jobs ok ${jobsOk}/${jobs} · stages ok ${stagesOk}, failed ${stagesFailed} · ` +
+        `fallback stages ${fallbackStages} · cost-cap hits ${costCapHits} · ` +
+        `simulated spend $${spend.toFixed(2)}`
     );
+    lines.push('');
+    lines.push('| Seat (simulated) | Attempts | Success | Fail | Bench skips | Fallback wins | Avg latency (sim) | Sim cost |');
+    lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
+    const seats = Array.isArray(rawSeats)
+      ? rawSeats.slice(0, MAX_SIMULATED_PROFILES) : [];
+    for (const entry of seats) {
+      if (!isRec81(entry)) continue;
+      const seatRaw = readOpt(entry, 'seat');
+      const seat = typeof seatRaw === 'string' && seatRaw.length <= 197
+        && /^@?[A-Za-z0-9][A-Za-z0-9._:/@-]*$/.test(seatRaw)
+        && !seatRaw.includes('//') && !seatRaw.includes('..')
+        && !unsafeSeatText(seatRaw) ? seatRaw : 'seat withheld';
+      const avgRaw = readOpt(entry, 'avgLatencyMs');
+      const avg = avgRaw === null ? null
+        : numIn81(avgRaw, 0, MAX_SIMULATED_LATENCY_MS * 10)
+          ? Math.round(avgRaw) : null;
+      lines.push(
+        `| ${seat} | ${count(readOpt(entry, 'attempts'))} | ${count(readOpt(entry, 'successes'))} | ${count(readOpt(entry, 'failures'))} | ${count(readOpt(entry, 'benchSkips'))} | ${count(readOpt(entry, 'fallbackWins'))} | ` +
+          `${avg === null ? 'not attempted' : `${avg}ms`} | $${money(readOpt(entry, 'simulatedCostUsd')).toFixed(2)} |`
+      );
+    }
+    lines.push('');
+    const tally = (raw: unknown): string => {
+      if (!isRec81(raw)) return '';
+      return Object.entries(raw).slice(0, 32)
+        .filter(([k]) => /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(k)
+          && !unsafeSeatText(k))
+        .map(([k, v]) => `${k} x${count(v)}`)
+        .join(', ');
+    };
+    lines.push(`Stage errors (simulated): ${tally(rawErrors) || 'none'}`);
+    if (costCapHits > 0) {
+      lines.push(
+        `Cost-cap hits by cap (simulated): ${tally(rawBlocked) || 'unknown'}`
+      );
+    }
+    lines.push('');
+    lines.push('Assumptions (all simulated):');
+    const assumptions = Array.isArray(rawAssumptions)
+      ? rawAssumptions.slice(0, 16) : [];
+    for (const a of assumptions) {
+      lines.push(typeof a === 'string' && a.length <= 500
+        && !unsafeSeatText(a)
+        ? `- ${a.replace(/\s+/g, ' ')}` : '- assumption withheld');
+    }
+    lines.push('');
+    lines.push(`_${SIMULATION_LABEL}. A live table requires real keys and real jobs._`);
+    return lines.join('\n');
+  } catch {
+    return withheld;
   }
-  lines.push('');
-  const errors = Object.entries(r.stageErrors)
-    .map(([k, v]) => `${k} x${v}`)
-    .join(', ');
-  lines.push(`Stage errors (simulated): ${errors || 'none'}`);
-  if (r.costCapHits > 0) {
-    lines.push(
-      `Cost-cap hits by cap (simulated): ${Object.entries(r.costCapBlockedBy)
-        .map(([k, v]) => `${k} x${v}`)
-        .join(', ')}`
-    );
-  }
-  lines.push('');
-  lines.push('Assumptions (all simulated):');
-  for (const a of r.assumptions) lines.push(`- ${a}`);
-  lines.push('');
-  lines.push(`_${r.label}. A live table requires real keys and real jobs._`);
-  return lines.join('\n');
 }

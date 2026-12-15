@@ -24,6 +24,7 @@ describe('W3 manual preset <-> edit-plan parity', () => {
   it('every EFFECT_PRESET round-trips manual -> recipe nodes -> manual', () => {
     for (const preset of EFFECT_PRESETS) {
       const step = presetToRecipe(preset, preset.step.params);
+      assert.ok(step, preset.id);
       const nodes = presetStepToTechniqueNodes(step);
       const back = techniqueNodesToPresetStep(nodes);
       assert.ok(back, preset.id);
@@ -34,7 +35,7 @@ describe('W3 manual preset <-> edit-plan parity', () => {
 
   it('manual state compiles to real ffmpegFilters steps, same as code nodes', () => {
     for (const preset of EFFECT_PRESETS) {
-      const nodes = presetStepToTechniqueNodes(presetToRecipe(preset, preset.step.params));
+      const nodes = presetStepToTechniqueNodes(presetToRecipe(preset, preset.step.params)!);
       const plan = planWith(nodes);
       const errors = validateEditPlan(plan).filter((i) => i.severity === 'error');
       assert.deepEqual(errors, [], preset.id);

@@ -88,7 +88,7 @@ describe('round 2 shell fixes', () => {
   it('Studio collapses secondary panels but summaries surface blockers', () => {
     const studio = read('src/components/StudioView.tsx');
     assert.ok((studio.match(/<CollapsiblePanel/g) ?? []).length >= 7);
-    assert.match(studio, /FAILED — blocks approval/);
+    assert.match(studio, /plainCoherenceSummary\(selectedRun\.coherenceLint\)/);
     assert.match(studio, /Your drafts \(\{workspace\.reelRuns\.length\}\)/);
     assert.doesNotMatch(studio, /aria-label="Select reel run"/);
   });

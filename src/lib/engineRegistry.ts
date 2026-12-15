@@ -7,6 +7,63 @@ import type {
   EngineRegistrySnapshot,
   McpTransportSpec,
 } from '../types/studio';
+import {
+  ownerClaimLabelUnsafe, ownerDigitPhoneHit,
+} from './ownerTextFold';
+
+// Batch 70 (batch69 owner fix 4): registry tables are deep-frozen,
+// probe input is screened field-by-field (a phone/guarantee version
+// string is withheld generic, never echoed, and never claims
+// Connected), and routing validates operation/engines instead of
+// throwing on forged input or processing unbounded lists.
+const deepFreeze = <T>(value: T): T => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+};
+const isRec = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const INVISIBLE = /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f]/u;
+// Batch 115 owner fix 3 (batch114 hunt): belt the older screen
+// with the ownerTextFold screen plus digit-script folding —
+// secret/token label+code incl. squashed/leet forms
+// (secret_hunter2, s3cret, tokenabc123), guaranteeing, leet
+// clearance (cl34red), override alongside disregard/forget
+// injection, spelled and digit-script phone. Such version/
+// filter/name text is withheld generic, never echoed as
+// versionOrDetail and never mints Connected. Bare secret/
+// token noun prose and a clean CC-BY 4.0 label stay stateable.
+const unsafeText = (text: string): boolean =>
+  ownerClaimLabelUnsafe(text)
+  || ownerDigitPhoneHit(text)
+  || INVISIBLE.test(text)
+  || /[\w.+-]+@[\w-]+\.[\w.]+/.test(text)
+  || (text.match(/\d[\d .-]{7,}\d/g) ?? [])
+    .some((run) => run.replace(/\D/g, '').length >= 9)
+  || /\b(otp|cvv|password|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i.test(text)
+  || /\bguarantee[ds]?\b/i.test(text)
+  || /\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted)\b/i.test(text)
+  || /\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\b|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i.test(text);
+/** Screened version string: clean value, null when absent, 'withheld'
+ * when present but corrupt/sensitive (never echoed). */
+const screenVersion = (v: unknown): string | null | 'withheld' => {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v !== 'string' || v.trim().length === 0 || v.length > 200 || unsafeText(v)) {
+    return 'withheld';
+  }
+  return v.trim();
+};
+const screenFilters = (v: unknown): string[] => {
+  if (!Array.isArray(v)) return [];
+  try {
+    return v.slice(0, 100).filter((f): f is string =>
+      typeof f === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(f) && !unsafeText(f));
+  } catch {
+    return [];
+  }
+};
 
 export interface EngineProbeInputs {
   ffmpegVersion: string | null;
@@ -27,6 +84,12 @@ export interface EngineProbeInputs {
   descriptConnected?: boolean;
   googleDocsConnected?: boolean;
   notionConnected?: boolean;
+  /** Batch 89: env-token presence only — configured, never connected. */
+  cardboardConfigured?: boolean;
+  descriptConfigured?: boolean;
+  googleDocsConfigured?: boolean;
+  notionConfigured?: boolean;
+  postizConfigured?: boolean;
   curlVersion?: string | null;
   autoclipAvailable?: boolean;
   postizAvailable?: boolean;
@@ -38,7 +101,7 @@ export interface EngineProbeInputs {
   isAiStudioPreview: boolean;
 }
 
-export const PORTABLE_MCP_SPECS: McpTransportSpec[] = [
+export const PORTABLE_MCP_SPECS: McpTransportSpec[] = deepFreeze([
   {
     id: 'zylcut',
     name: 'Zylcut MCP Server',
@@ -116,20 +179,20 @@ export const PORTABLE_MCP_SPECS: McpTransportSpec[] = [
     concurrencyRule:
       'Not connected — sign in / add API key. Built-in ProofCut script step + FFmpeg handle script-to-edit & captions when disconnected.',
   },
-];
+]);
 
-export const PORTABLE_SKILL_PATHS = [
+export const PORTABLE_SKILL_PATHS = deepFreeze([
   '.gemini/config/skills',
   '.agents/skills',
   '.claude/skills',
-] as const;
+] as const);
 
-export const PLUGIN_MANAGED_INTEGRATIONS = [
+export const PLUGIN_MANAGED_INTEGRATIONS = deepFreeze([
   { id: 'canva_canva', label: 'Canva (plugin-managed)', role: 'Cover & carousel template export when desktop plugin is attached' },
   { id: 'gemini-api', label: 'Gemini API (plugin-managed / SDK)', role: 'Primary text, vision, transcription, and TTS via @google/genai' },
-] as const;
+] as const);
 
-export const PROOFCUT_WORKFLOW_BENCHMARKS = [
+export const PROOFCUT_WORKFLOW_BENCHMARKS = deepFreeze([
   {
     capability: 'Drop video / brief -> finished 9:16 reels (zero prompts or CLI)',
     proofCutInApp: '1-click in Production & Queue + Studio (Batch Queue, FFmpeg 9:16 Reframe, Karaoke Captions, Clip Pack)',
@@ -155,9 +218,85 @@ export const PROOFCUT_WORKFLOW_BENCHMARKS = [
     proofCutInApp: 'Stranger Critique 7.2/10 hard release gate + approval queue + IST schedule table (auto-publish strictly OFF)',
     replacesManualWork: 'Keeps creator in full control while automating heavy production lifting underneath',
   },
-] as const;
+] as const);
 
-export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineRegistrySnapshot {
+export function buildEngineRegistrySnapshot(probeInput: EngineProbeInputs): EngineRegistrySnapshot {
+  // Fail closed, never throw: a null/forged probe reads unmeasured
+  // (nothing claimed Connected), exact booleans only, version/filter
+  // strings screened before any of them can be echoed.
+  // Batch 115: getter-safe probe snapshot — every field read
+  // once into a plain copy; a throwing getter reads unmeasured
+  // generic (nothing claimed Connected), never echoing.
+  let probeCorrupt = !isRec(probeInput);
+  let raw: Record<string, unknown> = {};
+  if (!probeCorrupt) {
+    try {
+      const input = probeInput as unknown as Record<string, unknown>;
+      const snapshot: Record<string, unknown> = {};
+      for (const key of [
+        'ffmpegVersion', 'curlVersion', 'edgeTtsAvailable',
+        'fasterWhisperAvailable', 'openCvYuNetAvailable',
+        'numpyAvailable', 'remotionAvailable', 'manimAvailable',
+        'hyperframesAvailable', 'zylcutMcpAvailable',
+        'chatcutDesktopAvailable', 'capcutDetected',
+        'davinciDetected', 'cardboardConnected',
+        'descriptConnected', 'googleDocsConnected',
+        'notionConnected', 'cardboardConfigured',
+        'descriptConfigured', 'googleDocsConfigured',
+        'notionConfigured', 'postizConfigured',
+        'autoclipAvailable', 'postizAvailable',
+        'librosaAvailable', 'piperAvailable',
+        'ffmpegActiveFilters', 'blenderAvailable',
+        'pixelfxAvailable', 'isAiStudioPreview',
+      ]) snapshot[key] = input[key];
+      if (Array.isArray(snapshot.ffmpegActiveFilters)) {
+        snapshot.ffmpegActiveFilters =
+          snapshot.ffmpegActiveFilters.slice(0, 100);
+      }
+      raw = snapshot;
+    } catch {
+      probeCorrupt = true;
+      raw = {};
+    }
+  }
+  const bool = (k: string): boolean => raw[k] === true;
+  const ffmpegVersion = screenVersion(raw.ffmpegVersion);
+  const curlVersion = screenVersion(raw.curlVersion);
+  // ffprobe/python versions are never echoed in the snapshot.
+  const probe: EngineProbeInputs = {
+    ffmpegVersion: ffmpegVersion === 'withheld' ? null : ffmpegVersion,
+    ffprobeVersion: null,
+    python3Version: null,
+    edgeTtsAvailable: bool('edgeTtsAvailable'),
+    fasterWhisperAvailable: bool('fasterWhisperAvailable'),
+    openCvYuNetAvailable: bool('openCvYuNetAvailable'),
+    numpyAvailable: bool('numpyAvailable'),
+    remotionAvailable: bool('remotionAvailable'),
+    manimAvailable: bool('manimAvailable'),
+    hyperframesAvailable: bool('hyperframesAvailable'),
+    zylcutMcpAvailable: bool('zylcutMcpAvailable'),
+    chatcutDesktopAvailable: bool('chatcutDesktopAvailable'),
+    capcutDetected: bool('capcutDetected'),
+    davinciDetected: bool('davinciDetected'),
+    cardboardConnected: bool('cardboardConnected'),
+    descriptConnected: bool('descriptConnected'),
+    googleDocsConnected: bool('googleDocsConnected'),
+    notionConnected: bool('notionConnected'),
+    cardboardConfigured: bool('cardboardConfigured'),
+    descriptConfigured: bool('descriptConfigured'),
+    googleDocsConfigured: bool('googleDocsConfigured'),
+    notionConfigured: bool('notionConfigured'),
+    postizConfigured: bool('postizConfigured'),
+    curlVersion: curlVersion === 'withheld' ? null : curlVersion,
+    autoclipAvailable: bool('autoclipAvailable'),
+    postizAvailable: bool('postizAvailable'),
+    librosaAvailable: bool('librosaAvailable'),
+    piperAvailable: bool('piperAvailable'),
+    ffmpegActiveFilters: screenFilters(raw.ffmpegActiveFilters),
+    blenderAvailable: bool('blenderAvailable'),
+    pixelfxAvailable: bool('pixelfxAvailable'),
+    isAiStudioPreview: bool('isAiStudioPreview'),
+  };
   const checkedAt = new Date().toISOString();
   const desktopNote = 'Desktop only — not available in AI Studio preview';
 
@@ -186,6 +325,10 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
               ? `Filters active: ${probe.ffmpegActiveFilters.join(', ')}`
               : 'direct execFileSync active'
           }; MCP stdio npx @ash_j1997/ffmpeg-mcp-server portable)`
+        : ffmpegVersion === 'withheld'
+        ? 'FFmpeg version string withheld (corrupt or sensitive) — availability unmeasured, not claimed connected.'
+        : probeCorrupt
+        ? 'FFmpeg availability unmeasured — probe input missing or corrupt.'
         : 'FFmpeg not found on PATH.',
       integrationMode: 'Direct local binary + portable MCP stdio',
       fallbackUsedWhenMissing: 'Browser Canvas 9:16 renderer (without CLI transcode)',
@@ -198,6 +341,10 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       status: probe.curlVersion ? 'Connected' : 'Unavailable',
       versionOrDetail: probe.curlVersion
         ? `${probe.curlVersion} detected on server. Active server-side downloader for Pixabay, Openverse & stock assets; never blocks fetches on licence grounds and logs source URL + licence (or "licence unknown").`
+        : curlVersion === 'withheld'
+        ? 'curl version string withheld (corrupt or sensitive) — availability unmeasured, not claimed connected.'
+        : probeCorrupt
+        ? 'curl availability unmeasured — probe input missing or corrupt.'
         : 'curl binary not found on PATH (Node fetch() still runs for server-side media downloads).',
       integrationMode: 'Local CLI + Node fetch() server-side cache',
       fallbackUsedWhenMissing: 'Node fetch() HTTPS downloader',
@@ -223,9 +370,12 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       id: 'postiz',
       name: 'Postiz (Open-Source Multi-Platform Scheduler)',
       category: 'handover_nle',
-      status: probe.postizAvailable ? 'Installed' : 'Not installed',
+      status: probe.postizAvailable ? 'Installed'
+        : probe.postizConfigured ? 'Configured — unverified' : 'Not installed',
       versionOrDetail: probe.postizAvailable
         ? 'Postiz CLI/instance detected (@nick_saraev, reel Dgg4wPFhn8T).'
+        : probe.postizConfigured
+        ? 'Postiz API key present in the environment (shape-checked only) — connection not verified, no live call made. Manual Handover Scheduling works locally with auto-publish OFF.'
         : 'Postiz is not installed/configured here (open-source scheduler for TikTok, Shorts & Reels from @nick_saraev reel Dgg4wPFhn8T). Manual Handover Scheduling works locally with auto-publish OFF.',
       integrationMode: 'Open-source external dashboard / Docker server',
       fallbackUsedWhenMissing: 'ProofCut Manual Handover Queue (IST schedule + download clip pack)',
@@ -235,9 +385,12 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       id: 'cardboard',
       name: 'Cardboard',
       category: 'mcp_editor',
-      status: probe.cardboardConnected ? 'Connected' : 'Unavailable',
+      status: probe.cardboardConnected ? 'Connected'
+        : probe.cardboardConfigured ? 'Configured — unverified' : 'Unavailable',
       versionOrDetail: probe.cardboardConnected
         ? 'Connected to Cardboard remote MCP (https://mcp.cardboard.ai/mcp, Streamable HTTP, OAuth).'
+        : probe.cardboardConfigured
+        ? 'Cardboard token present in the environment (shape-checked only) — connection not verified, no live call made; built-in FFmpeg handles edits.'
         : 'Not connected — sign in at cardboard.ai. Remote MCP at https://mcp.cardboard.ai/mcp (Streamable HTTP, OAuth) has no active sign-in; built-in FFmpeg handles edits.',
       integrationMode: 'Remote MCP server (Streamable HTTP · https://mcp.cardboard.ai/mcp · OAuth)',
       fallbackUsedWhenMissing: 'Built-in FFmpeg 4.4.2 + Studio 9:16 timeline',
@@ -247,9 +400,13 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       id: 'descript',
       name: 'Descript',
       category: 'script_editing_engine',
-      status: probe.descriptConnected ? 'Connected' : 'Not connected — sign in / add API key',
+      status: probe.descriptConnected ? 'Connected'
+        : probe.descriptConfigured ? 'Configured — unverified'
+        : 'Not connected — sign in / add API key',
       versionOrDetail: probe.descriptConnected
         ? 'Connected to Descript API (https://descriptapi.com/v1) / Remote MCP (https://api.descript.com/v2/mcp).'
+        : probe.descriptConfigured
+        ? 'Descript token present in the environment (shape-checked only) — connection not verified, no live call made.'
         : 'Not connected yet — requires Descript account sign-in or personal API token (Bearer auth at https://descriptapi.com/v1: POST /jobs/import/project_media, POST /jobs/agent, POST /export/transcript, GET /projects, or Remote MCP https://api.descript.com/v2/mcp). No live call is made without your key.',
       integrationMode: 'Script-driven editing engine (REST https://descriptapi.com/v1 · MCP https://api.descript.com/v2/mcp)',
       fallbackUsedWhenMissing: "ProofCut's built-in script step + FFmpeg 4.4.2",
@@ -259,9 +416,13 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       id: 'google_docs',
       name: 'Google Docs',
       category: 'script_source',
-      status: probe.googleDocsConnected ? 'Connected' : 'Not connected — sign in with Google',
+      status: probe.googleDocsConnected ? 'Connected'
+        : probe.googleDocsConfigured ? 'Configured — unverified'
+        : 'Not connected — sign in with Google',
       versionOrDetail: probe.googleDocsConnected
         ? 'Connected to Google Docs API v1 (documents.get).'
+        : probe.googleDocsConfigured
+        ? 'Google Docs token present in the environment (shape-checked only) — connection not verified, no live call made.'
         : 'Not connected yet — requires Google sign-in. Verified read endpoint: GET https://docs.googleapis.com/v1/documents/{documentId} with read-only scope https://www.googleapis.com/auth/documents.readonly. No live call is made without Google sign-in.',
       integrationMode: 'Live script source (Google Docs API v1 · documents.readonly)',
       fallbackUsedWhenMissing: "ProofCut's built-in script step",
@@ -271,9 +432,13 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
       id: 'notion',
       name: 'Notion',
       category: 'script_source',
-      status: probe.notionConnected ? 'Connected' : 'Not connected — add Notion integration',
+      status: probe.notionConnected ? 'Connected'
+        : probe.notionConfigured ? 'Configured — unverified'
+        : 'Not connected — add Notion integration',
       versionOrDetail: probe.notionConnected
         ? 'Connected to Notion API v1 (Bearer + Notion-Version).'
+        : probe.notionConfigured
+        ? 'Notion token present in the environment (shape-checked only) — connection not verified, no live call made.'
         : 'Not connected yet — requires Notion integration token (Authorization: Bearer + Notion-Version header). Verified read endpoints: GET https://api.notion.com/v1/blocks/{block_id}/children, GET /v1/pages/{page_id}, POST /v1/data_sources/{data_source_id}/query. No live call is made without your integration.',
       integrationMode: 'Live script source (Notion API https://api.notion.com/v1)',
       fallbackUsedWhenMissing: "ProofCut's built-in script step",
@@ -543,7 +708,9 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
 
   return {
     checkedAt,
-    environmentLabel: probe.isAiStudioPreview
+    environmentLabel: probeCorrupt || typeof raw.isAiStudioPreview !== 'boolean'
+      ? 'Engine registry unmeasured — probe input missing or corrupt; availability not claimed connected'
+      : probe.isAiStudioPreview
       ? 'AI Studio Cloud Preview Container (Linux · local desktop apps unavailable)'
       : 'Local Creator Workstation',
     engines,
@@ -562,11 +729,89 @@ export function buildEngineRegistrySnapshot(probe: EngineProbeInputs): EngineReg
  * Routes a high-level video edit operation to the best available engine underneath.
  * If preferred desktop/MCP engines are missing, falls back cleanly and explains why.
  */
+const KNOWN_ENGINE_IDS = new Set<string>([
+  'ffmpeg', 'autoclip', 'postiz', 'curl_fetch', 'cardboard', 'descript',
+  'google_docs', 'notion', 'writerduet', 'celtx', 'final_draft', 'zylcut',
+  'chatcut', 'remotion', 'hyperframes', 'librosa', 'lemo_opuscar', 'manim',
+  'video_shotcraft', 'blender_mcp', 'pixelfx', 'react_three_rapier',
+  'capcut', 'davinci_resolve', 'piper', 'desktop_python_eyes_ears',
+]);
+const KNOWN_ENGINE_STATUSES = new Set<string>([
+  'Connected', 'Configured — unverified', 'Installed', 'Not installed',
+  'Desktop only', 'Evaluated',
+  'Detected', 'Desktop only — not available in AI Studio preview',
+  'Not connected — sign in / add API key', 'Not connected — sign in with Google',
+  'Not connected — add Notion integration', 'File import only', 'Unavailable',
+]);
+const KNOWN_OPERATIONS = new Set<string>([
+  'reframe', 'captions', 'beat_sync', 'colour', 'transitions', 'script_edit',
+]);
+
 export function resolveEditEngineRoute(
   operation: EditOperationKind,
   engines: EngineRegistryEntry[]
 ): EditRouteDecision {
-  const byId = new Map<EngineId, EngineRegistryEntry>(engines.map((e) => [e.id, e]));
+  // Forged operation/engines fail closed without throwing and
+  // without echoing the forged values; lists are bounded and
+  // duplicate ids are ambiguous, so they never claim Connected.
+  if (typeof operation !== 'string' || !KNOWN_OPERATIONS.has(operation)) {
+    return {
+      operation: 'unknown' as EditOperationKind,
+      selectedEngineId: 'builtin_canvas',
+      selectedEngineLabel: 'No engine routed — operation unknown/unmeasured',
+      usedFallback: true,
+      reason: 'Edit operation was missing or corrupt (withheld) — no engine route is claimed.',
+    };
+  }
+  // Batch 115: getter-safe engine snapshot — a throwing getter
+  // on the list or an entry reads corrupt/unmeasured generic,
+  // never echoing and never claiming Connected.
+  let enginesCorrupt = !Array.isArray(engines);
+  let bounded: EngineRegistryEntry[] = [];
+  let truncated = false;
+  if (!enginesCorrupt) {
+    try {
+      truncated = engines.length > 100;
+      bounded = engines.slice(0, 100).map((entry) => {
+        if (!isRec(entry)) return entry;
+        return {
+          id: entry.id, name: entry.name, status: entry.status,
+        } as EngineRegistryEntry;
+      });
+    } catch {
+      enginesCorrupt = true;
+      bounded = [];
+      truncated = false;
+    }
+  }
+  const byId = new Map<EngineId, EngineRegistryEntry>();
+  const duplicateIds = new Set<string>();
+  let invalidEntries = 0;
+  for (const entry of bounded) {
+    if (!isRec(entry) || typeof entry.id !== 'string'
+      || !KNOWN_ENGINE_IDS.has(entry.id)) { invalidEntries++; continue; }
+    if (byId.has(entry.id as EngineId) || duplicateIds.has(entry.id)) {
+      duplicateIds.add(entry.id);
+      byId.delete(entry.id as EngineId);
+      continue;
+    }
+    const name = typeof entry.name === 'string' && entry.name.trim().length > 0
+      && entry.name.length <= 120 && !unsafeText(entry.name)
+      ? entry.name : entry.id;
+    const status = typeof entry.status === 'string'
+      && KNOWN_ENGINE_STATUSES.has(entry.status)
+      ? entry.status : 'Unavailable';
+    byId.set(entry.id as EngineId,
+      { ...entry, name, status } as EngineRegistryEntry);
+  }
+  const disclosures: string[] = [];
+  if (enginesCorrupt) disclosures.push('Engine list was missing or corrupt — availability unmeasured.');
+  if (truncated) disclosures.push('Engine list exceeded 100 entries; excess entries were ignored.');
+  if (duplicateIds.size) {
+    disclosures.push(`${duplicateIds.size} duplicate engine id(s) were ambiguous and treated as not connected.`);
+  }
+  if (invalidEntries) disclosures.push(`${invalidEntries} corrupt engine entr${invalidEntries === 1 ? 'y was' : 'ies were'} ignored.`);
+  const disclosureSuffix = disclosures.length ? ` ${disclosures.join(' ')}` : '';
   const isReady = (id: EngineId) => byId.get(id)?.status === 'Connected';
 
   const preferenceOrder: Record<EditOperationKind, EngineId[]> = {
@@ -603,9 +848,9 @@ export function resolveEditEngineRoute(
       selectedEngineId: chosenId,
       selectedEngineLabel: usedFallback ? `${chosenName} (built-in fallback)` : chosenName,
       usedFallback,
-      reason: usedFallback
+      reason: (usedFallback
         ? `${preferredName} is ${byId.get(preferredId)?.status ?? 'Unavailable'}; routed automatically to ${builtinFallbacks[operation]}.`
-        : `Routed directly to connected ${chosenName}.`,
+        : `Routed directly to connected ${chosenName}.`) + disclosureSuffix,
     };
   }
 
@@ -614,6 +859,6 @@ export function resolveEditEngineRoute(
     selectedEngineId: 'builtin_canvas',
     selectedEngineLabel: builtinFallbacks[operation],
     usedFallback: true,
-    reason: `No external ${operation} engine connected; using ${builtinFallbacks[operation]}.`,
+    reason: `No external ${operation} engine connected; using ${builtinFallbacks[operation]}.${disclosureSuffix}`,
   };
 }

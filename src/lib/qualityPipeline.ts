@@ -9,8 +9,59 @@
  *  - parsing ffmpeg scene-detect / loudnorm output.
  */
 import type { UploadSceneSegment } from './uploadReel';
+import { ownerClaimLabelUnsafe, ownerDigitPhoneHit } from './ownerTextFold';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+// ── Batch 49 owner fixes: fail-closed validation ────────────────────
+// Corrupt/absurd/sensitive input never reaches an ASS file, an ffmpeg
+// filter string, or a QA pass. Bounds mirror the batch-48 strict
+// guards (segments/cuts <=100/1000, times <=3600s, focal <=256px/120
+// frames) so no caller can loop/OOM this module.
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isRec = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const INVISIBLE = /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\u{E0000}-\u{E007F}]/u;
+const DIGIT_RANGES = [0x0660,0x06f0,0x07c0,0x0966,0x09e6,0x0a66,0x0ae6,0x0b66,0x0be6,0x0c66,0x0ce6,0x0d66,0x0de6,0x0e50,0x0ed0,0x0f20,0x1040,0x1090,0x17e0,0x1810,0x1946,0x19d0,0x1a80,0x1a90,0x1b50,0x1bb0,0x1c40,0x1c50,0xa620,0xa8d0,0xa900,0xa9d0,0xa9f0,0xaa50,0xabf0,0xff10];
+const DIGITS: Record<string, string> = {};
+for (const base of DIGIT_RANGES) for (let d = 0; d <= 9; d++) DIGITS[String.fromCodePoint(base + d)] = String(d);
+'⁰¹²³⁴⁵⁶⁷⁸⁹'.split('').forEach((ch, i) => { DIGITS[ch] = String(i); });
+'₀₁₂₃₄₅₆₇₈₉'.split('').forEach((ch, i) => { DIGITS[ch] = String(i); });
+const normalizeDigits = (t: string) => t.replace(/./gu, (ch) => DIGITS[ch] ?? ch);
+export function sensitiveTextHit(text: string): boolean {
+  // Batch 114 (batch113 hunt #1): owner-fold belt over the older
+  // copy — secret/token label+code incl. squashed/leet forms
+  // (secret_hunter2, s3cret, tokenabc123), guaranteeing, leet
+  // clearance (cl34red), disregard/forget/override injection and
+  // spelled phone (ownerClaimLabelUnsafe) plus digit-script
+  // phone in any script (ownerDigitPhoneHit) are sensitive, so
+  // such caption text withholds the ASS burn generic, never a
+  // Dialogue line in the exported captions. Bare secret/token
+  // noun prose ("secret ingredient", "queue token counter",
+  // "cleared the desk") and a clean licence label (CC-BY 4.0,
+  // verbatim data, never "cleared") stay burnable. The older
+  // email/phone/credential copy below is kept defence-in-depth.
+  if (typeof text !== 'string') return true;
+  return ownerClaimLabelUnsafe(text) || ownerDigitPhoneHit(text)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(text)
+    || (normalizeDigits(text).match(/\d[\d -]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9)
+    || /\b(otp|cvv|password|aadhaar|aadhar|pan card|account number|card number)\b/i.test(text);
+}
+/** Batch 62: guarantee/clearance/injection caption text is never burned. */
+const CAPTION_CLAIM = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted)\b|ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i;
+const segShapeOk = (v: unknown): v is TimedSegment[] =>
+  Array.isArray(v) && v.length <= 1000 && v.every((x) => isRec(x)
+    && fin(x.startSec) && fin(x.endSec) && fin(x.durationSec)
+    && x.startSec >= 0 && x.endSec > x.startSec && x.endSec <= 3600
+    && Math.abs(x.durationSec - (x.endSec - x.startSec)) <= 0.05);
+const loudnormOk = (m: unknown): m is LoudnormMeasurement => isRec(m)
+  && fin(m.inputI) && m.inputI >= -70 && m.inputI <= 0
+  && fin(m.inputTp) && m.inputTp >= -70 && m.inputTp <= 10
+  && fin(m.inputLra) && m.inputLra >= 0 && m.inputLra <= 50
+  && fin(m.inputThresh) && m.inputThresh >= -100 && m.inputThresh <= 0
+  && fin(m.targetOffset) && Math.abs(m.targetOffset) <= 50;
+const trimOk = (v: unknown): v is number => fin(v) && v > 0 && v <= 3600;
 
 export interface SnapResult {
   segments: UploadSceneSegment[];
@@ -31,10 +82,26 @@ export function snapSegmentBoundaries(
   toleranceSec = 0.75,
   minSceneSec = 0.5
 ): SnapResult {
+  // Batch 49: corrupt grid/cuts/tolerance keeps the pacing grid
+  // unchanged (no snap claimed) instead of snapping NaN boundaries.
+  const gridOk = Array.isArray(segments) && segments.length > 0 && segments.length <= 100
+    && segments.every((x, i) => isRec(x) && fin(x.startSec) && fin(x.endSec)
+      && fin(x.durationSec) && x.startSec >= 0 && x.endSec > x.startSec
+      && x.endSec <= 3600 && Math.abs(x.durationSec - (x.endSec - x.startSec)) <= 0.05
+      && (i === 0 ? Math.abs(x.startSec) <= 0.01
+        : Math.abs(x.startSec - segments[i - 1].endSec) <= 0.05));
+  if (!gridOk || !Array.isArray(detectedCutsSec) || detectedCutsSec.length > 1000
+    || detectedCutsSec.some((c) => !fin(c) || c < 0 || c > 3600)
+    || !fin(toleranceSec) || toleranceSec < 0 || toleranceSec > 5
+    || !fin(minSceneSec) || minSceneSec < 0.1 || minSceneSec > 10
+    || segments[segments.length - 1].endSec < segments.length * minSceneSec) {
+    const safe = Array.isArray(segments) ? segments : [];
+    return { segments: safe, snappedCount: 0, boundaryCount: Math.max(0, safe.length - 1) };
+  }
   if (segments.length <= 1 || detectedCutsSec.length === 0) {
     return { segments, snappedCount: 0, boundaryCount: Math.max(0, segments.length - 1) };
   }
-  const cuts = [...detectedCutsSec].filter((c) => Number.isFinite(c) && c > 0).sort((a, b) => a - b);
+  const cuts = [...detectedCutsSec].filter((c) => c > 0).sort((a, b) => a - b);
   const total = segments[segments.length - 1].endSec;
   const boundaries: number[] = [0];
   let snappedCount = 0;
@@ -72,15 +139,18 @@ export function snapSegmentBoundaries(
 
 /** Parse `pts_time:` values from ffmpeg showinfo stderr (scene select). */
 export function parseSceneDetectOutput(stderr: string): number[] {
+  if (typeof stderr !== 'string' || stderr.length > 1_000_000) return [];
   const cuts: number[] = [];
-  const re = /pts_time:([0-9]+(?:\.[0-9]+)?)/g;
+  // Batch 62: pts_time:1e3 is not a 1s cut — the number must end
+  // the token (no exponent/letter/dot tail).
+  const re = /pts_time:([0-9]+(?:\.[0-9]+)?)(?![0-9a-zA-Z.+\-])/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(stderr || '')) !== null) {
+  while ((m = re.exec(stderr)) !== null && cuts.length < 1000) {
     const t = Number(m[1]);
-    // The first frame (t≈0) is not a cut.
-    if (Number.isFinite(t) && t > 0.05) cuts.push(round2(t));
+    // The first frame (t≈0) is not a cut; absurd times are corrupt.
+    if (Number.isFinite(t) && t > 0.05 && t <= 3600) cuts.push(round2(t));
   }
-  return [...new Set(cuts)].sort((a, b) => a - b);
+  return [...new Set(cuts)].sort((a, b) => a - b).slice(0, 1000);
 }
 
 export interface FocalEstimate {
@@ -107,7 +177,14 @@ export function estimateFocalFromGrayFrames(
   width: number,
   height: number
 ): FocalEstimate | null {
-  if (frames.length === 0 || width < 4 || height < 4) return null;
+  // Batch 49: bounded dims/frames/exact frame size — 1e9 dims or an
+  // unbounded frame list must never loop/OOM; corrupt = unmeasured.
+  if (!Array.isArray(frames) || frames.length === 0 || frames.length > 120
+    || !Number.isInteger(width) || !Number.isInteger(height)
+    || width < 4 || width > 256 || height < 4 || height > 256
+    || frames.some((f) => !(f instanceof Uint8Array) || f.length !== width * height)) {
+    return null;
+  }
   const size = width * height;
   let sumW = 0;
   let sumX = 0;
@@ -173,7 +250,12 @@ export function estimateFocalFromGrayFrames(
 }
 
 function assTime(sec: number): string {
-  const s = Math.max(0, sec);
+  // Batch 39: corrupt/absurd timing throws (caller reports burn
+  // unavailable, disclosed) instead of emitting NaN/absurd cues.
+  if (typeof sec !== 'number' || !Number.isFinite(sec) || sec < 0 || sec > 3600) {
+    throw new Error('assTime: seconds must be finite and within 0..3600.');
+  }
+  const s = sec;
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const whole = Math.floor(s % 60);
@@ -183,7 +265,13 @@ function assTime(sec: number): string {
 }
 
 function escapeAssText(text: string): string {
-  return (text || '')
+  // Batch 39: strip bidi/invisible/control chars (same rule as
+  // assBuilder.escapeAssText; ZWNJ/ZWJ kept for Indic shaping).
+  return (typeof text === 'string' ? text : '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '')
+    .replace(/[\u00ad\u034f\u061c\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g, '')
+    .replace(/\t/g, ' ')
+    .replace(/[\u2028\u2029]/g, '\n')
     .replace(/\\/g, '\\\\')
     .replace(/\{/g, '\\{')
     .replace(/\}/g, '\\}')
@@ -202,12 +290,46 @@ export interface AssSceneCaption {
  * safe zone (above the Instagram caption tray / action rail). Font sizes are in
  * PlayRes units (1080x1920), so they scale with the export.
  */
-export function buildAssCaptions(input: {
+function buildAssCaptionsInner(input: {
   scenes: AssSceneCaption[];
   totalDurationSec: number;
   playResX?: number;
   playResY?: number;
 }): string {
+  // Batch 49: PlayRes is spliced into the ASS header, so it must be a
+  // bounded integer (a newline string injected a Dialogue line), and
+  // a sensitive/corrupt caption is never burned. Throwing is the
+  // disclosed path: the burn caller catches and keeps the overlay.
+  if (!isRec(input) || !Array.isArray(input.scenes)
+    || input.scenes.length === 0 || input.scenes.length > 100
+    || !trimOk(input.totalDurationSec)
+    // Batch 62: absurd PlayRes (16x7680, 1e9) rejected; portrait
+    // export band only, mirroring the batch61 strict guard.
+    || (input.playResX !== undefined && (!Number.isInteger(input.playResX)
+      || input.playResX < 720 || input.playResX > 2160))
+    || (input.playResY !== undefined && (!Number.isInteger(input.playResY)
+      || input.playResY < 1280 || input.playResY > 3840))) {
+    throw new Error('buildAssCaptions: scenes/total/PlayRes corrupt — caption burn withheld.');
+  }
+  let prevEndSec = -Infinity;
+  for (const scene of input.scenes) {
+    // Batch 62: overlapping/out-of-order scenes, end past total
+    // (previously clamped silently), and guarantee/clearance/
+    // injection captions all withhold the burn.
+    if (!isRec(scene) || !fin(scene.startSec) || !fin(scene.endSec)
+      || scene.startSec < 0 || scene.endSec <= scene.startSec
+      || scene.endSec > 3600 || scene.startSec >= input.totalDurationSec
+      || scene.endSec > input.totalDurationSec + 0.001
+      || scene.startSec < prevEndSec - 0.001
+      || typeof scene.onScreenCaption !== 'string'
+      || scene.onScreenCaption.length > 300
+      || INVISIBLE.test(scene.onScreenCaption)
+      || sensitiveTextHit(scene.onScreenCaption)
+      || CAPTION_CLAIM.test(scene.onScreenCaption)) {
+      throw new Error('buildAssCaptions: scene timing/caption corrupt or sensitive — caption burn withheld.');
+    }
+    prevEndSec = scene.endSec;
+  }
   const playResX = input.playResX ?? 1080;
   const playResY = input.playResY ?? 1920;
   const lines: string[] = [
@@ -229,15 +351,39 @@ export function buildAssCaptions(input: {
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
+  let dialogue = 0;
   for (const scene of input.scenes) {
     const text = escapeAssText(scene.onScreenCaption);
     if (!text) continue;
-    const end = Math.max(scene.endSec, scene.startSec + 0.2);
+    // Batch 62: exact validated end — no silent clamp/extension.
+    const end = scene.endSec;
+    dialogue++;
     lines.push(
       `Dialogue: 0,${assTime(scene.startSec)},${assTime(end)},Caption,,0,0,0,,${text}`
     );
   }
+  if (dialogue === 0) {
+    throw new Error('buildAssCaptions: no usable caption text — caption burn withheld.');
+  }
   return lines.join('\n') + '\n';
+}
+
+/**
+ * Batch 114: snapshot input/scenes getter-safely — a throwing
+ * scenes/caption getter throws only the generic burn-withheld
+ * error, never echoing the getter's message.
+ */
+export function buildAssCaptions(input: {
+  scenes: AssSceneCaption[];
+  totalDurationSec: number;
+  playResX?: number;
+  playResY?: number;
+}): string {
+  try {
+    return buildAssCaptionsInner(input);
+  } catch {
+    throw new Error('buildAssCaptions: input corrupt or sensitive — caption burn withheld.');
+  }
 }
 
 export interface LoudnormMeasurement {
@@ -248,23 +394,30 @@ export interface LoudnormMeasurement {
   targetOffset: number;
 }
 
-/** Parse the JSON block ffmpeg loudnorm prints with print_format=json. */
+/** Parse the JSON block ffmpeg loudnorm prints with print_format=json.
+ * Batch 49: every field must be present, numeric and in range —
+ * corrupt fields are never defaulted to 0 and absurd values (9999)
+ * are unmeasured, not kept. */
 export function parseLoudnormJson(stderr: string): LoudnormMeasurement | null {
-  if (!stderr) return null;
+  if (typeof stderr !== 'string' || !stderr || stderr.length > 1_000_000) return null;
+  // Batch 62: more than one input_i block is ambiguous/forged —
+  // unmeasured, never the first block.
+  if ((stderr.match(/"input_i"/g) ?? []).length !== 1) return null;
   const match = stderr.match(/\{[^{}]*"input_i"[^{}]*\}/s);
   if (!match) return null;
   try {
-    const parsed = JSON.parse(match[0]) as Record<string, string>;
-    const inputI = Number(parsed.input_i);
-    const inputTp = Number(parsed.input_tp);
-    if (!Number.isFinite(inputI) || !Number.isFinite(inputTp)) return null;
-    return {
-      inputI,
-      inputTp,
-      inputLra: Number(parsed.input_lra) || 0,
-      inputThresh: Number(parsed.input_thresh) || 0,
-      targetOffset: Number(parsed.target_offset) || 0,
+    const parsed = JSON.parse(match[0]) as Record<string, unknown>;
+    const num = (v: unknown): number =>
+      typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v.trim()) ? Number(v)
+        : typeof v === 'number' ? v : NaN;
+    const measured: LoudnormMeasurement = {
+      inputI: num(parsed.input_i),
+      inputTp: num(parsed.input_tp),
+      inputLra: num(parsed.input_lra),
+      inputThresh: num(parsed.input_thresh),
+      targetOffset: num(parsed.target_offset),
     };
+    return loudnormOk(measured) ? measured : null;
   } catch {
     return null;
   }
@@ -272,6 +425,10 @@ export function parseLoudnormJson(stderr: string): LoudnormMeasurement | null {
 
 /** Exact, plain-language provider configuration detail (blocker 8). */
 export function cloudflareConfigDetail(hasToken: boolean, hasAccountId: boolean): string {
+  // Batch 49: "false" string must never read as token present.
+  if (typeof hasToken !== 'boolean' || typeof hasAccountId !== 'boolean') {
+    return 'Cloudflare configuration could not be verified (token/account flags were not exact booleans). Check BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in AI Studio Secrets, then restart/Test.';
+  }
   if (hasToken && hasAccountId) {
     return 'Cloudflare token + account id present in server env. Click Test to verify live access.';
   }
@@ -298,7 +455,13 @@ export function buildShotSegments(
   maxScenes = 12,
   minSceneSec = MIN_SCENE_SEC
 ): { segments: UploadSceneSegment[]; cutsUsed: number } | null {
-  if (totalSec <= 0) return null;
+  // Batch 49: Infinity/absurd total or pacing looped/OOMed; corrupt
+  // cuts/options are unmeasured (caller keeps the pacing grid).
+  if (!trimOk(totalSec) || !fin(perSceneSec) || perSceneSec < 0.5 || perSceneSec > 60
+    || !Array.isArray(detectedCutsSec) || detectedCutsSec.length > 1000
+    || detectedCutsSec.some((c) => !fin(c) || c < 0 || c > 3600)
+    || !Number.isInteger(maxScenes) || maxScenes < 1 || maxScenes > 100
+    || !fin(minSceneSec) || minSceneSec < 0.1 || minSceneSec > 10) return null;
   // Merge near-duplicate detections (shot cut + silence start often land
   // within a few frames of each other): a kept cut must leave at least
   // minSceneSec on both sides, so no 0.2s flash scene can be produced.
@@ -353,6 +516,7 @@ export function buildShotSegments(
     }));
     if (segments.length > maxScenes) return null;
   }
+  if (!segShapeOk(segments) || segments.length === 0 || segments.length > maxScenes) return null;
   return { segments, cutsUsed: cuts.length };
 }
 
@@ -368,6 +532,10 @@ export function buildTwoPassLoudnormFilter(
   measured: LoudnormMeasurement,
   trimLenSec: number
 ): string {
+  // Batch 49: measured_I=NaN / atrim=end=Infinity never reach ffmpeg.
+  if (!loudnormOk(measured) || !trimOk(trimLenSec)) {
+    throw new Error('buildTwoPassLoudnormFilter: measured/trim corrupt — filter withheld.');
+  }
   const f = (n: number) => n.toFixed(2);
   return [
     `loudnorm=I=-14:TP=-1:LRA=11:measured_I=${f(measured.inputI)}` +
@@ -381,6 +549,9 @@ export function buildTwoPassLoudnormFilter(
 }
 
 export function buildSinglePassLoudnormFilter(trimLenSec: number): string {
+  if (!trimOk(trimLenSec)) {
+    throw new Error('buildSinglePassLoudnormFilter: trim corrupt — filter withheld.');
+  }
   return `loudnorm=I=-14:TP=-1:LRA=11,aresample=48000,apad,atrim=end=${trimLenSec.toFixed(3)},asetpts=N/SR/TB`;
 }
 
@@ -388,40 +559,45 @@ export function buildSinglePassLoudnormFilter(trimLenSec: number): string {
 
 export interface TimedSegment { startSec: number; endSec: number; durationSec: number }
 
-/** Parse ffmpeg blackdetect stderr: black_start/black_end/black_duration. */
+/** Parse ffmpeg blackdetect stderr: black_start/black_end/black_duration.
+ * Batch 49: reversed/duration-mismatched/absurd segments are dropped,
+ * never kept as 999s of black. */
 export function parseBlackDetectOutput(stderr: string): TimedSegment[] {
+  if (typeof stderr !== 'string' || stderr.length > 1_000_000) return [];
   const out: TimedSegment[] = [];
-  const re = /black_start:([0-9.]+)\s+black_end:([0-9.]+)\s+black_duration:([0-9.]+)/g;
+  const re = /black_start:([0-9]+(?:\.[0-9]+)?)\s+black_end:([0-9]+(?:\.[0-9]+)?)\s+black_duration:([0-9]+(?:\.[0-9]+)?)/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(stderr || '')) !== null) {
-    out.push({ startSec: round2(Number(m[1])), endSec: round2(Number(m[2])), durationSec: round2(Number(m[3])) });
+  while ((m = re.exec(stderr)) !== null && out.length < 1000) {
+    const seg = { startSec: round2(Number(m[1])), endSec: round2(Number(m[2])), durationSec: round2(Number(m[3])) };
+    if (segShapeOk([seg])) out.push(seg);
   }
   return out;
 }
 
 /** Parse ffmpeg freezedetect stderr (lavfi.freezedetect.freeze_start/end/duration). */
 export function parseFreezeDetectOutput(stderr: string): TimedSegment[] {
-  const starts: number[] = [];
+  if (typeof stderr !== 'string' || stderr.length > 1_000_000) return [];
   const out: TimedSegment[] = [];
-  const re = /freeze_(start|end|duration):\s*([0-9.]+)/g;
+  const re = /freeze_(start|end|duration):\s*([0-9]+(?:\.[0-9]+)?)/g;
   let m: RegExpExecArray | null;
   let pendingStart: number | null = null;
   let pendingDur: number | null = null;
-  while ((m = re.exec(stderr || '')) !== null) {
+  while ((m = re.exec(stderr)) !== null && out.length < 1000) {
     const v = Number(m[2]);
-    if (m[1] === 'start') pendingStart = v;
+    if (!Number.isFinite(v) || v > 3600) { pendingStart = null; pendingDur = null; continue; }
+    if (m[1] === 'start') { pendingStart = v; pendingDur = null; }
     else if (m[1] === 'duration') pendingDur = v;
     else if (m[1] === 'end' && pendingStart != null) {
-      out.push({
+      const seg = {
         startSec: round2(pendingStart),
         endSec: round2(v),
         durationSec: round2(pendingDur ?? v - pendingStart),
-      });
+      };
+      if (segShapeOk([seg])) out.push(seg);
       pendingStart = null;
       pendingDur = null;
     }
   }
-  void starts;
   return out;
 }
 
@@ -443,8 +619,36 @@ export function assessBlackFreeze(input: {
   /** Animated stills freeze by design; skip freeze warnings for them. */
   expectFreeze?: boolean;
 }): BlackFreezeAssessment {
-  const blackSec = round2(input.black.reduce((a, s) => a + s.durationSec, 0));
-  const longestFreezeSec = input.freeze.reduce((a, s) => Math.max(a, s.durationSec), 0);
+  // Batch 49: NaN/corrupt QA input warns as unmeasured — never a
+  // silent warnings:[] pass, and "yes" never suppresses freeze QA.
+  if (!isRec(input) || !segShapeOk(input.black) || !segShapeOk(input.freeze)
+    || !trimOk(input.totalDurationSec)
+    || (input.expectFreeze !== undefined && typeof input.expectFreeze !== 'boolean')
+    || [...input.black, ...input.freeze].some((x) => x.endSec > input.totalDurationSec + 0.05)) {
+    return {
+      blackSec: 0, longestFreezeSec: 0,
+      warnings: ['Export QA: black/freeze measurement was corrupt or unmeasured — check the export manually; no clean QA pass is claimed.'],
+    };
+  }
+  // Batch 62: overlapping segments merge (union) instead of
+  // double-counting black seconds / freeze length.
+  const merged = (segs: TimedSegment[]): TimedSegment[] => {
+    const sorted = [...segs].sort((a, b) => a.startSec - b.startSec);
+    const out: TimedSegment[] = [];
+    for (const seg of sorted) {
+      const last = out[out.length - 1];
+      if (last && seg.startSec <= last.endSec) {
+        last.endSec = Math.max(last.endSec, seg.endSec);
+        last.durationSec = round2(last.endSec - last.startSec);
+      } else {
+        out.push({ ...seg });
+      }
+    }
+    return out;
+  };
+  const blackSec = round2(merged(input.black).reduce((a, s) => a + s.durationSec, 0));
+  const longestFreezeSec = merged(input.freeze)
+    .reduce((a, s) => Math.max(a, s.durationSec), 0);
   const warnings: string[] = [];
   const total = Math.max(0.1, input.totalDurationSec);
   if (blackSec >= 1 || blackSec / total > 0.25) {
@@ -452,7 +656,10 @@ export function assessBlackFreeze(input: {
       `Export QA: ${blackSec}s of near-black frames detected (${Math.round((blackSec / total) * 100)}% of the reel) — check the source/crop if that was not intentional.`
     );
   }
-  if (!input.expectFreeze && longestFreezeSec >= 3) {
+  if (blackSec > total + 0.05) {
+    warnings.push('Export QA: black-frame segments overlap or exceed the reel length — measurement is inconsistent; check the export manually.');
+  }
+  if (input.expectFreeze !== true && longestFreezeSec >= 3) {
     warnings.push(
       `Export QA: picture freezes for ${round2(longestFreezeSec)}s (longest still segment) — check for a stalled source clip if that was not intentional.`
     );
@@ -467,16 +674,30 @@ export function assessBlackFreeze(input: {
  * any failure masks crop/codec/timeout errors and doubles render time.
  */
 export function isLoudnormFailure(err: unknown): boolean {
-  const e = err as { message?: string; stderr?: string; stdout?: string; killed?: boolean; signal?: string };
-  if (!e || e.killed || e.signal) return false; // timeout/kill is not loudnorm
-  const text = `${e.message ?? ''}\n${e.stderr ?? ''}\n${e.stdout ?? ''}`.toLowerCase();
+  if (!isRec(err) && !(err instanceof Error)) return false;
+  const e = err as { message?: unknown; stderr?: unknown; stdout?: unknown; killed?: unknown; signal?: unknown };
+  // Exact shapes only: "false" killed / corrupt text never classify.
+  if (e.killed !== undefined && typeof e.killed !== 'boolean') return false;
+  if (e.signal !== undefined && e.signal !== null && typeof e.signal !== 'string') return false;
+  if (e.killed === true || (typeof e.signal === 'string' && e.signal)) return false;
+  const parts: string[] = [];
+  for (const v of [e.message, e.stderr, e.stdout]) {
+    if (v === undefined) continue;
+    if (typeof v !== 'string' || v.length > 100000) return false;
+    parts.push(v);
+  }
+  const text = parts.join('\n').toLowerCase();
   if (!text.includes('loudnorm')) return false;
-  return (
-    text.includes('no such filter') ||
-    text.includes('error initializing') ||
-    text.includes('error reinitializing') ||
-    text.includes('invalid argument') ||
-    text.includes('failed to configure') ||
-    text.includes('measured_')
-  );
+  // Batch 62: the failure phrase must be on the SAME line as
+  // loudnorm — an unrelated "invalid argument" elsewhere in the
+  // stderr (crop/scale/codec) no longer fires the loudnorm fallback
+  // and masks the real error.
+  return text.split('\n').some((line) => line.includes('loudnorm') && (
+    line.includes('no such filter') ||
+    line.includes('error initializing') ||
+    line.includes('error reinitializing') ||
+    line.includes('invalid argument') ||
+    line.includes('failed to configure') ||
+    line.includes('measured_')
+  ));
 }

@@ -6,6 +6,9 @@ import {
   buildThumbnailOptionsBlueprint,
   computeHookScore,
   computeRetentionRead,
+  first3HookOverlapSec,
+  hookNegationMismatch,
+  isUsableFrameEvidence,
   truncateHookCaptionOverlay,
 } from './hookScore';
 import { canApproveReel } from './critiqueRules';
@@ -334,8 +337,9 @@ test('canApproveReel requires both hookScore and selectedThumbnailId alongside p
     approvalStatus: 'pending_creator_approval',
     critique: PASSING_CRITIQUE,
     hookScore,
-    coherenceLint: { allPassed: true, failedRules: [], scenes: [], checkedAt: new Date().toISOString() },
+    coherenceLint: { allPassed: true, failedRules: [], checkedAt: new Date().toISOString(), scenes: [{ sceneNumber: 1, passed: true, results: (['L1','L2','L3','L4','L5','L6','T1','C1'] as const).map((rule) => ({ rule, passed: true, status: 'pass' as const, reason: 'checked' })) }] },
     selectedThumbnailId: 'best_contrast',
+    audioVoicePath: 'text_led' as const, // batch123 known voice source
   });
   assert.equal(ok.allowed, true);
 });
@@ -347,7 +351,10 @@ test('computeHookScore caps inflation: dense speech and metadata-only detail ear
       sceneNumber: 1, durationSec: 2.8, visualSourceType: 'licensed_stock',
       visualDescription: 'a very detailed description of a phone on a desk at night',
       onScreenCaption: 'your savings leak quietly',
-      voiceoverLine: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty',
+      // Batch 103: spelled counting line now reads as a spelled
+      // phone (screened, unmeasured) — dense-speech filler uses
+      // ordinary words at the same 20-word density instead.
+      voiceoverLine: 'your savings leak quietly every single month while rent keeps rising and prices climb higher daily without any warning sign',
       soundCue: 'Cut', safeZoneNote: 'Center',
     }],
   });
@@ -356,4 +363,93 @@ test('computeHookScore caps inflation: dense speech and metadata-only detail ear
   const screen = dense.reasons.find((r) => r.factor === 'on_screen');
   // 4-word caption, no number on screen, no real frame: base 1.8, no +0.7 metadata bonus.
   assert.equal(screen?.points, 1.8);
+});
+
+// ── Batch 34: negation flip, fake frame evidence, Hindi/Unicode ──
+
+const b34Scene = (o: Record<string, unknown> = {}): ReelScene => ({
+  sceneNumber: 1, durationSec: 3, visualSourceType: 'licensed_stock',
+  visualDescription: '', onScreenCaption: '', voiceoverLine: '',
+  soundCue: '', safeZoneNote: '', ...o,
+} as ReelScene);
+
+test('batch34: negation flip earns no hook credit; matching negation does', () => {
+  const flipped = computeHookScore({
+    hook: 'Never buy this index fund today',
+    scenes: [b34Scene({ onScreenCaption: 'Buy this index fund today now', voiceoverLine: 'Buy this index fund today now' })],
+  });
+  assert.equal(flipped.hookAppearsInFirst3Sec, false);
+  assert.ok(flipped.score < 4, `flipped score ${flipped.score}`);
+  assert.equal(flipped.reasons.find((r) => r.factor === 'hook_in_first_3s')?.points, 0);
+  assert.match(flipped.reasons[2].evidence, /Negation mismatch/);
+  const matching = computeHookScore({
+    hook: 'Never buy this index fund today',
+    scenes: [b34Scene({ onScreenCaption: 'Never buy this index fund today', voiceoverLine: 'Never buy this index fund today' })],
+  });
+  assert.equal(matching.hookAppearsInFirst3Sec, true);
+  assert.ok(matching.score >= 8.5);
+  assert.equal(hookNegationMismatch('मत खरीदो यह फंड', 'खरीदो यह फंड अभी'), true);
+});
+
+test('batch34: Hindi hook tokenises and appears verbatim', () => {
+  const hindi = computeHookScore({
+    hook: 'मेरा किराया वेतन खा गया',
+    scenes: [b34Scene({ onScreenCaption: 'मेरा किराया वेतन खा गया', voiceoverLine: 'मेरा किराया वेतन खा गया' })],
+  });
+  assert.equal(hindi.hookAppearsInFirst3Sec, true);
+  assert.ok(hindi.score >= 8.5, `hindi score ${hindi.score}`);
+  const absent = computeHookScore({
+    hook: 'मेरा किराया वेतन खा गया',
+    scenes: [b34Scene({ onScreenCaption: 'कुछ और ही बात है यहाँ', voiceoverLine: 'कुछ और ही बात है यहाँ' })],
+  });
+  assert.equal(absent.hookAppearsInFirst3Sec, false);
+});
+
+test('batch34: fake frame/transcript evidence earns nothing and is never quoted as confirms', () => {
+  const fake = computeHookScore({
+    hook: 'Rent ate my salary',
+    scenes: [b34Scene({ onScreenCaption: 'Rent ate my salary', voiceoverLine: 'Rent ate my salary' })],
+    eyesAndEars: {
+      frames: [{ timestampSec: -99, visionModel: undefined, onScreenText: 'Rent ate my salary', action: 'invented', thumbnailScore: 999 }],
+      transcriptLines: [{ startSec: -50, endSec: -49, text: 'Rent ate my salary' }],
+    } as never,
+  });
+  assert.ok(!fake.reasons[0].evidence.includes('sampled frame confirms'));
+  assert.equal(fake.reasons[0].points, 1.8); // no frame specific-detail bonus
+  assert.equal(isUsableFrameEvidence({ timestampSec: 1, visionModel: 'gemini-x', thumbnailScore: 8 }, 10), true);
+  assert.equal(isUsableFrameEvidence({ timestampSec: 1, visionModel: 'unavailable', thumbnailScore: 8 }, 10), false);
+  assert.equal(isUsableFrameEvidence({ timestampSec: NaN, visionModel: 'gemini-x', thumbnailScore: 999 }, 10), false);
+  const thumbs = buildThumbnailOptionsBlueprint({
+    hook: 'Rent ate salary',
+    scenes: [b34Scene({ durationSec: 10 })],
+    eyesAndEars: {
+      frames: [{ timestampSec: NaN, visionModel: 'made-up', thumbnailScore: 999, action: 'invented' }],
+      recommendedThumbnailFrameIndex: 0, transcriptLines: [],
+    } as never,
+  });
+  assert.ok(thumbs.every((t) => Number.isFinite(t.frameTimeSec) && t.frameTimeSec >= 0 && t.frameTimeSec <= 10));
+  assert.ok(!thumbs[1].reason.includes('999/10'));
+});
+
+test('batch34: late caption and sub-0.5s clamp earn no first-3s credit', () => {
+  const lateScenes = [
+    b34Scene({ durationSec: 2.99 }),
+    b34Scene({ sceneNumber: 2, durationSec: 10, onScreenCaption: 'Rent ate my salary', voiceoverLine: 'Rent ate my salary' }),
+  ];
+  const late = computeHookScore({ hook: 'Rent ate my salary', scenes: lateScenes });
+  assert.equal(late.hookAppearsInFirst3Sec, false);
+  assert.ok(late.score < 4, `late score ${late.score}`);
+  assert.ok(first3HookOverlapSec('Rent ate my salary', lateScenes) < 0.5);
+  assert.ok(first3HookOverlapSec('Rent ate my salary', [b34Scene({ durationSec: 2.5, onScreenCaption: 'Rent ate my salary' })]) >= 0.5);
+});
+
+test('batch34: retention without a hook score is unmeasured, never low-risk', () => {
+  const ret = computeRetentionRead([
+    b34Scene({ durationSec: 2 }),
+    b34Scene({ sceneNumber: 2, durationSec: 2 }),
+    b34Scene({ sceneNumber: 3, durationSec: 2 }),
+  ]);
+  assert.equal(ret.points[0].risk, 'moderate');
+  assert.match(ret.points[0].reason, /unmeasured/);
+  assert.ok(!ret.points[0].reason.includes('puts the hook on screen immediately'));
 });

@@ -15,10 +15,13 @@ import type { CreatorWorkspace, UploadReelRecord } from '../types/studio';
 import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { UPLOAD_ACCEPT, UPLOAD_FORMATS_LABEL, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
+import { intakeGateForUpload } from '../lib/batch28Wiring';
 import { APPROVAL_WORDING, UPLOAD_STEPS, plainError, uploadStep } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
 import { ApprovalBar, ApprovalConfidencePanel, EvidenceBadge, SafeZoneGuide } from './FigmaUi';
 import { confidenceRows, evidenceBadge } from '../lib/figmaUi';
+import { parseMode, MODE_STORAGE_KEY } from '../lib/personalMode';
+import { resolveUploadLicenceAck, uploadLicenceAckPlan } from '../lib/uploadLicenceAck';
 
 interface UploadToReelViewProps {
   workspace: CreatorWorkspace;
@@ -52,6 +55,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   const [title, setTitle] = useState('');
   const [topic, setTopic] = useState('');
   const [styleId, setStyleId] = useState('');
+  const [visualRole, setVisualRole] = useState('b_roll');
   const [subjectX, setSubjectX] = useState(50);
   const [autoFocal, setAutoFocal] = useState(true);
   const [subjectY, setSubjectY] = useState(45);
@@ -75,6 +79,14 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
     ? selected.scenes.find((s) => elapsed >= s.startSec && elapsed < s.endSec) ??
       selected.scenes[selected.scenes.length - 1]
     : null;
+
+  // Batch 33C: same licence plan the approve handler prompts from,
+  // so the badge/confidence/disclosure cannot disagree with the gate.
+  const licenceMode = (() => {
+    try { return parseMode(window.localStorage.getItem(MODE_STORAGE_KEY)); }
+    catch { return 'agency' as const; }
+  })();
+  const licencePlan = selected ? uploadLicenceAckPlan(licenceMode, selected.licenceNote) : null;
 
   // Still-image reels advance captions on a timer; video uses its own clock.
   useEffect(() => {
@@ -117,17 +129,25 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
   function acceptFile(picked: File) {
     setError(null);
     setNotice(null);
+    // Batch 28: strict intake audit (ext+MIME must agree, no
+    // double/dangerous extensions) on top of legacy validation.
     const validation = validateUploadMedia({
       filename: picked.name,
       mimeType: picked.type,
       sizeBytes: picked.size,
     });
-    if (!validation.ok || !validation.kind) {
+    const intake = intakeGateForUpload({
+      filename: picked.name,
+      mimeType: picked.type,
+      sizeBytes: picked.size,
+    });
+    if (!validation.ok || !validation.kind || !intake.allowed) {
       setFile(null);
       setPhase('error');
-      setError(validation.errors.join(' '));
+      setError([...validation.errors, ...intake.blocks].join(' '));
       return;
     }
+    if (intake.warns.length) setNotice(intake.disclosure);
     const isImage = validation.kind === 'image';
     setTrimStartSec(0);
     setFile({
@@ -172,11 +192,19 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
       mimeType: file.mimeType,
       sizeBytes: file.sizeBytes,
     });
-    if (!validation.ok) {
+    // Batch 28: re-audit at build time — a blocked file never
+    // uploads and never spends transcription/vision quota.
+    const intake = intakeGateForUpload({
+      filename: file.name,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+    });
+    if (!validation.ok || !intake.allowed) {
       setPhase('error');
-      setError(validation.errors.join(' '));
+      setError([...validation.errors, ...intake.blocks].join(' '));
       return;
     }
+    if (intake.warns.length) setNotice(intake.disclosure);
     const style = styles.find((s) => s.id === styleId);
     setPhase('building');
     try {
@@ -203,6 +231,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
           topic: topic.trim(),
           styleLabel: style?.sourceLabel,
           avgShotLengthSec: style?.patterns.avgShotLengthSec,
+          visualRole,
         },
       });
       onWorkspaceUpdated(data.workspace);
@@ -220,29 +249,55 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
 
   async function handleDecision(action: 'approve' | 'rework' | 'reject') {
     if (!selected) return;
+    // Batch 33C: licence-ack prompt for every restrictive / missing /
+    // unrecognised note (batch32 classifyLicenceNote), not only
+    // unknown/unverified wording. Agency: approval is not even sent
+    // until the exact typed phrase; personal: warn + attestation
+    // recorded when typed, cancel approves warn-only. The server
+    // re-judges with approvalLicenceGateForMode and records the
+    // acknowledgement in audit; rights are never cleared by it.
+    const mode = (() => {
+      try { return parseMode(window.localStorage.getItem(MODE_STORAGE_KEY)); }
+      catch { return 'agency' as const; }
+    })();
+    let licenceAck: string | undefined;
+    if (action === 'approve') {
+      const plan = uploadLicenceAckPlan(mode, selected.licenceNote);
+      if (plan.needsAckPrompt) {
+        const typed = window.prompt(plan.promptText ?? plan.disclosure);
+        const resolved = resolveUploadLicenceAck(plan, typed);
+        if (!resolved.proceed) {
+          setNotice(null);
+          setError(resolved.message);
+          return;
+        }
+        licenceAck = resolved.licenceAck;
+        setNotice(resolved.message);
+      }
+    }
     setDecisionBusy(true);
     setError(null);
     try {
       const data = await apiFetchJson<{
         uploadReel: UploadReelRecord;
         workspace: CreatorWorkspace;
+        licenceWarnings?: string[];
+        attestationRecorded?: boolean;
       }>(`/api/creators/${workspace.id}/upload-reels/${selected.id}/decision`, {
         method: 'POST',
-        body: {
-          action,
-          mode: (() => { try { return window.localStorage.getItem('proofcut.mode') === 'personal' ? 'personal' : 'agency'; } catch { return 'agency'; } })(),
-          licenceAck: action === 'approve' && /not verified|unknown/i.test(selected.licenceNote)
-            ? (window.prompt('Licence is unknown/unverified. Type "I accept the licence risk" to attest — recorded in audit.') ?? '')
-            : undefined,
-        },
+        body: { action, mode, licenceAck },
       });
       onWorkspaceUpdated(data.workspace);
       setNotice(
-        action === 'approve'
+        (action === 'approve'
           ? 'Approved. Download is unlocked for manual posting — auto-publish remains OFF.'
           : action === 'rework'
             ? 'Rework requested. Adjust the topic/style and build again; this draft stays unapproved.'
-            : 'Rejected. This draft will not be posted or exported.'
+            : 'Rejected. This draft will not be posted or exported.') +
+          (data.attestationRecorded
+            ? ' Licence-risk acknowledgement recorded in audit; rights are not cleared by it.'
+            : '') +
+          (data.licenceWarnings?.length ? ` ${data.licenceWarnings.join(' ')}` : '')
       );
     } catch (err) {
       setError(formatApiErrorForUi(err));
@@ -402,6 +457,18 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                 Each style is measured from one reference video (n=1), so pacing is a guide,
                 not a niche rule.
               </p>
+            </div>
+            <div>
+              <label htmlFor="upload-reel-visual-role" className="block font-medium text-[#171A2E] mb-1">
+                Use this footage in Studio as
+              </label>
+              <select id="upload-reel-visual-role" value={visualRole} onChange={(e) => setVisualRole(e.target.value)} className="w-full border border-[#8B93B8] p-2 bg-[#E7EAF6] text-[#171A2E]">
+                <option value="on_camera">Me on camera (human presence)</option>
+                <option value="screen_proof">Screen recording / real numbers</option>
+                <option value="b_roll">B-roll</option>
+                <option value="still">Still image</option>
+              </select>
+              <p className="text-[11px] text-[#4E5570] mt-1">Your label, not face detection. Studio prefers on-camera/screen-proof footage over stock.</p>
             </div>
             <label className="flex items-center gap-2 text-[#20243A]">
               <input
@@ -678,7 +745,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                     {
                       label: 'Licence',
                       detail: selected.licenceNote,
-                      state: /not verified|unknown/i.test(selected.licenceNote) ? 'Check' : 'Pass',
+                      state: licencePlan && licencePlan.classification.state !== 'clear' ? 'Check' : 'Pass',
                     },
                     {
                       label: 'Approval version',
@@ -691,7 +758,7 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                 />
                 <div className="flex flex-wrap gap-1.5">
                   <EvidenceBadge badge={evidenceBadge({ pending: selected.status === 'pending_approval' })} />
-                  {/not verified|unknown/i.test(selected.licenceNote) && (
+                  {licencePlan?.needsAckPrompt && (
                     <EvidenceBadge badge={evidenceBadge({ licenceUnknown: true })} />
                   )}
                 </div>
@@ -735,6 +802,11 @@ export function UploadToReelView({ workspace, onWorkspaceUpdated }: UploadToReel
                   ))}
                 </div>
 
+                {licencePlan && (
+                  <p role="status" className="border border-[#8B93B8] bg-[#E7EAF6] p-2 text-[#171A2E]">
+                    {licencePlan.disclosure}
+                  </p>
+                )}
                 <ApprovalBar
                   blocked={!selected.lintPassed}
                   approved={selected.status === 'approved'}

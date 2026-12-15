@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { mergeGeneratedRun, readJsonWithBackup, writeJsonAtomic } from './store';
+import { appendTrialRecordToWorkspace, mergeGeneratedRun, normalizeWorkspace, readJsonWithBackup, writeJsonAtomic } from './store';
+import { buildPersistedTrialRecord, planFirst3sTrial } from '../src/lib/batch25Calendar';
+import { scriptHashForLines } from '../src/lib/humanVoice';
 import { checkApiRequest } from './apiGuard';
 import type { CreatorWorkspace, ReelRun } from '../src/types/studio';
 
@@ -86,5 +88,161 @@ describe('apiGuard cross-site mutation block', () => {
       true
     );
     assert.equal(checkApiRequest({ ...base, method: 'DELETE', origin: 'https://evil.example' }).allowed, false);
+  });
+});
+
+// ── Batch 8: disclosure repair + guided-take staleness on load ──────
+describe('normalizeWorkspace disclosure repair (batch 8)', () => {
+  function wsWithRun(runOver: Record<string, unknown>): CreatorWorkspace {
+    return {
+      id: 'creator_workspace',
+      materials: [],
+      voiceProfile: {},
+      reelRuns: [
+        {
+          id: 'run-1',
+          createdAt: '2026-12-12T00:00:00.000Z',
+          scenes: [
+            { sceneNumber: 1, durationSec: 3, voiceoverLine: 'Line one.', onScreenCaption: 'one' },
+            { sceneNumber: 2, durationSec: 3, voiceoverLine: 'Line two.', onScreenCaption: 'two' },
+          ],
+          captionOptions: [],
+          versions: [],
+          ...runOver,
+        },
+      ],
+      outcomes: [],
+      auditLog: [],
+    } as unknown as CreatorWorkspace;
+  }
+
+  it('repairs a human take stored as synthetic voice', () => {
+    const ws = normalizeWorkspace(
+      wsWithRun({
+        audioVoicePath: 'human_take',
+        audioWavBase64: 'AAAA',
+        audioVoiceName: 'Human recorded take',
+        aiDisclosure: {
+          usesAiVisuals: false,
+          usesAiVoice: true,
+          voiceCloned: false,
+          disclosureText:
+            'AI Disclosure: Uses prebuilt synthetic voice (Human recorded take, never cloned). Keep platform AI disclosure enabled when uploading.',
+          platformFlags: ['Instagram: Enable "AI Info" label'],
+        },
+      })
+    );
+    const run = ws.reelRuns[0];
+    assert.equal(run.aiDisclosure.usesAiVoice, false);
+    assert.match(run.aiDisclosure.disclosureText, /human-recorded voice/);
+  });
+
+  it('leaves a correctly disclosed TTS run alone', () => {
+    const text =
+      'AI Disclosure: Uses prebuilt synthetic voice (Charon, never cloned). Keep platform AI disclosure enabled when uploading.';
+    const ws = normalizeWorkspace(
+      wsWithRun({
+        audioVoicePath: 'gemini_tts',
+        audioWavBase64: 'AAAA',
+        audioVoiceName: 'Charon',
+        aiDisclosure: {
+          usesAiVisuals: false,
+          usesAiVoice: true,
+          voiceCloned: false,
+          disclosureText: text,
+          platformFlags: ['Instagram: Enable "AI Info" label'],
+        },
+      })
+    );
+    assert.equal(ws.reelRuns[0].aiDisclosure.disclosureText, text);
+    assert.equal(ws.reelRuns[0].aiDisclosure.usesAiVoice, true);
+  });
+
+  it('marks guided take stale when the script no longer matches its hash', () => {
+    const ws = normalizeWorkspace(
+      wsWithRun({
+        guidedTake: { takeId: 'take-1', scriptHash: scriptHashForLines(['Old line.', 'Line two.']), status: 'current' },
+      })
+    );
+    assert.equal((ws.reelRuns[0] as { guidedTake?: { status?: string } }).guidedTake?.status, 'stale');
+    const ws2 = normalizeWorkspace(
+      wsWithRun({
+        guidedTake: { takeId: 'take-1', scriptHash: scriptHashForLines(['Line one.', 'Line two.']), status: 'stale' },
+      })
+    );
+    assert.equal((ws2.reelRuns[0] as { guidedTake?: { status?: string } }).guidedTake?.status, 'current');
+  });
+});
+
+describe('batch27c trial slice (store persistence)', () => {
+  const trialRecord = () => {
+    const plan = planFirst3sTrial(
+      [
+        { id: 'anchor', label: 'Anchor', hookDescription: 'hook a', approvalStatus: 'approved', licenceStatus: 'cleared' },
+        { id: 'stake', label: 'Stake', hookDescription: 'hook b', approvalStatus: 'approved', licenceStatus: 'cleared' },
+      ],
+      ['finance'],
+      { anchorVariantId: 'anchor' },
+    );
+    return buildPersistedTrialRecord({
+      id: 'trial-store-1',
+      savedAtISO: '2026-12-16T14:00:00.000Z',
+      plan,
+      results: [{
+        cellId: plan.cells[0].cellId,
+        postedAtISO: '2026-12-16T13:30:00.000Z',
+        platform: 'instagram-trial',
+        impressions: 1000,
+        stayedPast3s: 500,
+        quotaCallsActual: 2,
+        recordedBy: 'operator',
+      }],
+    });
+  };
+  const bareWs = (over: Record<string, unknown> = {}): CreatorWorkspace =>
+    ({
+      id: 'creator_workspace',
+      materials: [],
+      voiceProfile: {},
+      reelRuns: [],
+      outcomes: [],
+      auditLog: [],
+      ...over,
+    }) as unknown as CreatorWorkspace;
+
+  it('append validates, dedupes by id, and leaves approval/posting untouched', () => {
+    const ws = bareWs();
+    const first = appendTrialRecordToWorkspace(ws, JSON.parse(JSON.stringify(trialRecord())));
+    assert.equal(first.deduped, false);
+    assert.equal(ws.first3sTrialRecords?.length, 1);
+    assert.equal(ws.first3sTrialRecords?.[0].results[0].impressions, 1000);
+    const again = appendTrialRecordToWorkspace(ws, JSON.parse(JSON.stringify(trialRecord())));
+    assert.equal(again.deduped, true);
+    assert.equal(ws.first3sTrialRecords?.length, 1);
+    assert.equal(ws.autoPublishEnabled, undefined, 'trial save does not touch publishing state');
+  });
+
+  it('unvalidated payloads are refused and nothing is appended', () => {
+    const ws = bareWs();
+    assert.throws(() => appendTrialRecordToWorkspace(ws, { junk: true }), /could not be validated/);
+    const tampered = JSON.parse(JSON.stringify(trialRecord()));
+    tampered.results[0].stayedPast3s = 5000; // exceeds impressions
+    assert.throws(() => appendTrialRecordToWorkspace(ws, tampered), /could not be validated/);
+    assert.equal(ws.first3sTrialRecords, undefined);
+  });
+
+  it('normalizeWorkspace sanitises stored records; absent field stays absent', () => {
+    const record = trialRecord();
+    const stored = JSON.parse(JSON.stringify(record));
+    stored.quotaCallsSpent = 999;
+    stored.results.push({ ...stored.results[0], cellId: 'ghost__finance__r1' });
+    const ws = normalizeWorkspace(bareWs({ first3sTrialRecords: [stored, { junk: true }] }));
+    assert.equal(ws.first3sTrialRecords?.length, 1);
+    assert.equal(ws.first3sTrialRecords?.[0].results.length, 1);
+    assert.equal(ws.first3sTrialRecords?.[0].quotaCallsSpent, 2, 'quota recomputed, tamper dropped');
+    const bare = normalizeWorkspace(bareWs());
+    assert.equal(bare.first3sTrialRecords, undefined, 'no invented trial records on old workspaces');
+    const corruptOnly = normalizeWorkspace(bareWs({ first3sTrialRecords: [{ junk: true }] }));
+    assert.equal(corruptOnly.first3sTrialRecords, undefined);
   });
 });

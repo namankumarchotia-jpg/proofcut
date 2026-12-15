@@ -27,9 +27,11 @@ import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { formatInr, formatUsd } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
+import { intakeGateForUpload } from '../lib/batch28Wiring';
 import { UploadToReelView } from './UploadToReelView';
 import { DesktopLocalVideo } from './DesktopLocalVideo';
 import { AgencyClientsView } from './AgencyClientsView';
+import { ModesPanel } from './ModesPanel';
 import {
   KARAOKE_STYLE_LIST,
   computeReframeCropBox,
@@ -328,11 +330,14 @@ export function ProductionQueueView({
     setReframeError(null);
     setReframeNotice(null);
     const validation = validateUploadMedia({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
-    if (!validation.ok || !validation.kind) {
+    // Batch 28: strict intake audit on the reframe path too.
+    const intake = intakeGateForUpload({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
+    if (!validation.ok || !validation.kind || !intake.allowed) {
       setReframeFile(null);
-      setReframeError(validation.errors.join(' '));
+      setReframeError([...validation.errors, ...intake.blocks].join(' '));
       return;
     }
+    if (intake.warns.length) setReframeNotice(intake.disclosure);
     const isImage = validation.kind === 'image';
     const reader = new FileReader();
     reader.onload = () => {
@@ -373,9 +378,15 @@ export function ProductionQueueView({
       setReframeError('Choose a video or image file first.');
       return;
     }
+    // Batch 28: re-audit before upload — blocked files never upload.
+    const intake = intakeGateForUpload({ filename: reframeFile.name, mimeType: reframeFile.mimeType, sizeBytes: reframeFile.sizeBytes });
+    if (!intake.allowed) {
+      setReframeError(intake.blocks.join(' '));
+      return;
+    }
     setReframeBusy(true);
     setReframeError(null);
-    setReframeNotice(null);
+    setReframeNotice(intake.warns.length ? intake.disclosure : null);
     try {
       const uploaded = await uploadMediaFile(workspace.id, reframeFile.raw);
       const data = await apiFetchJson<{
@@ -835,6 +846,11 @@ export function ProductionQueueView({
       {/* ── SUB-TAB: PR AGENCY CLIENT LIBRARY ─────────────────────────────── */}
       {subTab === 'agency' && (
         <AgencyClientsView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+      )}
+
+      {/* ── SUB-TAB: REFERENCE / TEMPLATES / CLIPS (batch 22A) ─────────── */}
+      {subTab === 'modes' && (
+        <ModesPanel workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
       )}
 
       {/* ── SUB-TAB 2: 9:16 VIDEO REFRAME ────────────────────────────────────── */}

@@ -17,6 +17,9 @@
  * no file or network access, so it is easy to test.
  */
 import { isLearnedEditingStyle, type LearnedEditingStyle } from './videoLearning';
+import {
+  ownerClaimLabelUnsafe, ownerDigitPhoneHit,
+} from './ownerTextFold';
 
 export type { LearnedEditingStyle } from './videoLearning';
 
@@ -139,6 +142,82 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+// Batch 36 (owner fix 3): labels/patterns/model text reach prompt
+// blocks and Knowledge Book bodies, so every such string is flattened
+// to one bounded line first — a newline in a source, category, model
+// or pattern value must never become a new prompt instruction.
+const INVISIBLE_OR_CONTROL =
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufe00-\ufe0f\ufeff\uffa0]/g;
+/* Batch 70 owner fix 2: sensitive identifiers (phone/email/
+ * credential), guarantee/clearance claims and prompt injection
+ * are withheld (empty), never echoed into prompt blocks, entry
+ * bodies, citations or manifests. A bare licence label (e.g.
+ * CC BY-NC) is data, not a clearance claim, and stays verbatim.
+ * Digit runs fold non-ASCII digits and ignore ISO dates. */
+const DISTILLATION_INJECTION =
+  /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i;
+const DISTILLATION_GUARANTEE = /\bguarantee[ds]?\b|\bguaranteeing\b/i;
+const DISTILLATION_CLEARANCE =
+  /\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted|commercial use allowed)\b/i;
+export function distillationTextUnsafe(text: unknown): boolean {
+  if (typeof text !== 'string') return true;
+  // Batch 115 owner fix 2 (batch114 hunt): belt the older screen
+  // with the ownerTextFold screen — secret/token label+code
+  // incl. squashed/leet forms (secret_hunter2, s3cret,
+  // tokenabc123), guarantee inflections, leet clearance
+  // (cl34red), disregard/forget/override injection, spelled
+  // and digit-script phone — so such source/category/model/
+  // pattern text is withheld in sanitize/citation/prompt-block/
+  // entries and never slugged into a profile filename. Bare
+  // secret/token noun prose and a clean CC-BY 4.0 label stay
+  // verbatim data, never cleared.
+  if (ownerClaimLabelUnsafe(text) || ownerDigitPhoneHit(text)) return true;
+  if (DISTILLATION_INJECTION.test(text)
+    || DISTILLATION_GUARANTEE.test(text)
+    || DISTILLATION_CLEARANCE.test(text)) return true;
+  const folded = text
+    .replace(/\p{Nd}/gu, '0')
+    .replace(/\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?/g, ' ');
+  return /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\d[\d .-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9)
+    || /\b(otp|cvv|password|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i.test(folded);
+}
+export function sanitizeDistillationText(value: unknown, maxLength = 120): string {
+  if (typeof value !== 'string') return '';
+  // Bounded length: NaN reads as the default, Infinity clamps to
+  // the cap, non-positive yields empty (as slice did before).
+  const cap = Number.isNaN(maxLength) ? 120
+    : Math.min(2000, Math.max(0, Math.floor(maxLength)));
+  const flattened = value
+    .replace(INVISIBLE_OR_CONTROL, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Screen the whole flattened text before slicing, so an unsafe
+  // tail beyond the cap still withholds the value.
+  if (!flattened || distillationTextUnsafe(flattened)) return '';
+  return flattened.slice(0, cap).trim();
+}
+
+/** Strict ISO timestamp (real calendar date) inside a plausible
+ * clock — 2020 to now plus small skew (batch115, batch114 hunt:
+ * forged 2999/pre-2020 analyzedAt aggregated and minted rules).
+ * Garbage/forged stamps never sort as latest or mint. */
+export function isValidAnalyzedAt(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.exec(value);
+  if (!m || !Number.isFinite(Date.parse(value))) return false;
+  const [, y, mo, d, h, mi, sec] = m;
+  const dt = new Date(Date.UTC(+y, +mo - 1, +d));
+  if (!(
+    dt.getUTCFullYear() === +y && dt.getUTCMonth() === +mo - 1 && dt.getUTCDate() === +d &&
+    +h <= 23 && +mi <= 59 && (sec === undefined || +sec <= 59)
+  )) return false;
+  const parsed = Date.parse(value);
+  return parsed >= Date.UTC(2020, 0, 1)
+    && parsed <= Date.now() + 5 * 60_000;
+}
+
 function mean(values: number[]): number {
   if (values.length === 0) return 0;
   return values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -163,21 +242,33 @@ function meanMedian(values: number[]): MeanMedian {
  * (highest first), then alphabetically, so results are deterministic.
  */
 export function countValues(values: string[], topN = 5): CountedValue[] {
+  // Batch 70: null/corrupt lists fail closed, input and topN are
+  // bounded, unsafe values are dropped by the sanitiser.
+  if (!Array.isArray(values)) return [];
+  const limit = Number.isNaN(topN) ? 5
+    : Math.min(50, Math.max(0, Math.floor(topN)));
   const counts = new Map<string, number>();
-  for (const raw of values) {
-    if (typeof raw !== 'string') continue;
-    const value = raw.trim().toLowerCase();
+  let boundedValues: string[];
+  try {
+    boundedValues = values.slice(0, 5000);
+  } catch {
+    return [];
+  }
+  for (const raw of boundedValues) {
+    // Sanitised before counting so a pattern value can never carry a
+    // newline / invisible control into a prompt block or entry body.
+    const value = sanitizeDistillationText(raw).toLowerCase();
     if (!value) continue;
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return [...counts.entries()]
     .map(([value, count]) => ({ value, count }))
     .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
-    .slice(0, topN);
+    .slice(0, limit);
 }
 
-function isSafePathSegment(value: string): boolean {
-  return /^[a-z0-9][a-z0-9-]*$/.test(value);
+function isSafePathSegment(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value);
 }
 
 /**
@@ -191,16 +282,85 @@ export function aggregateStyles(
   styles: unknown[],
   opts: { source: string; category: string }
 ): CategoryAggregate {
-  const source = (opts.source || 'unknown').trim();
-  const category = (opts.category || 'uncategorised').trim();
+  // Batch 115: getter-safe opts/styles snapshot — a throwing
+  // getter fails closed generic (unknown/uncategorised, style
+  // skipped), never echoing.
+  let optSource: unknown;
+  let optCategory: unknown;
+  try {
+    optSource = opts?.source;
+    optCategory = opts?.category;
+  } catch {
+    optSource = undefined;
+    optCategory = undefined;
+  }
+  const source = sanitizeDistillationText(optSource, 80) || 'unknown';
+  const category = sanitizeDistillationText(optCategory, 80) || 'uncategorised';
   const valid: LearnedEditingStyle[] = [];
   let invalidSkipped = 0;
-  for (const s of styles ?? []) {
-    if (isLearnedEditingStyle(s)) valid.push(s);
-    else invalidSkipped += 1;
+  // Batch 36: n counts DISTINCT videos. The same style id repeated,
+  // or the same source video (YouTube id / normalised URL) filed
+  // under several ids, counts once — one video x3 must never reach
+  // MIN_VIDEOS_FOR_RULE and mint a rule. Duplicates and styles with
+  // a garbage analyzedAt are skipped and counted in invalidSkipped.
+  const seenIds = new Set<string>();
+  const seenVideos = new Set<string>();
+  // Batch 70: bounded input; excess entries are disclosed as
+  // skipped, never silently aggregated. Source/category/model and
+  // pattern text pass the sanitiser, so phone/guarantee labels
+  // read as unknown/uncategorised or drop out.
+  let boundedStyles: unknown[] = [];
+  try {
+    boundedStyles = Array.isArray(styles) ? styles.slice(0, 1000) : [];
+    if (Array.isArray(styles) && styles.length > boundedStyles.length) {
+      invalidSkipped += styles.length - boundedStyles.length;
+    }
+  } catch {
+    boundedStyles = [];
+    invalidSkipped += 1;
+  }
+  for (const rawStyle of boundedStyles) {
+    let s: LearnedEditingStyle;
+    try {
+      if (!isLearnedEditingStyle(rawStyle)
+        || !isValidAnalyzedAt(rawStyle.analyzedAt)) {
+        invalidSkipped += 1;
+        continue;
+      }
+      // Plain snapshot: later reads never re-enter getters.
+      s = {
+        id: rawStyle.id,
+        sourceLabel: rawStyle.sourceLabel,
+        sourceUrl: rawStyle.sourceUrl,
+        analyzedAt: rawStyle.analyzedAt,
+        model: rawStyle.model,
+        patterns: {
+          ...rawStyle.patterns,
+          transitions: [...rawStyle.patterns.transitions],
+          effects: [...rawStyle.patterns.effects],
+          structure: [...rawStyle.patterns.structure],
+          strengths: [...rawStyle.patterns.strengths],
+          replicate: [...rawStyle.patterns.replicate],
+        },
+      };
+    } catch {
+      invalidSkipped += 1;
+      continue;
+    }
+    const idKey = s.id.trim();
+    const videoKey = videoIdentityKey(s.sourceUrl, idKey);
+    if (seenIds.has(idKey) || seenVideos.has(videoKey)) {
+      invalidSkipped += 1;
+      continue;
+    }
+    seenIds.add(idKey);
+    seenVideos.add(videoKey);
+    valid.push(s);
   }
   const n = valid.length;
-  const models = [...new Set(valid.map((s) => s.model))].sort();
+  const models = [
+    ...new Set(valid.map((s) => sanitizeDistillationText(s.model, 80)).filter(Boolean)),
+  ].sort().slice(0, 10);
   const dates = valid.map((s) => s.analyzedAt).sort();
   const shotLengths = valid.map((s) => s.patterns.avgShotLengthSec);
   const cuts = valid.map((s) => s.patterns.cutsPerMinute);
@@ -228,7 +388,7 @@ export function aggregateStyles(
     hookStyles: countValues(valid.map((s) => s.patterns.hookStyle)),
     structure: {
       mostCommonSequence: countValues(
-        valid.map((s) => s.patterns.structure.join(' > ')),
+        valid.map((s) => s.patterns.structure.map((b) => sanitizeDistillationText(b, 60)).filter(Boolean).join(' > ')),
         3
       ),
       mostCommonFirstBeat: countValues(
@@ -241,10 +401,98 @@ export function aggregateStyles(
   };
 }
 
+/** Valid analysed-video count, or null when corrupt/unmeasured. */
+function validVideoCount(value: unknown): number | null {
+  return Number.isInteger(value) && (value as number) >= 0
+    && (value as number) <= 100_000 ? (value as number) : null;
+}
+function boundedModels(models: unknown): string[] {
+  return (Array.isArray(models) ? models.slice(0, 10) : [])
+    .map((m) => sanitizeDistillationText(m, 80))
+    .filter(Boolean);
+}
+
+/**
+ * Batch 115: getter-safe plain snapshot of an aggregate. Every
+ * field the citation/entry/prompt builders read is copied once
+ * inside a try; a throwing getter (or corrupt shape) returns
+ * null so callers fail closed generic — withheld/unmeasured,
+ * never echoing the getter's error. Counted lists are bounded.
+ */
+function snapshotAggregate(aggregate: unknown): CategoryAggregate | null {
+  try {
+    if (!aggregate || typeof aggregate !== 'object') return null;
+    const a = aggregate as Record<string, unknown>;
+    const counted = (list: unknown): CountedValue[] =>
+      (Array.isArray(list) ? list.slice(0, 50) : []).map((c) => {
+        const item = c && typeof c === 'object'
+          ? c as Record<string, unknown> : null;
+        return {
+          value: item?.value as string,
+          count: item?.count as number,
+        };
+      });
+    const pair = (v: unknown): MeanMedian => {
+      const o = v && typeof v === 'object'
+        ? v as Record<string, unknown> : null;
+      return {
+        mean: o?.mean as number, median: o?.median as number,
+      };
+    };
+    const pacing = a.pacing && typeof a.pacing === 'object'
+      ? a.pacing as Record<string, unknown> : null;
+    const musicSync = a.musicSync && typeof a.musicSync === 'object'
+      ? a.musicSync as Record<string, unknown> : null;
+    const structure = a.structure && typeof a.structure === 'object'
+      ? a.structure as Record<string, unknown> : null;
+    return {
+      source: a.source as string,
+      category: a.category as string,
+      n: a.n as number,
+      invalidSkipped: a.invalidSkipped as number,
+      models: Array.isArray(a.models)
+        ? a.models.slice(0, 10) as string[] : a.models as string[],
+      analyzedAtRange: a.analyzedAtRange as CategoryAggregate['analyzedAtRange'],
+      avgShotLengthSec: pair(a.avgShotLengthSec),
+      cutsPerMinute: pair(a.cutsPerMinute),
+      pacing: {
+        slow: pacing?.slow as number,
+        medium: pacing?.medium as number,
+        fast: pacing?.fast as number,
+      },
+      transitions: counted(a.transitions),
+      captionStyles: counted(a.captionStyles),
+      captionAnimations: counted(a.captionAnimations),
+      effects: counted(a.effects),
+      musicSync: {
+        'on-beat': musicSync?.['on-beat'] as number,
+        'off-beat': musicSync?.['off-beat'] as number,
+      },
+      colorLooks: counted(a.colorLooks),
+      hookStyles: counted(a.hookStyles),
+      structure: {
+        mostCommonSequence: counted(structure?.mostCommonSequence),
+        mostCommonFirstBeat: counted(structure?.mostCommonFirstBeat),
+      },
+      strengths: counted(a.strengths),
+      replicate: counted(a.replicate),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Citation string every data-backed entry must carry. */
 export function formatCitation(aggregate: CategoryAggregate): string {
-  const models = aggregate.models.length > 0 ? aggregate.models.join(', ') : 'unknown model';
-  return `Source: ${aggregate.source} (${aggregate.category}), n=${aggregate.n} videos analysed, ${models}.`;
+  // Batch 70: null/corrupt aggregate and phone/guarantee source,
+  // category or models never echo; corrupt n reads unmeasured,
+  // never n=NaN. Clean citations render exactly as before.
+  const agg = snapshotAggregate(aggregate);
+  const models = boundedModels(agg?.models).join(', ') || 'unknown model';
+  const source = sanitizeDistillationText(agg?.source, 80) || 'unknown';
+  const category = sanitizeDistillationText(agg?.category, 80) || 'uncategorised';
+  const n = validVideoCount(agg?.n);
+  return `Source: ${source} (${category}), n=${n ?? 'unmeasured'} videos analysed, ${models}.`;
 }
 
 /**
@@ -253,18 +501,37 @@ export function formatCitation(aggregate: CategoryAggregate): string {
  * is reported as insufficient, never padded out into a rule.
  */
 export function insufficientDataReason(aggregate: CategoryAggregate): string | null {
-  if (aggregate.n < MIN_VIDEOS_FOR_RULE) {
-    return (
-      `Insufficient data: ${aggregate.n} video(s) analysed for ` +
-      `${aggregate.source} / ${aggregate.category}; at least ${MIN_VIDEOS_FOR_RULE} are needed before a rule is written.`
-    );
+  // Batch 115: snapshot first — a throwing getter reads
+  // unmeasured generic, never echoing, and mints no rule.
+  const snap = snapshotAggregate(aggregate);
+  const source = sanitizeDistillationText(snap?.source, 80) || 'unknown';
+  const category = sanitizeDistillationText(snap?.category, 80) || 'uncategorised';
+  const n = validVideoCount(snap?.n);
+  if (!snap || n === null || n < MIN_VIDEOS_FOR_RULE) {
+    // Batch 70: corrupt n (NaN/negative/fraction/huge) reads
+    // unmeasured, never echoed; phone source/category withheld
+    // by the sanitiser above.
+    return n === null
+      ? `Insufficient data: video count unmeasured for ${source} / ${category}; at least ${MIN_VIDEOS_FOR_RULE} are needed before a rule is written.`
+      : `Insufficient data: ${n} video(s) analysed for ${source} / ${category}; at least ${MIN_VIDEOS_FOR_RULE} are needed before a rule is written.`;
+  }
+  const figures = [
+    snap.avgShotLengthSec?.mean, snap.avgShotLengthSec?.median,
+    snap.cutsPerMinute?.mean, snap.cutsPerMinute?.median,
+    snap.pacing?.slow, snap.pacing?.medium, snap.pacing?.fast,
+    snap.musicSync?.['on-beat'], snap.musicSync?.['off-beat'],
+  ];
+  if (figures.some((v) => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) {
+    return `Corrupt aggregate figures for ${source} / ${category}; no rule is written from unmeasured numbers.`;
   }
   return null;
 }
 
 function topNames(list: CountedValue[]): string {
-  if (list.length === 0) return 'none noted';
-  return list.map((c) => c.value).join(', ');
+  const names = (Array.isArray(list) ? list : [])
+    .map((c) => sanitizeDistillationText(c?.value))
+    .filter(Boolean);
+  return names.length > 0 ? names.join(', ') : 'none noted';
 }
 
 /**
@@ -275,26 +542,33 @@ function topNames(list: CountedValue[]): string {
  * traced back to the videos behind it.
  */
 export function generateKnowledgeBookEntries(
-  aggregate: CategoryAggregate
+  aggregateInput: CategoryAggregate
 ): DistilledKnowledgeBookEntry[] {
-  if (insufficientDataReason(aggregate) !== null) return [];
+  // Batch 115: getter-safe snapshot; corrupt/getter aggregate
+  // mints no entries, never echoing.
+  const aggregate = snapshotAggregate(aggregateInput);
+  if (!aggregate || insufficientDataReason(aggregate) !== null) return [];
   const citation = formatCitation(aggregate);
   const createdAt = new Date().toISOString();
-  const slug = `${aggregate.source}-${aggregate.category}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const source = sanitizeDistillationText(aggregate.source, 80) || 'unknown';
+  const category = sanitizeDistillationText(aggregate.category, 80) || 'uncategorised';
+  const slug =
+    `${source}-${category}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') ||
+    'unknown-uncategorised';
   const base = {
-    source: aggregate.source,
-    category: aggregate.category,
+    source,
+    category,
     videoCount: aggregate.n,
-    models: aggregate.models,
+    models: boundedModels(aggregate.models),
     createdAt,
   };
   return [
     {
       ...base,
       id: `distilled-${slug}-pacing`,
-      title: `${aggregate.category} reels: pacing (${aggregate.source}, n=${aggregate.n})`,
+      title: `${category} reels: pacing (${source}, n=${aggregate.n})`,
       body:
-        `Across ${aggregate.n} ${aggregate.category} reels from ${aggregate.source}, ` +
+        `Across ${aggregate.n} ${category} reels from ${source}, ` +
         `shots average ${aggregate.avgShotLengthSec.mean}s (median ${aggregate.avgShotLengthSec.median}s) ` +
         `with ${aggregate.cutsPerMinute.mean} cuts per minute (median ${aggregate.cutsPerMinute.median}). ` +
         `Pacing split: ${aggregate.pacing.fast} fast, ${aggregate.pacing.medium} medium, ${aggregate.pacing.slow} slow. ` +
@@ -303,7 +577,7 @@ export function generateKnowledgeBookEntries(
     {
       ...base,
       id: `distilled-${slug}-craft`,
-      title: `${aggregate.category} reels: transitions, captions and colour (${aggregate.source}, n=${aggregate.n})`,
+      title: `${category} reels: transitions, captions and colour (${source}, n=${aggregate.n})`,
       body:
         `Most common transitions: ${topNames(aggregate.transitions)}. ` +
         `Most common caption styles: ${topNames(aggregate.captionStyles)}. ` +
@@ -313,7 +587,7 @@ export function generateKnowledgeBookEntries(
     {
       ...base,
       id: `distilled-${slug}-structure`,
-      title: `${aggregate.category} reels: structure (${aggregate.source}, n=${aggregate.n})`,
+      title: `${category} reels: structure (${source}, n=${aggregate.n})`,
       body:
         `Most common structure: ${topNames(aggregate.structure.mostCommonSequence) || 'none noted'}. ` +
         `Most common opening beat: ${topNames(aggregate.structure.mostCommonFirstBeat)}. ` +
@@ -329,10 +603,14 @@ export function generateKnowledgeBookEntries(
  * empty string when n < MIN_VIDEOS_FOR_RULE, so weak data never reaches
  * the prompt as if it were a rule.
  */
-export function buildAggregatePromptBlock(aggregate: CategoryAggregate): string {
-  if (insufficientDataReason(aggregate) !== null) return '';
+export function buildAggregatePromptBlock(aggregateInput: CategoryAggregate): string {
+  const aggregate = snapshotAggregate(aggregateInput);
+  if (!aggregate || insufficientDataReason(aggregate) !== null) return '';
+  const source = sanitizeDistillationText(aggregate.source, 80) || 'unknown';
+  const category = sanitizeDistillationText(aggregate.category, 80) || 'uncategorised';
+  const models = boundedModels(aggregate.models).join(', ') || 'unknown model';
   return [
-    `DISTILLED PATTERNS (${aggregate.source} / ${aggregate.category} — ${aggregate.n} videos analysed, ${aggregate.models.join(', ') || 'unknown model'}):`,
+    `DISTILLED PATTERNS (${source} / ${category} — ${aggregate.n} videos analysed, ${models}):`,
     `- Pacing: ~${aggregate.avgShotLengthSec.mean}s per shot on average (median ${aggregate.avgShotLengthSec.median}s), ${aggregate.cutsPerMinute.mean} cuts/min.`,
     `- Transitions: ${topNames(aggregate.transitions)}.`,
     `- Captions: ${topNames(aggregate.captionStyles)} (${topNames(aggregate.captionAnimations)}).`,
@@ -350,23 +628,45 @@ export function buildAggregatePromptBlock(aggregate: CategoryAggregate): string 
  * Note this only extracts the id for file naming — it does NOT make a
  * Shorts URL pass the pack's isYouTubeUrl check (see BUILD_NOTE.md).
  */
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+const YOUTUBE_SHORT_HOSTS = new Set(['youtu.be', 'www.youtu.be']);
+const VIDEO_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export function videoIdFromUrl(url: string): string | null {
-  const trimmed = (url || '').trim();
+  const trimmed = typeof url === 'string' ? url.trim() : '';
   if (!trimmed) return null;
+  // Reject traversal spellings in the raw string: the URL parser
+  // normalises youtu.be/../../etc to /etc before we could see them.
+  if (/\.\.|%2e|\\/i.test(trimmed)) return null;
   try {
     const parsed = new URL(trimmed);
+    // Exact host allow-list: evil-youtube.com and youtube.com.evil.com
+    // are not YouTube, and a credentialed URL is never trusted here.
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.username || parsed.password) return null;
     const host = parsed.hostname.toLowerCase();
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
-      return id || null;
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (YOUTUBE_SHORT_HOSTS.has(host)) {
+      // youtu.be/<id> only — youtu.be/../../etc resolves to /etc and
+      // must not yield a traversal-flavoured "id".
+      return segments.length === 1 && VIDEO_ID.test(segments[0]) ? segments[0] : null;
     }
-    if (host.endsWith('youtube.com')) {
-      const fromParam = parsed.searchParams.get('v');
-      if (fromParam) return fromParam;
-      const segments = parsed.pathname.split('/').filter(Boolean);
+    if (YOUTUBE_HOSTS.has(host)) {
+      if (segments.length === 1 && segments[0] === 'watch') {
+        const fromParam = parsed.searchParams.get('v');
+        return fromParam && VIDEO_ID.test(fromParam) ? fromParam : null;
+      }
       if (
+        segments.length === 2 &&
         (segments[0] === 'shorts' || segments[0] === 'embed' || segments[0] === 'live') &&
-        segments[1]
+        VIDEO_ID.test(segments[1])
       ) {
         return segments[1];
       }
@@ -377,11 +677,68 @@ export function videoIdFromUrl(url: string): string | null {
   }
 }
 
+/**
+ * Identity of the source video behind a style, for distinct-video
+ * counting: the YouTube id when the URL has one, else the normalised
+ * URL itself, else the style id. The same video under three ids (or
+ * three URL spellings) maps to one key.
+ */
+export function videoIdentityKey(sourceUrl: string | undefined, fallbackId: string): string {
+  // Batch 70: a phone/guarantee/injection label is never embedded
+  // in the key. Unsafe or oversize identities hash to a generic
+  // withheld key (same input still dedupes, nothing echoes);
+  // clean keys render exactly as before, licence labels included
+  // verbatim as data.
+  if (typeof sourceUrl === 'string' && sourceUrl.trim()) {
+    const videoId = videoIdFromUrl(sourceUrl);
+    if (videoId) {
+      return distillationTextUnsafe(videoId)
+        ? `yt:withheld-${fnv1a64Hex(videoId)}` : `yt:${videoId}`;
+    }
+    const normalized = sourceUrl.trim().toLowerCase().replace(/\/+$/, '');
+    if (normalized.length > 2000 || distillationTextUnsafe(normalized)
+      || /[\u0000-\u0020\u007f]/.test(normalized)) {
+      return `url:withheld-${fnv1a64Hex(normalized.slice(0, 4000))}`;
+    }
+    return `url:${normalized}`;
+  }
+  const fallback = typeof fallbackId === 'string' ? fallbackId.trim() : '';
+  if (!fallback || fallback.length > 200 || distillationTextUnsafe(fallback)) {
+    return `id:withheld-${fnv1a64Hex(fallback.slice(0, 4000))}`;
+  }
+  return `id:${fallbackId}`;
+}
+
+function fnv1a64Hex(text: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash ^= BigInt(byte);
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
 export function slugifyLabel(label: string): string {
-  const slug = (label || 'video')
+  const raw = typeof label === 'string' ? label.slice(0, 4000) : '';
+  // Batch 70: phone/guarantee/injection labels slug generic —
+  // the digits/claim never land in a filename. The hash suffix
+  // keeps distinct withheld labels in distinct files.
+  if (raw && distillationTextUnsafe(raw)) {
+    return `video-withheld-${fnv1a64Hex(raw)}`;
+  }
+  const slug = raw
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+  // Batch 36: a label whose letters are non-ASCII (e.g. Hindi) used
+  // to slug to the shared stem "video", so distinct labels overwrote
+  // each other's profile file. Keep the ASCII slug, but suffix a
+  // deterministic hash of the full label whenever non-ASCII letters
+  // were dropped or the slug had to be truncated. Pure-ASCII labels
+  // slug exactly as before.
+  const droppedNonAsciiLetters = /[^\x00-\x7f]/.test(raw) && /\p{L}/u.test(raw.replace(/[\x00-\x7f]/g, ''));
+  if (slug.length > 80) return `${slug.slice(0, 80).replace(/-+$/, '')}-${fnv1a64Hex(raw)}`;
+  if (droppedNonAsciiLetters) return `${slug || 'video'}-${fnv1a64Hex(raw)}`;
   return slug || 'video';
 }
 
@@ -391,22 +748,43 @@ export function slugifyLabel(label: string): string {
  * label verbatim, so odd characters cannot break the path.
  */
 export function profileFileNameFor(sourceUrl: string | undefined, sourceLabel: string): string {
-  const videoId = sourceUrl ? videoIdFromUrl(sourceUrl) : null;
-  const stem = videoId ?? slugifyLabel(sourceLabel);
+  const videoId = typeof sourceUrl === 'string' && sourceUrl
+    ? videoIdFromUrl(sourceUrl) : null;
+  // Batch 70: a phone/guarantee-shaped video id never becomes a
+  // filename; it hashes generic like an unsafe label.
+  const stem = videoId
+    ? (distillationTextUnsafe(videoId)
+      ? `video-withheld-${fnv1a64Hex(videoId)}` : videoId)
+    : slugifyLabel(sourceLabel);
   return `${stem}.profile.json`;
 }
 
 /** Profile file name for a style (same rule as profileFileNameFor). */
 export function profileFileName(style: LearnedEditingStyle): string {
-  return profileFileNameFor(style.sourceUrl, style.sourceLabel);
+  try {
+    return profileFileNameFor(style.sourceUrl, style.sourceLabel);
+  } catch {
+    // Getter/corrupt style: generic withheld filename, no echo.
+    return 'video-withheld.profile.json';
+  }
 }
 
 /** Relative profile path inside the knowledge base: knowledge-base/<source>/<category>/<file>. */
 export function profileRelativePath(style: LearnedEditingStyle, source: string, category: string): string {
+  if (!isSafePathSegment(source) || !isSafePathSegment(category)) {
+    throw new Error(
+      'Source and category must be lowercase letters, digits or hyphens (e.g. "youtube", "finance").'
+    );
+  }
   return `${source}/${category}/${profileFileName(style)}`;
 }
 
 export function createEmptyManifest(source: string, category: string): KnowledgeBaseManifest {
+  if (!isSafePathSegment(source) || !isSafePathSegment(category)) {
+    throw new Error(
+      'Source and category must be lowercase letters, digits or hyphens (e.g. "youtube", "finance").'
+    );
+  }
   return {
     version: 1,
     source,
@@ -441,17 +819,39 @@ export function addProfileToManifest(
       'Source and category must be lowercase letters, digits or hyphens (e.g. "youtube", "finance").'
     );
   }
-  const entry: ManifestVideo = {
-    id: style.id,
-    sourceLabel: style.sourceLabel,
-    sourceUrl: style.sourceUrl,
-    category,
-    source,
-    profilePath: profileRelativePath(style, source, category),
-    model: style.model,
-    analyzedAt: style.analyzedAt,
-  };
-  manifest.videos = manifest.videos.filter((v) => v.id !== entry.id);
+  let entry: ManifestVideo;
+  try {
+    if (!isLearnedEditingStyle(style) || !isValidAnalyzedAt(style.analyzedAt)) {
+      throw new Error('Cannot add an invalid style profile to the manifest.');
+    }
+    entry = {
+      id: style.id,
+      sourceLabel: style.sourceLabel,
+      sourceUrl: style.sourceUrl,
+      category,
+      source,
+      profilePath: profileRelativePath(style, source, category),
+      model: style.model,
+      analyzedAt: style.analyzedAt,
+    };
+  } catch (e) {
+    // Getter/corrupt style fails with the generic message only.
+    if (e instanceof Error
+      && e.message === 'Cannot add an invalid style profile to the manifest.') {
+      throw e;
+    }
+    throw new Error('Cannot add an invalid style profile to the manifest.');
+  }
+  // Replace by id, by source-video identity, or by profile path:
+  // the same video filed under a second id must not become a second
+  // manifest entry (it would inflate the distinct-video count).
+  const entryKey = videoIdentityKey(entry.sourceUrl, entry.id);
+  manifest.videos = manifest.videos.filter(
+    (v) =>
+      v.id !== entry.id &&
+      v.profilePath !== entry.profilePath &&
+      videoIdentityKey(v.sourceUrl, v.id) !== entryKey
+  );
   manifest.videos.push(entry);
   manifest.videos.sort((a, b) => (a.analyzedAt < b.analyzedAt ? -1 : 1));
   refreshManifestCounts(manifest);
@@ -464,14 +864,45 @@ export function addFailureToManifest(
   entry: { sourceLabel: string; sourceUrl?: string },
   error: string
 ): ManifestFailure {
+  // Batch 70: phone/guarantee/injection label, url or error is
+  // withheld generic (never persisted), fields are bounded and
+  // flattened so the manifest stays parseable, and a null/corrupt
+  // manifest fails closed — the sanitised failure is returned
+  // unrecorded instead of throwing. Clean failures record
+  // exactly as before.
+  let entryLabel: unknown;
+  let entryUrl: unknown;
+  try {
+    const e = entry && typeof entry === 'object' ? entry : null;
+    entryLabel = e?.sourceLabel;
+    entryUrl = e?.sourceUrl;
+  } catch {
+    entryLabel = undefined;
+    entryUrl = undefined;
+  }
+  const rawUrl = typeof entryUrl === 'string' ? entryUrl.trim() : '';
+  const safeUrl = rawUrl && rawUrl.length <= 2000
+    && !/[\u0000-\u0020\u007f]/.test(rawUrl)
+    && !distillationTextUnsafe(rawUrl)
+    ? rawUrl : undefined;
   const failure: ManifestFailure = {
-    sourceLabel: entry.sourceLabel,
-    sourceUrl: entry.sourceUrl,
-    error: (error || 'Unknown error').slice(0, 500),
+    sourceLabel: sanitizeDistillationText(entryLabel, 500)
+      || 'withheld (sensitive/corrupt label)',
+    sourceUrl: safeUrl,
+    error: sanitizeDistillationText(error, 500)
+      || (typeof error === 'string' && error.trim()
+        ? 'error withheld (sensitive/corrupt text)' : 'Unknown error'),
     at: new Date().toISOString(),
   };
-  manifest.failures.push(failure);
-  manifest.updatedAt = new Date().toISOString();
+  try {
+    if (manifest && typeof manifest === 'object'
+      && Array.isArray(manifest.failures)) {
+      manifest.failures.push(failure);
+      manifest.updatedAt = new Date().toISOString();
+    }
+  } catch {
+    // Getter/corrupt manifest: failure returned unrecorded.
+  }
   return failure;
 }
 
@@ -486,10 +917,34 @@ export function manifestToJson(manifest: KnowledgeBaseManifest): string {
   ) {
     throw new Error('Cannot serialise an invalid knowledge-base manifest.');
   }
-  return JSON.stringify(manifest, null, 2) + '\n';
+  const text = JSON.stringify(manifest, null, 2) + '\n';
+  // Never write a manifest parseManifest would reject (forged counts,
+  // duplicate ids, traversal profilePaths).
+  parseManifest(text);
+  return text;
 }
 
-/** Parses manifest JSON back into a manifest. Throws a clear error on bad input — never returns a half-filled manifest. */
+function manifestError(detail: string): Error {
+  return new Error(`Knowledge-base manifest is invalid: ${detail}`);
+}
+
+function isCleanManifestString(value: unknown, maxLength = 500): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= maxLength &&
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
+/**
+ * Parses manifest JSON back into a manifest. Throws a clear error on
+ * bad input — never returns a half-filled or forged manifest:
+ * videoCount/models must match the videos listed, ids, profilePaths
+ * and source videos must be unique, and every profilePath must stay
+ * inside <source>/<category>/ (the legacy knowledge-base/ prefix on
+ * older manifests is still accepted).
+ */
 export function parseManifest(text: string): KnowledgeBaseManifest {
   if (typeof text !== 'string' || !text.trim()) {
     throw new Error('Knowledge-base manifest is empty.');
@@ -503,11 +958,94 @@ export function parseManifest(text: string): KnowledgeBaseManifest {
   if (
     typeof parsed !== 'object' ||
     parsed === null ||
+    Array.isArray(parsed) ||
     (parsed as Record<string, unknown>).version !== 1 ||
     !Array.isArray((parsed as Record<string, unknown>).videos) ||
     !Array.isArray((parsed as Record<string, unknown>).failures)
   ) {
     throw new Error('Knowledge-base manifest has an invalid shape (expected version 1 with videos and failures lists).');
   }
+  const m = parsed as Record<string, unknown>;
+  if (!isSafePathSegment(m.source as string) || !isSafePathSegment(m.category as string)) {
+    throw manifestError('source and category must be lowercase path segments.');
+  }
+  const source = m.source as string;
+  const category = m.category as string;
+  if (!isValidAnalyzedAt(m.updatedAt)) {
+    throw manifestError('updatedAt is not a valid ISO timestamp.');
+  }
+  const videos = m.videos as unknown[];
+  if (!Number.isInteger(m.videoCount) || m.videoCount !== videos.length) {
+    throw manifestError(`videoCount ${String(m.videoCount)} does not match ${videos.length} listed video(s).`);
+  }
+  const ids = new Set<string>();
+  const profilePaths = new Set<string>();
+  const videoKeys = new Set<string>();
+  const models = new Set<string>();
+  videos.forEach((raw, i) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw manifestError(`videos[${i}] is not an object.`);
+    }
+    const v = raw as Record<string, unknown>;
+    if (!isCleanManifestString(v.id, 200)) throw manifestError(`videos[${i}].id is missing or corrupt.`);
+    if (!isCleanManifestString(v.sourceLabel)) throw manifestError(`videos[${i}].sourceLabel is missing or corrupt.`);
+    if (v.sourceUrl !== undefined && !isCleanManifestString(v.sourceUrl, 2000)) {
+      throw manifestError(`videos[${i}].sourceUrl is corrupt.`);
+    }
+    // Older manifests omit per-video source/category; when present
+    // they must agree with the manifest's own group.
+    if (v.source !== undefined && v.source !== source) throw manifestError(`videos[${i}].source does not match the manifest source.`);
+    if (v.category !== undefined && v.category !== category) throw manifestError(`videos[${i}].category does not match the manifest category.`);
+    if (!isCleanManifestString(v.model, 120)) throw manifestError(`videos[${i}].model is missing or corrupt.`);
+    if (!isValidAnalyzedAt(v.analyzedAt)) throw manifestError(`videos[${i}].analyzedAt is not a valid ISO timestamp.`);
+    if (typeof v.profilePath !== 'string') throw manifestError(`videos[${i}].profilePath is missing.`);
+    const profilePath = v.profilePath;
+    const prefix = `${source}/${category}/`;
+    const stem = profilePath.startsWith(`knowledge-base/${prefix}`)
+      ? profilePath.slice(`knowledge-base/${prefix}`.length)
+      : profilePath.startsWith(prefix)
+        ? profilePath.slice(prefix.length)
+        : null;
+    if (
+      stem === null ||
+      !stem.endsWith('.profile.json') ||
+      stem.length <= '.profile.json'.length ||
+      stem.includes('/') ||
+      stem.includes('\\') ||
+      stem.includes('..') ||
+      /[\u0000-\u001f\u007f]/.test(stem)
+    ) {
+      throw manifestError(`videos[${i}].profilePath escapes the knowledge-base folder (path withheld).`);
+    }
+    if (ids.has(v.id)) throw manifestError(`duplicate video id at videos[${i}] (id withheld).`);
+    ids.add(v.id);
+    if (profilePaths.has(profilePath)) throw manifestError(`duplicate profilePath at videos[${i}] (path withheld).`);
+    profilePaths.add(profilePath);
+    const key = videoIdentityKey(v.sourceUrl as string | undefined, v.id);
+    if (videoKeys.has(key)) throw manifestError(`duplicate source video at videos[${i}] (identity withheld).`);
+    videoKeys.add(key);
+    models.add(v.model);
+  });
+  if (
+    !Array.isArray(m.models) ||
+    m.models.some((x) => !isCleanManifestString(x, 120)) ||
+    JSON.stringify([...(m.models as string[])].sort()) !== JSON.stringify([...models].sort())
+  ) {
+    throw manifestError('models does not match the models of the listed videos.');
+  }
+  (m.failures as unknown[]).forEach((raw, i) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw manifestError(`failures[${i}] is not an object.`);
+    }
+    const f = raw as Record<string, unknown>;
+    if (!isCleanManifestString(f.sourceLabel)) throw manifestError(`failures[${i}].sourceLabel is missing or corrupt.`);
+    if (f.sourceUrl !== undefined && !isCleanManifestString(f.sourceUrl, 2000)) {
+      throw manifestError(`failures[${i}].sourceUrl is corrupt.`);
+    }
+    if (typeof f.error !== 'string' || !f.error.trim() || f.error.length > 2000) {
+      throw manifestError(`failures[${i}].error is missing or corrupt.`);
+    }
+    if (!isValidAnalyzedAt(f.at)) throw manifestError(`failures[${i}].at is not a valid ISO timestamp.`);
+  });
   return parsed as KnowledgeBaseManifest;
 }

@@ -92,7 +92,7 @@ test('normalizeStage2Output missing council is flagged, never invented, draft st
   assert.ok(out.repairs.some((n) => n.includes('council was missing')));
 });
 
-test('normalizeStage2Output fills missing caption from nouns, never by copying the voice line', () => {
+test('normalizeStage2Output derives missing caption from spoken line, never object labels (batch 14F)', () => {
   const out = normalizeStage2Output({
     hook: 'rent ate my salary',
     scenes: [
@@ -103,7 +103,9 @@ test('normalizeStage2Output fills missing caption from nouns, never by copying t
   });
   assert.equal(out.usable, true);
   assert.equal(out.scenes.length, 2); // scene with neither caption nor voice dropped
-  assert.equal(out.scenes[0].onScreenCaption, 'rent · phone');
+  assert.notEqual(out.scenes[0].onScreenCaption, 'rent · phone'); // object-label fallback killed
+  assert.ok(!out.scenes[0].onScreenCaption.includes('·'));
+  assert.ok(out.scenes[0].voiceoverLine.toLowerCase().includes(out.scenes[0].onScreenCaption.toLowerCase().split(' ')[0]));
   assert.notEqual(out.scenes[0].onScreenCaption, out.scenes[0].voiceoverLine);
   assert.equal(out.scenes[1].voiceoverLine, ''); // text-led, caption not read aloud
 });

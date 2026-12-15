@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Mic, MicOff, Play, RotateCcw, Square, Trash2, Volume2 } from 'lucide-react';
 import {
   type HumanVoiceTake,
@@ -8,24 +8,49 @@ import {
   isValidHumanVoiceTake,
   loadHumanVoiceTake,
   mapMicError,
+  isTakeStaleForScript,
   removeHumanVoiceTake,
   saveHumanVoiceTake,
+  scriptHashForLines,
 } from '../lib/humanVoice';
+import {
+  GUIDED_COUNTDOWN_SEC,
+  assessGuidedMarksAlignment,
+  buildGuidedRecordingPlan,
+  estimateGuidedDrift,
+  guidedCountdownState,
+  guidedReadiness,
+  guidedRetakeGuidance,
+  guidedSegmentAtElapsed,
+  guidedTeleprompterState,
+} from '../lib/guidedRecording';
 
 interface VoiceRecorderProps {
   projectId: string;
   scriptLines: string[];
+  scriptDurationsSec?: number[];
   initialTake?: HumanVoiceTake | null;
   onTakeChange: (take: HumanVoiceTake | null) => void;
   activeVoiceLabel?: string;
+  /** Batch 8: when a run is selected, Keep Take also uploads the take
+   * to the server, hash-bound to this script; the server aligns it,
+   * replaces the run voice and resets approval. */
+  runId?: string;
+  onUploadGuidedTake?: (
+    take: HumanVoiceTake,
+    scriptLines: string[]
+  ) => Promise<{ ok: boolean; message: string }>;
 }
 
 export function VoiceRecorder({
   projectId,
   scriptLines,
+  scriptDurationsSec,
   initialTake,
   onTakeChange,
   activeVoiceLabel,
+  runId,
+  onUploadGuidedTake,
 }: VoiceRecorderProps) {
   const [keptTake, setKeptTake] = useState<HumanVoiceTake | null>(() => {
     if (isValidHumanVoiceTake(initialTake)) return initialTake;
@@ -34,8 +59,16 @@ export function VoiceRecorder({
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
+  const [manualSegment, setManualSegment] = useState<number | null>(null);
   const [pendingTake, setPendingTake] = useState<HumanVoiceTake | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
+  // Batch 10 one-sitting teleprompter: countdown before the recorder
+  // starts, Next-line tap marks for an honest drift estimate, and the
+  // marks-based alignment estimate shown after stopping.
+  const [countdownDisplay, setCountdownDisplay] = useState<number | 'Go' | null>(null);
+  const [lineMarks, setLineMarks] = useState<Array<number | null>>([]);
+  const [takeAlignmentNote, setTakeAlignmentNote] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -43,6 +76,10 @@ export function VoiceRecorder({
   const timerRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
   const streamRef = useRef<MediaStream | null>(null);
+  const countdownTimerRef = useRef<number | null>(null);
+  const discardOnStopRef = useRef(false);
+  const restartOnStopRef = useRef(false);
+  const lineMarksRef = useRef<Array<number | null>>([]);
 
   // Sync if projectId changes or external initialTake updates
   useEffect(() => {
@@ -56,6 +93,7 @@ export function VoiceRecorder({
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
+      if (countdownTimerRef.current) window.clearInterval(countdownTimerRef.current);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -100,6 +138,18 @@ export function VoiceRecorder({
       };
 
       recorder.onstop = async () => {
+        if (discardOnStopRef.current) {
+          discardOnStopRef.current = false;
+          if (streamRef.current) {
+            streamRef.current.getTracks().forEach((t) => t.stop());
+            streamRef.current = null;
+          }
+          if (restartOnStopRef.current) {
+            restartOnStopRef.current = false;
+            void handleStartRecording();
+          }
+          return;
+        }
         const rawBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || mimeType });
         const elapsedSec = (Date.now() - startTimeRef.current) / 1000;
         const durationSeconds = Math.max(0.5, Math.round(elapsedSec * 10) / 10);
@@ -116,12 +166,16 @@ export function VoiceRecorder({
 
           if (isValidHumanVoiceTake(take)) {
             setPendingTake(take);
+            // Batch 10 proof bridge: marks -> same alignment bar the
+            // server uses. Estimate only; upload alignment decides.
+            const plan = buildGuidedRecordingPlan({ lines: scriptLines, durationsSec: scriptDurationsSec });
+            setTakeAlignmentNote(assessGuidedMarksAlignment(plan, lineMarksRef.current).note);
             setStatusNotice(`Take recorded (${Math.round(take.durationSeconds)}s). Play back below, then click "Keep Take".`);
           } else {
             setMicError('Recording was empty. Please check your mic and try again.');
           }
         } catch {
-          setMicError('Failed to process recorded audio. Using AI voice instead.');
+          setMicError('Failed to process recorded audio. No take was saved — try again, or configure a TTS provider in Setup & Health.');
         }
 
         // Clean up tracks
@@ -131,14 +185,34 @@ export function VoiceRecorder({
         }
       };
 
-      recorder.start(250);
-      setIsRecording(true);
-      startTimeRef.current = Date.now();
+      // Batch 10: mic is already live (permission prompt cannot eat
+      // the countdown) but the recorder has NOT started — countdown
+      // silence never lands in the take. One sitting: 3-2-1-Go, then
+      // read line 1 on Go.
+      setLineMarks([0]);
+      lineMarksRef.current = [0];
+      setTakeAlignmentNote(null);
+      setManualSegment(null);
       setRecordingSeconds(0);
-
-      timerRef.current = window.setInterval(() => {
-        setRecordingSeconds(Math.floor((Date.now() - startTimeRef.current) / 1000));
-      }, 250);
+      setRecordingElapsedSec(0);
+      const pressTime = Date.now();
+      setCountdownDisplay(guidedCountdownState(0).display);
+      countdownTimerRef.current = window.setInterval(() => {
+        const state = guidedCountdownState((Date.now() - pressTime) / 1000);
+        setCountdownDisplay(state.display);
+        if (state.phase !== 'go') return;
+        if (countdownTimerRef.current) window.clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+        window.setTimeout(() => setCountdownDisplay(null), 600);
+        recorder.start(250);
+        setIsRecording(true);
+        startTimeRef.current = Date.now();
+        timerRef.current = window.setInterval(() => {
+          const elapsed = (Date.now() - startTimeRef.current) / 1000;
+          setRecordingSeconds(Math.floor(elapsed));
+          setRecordingElapsedSec(elapsed);
+        }, 100);
+      }, 100);
     } catch (err) {
       const mapped = mapMicError(err);
       setMicError(mapped.message);
@@ -157,14 +231,49 @@ export function VoiceRecorder({
     mediaRecorderRef.current.stop();
   }
 
-  function handleKeepTake() {
+  function handleCancelCountdown() {
+    if (countdownTimerRef.current) window.clearInterval(countdownTimerRef.current);
+    countdownTimerRef.current = null;
+    setCountdownDisplay(null);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setStatusNotice('Countdown cancelled — nothing was recorded.');
+  }
+
+  /** Retake guidance in action: discard this sitting and re-countdown.
+   * Single lines cannot be spliced (server aligns one whole take). */
+  function handleRestartTake() {
+    if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') return;
+    discardOnStopRef.current = true;
+    restartOnStopRef.current = true;
+    if (timerRef.current) window.clearInterval(timerRef.current);
+    timerRef.current = null;
+    setIsRecording(false);
+    setPendingTake(null);
+    mediaRecorderRef.current.stop();
+  }
+
+  async function handleKeepTake() {
     if (!pendingTake || !isValidHumanVoiceTake(pendingTake)) return;
-    const ok = saveHumanVoiceTake(projectId, pendingTake);
-    if (ok) {
-      setKeptTake(pendingTake);
-      setPendingTake(null);
-      setStatusNotice(`Saved human take (${Math.round(pendingTake.durationSeconds)}s) for this project. Pipeline now uses human voice.`);
-      onTakeChange(pendingTake);
+    // Bind the take to the exact script it was read from.
+    const boundTake: HumanVoiceTake = {
+      ...pendingTake,
+      scriptLines: [...scriptLines],
+      scriptHash: scriptHashForLines(scriptLines),
+    };
+    const ok = saveHumanVoiceTake(projectId, boundTake);
+    if (!ok) return;
+    setKeptTake(boundTake);
+    setPendingTake(null);
+    onTakeChange(boundTake);
+    if (runId && onUploadGuidedTake) {
+      setStatusNotice(`Saved human take (${Math.round(boundTake.durationSeconds)}s). Uploading to this reel for alignment…`);
+      const result = await onUploadGuidedTake(boundTake, scriptLines);
+      setStatusNotice(result.message);
+    } else {
+      setStatusNotice(`Saved human take (${Math.round(boundTake.durationSeconds)}s) for this project. Pipeline now uses human voice.`);
     }
   }
 
@@ -181,6 +290,26 @@ export function VoiceRecorder({
     onTakeChange(null);
   }
 
+  const guidedPlan = useMemo(() => buildGuidedRecordingPlan({ lines: scriptLines, durationsSec: scriptDurationsSec }), [scriptLines, scriptDurationsSec]);
+  const currentSegment = manualSegment ?? (isRecording ? guidedSegmentAtElapsed(guidedPlan, recordingElapsedSec) : 0);
+  const teleprompter = guidedTeleprompterState(guidedPlan, recordingElapsedSec, { manualIndex: manualSegment });
+  const drift = estimateGuidedDrift(guidedPlan, {
+    elapsedSec: recordingElapsedSec,
+    manualIndex: manualSegment,
+    lineStartMarksSec: lineMarks,
+  });
+  const retake = guidedRetakeGuidance({
+    currentIndex: teleprompter.currentIndex,
+    totalLines: guidedPlan.segments.length,
+    currentDriftSec: drift.currentDriftSec,
+  });
+  const readiness = guidedReadiness({
+    lines: scriptLines,
+    durationsSec: scriptDurationsSec,
+    micBlocked: Boolean(micError),
+    takeStale: Boolean(keptTake && isTakeStaleForScript(keptTake.scriptHash, scriptLines)),
+  });
+  const isCountingDown = countdownDisplay !== null && !isRecording;
   const activeTake = pendingTake || keptTake;
   const isTakePlayable = Boolean(activeTake && isValidHumanVoiceTake(activeTake));
 
@@ -231,19 +360,88 @@ export function VoiceRecorder({
         </div>
       )}
 
+      {/* Batch 8: stale take — script changed after recording */}
+      {keptTake && isTakeStaleForScript(keptTake.scriptHash, scriptLines) && (
+        <div role="alert" className="border border-[#B92C14] bg-[#FFF3D6] p-2.5 text-xs font-mono text-[#171A2E]">
+          This take is stale: the script changed after it was recorded, so voice and script no longer match. Re-record to the current lines before using it.
+        </div>
+      )}
+
+      {/* Batch 10: one-sitting readiness + teleprompter */}
+      <div className="border border-[#C6CCE4] bg-[#FFFFFF] p-3 space-y-2 text-xs text-[#171A2E]">
+        <p className="font-mono text-[11px] text-[#4E5570]">
+          One sitting: {GUIDED_COUNTDOWN_SEC}s countdown, then read {readiness.lineCount} line(s) in about{' '}
+          {readiness.totalTargetSec}s (about {readiness.estimatedSittingSec}s total). Tap Next line as you
+          start each line so drift can be estimated honestly.
+        </p>
+        {readiness.blockers.map((b) => (
+          <p key={b} role="alert" className="font-mono text-[11px] text-[#B92C14]">{b}</p>
+        ))}
+        {readiness.warnings.map((w) => (
+          <p key={w} className="font-mono text-[11px] text-[#454B66]">{w}</p>
+        ))}
+        {countdownDisplay !== null && (
+          <div aria-live="assertive" className="border border-[#B92C14] bg-[#FFF3D6] p-3 text-center">
+            <span className="text-3xl font-semibold">{countdownDisplay}</span>
+            <span className="block font-mono text-[11px] text-[#454B66]">
+              {countdownDisplay === 'Go'
+                ? 'Go — read line 1 now.'
+                : 'Get ready — recording starts on Go, countdown silence is not recorded.'}
+            </span>
+          </div>
+        )}
+        {isRecording && teleprompter.current && (
+          <div aria-live="polite" className="space-y-1.5">
+            <p className="text-base font-semibold leading-snug">
+              {teleprompter.phase === 'pause'
+                ? `Pause — silence (${teleprompter.pauseRemainingSec}s), then line ${teleprompter.currentIndex + 2}`
+                : teleprompter.phase === 'done'
+                ? 'All lines cued — finish the last line, then Stop.'
+                : teleprompter.current.line}
+            </p>
+            <p className="font-mono text-[11px] text-[#4E5570]">
+              Line {teleprompter.currentIndex + 1}/{guidedPlan.segments.length} ·{' '}
+              {Math.round(teleprompter.overallProgress * 100)}% of planned take ·{' '}
+              {teleprompter.remainingSec}s of cues left
+              {teleprompter.next ? ` · Next: ${teleprompter.next.line}` : ' · No next line'}
+            </p>
+            <div
+              role="progressbar"
+              aria-valuenow={Math.round(teleprompter.overallProgress * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Guided take progress"
+              className="h-2 border border-[#8B93B8] bg-[#E7EAF6]"
+            >
+              <div
+                className="h-full bg-[#B92C14]"
+                style={{ width: `${Math.round(teleprompter.overallProgress * 100)}%` }}
+              />
+            </div>
+            <p className="font-mono text-[11px] text-[#454B66]">{drift.guidance}</p>
+            {drift.status === 'retake-advised' && (
+              <p className="font-mono text-[11px] text-[#B92C14]">{retake.message}</p>
+            )}
+          </div>
+        )}
+        {takeAlignmentNote && !isRecording && (
+          <p role="status" className="font-mono text-[11px] text-[#454B66]">{takeAlignmentNote}</p>
+        )}
+      </div>
+
       {/* Voiceover Script Teleprompter */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-[#171A2E]">Voiceover Script Lines to Read Aloud:</span>
           <span className="font-mono text-[11px] text-[#4E5570]">
-            Script only (no digits, no captions read aloud)
+            Guided: read the highlighted line, pause in silence, next line (no digits, no captions read aloud)
           </span>
         </div>
         <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3.5 space-y-2 text-xs leading-relaxed text-[#171A2E] select-text">
           {scriptLines.length > 0 ? (
-            scriptLines.map((line, idx) => (
-              <p key={idx} className="font-medium">
-                {line}
+            guidedPlan.segments.map((seg) => (
+              <p key={seg.index} className={seg.index === currentSegment ? 'font-semibold border-l-4 border-[#B92C14] pl-2 bg-[#FFFFFF]' : 'font-medium opacity-70'}>
+                {seg.index + 1}. {seg.line} <span className="font-mono text-[11px]">(~{seg.targetDurationSec}s{seg.pauseAfterSec ? `, then ${seg.pauseAfterSec}s silent pause` : ''})</span>
               </p>
             ))
           ) : (
@@ -254,11 +452,19 @@ export function VoiceRecorder({
 
       {/* Recording Controls & Timer */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {!isRecording ? (
+        {isCountingDown ? (
+          <button
+            type="button"
+            onClick={handleCancelCountdown}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E] cursor-pointer"
+          >
+            Cancel countdown
+          </button>
+        ) : !isRecording ? (
           <button
             type="button"
             onClick={handleStartRecording}
-            disabled={Boolean(micError)}
+            disabled={Boolean(micError) || !readiness.ready}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-40 disabled:hover:bg-[#B92C14] cursor-pointer"
           >
             <Mic className="w-3.5 h-3.5" />
@@ -275,6 +481,34 @@ export function VoiceRecorder({
           </button>
         )}
 
+        {isRecording && guidedPlan.segments.length > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              const nextIndex = Math.min(guidedPlan.segments.length - 1, currentSegment + 1);
+              const marks = [...lineMarksRef.current];
+              if (marks[0] == null) marks[0] = 0;
+              marks[nextIndex] = Math.round(recordingElapsedSec * 100) / 100;
+              lineMarksRef.current = marks;
+              setLineMarks(marks);
+              setManualSegment(nextIndex);
+            }}
+            className="px-3 py-2 text-xs font-semibold border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E] cursor-pointer"
+          >
+            Next line ({currentSegment + 1}/{guidedPlan.segments.length})
+          </button>
+        )}
+        {isRecording && (
+          <button
+            type="button"
+            onClick={handleRestartTake}
+            title={retake.message}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E] cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Restart take (retake)
+          </button>
+        )}
         {/* Live Recording Indicator */}
         {isRecording && (
           <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#d94141] bg-[#FDECEA] text-[#d94141] font-mono text-xs">

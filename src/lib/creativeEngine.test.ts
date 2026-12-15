@@ -17,8 +17,9 @@ describe('creativeEngine', () => {
     assert.ok(good.plan.map(p=>p.role).includes('rehook'));
   });
   it('prompt block has archetypes + retention contract', () => { const b=creativeEnginePromptBlock({targetSceneCount:5,targetTotalSec:14,perSceneSec:2.8}); assert.match(b,/RE-HOOK/); assert.match(b,/never invent/); });
+  it('prompt block is stance-first: verdicts, enemy/myth, concrete scene', () => { const b=creativeEnginePromptBlock({targetSceneCount:7,targetTotalSec:15,perSceneSec:2.1},{format:'rapid numbered list'}); assert.match(b,/STANCE-FIRST/); assert.match(b,/verdict, not a topic/); assert.match(b,/chapter heading/); assert.match(b,/enemy\/myth/); assert.match(b,/concrete scene/); });
   it('word budget 30s', () => { assert.deepEqual(spokenWordBudget(30),{min:66,max:75}); });
-  it('beat sheet + structures', () => { assert.equal(beatSheet('pas',30)[0].tag,'loop-open'); assert.equal(beatSheet('map',30).length,6); });
+  it('beat sheet + structures', () => { assert.equal(beatSheet('pas',30)![0].tag,'loop-open'); assert.equal(beatSheet('map',30)!.length,6); });
   it('hook features + AB diversity', () => {
     assert.equal(hookFeatureScore('Your rent is quietly costing you').features.twoTriggers,true);
     const ab=pickAbHookVariants([{text:'a b c',archetypeId:'x'},{text:'your rent quietly costing you',archetypeId:'x'},{text:'why does rent always rise?',archetypeId:'y'},{text:'stop paying this fee',archetypeId:'z'}]);
@@ -49,8 +50,13 @@ describe('creativeEngine follow-ups', () => {
   });
   it('timeline + chunks + pace lint + repairs', () => {
     const tl=directorTimeline(scenes); assert.equal(tl[1].startSec,2.8); assert.ok(tl[0].captionChunks.every(c=>c.split(' ').length<=4));
-    assert.deepEqual(captionChunks('one two three four five'),['one two three four','five']);
-    const rushed=scenes.map(s=>({...s,voiceoverLine:'one two three four five six seven eight nine ten eleven'}));
+    // Batch 106: filler words changed — 'one two three four
+    // five' is a spelled-phone-shaped sequence and creativeEngine
+    // now withholds it like every other owner screen; the
+    // chunking/pace assertions themselves are unchanged.
+    assert.deepEqual(captionChunks('rent keeps rising every month'),['rent keeps rising every','month']);
+    assert.deepEqual(captionChunks('one two three four five'),[]);
+    const rushed=scenes.map(s=>({...s,voiceoverLine:'rent keeps rising every month and savings keep shrinking fast today'}));
     assert.ok(directorLint('your rent quietly costing you',rushed).some(n=>n.kind==='voice_rushed'||n.kind==='word_budget_over'));
     assert.ok(scriptRepairDirectives("You won't believe this shocking secret",scenes).some(d=>/specific missing/.test(d)));
   });

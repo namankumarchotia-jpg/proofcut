@@ -50,3 +50,55 @@ test('server mode: body personal alone never bypasses gates', () => {
   assert.equal(resolveServerMode({ ...base, ownerWorkspaceId: null, apiAuthenticated: true }).mode, 'agency');
   assert.equal(resolveServerMode({ ...base, requestedMode: 'agency', workspaceId: 'owner', isLoopback: true }).mode, 'agency');
 });
+
+describe('batch32 licence gate: agency-block / personal-warn consistently', () => {
+  test('restrictive/missing notes block agency, warn personal, ack recorded', () => {
+    for (const note of [undefined, '', 'CC BY-NC 4.0', 'editorial only',
+      'all rights reserved', 'licence expired', 'no licence']) {
+      const agency = approvalLicenceGateForMode('agency', note);
+      assert.equal(agency.ok, false, String(note));
+      assert.ok(agency.blockedReasons[0].includes(LICENCE_ACK_PHRASE));
+      const acked = approvalLicenceGateForMode('agency', note, LICENCE_ACK_PHRASE);
+      assert.equal(acked.ok, true, String(note));
+      assert.equal(acked.attestationRecorded, true);
+      assert.ok(acked.warnings.length > 0);
+      const personal = approvalLicenceGateForMode('personal', note);
+      assert.equal(personal.ok, true, String(note));
+      assert.ok(personal.warnings.length > 0, String(note));
+      assert.equal(
+        approvalLicenceGateForMode('personal', note, LICENCE_ACK_PHRASE).attestationRecorded,
+        true
+      );
+    }
+  });
+
+  test('clear passes both; condition warns both without blocking', () => {
+    assert.equal(approvalLicenceGateForMode('agency', 'CC0').ok, true);
+    assert.equal(approvalLicenceGateForMode('agency', 'CC0').warnings.length, 0);
+    const cond = approvalLicenceGateForMode('agency', 'CC BY 4.0');
+    assert.equal(cond.ok, true);
+    assert.ok(cond.warnings.join(' ').includes('attribution'));
+    assert.ok(approvalLicenceGateForMode('personal', 'CC BY 4.0').warnings.length > 0);
+  });
+
+  test('export rights: NC/prose/editorial block agency commercial, warn personal', () => {
+    for (const licence of ['CC BY-NC 4.0', 'CC-BY 4.0, no commercial use',
+      'Pixabay License - editorial use only', 'licence unknown']) {
+      const entries = [toRegistryEntry({ id: 'a', title: 'Clip', licence, commercialAllowed: true })];
+      assert.equal(assetRightsGateForMode('agency', entries, true).ok, false, licence);
+      const personal = assetRightsGateForMode('personal', entries, true);
+      assert.equal(personal.ok, true, licence);
+      assert.ok(personal.warnings.length > 0, licence);
+      // Non-commercial agency export discloses instead of blocking.
+      const nonCommercial = assetRightsGateForMode('agency', entries, false);
+      assert.equal(nonCommercial.ok, true, licence);
+      assert.ok(nonCommercial.warnings.length > 0, licence);
+    }
+    const credited = [toRegistryEntry({
+      id: 'b', title: 'Clip', licence: 'CC BY 4.0', commercialAllowed: true, creatorCredit: 'Creator',
+    })];
+    const okGate = assetRightsGateForMode('agency', credited, true);
+    assert.equal(okGate.ok, true);
+    assert.ok(okGate.warnings.join(' ').includes('attribution'));
+  });
+});

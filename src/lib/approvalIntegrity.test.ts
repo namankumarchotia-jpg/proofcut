@@ -4,14 +4,23 @@ import {
   agencyClipApprovalFingerprint,
   agencyClipResetAfterEdit,
   agencyDecisionGate,
+  auditFingerprintSafety,
   contentFingerprint,
   decideReelRunDecision,
   findAgencyClipForUploadReel,
+  legacyAgencyClipApprovalFingerprint,
+  legacyReelRunApprovalFingerprint,
+  legacyUploadReelApprovalFingerprint,
   reelContentEditBlock,
+  reelRunApprovalContent,
   reelRunApprovalFingerprint,
   stableStringify,
+  strictContentFingerprint,
+  strictStableStringify,
   uploadReelApprovalFingerprint,
   verifyApprovalBinding,
+  verifyApprovalBindingV2,
+  verifyReelRunApprovalBinding,
 } from './approvalIntegrity';
 import type {
   AgencyClipDraftRecord,
@@ -129,9 +138,12 @@ describe('content fingerprint', () => {
   });
 
   it('binding states distinguish match, mismatch and legacy', () => {
-    assert.equal(verifyApprovalBinding('abc', 'abc'), 'bound_match');
-    assert.equal(verifyApprovalBinding('abc', 'xyz'), 'bound_mismatch');
-    assert.equal(verifyApprovalBinding(undefined, 'xyz'), 'unbound_legacy');
+    const fp = contentFingerprint({ a: 1 });
+    assert.equal(verifyApprovalBinding(fp, fp), 'bound_match');
+    assert.equal(verifyApprovalBinding(fp, contentFingerprint({ a: 2 })), 'bound_mismatch');
+    // Batch 51: equal garbage strings are not a binding.
+    assert.equal(verifyApprovalBinding('abc', 'abc'), 'bound_mismatch');
+    assert.equal(verifyApprovalBinding(undefined, fp), 'unbound_legacy');
   });
 });
 
@@ -351,5 +363,313 @@ describe('agency linkage helpers', () => {
     assert.equal(reset?.approvedContentFingerprint, undefined);
     assert.equal(agencyClipResetAfterEdit(agencyClip({ status: 'rejected' })), null);
     assert.equal(agencyClipResetAfterEdit(agencyClip({ status: 'clip_plan' })), null);
+  });
+});
+
+// ── Batch 8: voice replacement must break the approval binding ──────
+describe('guided take in approval fingerprint (batch 8)', () => {
+  it('adding a guided take changes the fingerprint', () => {
+    const before = reelRunApprovalFingerprint(reelRun());
+    const after = reelRunApprovalFingerprint({
+      ...reelRun(),
+      guidedTake: { takeId: 'take-1', scriptHash: 'script-abc', takeSha256: 'deadbeef' },
+    } as ReelRun);
+    assert.notEqual(after, before);
+  });
+
+  it('replacing one take with another changes the fingerprint', () => {
+    const a = reelRunApprovalFingerprint({
+      ...reelRun(),
+      guidedTake: { takeId: 'take-1', scriptHash: 'script-abc', takeSha256: 'aaaa' },
+    } as ReelRun);
+    const b = reelRunApprovalFingerprint({
+      ...reelRun(),
+      guidedTake: { takeId: 'take-2', scriptHash: 'script-abc', takeSha256: 'bbbb' },
+    } as ReelRun);
+    assert.notEqual(a, b);
+  });
+
+  it('same take is stable; legacy runs without a take keep their fingerprint', () => {
+    const run = reelRun();
+    assert.equal(reelRunApprovalFingerprint(run), reelRunApprovalFingerprint(reelRun()));
+    const withTake = { ...run, guidedTake: { takeId: 'take-1', scriptHash: 's', takeSha256: 'h' } } as ReelRun;
+    assert.equal(
+      reelRunApprovalFingerprint(withTake),
+      reelRunApprovalFingerprint({ ...reelRun(), guidedTake: { takeId: 'take-1', scriptHash: 's', takeSha256: 'h' } } as ReelRun)
+    );
+  });
+});
+
+// ── Batch 27: fingerprint v2 migration ──────────────────────────────
+describe('strict fingerprint v2 (batch27)', () => {
+  it('strictStableStringify distinguishes NaN/Infinity/-Infinity/-0/undefined/missing/null', () => {
+    const forms = [
+      strictStableStringify({ a: Number.NaN }),
+      strictStableStringify({ a: Number.POSITIVE_INFINITY }),
+      strictStableStringify({ a: Number.NEGATIVE_INFINITY }),
+      strictStableStringify({ a: -0 }),
+      strictStableStringify({ a: 0 }),
+      strictStableStringify({ a: undefined }),
+      strictStableStringify({}),
+      strictStableStringify({ a: null }),
+      // Literal strings that look like the special tags must not collide.
+      strictStableStringify({ a: '#NaN' }),
+      strictStableStringify({ a: '__NaN__' }),
+      strictStableStringify({ a: '#undefined' }),
+    ];
+    assert.equal(new Set(forms).size, forms.length, forms.join(' | '));
+    assert.notEqual(strictStableStringify([undefined]), strictStableStringify([]));
+    assert.notEqual(strictContentFingerprint({ a: Number.NaN }), strictContentFingerprint({ a: null }));
+    // Key order still canonical.
+    assert.equal(strictStableStringify({ b: 1, a: 2 }), strictStableStringify({ a: 2, b: 1 }));
+  });
+
+  it('strictStableStringify throws on circular/function/bigint/non-plain instead of collapsing', () => {
+    const circular: Record<string, unknown> = { a: 1 };
+    circular.self = circular;
+    assert.throws(() => strictStableStringify(circular), /circular/);
+    assert.throws(() => strictStableStringify({ f: () => 1 }), /function/);
+    assert.throws(() => strictStableStringify({ n: 10n }), /bigint/);
+    assert.throws(() => strictStableStringify({ d: new Date(0) }), /non-plain/);
+  });
+
+  it('reel fingerprint is kind reel_run_v2 and sees NaN corruption the legacy form missed', () => {
+    assert.equal(reelRunApprovalContent(reelRun(), 'reel_run_v2').kind, 'reel_run_v2');
+    const corrupt = reelRun();
+    corrupt.scenes = [{ ...corrupt.scenes[0], durationSec: Number.NaN }];
+    const nulled = reelRun();
+    nulled.scenes = [{ ...nulled.scenes[0], durationSec: null as never }];
+    // Legacy collision (the probed defect): NaN and null share a fingerprint.
+    assert.equal(legacyReelRunApprovalFingerprint(corrupt), legacyReelRunApprovalFingerprint(nulled));
+    // V2 distinguishes them, and differs from the legacy fingerprint.
+    assert.notEqual(reelRunApprovalFingerprint(corrupt), reelRunApprovalFingerprint(nulled));
+    assert.notEqual(reelRunApprovalFingerprint(reelRun()), legacyReelRunApprovalFingerprint(reelRun()));
+    const negZero = reelRun();
+    negZero.scenes = [{ ...negZero.scenes[0], captionOffsetSec: -0 }];
+    const posZero = reelRun();
+    posZero.scenes = [{ ...posZero.scenes[0], captionOffsetSec: 0 }];
+    assert.notEqual(reelRunApprovalFingerprint(negZero), reelRunApprovalFingerprint(posZero));
+  });
+
+  it('auditFingerprintSafety names legacy-collapsing and corrupt paths', () => {
+    const audit = auditFingerprintSafety({ a: Number.NaN, b: undefined, c: -0, d: [1, Number.POSITIVE_INFINITY], e: 'ok' });
+    assert.equal(audit.safe, false);
+    assert.ok(audit.unsafePaths.some((path) => path.startsWith('$.a')), audit.unsafePaths.join(','));
+    assert.ok(audit.unsafePaths.some((path) => path.startsWith('$.b')));
+    assert.ok(audit.unsafePaths.some((path) => path.startsWith('$.c')));
+    assert.ok(audit.corruptPaths.some((path) => path.startsWith('$.a')));
+    assert.ok(audit.corruptPaths.some((path) => path.startsWith('$.d[1]')));
+    // undefined/-0 are legacy-unsafe but not corrupt under v2.
+    assert.ok(!audit.corruptPaths.some((path) => path.startsWith('$.b') || path.startsWith('$.c')));
+    assert.deepEqual(auditFingerprintSafety({ a: 1, b: 'x', c: [null, true] }), {
+      safe: true,
+      unsafePaths: [],
+      corruptPaths: [],
+    });
+  });
+
+  it('dual-verify: legacy match re-binds once when safety passes; then v2 matches', () => {
+    const run = reelRun();
+    const legacy = legacyReelRunApprovalFingerprint(run);
+    const first = verifyReelRunApprovalBinding(run, legacy);
+    assert.equal(first.state, 'bound_match_legacy_rebind');
+    assert.equal(first.rebindFingerprint, reelRunApprovalFingerprint(run));
+    const second = verifyReelRunApprovalBinding(run, first.rebindFingerprint);
+    assert.equal(second.state, 'bound_match_v2');
+    assert.equal(second.rebindFingerprint, undefined);
+    // Unbound legacy (no fingerprint) trust-on-first-use, safety-gated.
+    const unbound = verifyReelRunApprovalBinding(run, undefined);
+    assert.equal(unbound.state, 'unbound_legacy_rebind');
+    assert.equal(unbound.rebindFingerprint, reelRunApprovalFingerprint(run));
+    // Edited content matches neither form.
+    assert.equal(verifyReelRunApprovalBinding(reelRun({ hook: 'Edited' }), legacy).state, 'bound_mismatch');
+  });
+
+  it('legacy approval over unsafe content must not silently pass or re-bind', () => {
+    // durationSec corrupted to NaN after a legacy approval of null:
+    // legacy fingerprints collide, so the match proves nothing.
+    const corrupt = reelRun();
+    corrupt.scenes = [{ ...corrupt.scenes[0], durationSec: Number.NaN }];
+    const legacyOfNull = legacyReelRunApprovalFingerprint(
+      (() => { const r = reelRun(); r.scenes = [{ ...r.scenes[0], durationSec: null as never }]; return r; })()
+    );
+    const verdict = verifyReelRunApprovalBinding(corrupt, legacyOfNull);
+    assert.equal(verdict.state, 'legacy_unsafe');
+    assert.equal(verdict.rebindFingerprint, undefined);
+    // Unbound legacy over undefined-bearing content also fails closed.
+    const undef = reelRun();
+    undef.scenes = [{ ...undef.scenes[0], soundCue: undefined as never }];
+    assert.equal(verifyReelRunApprovalBinding(undef, undefined).state, 'legacy_unsafe');
+    // But a stored V2 fingerprint over that same content verifies:
+    // the strict form distinguishes undefined from missing.
+    assert.equal(
+      verifyReelRunApprovalBinding(undef, reelRunApprovalFingerprint(undef)).state,
+      'bound_match_v2'
+    );
+  });
+
+  it('agency gate: legacy internal approval dual-verifies + re-binds; unsafe legacy blocks', () => {
+    const linked = uploadReel();
+    const linkedV2 = uploadReelApprovalFingerprint(linked);
+    const legacyInternal = legacyAgencyClipApprovalFingerprint(
+      agencyClip(),
+      legacyUploadReelApprovalFingerprint(linked)
+    );
+    const ok = agencyDecisionGate({
+      clip: agencyClip({ status: 'pending_client_approval', internalApprovedFingerprint: legacyInternal }),
+      client: activeClient,
+      linkedReel: linked,
+      linkedReelFingerprint: linkedV2,
+      legacyLinkedReelFingerprint: legacyUploadReelApprovalFingerprint(linked),
+      actor: 'client',
+      action: 'approve',
+      now: NOW,
+    });
+    assert.equal(ok.ok, true, ok.error);
+    assert.equal(ok.bindingState, 'bound_match_legacy_rebind');
+    assert.equal(ok.rebindInternalFingerprint, agencyClipApprovalFingerprint(agencyClip(), linkedV2));
+    assert.equal(ok.fingerprint, ok.rebindInternalFingerprint);
+
+    // Segment end corrupted to NaN: corrupt content blocks approval
+    // outright (and a legacy match over it could never be trusted).
+    const corruptClip = agencyClip({
+      status: 'pending_client_approval',
+      segmentEndSec: Number.NaN,
+      internalApprovedFingerprint: legacyAgencyClipApprovalFingerprint(
+        agencyClip({ segmentEndSec: null as never }),
+        legacyUploadReelApprovalFingerprint(linked)
+      ),
+    });
+    const blocked = agencyDecisionGate({
+      clip: corruptClip,
+      client: activeClient,
+      linkedReel: linked,
+      linkedReelFingerprint: linkedV2,
+      legacyLinkedReelFingerprint: legacyUploadReelApprovalFingerprint(linked),
+      actor: 'client',
+      action: 'approve',
+      now: NOW,
+    });
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.error ?? '', /corrupt/);
+
+    // Undefined-bearing (legacy-unsafe, not corrupt) legacy internal
+    // approval fails closed at the client stage.
+    const undefClip = agencyClip({
+      status: 'pending_client_approval',
+      caption: undefined as never,
+      internalApprovedFingerprint: legacyAgencyClipApprovalFingerprint(
+        agencyClip({ caption: undefined as never }),
+        legacyUploadReelApprovalFingerprint(linked)
+      ),
+    });
+    const unsafe = agencyDecisionGate({
+      clip: undefClip,
+      client: activeClient,
+      linkedReel: linked,
+      linkedReelFingerprint: linkedV2,
+      legacyLinkedReelFingerprint: legacyUploadReelApprovalFingerprint(linked),
+      actor: 'client',
+      action: 'approve',
+      now: NOW,
+    });
+    assert.equal(unsafe.ok, false);
+    assert.equal(unsafe.bindingState, 'legacy_unsafe');
+  });
+
+  it('agency gate: fresh internal approval refuses corrupt content, binds v2 otherwise', () => {
+    const linked = uploadReel();
+    const corrupt = agencyDecisionGate({
+      clip: agencyClip({ segmentStartSec: Number.POSITIVE_INFINITY }),
+      client: activeClient,
+      linkedReel: linked,
+      linkedReelFingerprint: uploadReelApprovalFingerprint(linked),
+      actor: 'internal',
+      action: 'approve',
+      now: NOW,
+    });
+    assert.equal(corrupt.ok, false);
+    assert.match(corrupt.error ?? '', /corrupt/);
+    const fresh = agencyDecisionGate({
+      clip: agencyClip(),
+      client: activeClient,
+      linkedReel: linked,
+      linkedReelFingerprint: uploadReelApprovalFingerprint(linked),
+      actor: 'internal',
+      action: 'approve',
+      now: NOW,
+    });
+    assert.equal(fresh.ok, true, fresh.error);
+    assert.equal(
+      fresh.fingerprint,
+      agencyClipApprovalFingerprint(agencyClip(), uploadReelApprovalFingerprint(linked))
+    );
+    assert.notEqual(
+      fresh.fingerprint,
+      legacyAgencyClipApprovalFingerprint(agencyClip(), legacyUploadReelApprovalFingerprint(linked))
+    );
+  });
+});
+
+describe('batch51 verifier recompute + exact enums', () => {
+  it('forged safety/fingerprints cannot re-bind; content is recomputed', () => {
+    // Garbage fingerprints with a forged safe audit never bind.
+    assert.equal(
+      verifyApprovalBindingV2('legacy123', {
+        v2Fingerprint: 'v2x',
+        legacyFingerprint: 'legacy123',
+        safety: { safe: true, unsafePaths: [], corruptPaths: [] },
+      }).state,
+      'bound_mismatch'
+    );
+    // Forged {safe:true} beside real content: the verifier's own
+    // audit sees the NaN the legacy form collapses.
+    const corrupt = { title: 'rent day', durationSec: NaN };
+    const forged = verifyApprovalBindingV2(contentFingerprint(corrupt), {
+      v2Content: corrupt,
+      legacyContent: corrupt,
+      safety: { safe: true, unsafePaths: [], corruptPaths: [] },
+    });
+    assert.equal(forged.state, 'legacy_unsafe');
+    assert.equal(forged.safety.safe, false);
+    // Caller fingerprints beside content are ignored.
+    const clean = { title: 'rent day', scenes: [{ durationSec: 3 }] };
+    const unbound = verifyApprovalBindingV2(undefined, {
+      v2Content: clean,
+      legacyContent: clean,
+      v2Fingerprint: '0000000000000000',
+      legacyFingerprint: '1111111111111111',
+    });
+    assert.equal(unbound.state, 'unbound_legacy_rebind');
+    assert.equal(unbound.rebindFingerprint, strictContentFingerprint(clean));
+    assert.equal(
+      verifyApprovalBindingV2(unbound.rebindFingerprint, {
+        v2Content: clean,
+        legacyContent: clean,
+      }).state,
+      'bound_match_v2'
+    );
+    // Batch62 pinned flip: fingerprint/safety-only calls fail closed
+    // as bound_mismatch (content required), never rebind.
+    assert.equal(
+      verifyApprovalBindingV2(contentFingerprint(clean), {
+        v2Fingerprint: strictContentFingerprint({ title: 'other' }),
+        legacyFingerprint: contentFingerprint(clean),
+        safety: { safe: true, unsafePaths: ['$.x'], corruptPaths: [] },
+      }).state,
+      'bound_mismatch'
+    );
+  });
+
+  it('garbage status/action never approves or edits', () => {
+    assert.equal(
+      decideReelRunDecision('pending_creator_approval', 'banana' as never).ok,
+      false
+    );
+    assert.equal(decideReelRunDecision('banana' as never, 'approve').ok, false);
+    assert.equal(decideReelRunDecision('pending_creator_approval', 'approve').ok, true);
+    assert.ok(reelContentEditBlock('banana' as never));
+    assert.equal(reelContentEditBlock('pending_creator_approval'), null);
+    assert.ok(reelContentEditBlock('posted_manually'));
   });
 });

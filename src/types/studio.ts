@@ -3,11 +3,20 @@ export type AssetOrigin =
   | 'licensed_stock'
   | 'ai_generated_reference'
   | 'licensed_audio'
-  | 'text_card';
+  | 'text_card'
+  /** Batch 10B: receipt/data card from buyer-supplied figures only. */
+  | 'proof_card'
+  /** Third-party material with no licence grant (e.g. meme templates).
+   * Always licence "licence unknown", commercialAllowed false. */
+  | 'third_party_reference';
 
 import type { SceneCoherenceLint } from '../lib/coherenceLint';
 import type { ReelRecipe, ReelVisualIntent } from '../lib/reelRecipe';
 import type { AssetVerificationResult } from '../lib/assetVerification';
+import type { FocalPoint } from '../lib/compositionScore';
+import type { ProofCardPlan } from '../lib/proofCard';
+import type { HookCardPlan } from '../lib/hookVisualMatch';
+import type { CreatorPlaceholderScene } from '../lib/creatorShotList';
 
 export type AssetKind =
   | 'long_video_transcript'
@@ -40,6 +49,10 @@ export interface AssetProvenance {
   beatTimestampsSec?: number[];
   moodTag?: string;
   tags: string[];
+  /** Batch 7 user-declared creator visual role; never claimed as detected. */
+  visualRole?: 'on_camera' | 'screen_proof' | 'b_roll' | 'still';
+  /** Detected shot cuts in this creator clip, when reframing measured them. */
+  detectedCutsSec?: number[];
   /** When the downloaded file was verified on disk (exists, non-zero, decodable). */
   verifiedAt?: string;
   /** File size in bytes at verification time. */
@@ -137,7 +150,15 @@ export interface ReelScene {
   /** Concrete nouns the footage must show (used to rank candidates and for lint L2). */
   concreteNouns?: string[];
   /** Which rung of the fallback ladder supplied this scene's visual: a ranked candidate, a re-query, or a text card. */
-  fallbackRung?: 'candidate' | 'requery' | 'text_card';
+  fallbackRung?: 'candidate' | 'requery' | 'youtube' | 'text_card' | 'creator' | 'premise_youtube' | 'proof_card' | 'hook_card' | 'instagram';
+  /** Batch 10B proof-card plan (buyer figures verbatim); set iff fallbackRung is 'proof_card'. */
+  proofCard?: ProofCardPlan;
+  /** Batch 11 hook card plan; set when scene 1 visual does not match hook stake. */
+  hookCard?: HookCardPlan;
+  /** Batch 11 needs-buyer-input placeholder with exact shot instruction. */
+  creatorPlaceholder?: CreatorPlaceholderScene;
+  /** Start offset inside the source clip for creator/premise segments. */
+  sourceStartSec?: number;
   /** Deterministic coherence lint for this scene (L1–L6). A failure blocks approval. */
   coherenceLint?: SceneCoherenceLint;
   /** Measured or estimated window of the spoken line inside the reel timeline. */
@@ -150,6 +171,10 @@ export interface ReelScene {
   /** Caption timing inside the scene (timeline editor). Absent = whole scene. */
   captionOffsetSec?: number;
   captionDurationSec?: number;
+  /** Main-subject centre from stock vision (frame fractions 0..1); render crops focal-biased. Absent = centre crop. */
+  focalPoint?: FocalPoint;
+  /** Vision relevance 0-1 of chosen stock vs scene need. Absent = vision not run/unscored. */
+  visionRelevance?: number;
 }
 
 export interface AudioLoudnessReport {
@@ -243,7 +268,7 @@ export interface StrangerCritique {
 
 export type LlmProviderId = 'gemini' | 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova';
 
-export type VoicePathId = 'elevenlabs_paid' | 'gemini_tts' | 'edge_tts' | 'text_led';
+export type VoicePathId = 'elevenlabs_paid' | 'gemini_tts' | 'edge_tts' | 'text_led' | 'human_take';
 
 export interface StageCostBreakdown {
   stage: string;
@@ -282,6 +307,7 @@ export type ReelApprovalStatus =
   | 'blocked_failed_critique'
   | 'blocked_failed_pacing'
   | 'blocked_failed_lint'
+  | 'blocked_failed_format'
   | 'passed_no_reel'
   | 'stopped_cost_limit';
 
@@ -289,7 +315,11 @@ export type ThumbnailOptionKind = 'first_frame' | 'best_contrast' | 'hook_moment
 
 export interface ThumbnailOption {
   id: ThumbnailOptionKind;
-  label: 'First Frame' | 'Best-Contrast Frame' | 'Hook Moment';
+  label:
+    | 'First Frame'
+    | 'Best-Contrast Frame'
+    | 'Mid-Reel Frame (contrast unmeasured)'
+    | 'Hook Moment';
   frameTimeSec: number;
   sceneNumber: number;
   captionOverlay: string;
@@ -360,6 +390,32 @@ export interface ReelRun {
   audioVoiceName?: string;
   audioVoicePath?: VoicePathId;
   audioVoicePathDetail?: string;
+  /** Batch 8 guided-recording take bound to this run's script hash (server/guidedTake GuidedTakeRecord). */
+  guidedTake?: {
+    takeId: string;
+    runId: string;
+    scriptHash: string;
+    scriptLines: string[];
+    status: 'current' | 'stale';
+    uploadedAt: string;
+    mimeType: string;
+    sourceFilename: string;
+    storedPath: string;
+    alignedWavPath: string;
+    takeSha256: string;
+    durationSec: number;
+    alignment: {
+      assessment: unknown;
+      sourceDurationSec: number;
+      alignedDurationSec: number;
+      segmentCount: number;
+      scenes: Array<{ sceneNumber: number; driftSec: number; trimmedSec: number; slotDurationSec: number; status: string }>;
+      warnings: string[];
+      limits: string[];
+      loudness: unknown;
+    };
+    approvalResetFrom: string | null;
+  };
   audioLoudness?: AudioLoudnessReport;
   audioTrackNote: string;
   licensedMusicAssetId?: string;
@@ -375,6 +431,9 @@ export interface ReelRun {
   technicalChecks?: TechnicalCheckReport;
   critique?: StrangerCritique;
   eyesAndEars?: ClipEyesAndEarsReport;
+  /** Batch 17: rendered-TTS ears verification from existing
+   * transcriptLines (zero extra STT quota). Proxy, NOT a judge score. */
+  ttsEars?: import('../lib/ttsEarsHarness').TtsEarsVerification;
   hookScore?: HookScore;
   retentionRead?: RetentionRead;
   thumbnailOptions?: ThumbnailOption[];
@@ -405,7 +464,7 @@ export interface ReelRun {
   /** Deterministic coherence lint (L1–L6) for the whole run. Any failure blocks approval. */
   coherenceLint?: import('../lib/coherenceLint').CoherenceLintReport;
   /** Where the per-line voice timings came from: apportioned from the measured total audio, or measured STT lines. */
-  voiceTimingSource?: 'estimated_from_measured_total' | 'measured_stt' | 'none';
+  voiceTimingSource?: 'estimated_from_measured_total' | 'measured_stt' | 'segment_aligned_take' | 'none';
   /** Per-line spoken windows used to re-time the scenes. Estimated unless measured_stt. */
   voiceLineTimings?: import('../lib/coherenceLint').VoiceLineTiming[];
   /** Search Grounding outcome for this run. */
@@ -428,6 +487,13 @@ export interface ReelRun {
     hasAudio: boolean;
     sizeBytes: number;
     renderedAt: string;
+    /**
+     * Batch 18A: fingerprint of the render plan this file was
+     * rendered from, also stamped into the MP4 metadata at render
+     * time so a swapped/stale file is detectable. Absent on exports
+     * made before the stamp existed — absence is unknown, not match.
+     */
+    planFingerprint?: string;
     /** Sealed authoritative export manifest (PR59), delivery-rechecked. */
     manifest?: unknown;
   };
@@ -438,6 +504,12 @@ export interface ReelRun {
   batchJobId?: string;
   /** Deterministic generation-quality repairs applied once (pacing, caption/voice, lint) — plain-language audit trail, no LLM call. */
   generationRepairs?: string[];
+  /**
+   * Batch 17 failure-floor record (lib/failureFloor): catastrophic
+   * guarantee failures block approval. Absent on older runs —
+   * absence is unknown, never read as floor-met.
+   */
+  failureFloor?: import('../lib/failureFloor').FailureFloorRecord;
   /** Measured pacing acceptance vs the plan (±25%); FAIL blocks approval. */
   pacingAcceptance?: import('../lib/generationQuality').PacingAcceptance;
   /** Declarative edit-plan recipe nodes for this run's scenes (W7 DSL). */
@@ -445,6 +517,121 @@ export interface ReelRun {
   /** Creative Powerhouse selection + user instructions used for this draft. */
   powerhouse?: import('../lib/powerhouse').PowerhouseInfo;
   instructions?: string;
+  /**
+   * Batch 20B: the exact assessed sendableDetail this run was
+   * generated with (payload buyerDetail, trimmed, <=600 chars) —
+   * persisted so the creator shot list for THIS run names figures
+   * from this run's detail, never from whatever intake is current
+   * when the run is reopened. Absent = none supplied, or a run
+   * recorded before this field existed (distinguish via
+   * originality.buyerDetailSupplied; absence is never read as a
+   * detail). Withheld intake segments were never sent and are
+   * never stored here.
+   */
+  buyerDetail?: string;
+  /**
+   * Batch 22B: per-pick stock licence snapshot taken at generation
+   * time (lib/stockLicenceRecord), so the run record itself answers
+   * what licence each stock/third-party scene was picked under
+   * without re-joining the mutable asset registry. Absent on runs
+   * recorded before this field existed — absence is licence
+   * UNRECORDED (fail-closed), never read as licensed, and old runs
+   * are never backfilled from today's registry.
+   */
+  stockLicencePicks?: import('../lib/stockLicenceRecord').StockLicencePickRecord[];
+  /**
+   * Batch 23A script audit summary (lib/scriptAuditGate): dry rubric,
+   * payoff verdict, script-visual coherence and the bounded-repair
+   * log for this run's final script. Display evidence only — the
+   * approval gate recomputes from scenes/hook/buyerDetail, and the
+   * record is recomputed on load, so editing this summary cannot
+   * unblock a reel. Absent on runs recorded before this field
+   * existed — absence is unrecorded, never read as passed (approval
+   * still recomputes the gate from the scenes).
+   */
+  scriptAudit?: import('../lib/scriptAuditGate').ScriptAuditRecord;
+  /**
+   * Batch 26A persisted audio-hook evidence (lib/audioHookEvidence):
+   * raw measurements only (onset times, first-word time, BGM/voice
+   * levels, hook peak/RMS, coverage, loudness, measuredAt, source/
+   * method) — no stored verdict. Approval recomputes the audio-hook
+   * audit from these numbers; a measured fail blocks agency
+   * approval, unmeasured warns disclosed. Absent on runs recorded
+   * before this field existed — absence is unmeasured (disclosed
+   * degrade), never read as passed and never backfilled on load.
+   */
+  audioHookEvidence?: import('../lib/audioHookEvidence').AudioHookEvidence;
+  /**
+   * Batch 29 persisted visual-measurement evidence
+   * (lib/visualEvidence): raw measurements only (subject box, mean
+   * colour, type base, layout rects, caption-band alpha, measuredAt,
+   * source/method, scenes fingerprint) — no stored verdict. Approval
+   * recomputes the batch-27 visual audit from these numbers
+   * (lib/batch29Wiring); absent/stale/partial evidence warns
+   * unmeasured disclosed, never passes. Absent on runs recorded
+   * before this field existed — never backfilled on load.
+   */
+  visualEvidence?: import('../lib/visualEvidence').VisualMeasurementEvidence;
+  /**
+   * Batch 30 persisted BGM ducking envelope (lib/duckingEnvelope):
+   * raw inputs (voice windows, envelope/render gains, ramp) + derived
+   * gain-curve points + plan fingerprint — no stored verdict.
+   * Approval recomputes the stacked-ducking audit from these inputs;
+   * absent/stale/tampered reads unmeasured disclosed, never assumed
+   * envelope=1 and never backfilled on load.
+   */
+  duckingEnvelope?: import('../lib/duckingEnvelope').DuckingEnvelopeRecord;
+  /**
+   * Batch 30 persisted per-scene night-luminance samples
+   * (lib/nightLuminance), written by the batch 31B sampler
+   * (lib/nightSampler + server/nightFrameSampler: local ffmpeg
+   * source-frame pixels / card colour, zero provider quota).
+   * Approval recomputes the strict night audit with expected-scene
+   * completeness; corrupt samples hard-block, measured glare
+   * blocks agency / warns personal, absent/partial samples warn
+   * or block unmeasured — night is never read as passed from
+   * declaration. Absent on runs recorded before the sampler.
+   */
+  nightLuminanceSamples?: import('../lib/nightLuminance').SceneLuminanceSample[];
+  /**
+   * Batch 31B sampler provenance (lib/nightSampler): per-scene
+   * method/status/reason + quota disclosure. Display/audit
+   * evidence only — approval recomputes from the raw samples
+   * above, so editing this record cannot unblock a reel.
+   * Sanitized on load; corrupt records drop, never backfilled.
+   */
+  nightSampler?: import('../lib/nightSampler').NightSamplerRecord;
+  /** Rapid Numbered List format record (config, points, layout, lint) when
+   * the run was generated in that format. Absent on ordinary runs. */
+  rapidList?: import('../lib/rapidListFormat').RapidListRunRecord;
+  /** Engine brain plan + audit for this run (automatic technique selection). */
+  brain?: {
+    plan: import('../lib/brainRules').BrainPlan;
+    issues: import('../lib/brainRules').BrainIssue[];
+  };
+  /** Batch 4 originality/hook record: lint before -> after repair, buyer
+   * detail supplied or placeholders owed, hook tournament scores. */
+  originality?: {
+    beforeScore: number;
+    finalScore: number;
+    repairRetries: number;
+    buyerDetailSupplied: boolean;
+    /** Batch 5: detail present in final script (null = none supplied);
+     * anchored = placed deterministically after the model ignored it. */
+    buyerDetailUsed?: boolean | null;
+    buyerDetailAnchored?: boolean;
+    /** Batch 5 stance-first measures on the final script. */
+    verdictLines?: number;
+    claimLines?: number;
+    enemyOrMythLines?: number;
+    concreteSceneLines?: number;
+    needsBuyerInput: import('../lib/originalityLint').BuyerInputNeed[];
+    hookTournament: {
+      candidates: { id: string; text: string; family: string; score: number }[];
+      winnerId: string;
+      reasoning: string;
+    } | null;
+  };
 }
 
 export type InboxCategory =
@@ -613,6 +800,12 @@ export interface CreatorWorkspace {
   scheduledPosts?: ScheduledPostItem[];
   /** Powerhouse diversity memory: recent concept fingerprints. */
   conceptHistory?: import('../lib/powerhouse').PowerhouseHistoryEntry[];
+  /**
+   * Batch 27C: persisted first-3s trial records (validated results
+   * only, sanitised on load in server/store.ts). Saving a record
+   * approves and posts nothing; posting stays manual.
+   */
+  first3sTrialRecords?: import('../lib/batch25Calendar').PersistedTrialRecord[];
 }
 
 export interface CreatorSummary {
@@ -860,6 +1053,11 @@ export interface UploadReelRecord {
   licenceNote: string;
   musicNote: string;
   honestyNotes: string[];
+  /** Batch 17: per-scene transcript speech + provenance recorded at
+   * draft build, so copy-edit relint can judge subtitle scenes.
+   * Absent on legacy records — relint then applies the full guard. */
+  transcriptTexts?: string[];
+  transcriptProvenance?: import('../lib/uploadReel').UploadTranscriptProvenance;
   copySource?: 'template' | 'provider';
   copyProviderNote?: string;
   aiCritique?: { score?: number; summary: string; provider: string } | null;
@@ -965,6 +1163,9 @@ export interface AgencyClipDraftRecord {
     platforms: AgencyPlatform[];
     expiresAt: string;
     campaignName?: string;
+    /** Batch41: revocation is snapshotted too — never silently dropped. */
+    revokedAt?: string;
+    revokedBy?: string;
   };
   licenceNote: string;
   honestyNotes: string[];
@@ -1074,6 +1275,7 @@ export type EngineId =
 
 export type EngineAvailabilityStatus =
   | 'Connected'
+  | 'Configured — unverified'
   | 'Installed'
   | 'Not installed'
   | 'Desktop only'
@@ -1171,8 +1373,14 @@ export interface AudioActivitySegment {
 
 export interface TraceableScoreCitation {
   dimension: string;
-  score: number;
-  status?: 'measured' | 'unavailable';
+  /**
+   * Batch 17: null when the dimension was observed but no honest
+   * quality score exists for it (status 'unknown') — presence of
+   * evidence is a fact, not a score. Only a measured/model-scored
+   * dimension carries a number; constants never flatter.
+   */
+  score: number | null;
+  status?: 'measured' | 'unknown' | 'unavailable';
   unavailableReason?: string;
   evidenceSource: string;
   observedFact: string;
@@ -1190,17 +1398,38 @@ export interface ClipEyesAndEarsReport {
   frames: VisionFrameObservation[];
   recommendedThumbnailFrameIndex: number;
   transcriptLines: TranscriptEvidenceLine[];
+  /**
+   * Batch 18A: STT word-level marks when the ears lane produced
+   * them, persisted with the run so karaoke/L1 alignment survives
+   * save/load and re-render. Read through sanitizeEarsWordMarks
+   * (lib/ttsEarsHarness) — corrupt stored marks are dropped, never
+   * used as timing evidence. Absent = segment marks only.
+   */
+  wordMarks?: import('../lib/ttsEarsHarness').EarsWordMark[];
+  /** Batch 17: STT lane chain incl. quota reservations/denials and
+   * 429 no-retry disclosure. Absent on older runs. */
+  sttAttemptedChain?: string[];
+  /** Heard delivery features (pace variance/pauses/energy) for the critique voice score; absent on older runs. */
+  voiceDelivery?: import('../lib/voiceDelivery').VoiceDeliveryFeatures;
   measuredBpm: number | null;
   beatSynced: boolean;
   beatGridNote: string;
   loudness: AudioLoudnessReport | null;
   nonSpeechSegments: AudioActivitySegment[];
   nonSpeechSummary: string;
-  silenceRatioPct: number;
-  speechRatioPct: number;
-  musicRatioPct: number;
-  emphasisPeaksCount: number;
+  /** Batch 89: null = unmeasured, never a fabricated 100/0. */
+  silenceRatioPct: number | null;
+  speechRatioPct: number | null;
+  musicRatioPct: number | null;
+  emphasisPeaksCount: number | null;
+  /**
+   * Mean of the dimensions that carry a real measured/model score
+   * only (batch 17); 0 when none do — read scoredDimensionCount
+   * before presenting it. Never fed to the critique prompt.
+   */
   traceableOverallScore: number;
+  /** Dimensions with a numeric score; absent on older runs. */
+  scoredDimensionCount?: number;
   scoreCitations: TraceableScoreCitation[];
   costBreakdown: StageCostBreakdown[];
   totalCostUsd: number;

@@ -53,13 +53,13 @@ describe('Round 15 canned-hook fix', () => {
       const topic = TOPIC_FOR_THEME[pack.id];
       for (const goal of GOALS) {
         for (const emotion of ['low_arousal', 'auto'] as const) {
-          const suggestion = suggestAutoTheme({ topicOrNiche: topic, goal, emotion });
+          const suggestion = suggestAutoTheme({ topicOrNiche: topic, goal, emotion })!; // clean canned topics
           assert.equal(
             suggestion.themeId,
             pack.id,
             `topic "${topic}" should classify to ${pack.id} (goal ${goal}, emotion ${emotion})`
           );
-          const settings = buildRunSettingsFromSuggestion(suggestion);
+          const settings = buildRunSettingsFromSuggestion(suggestion)!;
           assert.ok(!('primaryHookTemplate' in settings), 'primaryHookTemplate must be gone');
           assert.equal(settings.sourceTopic, topic);
           assert.ok(Array.isArray(settings.hookStyleExemplars));
@@ -125,11 +125,11 @@ describe('Round 15 canned-hook fix', () => {
     }
     // The directives for the two topics differ and each contains its own topic.
     const directiveA = formatAutoThemeDirectiveForPrompt(
-      buildRunSettingsFromSuggestion(suggestAutoTheme({ topicOrNiche: topicA, goal: 'balanced' })),
+      buildRunSettingsFromSuggestion(suggestAutoTheme({ topicOrNiche: topicA, goal: 'balanced' })!)!,
       THEME_PACKS.finance.name
     );
     const directiveB = formatAutoThemeDirectiveForPrompt(
-      buildRunSettingsFromSuggestion(suggestAutoTheme({ topicOrNiche: topicB, goal: 'balanced' })),
+      buildRunSettingsFromSuggestion(suggestAutoTheme({ topicOrNiche: topicB, goal: 'balanced' })!)!,
       THEME_PACKS.fitness.name
     );
     assert.notEqual(directiveA, directiveB, 'directives for two topics must differ');

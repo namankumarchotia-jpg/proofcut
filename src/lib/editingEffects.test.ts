@@ -2,11 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAPTION_ANIMATION_IDS,
+  CAPTION_ANIMATION_MAP,
   CAPTION_ANIMATION_SPECS,
+  KEN_BURNS_PRESETS,
+  SCENE_TRANSITIONS,
   assignEditingCraftToScenes,
   computeKenBurnsTransform,
   computeTransitionState,
   getDefaultCaptionAnimationForTheme,
+  getTransitionDurationSec,
   transformTextForAnimation,
 } from './editingEffects';
 import { buildAssSubtitleForRun } from './assBuilder';
@@ -206,12 +210,15 @@ test('transformTextForAnimation deterministically transforms typewriter, scrambl
   });
   assert.ok(twMid.displayText.length < 'Stop scrolling right now|'.length);
 
+  // Batch 47A flip: count-up used to display invented intermediate
+  // figures (90 read as a smaller fake figure mid-roll). The
+  // supplied figure is now verbatim at every progress.
   const countMid = transformTextForAnimation({
     animation: 'number_count_up',
     text: 'Save 90% faster',
     sceneProgress: 0.1,
   });
-  assert.notEqual(countMid.displayText, 'Save 90% faster');
+  assert.equal(countMid.displayText, 'Save 90% faster');
   const countDone = transformTextForAnimation({
     animation: 'number_count_up',
     text: 'Save 90% faster',
@@ -299,4 +306,182 @@ test('buildAssSubtitleForRun generates valid libass scripts for all 18 Knowledge
       assert.ok(ass.includes('\\s1'), 'Expected strikethrough ASS override for strike_and_replace');
     }
   }
+});
+
+test('batch47A number_count_up never invents intermediate figures', () => {
+  for (const sceneProgress of [0, 0.1, 0.26, 0.52, 1]) {
+    const r = transformTextForAnimation({
+      animation: 'number_count_up',
+      text: 'rent is 5000 a month',
+      sceneProgress,
+    });
+    assert.equal(r.displayText, 'rent is 5000 a month', `progress ${sceneProgress}`);
+  }
+  // Batch 69: a phone-shaped caption is withheld whole — it
+  // cannot morph through fake numbers or render verbatim.
+  const phone = transformTextForAnimation({
+    animation: 'number_count_up',
+    text: 'call 12345 67890 now',
+    sceneProgress: 0,
+  });
+  assert.equal(phone.displayText, '');
+  assert.ok(!JSON.stringify(phone).includes('12345'));
+});
+
+test('batch47A unknown animation / NaN progress degrade named, never NaN', () => {
+  const unknown = transformTextForAnimation({
+    animation: 'banana' as never,
+    text: 'keep this exact line',
+    sceneProgress: 0.5,
+  });
+  assert.equal(unknown.displayText, 'keep this exact line');
+  assert.match(unknown.disclosure ?? '', /unknown \(withheld\)/); // batch69: forged id not echoed
+  assert.ok(!JSON.stringify(unknown).includes('banana'));
+  const nan = transformTextForAnimation({
+    animation: 'typewriter',
+    text: 'hello there friend',
+    sceneProgress: Number.NaN,
+  });
+  assert.ok(Number.isFinite(nan.revealRatio));
+  assert.match(nan.disclosure ?? '', /sceneProgress corrupt/);
+  const nul = transformTextForAnimation(null as never);
+  assert.equal(nul.displayText, '');
+  assert.ok(Number.isFinite(nul.revealRatio));
+});
+
+test('batch47A Ken Burns NaN / unknown preset degrade named with finite geometry', () => {
+  const nan = computeKenBurnsTransform({
+    preset: 'zoom_in_center',
+    sceneProgress: Number.NaN,
+    sceneElapsedSec: Number.NaN,
+    punchInAtSec: 0,
+  });
+  assert.ok([nan.scale, nan.offsetXFrac, nan.offsetYFrac].every(Number.isFinite));
+  assert.match(nan.disclosure ?? '', /sceneProgress corrupt/);
+  const unknown = computeKenBurnsTransform({
+    preset: 'banana' as never,
+    sceneProgress: 0.5,
+    sceneElapsedSec: 1,
+  });
+  assert.ok(Number.isFinite(unknown.scale));
+  assert.match(unknown.disclosure ?? '', /unknown \(withheld\)/); // batch69
+  assert.ok(!JSON.stringify(unknown).includes('banana'));
+  const nul = computeKenBurnsTransform(null as never);
+  assert.ok(Number.isFinite(nul.scale));
+  assert.ok(nul.disclosure);
+});
+
+test('batch47A unknown transition named, never silent crossfade or NaN alphas', () => {
+  const unknown = computeTransitionState('banana' as never, 0.1);
+  assert.equal(unknown.active, false);
+  assert.equal(unknown.type, 'crossfade'); // batch69: forged type withheld, inactive
+  assert.match(unknown.disclosure ?? '', /unknown \(withheld\)/);
+  assert.ok(!JSON.stringify(unknown).includes('banana'));
+  assert.ok([unknown.progress, unknown.outgoingAlpha, unknown.incomingAlpha].every(Number.isFinite));
+  const nan = computeTransitionState('crossfade', Number.NaN);
+  assert.equal(nan.active, false);
+  assert.ok([nan.progress, nan.outgoingAlpha, nan.incomingAlpha].every(Number.isFinite));
+  assert.match(nan.disclosure ?? '', /sceneElapsedSec corrupt/);
+  assert.throws(() => getTransitionDurationSec('banana' as never), /unknown \(withheld\)/); // batch69: throw does not echo forged id
+  // Absent type keeps the documented crossfade default.
+  assert.equal(getTransitionDurationSec(undefined as never), 0.36);
+});
+
+test('batch47A editing catalogue tables are frozen', () => {
+  for (const table of [
+    CAPTION_ANIMATION_SPECS,
+    CAPTION_ANIMATION_IDS,
+    CAPTION_ANIMATION_MAP,
+    SCENE_TRANSITIONS,
+    KEN_BURNS_PRESETS,
+  ]) {
+    assert.ok(Object.isFrozen(table));
+  }
+  assert.ok(Object.isFrozen(CAPTION_ANIMATION_SPECS[0]!));
+  assert.ok(Object.isFrozen(SCENE_TRANSITIONS[0]!));
+  assert.throws(() => {
+    (SCENE_TRANSITIONS as unknown as Array<{ durationSec: number }>)[0].durationSec = 9;
+  });
+  assert.equal(SCENE_TRANSITIONS[0]!.durationSec, 0.36);
+});
+
+test('batch47A assign validates garbage, punch-ins, cycles and exact booleans', () => {
+  assert.deepEqual(assignEditingCraftToScenes(null as never), []);
+  const scenes = makeSampleScenes();
+  scenes[1] = {
+    ...scenes[1],
+    captionAnimation: 'banana' as never,
+    transitionIn: 'banana' as never,
+    kenBurnsPreset: 'banana' as never,
+    punchInAtSec: -2,
+  };
+  const out = assignEditingCraftToScenes({
+    scenes,
+    karaokeStyle: 'banana' as never,
+    captionAnimationOverride: 'banana' as never,
+    preferredTransition: 'banana' as never,
+  });
+  assert.ok(out.every((sc) => CAPTION_ANIMATION_IDS.includes(sc.captionAnimation!)));
+  assert.ok(out.every((sc) => !sc.transitionIn || SCENE_TRANSITIONS.some((t) => t.id === sc.transitionIn)));
+  assert.ok(out.every((sc) => KEN_BURNS_PRESETS.includes(sc.kenBurnsPreset!)));
+  assert.equal(out[1].punchInAtSec, null, 'negative punch-in dropped, never kept');
+
+  // Short scene: punch-in can never go negative.
+  const short = assignEditingCraftToScenes({
+    scenes: [{ ...makeSampleScenes()[0], durationSec: 0.3 }],
+    karaokeStyle: 'bold_pop',
+  });
+  assert.ok(short[0]!.punchInAtSec === null || short[0]!.punchInAtSec! >= 0);
+
+  // Empty recipe cycles fall back instead of assigning undefined.
+  const calm = createRecipe('calm_night', 'auto', 'test');
+  const emptyCycles = {
+    ...calm,
+    caption: { ...calm.caption, style: 'banana' as never },
+    edit: { ...calm.edit, transitionSet: [], kenBurns: [] },
+  };
+  const cycled = assignEditingCraftToScenes({
+    scenes: makeSampleScenes(),
+    karaokeStyle: 'quiet_11pm',
+    recipe: emptyCycles as never,
+  });
+  assert.ok(cycled.every((sc) => Boolean(sc.captionAnimation)));
+  assert.ok(cycled.every((sc) => Boolean(sc.kenBurnsPreset)));
+  assert.ok(cycled[1].transitionIn && cycled[2].transitionIn);
+
+  // Exact booleans: "false" the string never punches in.
+  const plain = makeSampleScenes().map((sc, i) => ({
+    ...sc,
+    durationSec: 4,
+    onScreenCaption: i === 0 ? sc.onScreenCaption : 'a calm ordinary line here',
+  }));
+  const stringFalse = assignEditingCraftToScenes({
+    scenes: plain,
+    karaokeStyle: 'quiet_11pm',
+    midPointInterrupts: 'false' as never,
+  });
+  assert.equal(stringFalse[1].punchInAtSec, null);
+  const recipeStringFalse = assignEditingCraftToScenes({
+    scenes: makeSampleScenes(),
+    karaokeStyle: 'bold_pop',
+    recipe: { ...calm, edit: { ...calm.edit, punchIns: 'false' } } as never,
+  });
+  assert.ok(recipeStringFalse.every((sc) => sc.punchInAtSec === null));
+
+  assert.throws(
+    () =>
+      assignEditingCraftToScenes({
+        scenes: Array.from({ length: 31 }, () => makeSampleScenes()[0]),
+        karaokeStyle: 'bold_pop',
+      }),
+    /31 scenes over the 30-scene bound/
+  );
+  assert.throws(
+    () =>
+      assignEditingCraftToScenes({
+        scenes: [null] as never,
+        karaokeStyle: 'bold_pop',
+      }),
+    /scene 1 is not an object/
+  );
 });

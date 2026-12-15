@@ -1,5 +1,9 @@
 import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
-import { getDefaultCaptionAnimationForTheme } from './editingEffects';
+import { captionHasSensitivePattern, stripCaptionInvisible } from './captionRules';
+import {
+  CAPTION_ANIMATION_IDS as CAPTION_ANIMATION_IDS_B69,
+  getDefaultCaptionAnimationForTheme,
+} from './editingEffects';
 import { buildTopicPromptSection } from './hookGuard';
 import {
   THEME_PACKS,
@@ -8,6 +12,43 @@ import {
   type ThemeId,
   type ThemePack,
 } from './themeSystem';
+
+// Batch 69 owner fix (batch68 hunt #1, worst): a phone/guarantee
+// topic and forged goal/platform/format enums echoed verbatim,
+// null threw, a 100k topic yielded ~709k output, decision rules
+// were runtime-mutable, and garbage caption choices silently
+// defaulted to minimal. Text is screened on an NFKC /
+// invisible-stripped / separator-normalised fold (sensitive,
+// guarantee/clearance, injection) and withheld with no echo;
+// corrupt/forged input refuses (null), never a silent default.
+// ZWJ/ZWNJ alone stay legal (Devanagari); the fold still catches
+// claims hidden behind them.
+const INVISIBLE_B69 = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const CLAIM_B69 = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted|commercial use allowed)\b/i;
+const INJECTION_B69 = /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool call)\s*>/i;
+function foldedB69(v: string): string {
+  const folded = stripCaptionInvisible(v.normalize('NFKC')).replace(/[-_/]+/g, ' ');
+  return folded.replace(/\b(?:[a-z] )+[a-z]\b/gi, (m) => m.replace(/ /g, ''));
+}
+function unsafeTextB69(v: unknown, max: number): boolean {
+  if (typeof v !== 'string' || v.length > max
+    || INVISIBLE_B69.test(v.replace(/[\t\n\r]/g, ''))) return true;
+  const folded = foldedB69(v);
+  return captionHasSensitivePattern(v) || CLAIM_B69.test(folded)
+    || INJECTION_B69.test(folded)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\d[\d .-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+const isRecB69 = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+function deepFreezeB69<T>(v: T): T {
+  if (v && typeof v === 'object') {
+    for (const child of Object.values(v as Record<string, unknown>)) deepFreezeB69(child);
+    Object.freeze(v);
+  }
+  return v;
+}
 
 export type DecisionRuleNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 
@@ -22,7 +63,7 @@ export interface DecisionRuleDefinition {
 /**
  * Exact 15 decision-usable rules distilled from report_0a923f2c.md.
  */
-export const AUTO_THEME_DECISION_RULES: ReadonlyArray<DecisionRuleDefinition> = [
+export const AUTO_THEME_DECISION_RULES: ReadonlyArray<DecisionRuleDefinition> = deepFreezeB69([
   {
     ruleNumber: 1,
     shortName: '1-Second Mute-Legible Hook',
@@ -128,7 +169,7 @@ export const AUTO_THEME_DECISION_RULES: ReadonlyArray<DecisionRuleDefinition> = 
     action: 'Congruence first, trend second; keep voice at 100% and music at 5–10% (20–26 dB under voice); cut transitions on the beat',
     rationale: 'Systematic review (2026): music lifts shares via arousal + congruence; clashing trending audio breaks fluency.',
   },
-];
+]);
 
 export type AutoThemeGoal = 'reach_shares' | 'saves' | 'followers' | 'balanced';
 export type AutoThemePlatform = 'multi' | 'instagram_reels' | 'tiktok' | 'youtube_shorts';
@@ -260,7 +301,7 @@ interface ThemeMatchRule {
   nicheCategory: 'short_hit_4' | 'deep_5' | 'mid_15_30' | 'sensory_visual';
 }
 
-const THEME_MATCH_RULES: ThemeMatchRule[] = [
+const THEME_MATCH_RULES: ThemeMatchRule[] = deepFreezeB69([
   {
     themeId: 'dead_deeds',
     strongKeywords: [
@@ -543,7 +584,7 @@ const THEME_MATCH_RULES: ThemeMatchRule[] = [
     mediumKeywords: ['cinematic', 'aesthetic', 'film', 'poetry', 'poetic', 'dusk', 'dawn', 'anamorphic', 'visual story', 'moody'],
     nicheCategory: 'sensory_visual',
   },
-];
+]);
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -645,7 +686,35 @@ function buildHookAngleBrief(topic: string, pack: ThemePack, goal: AutoThemeGoal
  * Pure deterministic Auto Theme planner grounded in the 15 Decision Rules of report_0a923f2c.md.
  * Always selects exclusively from the 11 existing THEME_PACKS.
  */
-export function suggestAutoTheme(rawInput: AutoThemeInput): AutoThemeSuggestion {
+const AUTO_GOALS = ['reach_shares', 'saves', 'followers', 'balanced'] as const;
+const AUTO_PLATFORMS = ['multi', 'instagram_reels', 'tiktok', 'youtube_shorts'] as const;
+const AUTO_FORMATS = ['auto', 'talking_head', 'storytime', 'tutorial', 'visual_process', 'transformation'] as const;
+const AUTO_EMOTIONS = ['auto', 'high_arousal', 'low_arousal'] as const;
+const AUTO_TRENDS = ['none', 'rising_early', 'saturated_over_500k'] as const;
+const AUTO_SEASONAL = ['none', '4_to_6_weeks', 'under_1_week_unshot'] as const;
+const enumOk = (v: unknown, xs: readonly string[]): boolean =>
+  v === undefined || (typeof v === 'string' && xs.includes(v));
+
+export function suggestAutoTheme(rawInput: AutoThemeInput): AutoThemeSuggestion | null {
+  // Batch 124: throwing input getters read null, never echo.
+  try { return suggestAutoThemeInner(rawInput); } catch { return null; }
+}
+function suggestAutoThemeInner(rawInput: AutoThemeInput): AutoThemeSuggestion | null {
+  // Fail closed: null/corrupt input, a sensitive/guarantee/
+  // injection or unbounded topic, and forged enums refuse with
+  // null — the offending value is never echoed in a suggestion.
+  if (!isRecB69(rawInput)
+    || typeof rawInput.topicOrNiche !== 'string'
+    || !rawInput.topicOrNiche.trim()
+    || unsafeTextB69(rawInput.topicOrNiche, 300)
+    || !enumOk(rawInput.goal, AUTO_GOALS)
+    || !enumOk(rawInput.platform, AUTO_PLATFORMS)
+    || !enumOk(rawInput.format, AUTO_FORMATS)
+    || !enumOk(rawInput.emotion, AUTO_EMOTIONS)
+    || !enumOk(rawInput.trendStatus, AUTO_TRENDS)
+    || !enumOk(rawInput.seasonalTiming, AUTO_SEASONAL)) {
+    return null;
+  }
   const normalizedInput: Required<AutoThemeInput> = {
     topicOrNiche: cleanTopicLabel(rawInput.topicOrNiche),
     goal: rawInput.goal ?? 'balanced',
@@ -1043,12 +1112,103 @@ export function createInitialThemeWorkflowState(): StudioThemeWorkflowState {
   };
 }
 
-export function buildRunSettingsFromSuggestion(suggestion: AutoThemeSuggestion): AutoThemeRunSettings {
+const KARAOKE_STYLES_B69 = ['quiet_11pm', 'minimal', 'hinglish', 'bold_pop'] as const;
+const finiteInB69 = (v: unknown, lo: number, hi: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+/** A run-settings record is usable only whole: every text field
+ * screened/bounded, every enum/number measured. Corrupt or
+ * sensitive records read null, never partially echoed. */
+function cleanRunSettingsB69(v: unknown): AutoThemeRunSettings | null {
+  // Getter-safe: any unreadable field reads corrupt (null).
+  try { return cleanRunSettingsInnerB69(v); } catch { return null; }
+}
+function cleanRunSettingsInnerB69(v: unknown): AutoThemeRunSettings | null {
+  if (!isRecB69(v)) return null;
+  const themeOk = v.themeId === null || v.themeId === 'custom'
+    || (typeof v.themeId === 'string'
+      && Object.prototype.hasOwnProperty.call(THEME_PACKS, v.themeId));
+  if (!themeOk
+    || typeof v.hookStyle !== 'string' || unsafeTextB69(v.hookStyle, 300)
+    || typeof v.hookAngle !== 'string' || unsafeTextB69(v.hookAngle, 1000)
+    || !Array.isArray(v.hookStyleExemplars) || v.hookStyleExemplars.length > 10
+    || v.hookStyleExemplars.some((x) => typeof x !== 'string' || unsafeTextB69(x, 300))
+    || !finiteInB69(v.pacingSecondsPerScene, 0.1, 60)
+    || typeof v.targetLengthLabel !== 'string' || unsafeTextB69(v.targetLengthLabel, 120)
+    || (v.loopStrategy !== 'seamless_loop' && v.loopStrategy !== 'clean_payoff_end')
+    || !(KARAOKE_STYLES_B69 as readonly unknown[]).includes(v.karaokeStyle)
+    || (v.captionAnimationDefault !== undefined
+      && !(CAPTION_ANIMATION_IDS_B69 as readonly unknown[])
+        .includes(v.captionAnimationDefault))
+    || typeof v.captionRulesSummary !== 'string' || unsafeTextB69(v.captionRulesSummary, 1000)
+    || typeof v.musicMood !== 'string' || unsafeTextB69(v.musicMood, 300)
+    || typeof v.musicMixNote !== 'string' || unsafeTextB69(v.musicMixNote, 1000)
+    || !finiteInB69(v.voiceMixPct, 0, 100)
+    || typeof v.acceptedFromAutoTheme !== 'boolean'
+    || typeof v.sourceTopic !== 'string' || unsafeTextB69(v.sourceTopic, 300)
+    || !Array.isArray(v.appliedRuleNumbers) || v.appliedRuleNumbers.length > 15
+    || v.appliedRuleNumbers.some((n) => !Number.isInteger(n)
+      || (n as number) < 1 || (n as number) > 15)) {
+    return null;
+  }
+  return v as unknown as AutoThemeRunSettings;
+}
+
+export function buildRunSettingsFromSuggestion(
+  suggestion: AutoThemeSuggestion,
+): AutoThemeRunSettings | null {
+  try { return buildRunSettingsInner(suggestion); } catch { return null; }
+}
+function buildRunSettingsInner(
+  suggestion: AutoThemeSuggestion,
+): AutoThemeRunSettings | null {
+  // A forged suggestion (phone topic, invented pack fields, NaN
+  // pacing) refuses; exemplars come from the frozen pack, never
+  // from the supplied object.
+  if (!isRecB69(suggestion)
+    || typeof suggestion.themeId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(THEME_PACKS, suggestion.themeId)
+    || !isRecB69(suggestion.input)
+    || typeof suggestion.input.topicOrNiche !== 'string'
+    || !suggestion.input.topicOrNiche.trim()
+    || unsafeTextB69(suggestion.input.topicOrNiche, 300)
+    || !isRecB69(suggestion.hookStyle)
+    || typeof suggestion.hookStyle.archetype !== 'string'
+    || unsafeTextB69(suggestion.hookStyle.archetype, 300)
+    || typeof suggestion.hookStyle.suggestedHookLine !== 'string'
+    || unsafeTextB69(suggestion.hookStyle.suggestedHookLine, 1000)
+    || !isRecB69(suggestion.pacing)
+    || !finiteInB69(suggestion.pacing.pacingSecondsPerScene, 0.1, 60)
+    || typeof suggestion.pacing.targetLengthLabel !== 'string'
+    || unsafeTextB69(suggestion.pacing.targetLengthLabel, 120)
+    || (suggestion.pacing.loopStrategy !== 'seamless_loop'
+      && suggestion.pacing.loopStrategy !== 'clean_payoff_end')
+    || !isRecB69(suggestion.captionRules)
+    || !(KARAOKE_STYLES_B69 as readonly unknown[])
+      .includes(suggestion.captionRules.karaokeStyle)
+    || typeof suggestion.captionRules.wordsPerScreen !== 'string'
+    || unsafeTextB69(suggestion.captionRules.wordsPerScreen, 120)
+    || typeof suggestion.captionRules.swapCadenceSec !== 'string'
+    || unsafeTextB69(suggestion.captionRules.swapCadenceSec, 120)
+    || !isRecB69(suggestion.musicRules)
+    || typeof suggestion.musicRules.mood !== 'string'
+    || unsafeTextB69(suggestion.musicRules.mood, 300)
+    || !finiteInB69(suggestion.musicRules.voiceMixPct, 0, 100)
+    || typeof suggestion.musicRules.musicMixRangePct !== 'string'
+    || unsafeTextB69(suggestion.musicRules.musicMixRangePct, 60)
+    || typeof suggestion.musicRules.duckingDb !== 'string'
+    || unsafeTextB69(suggestion.musicRules.duckingDb, 60)
+    || !Array.isArray(suggestion.appliedRules)
+    || suggestion.appliedRules.length > 15
+    || suggestion.appliedRules.some((r) => !isRecB69(r)
+      || !Number.isInteger(r.ruleNumber)
+      || (r.ruleNumber as number) < 1 || (r.ruleNumber as number) > 15)) {
+    return null;
+  }
   return {
     themeId: suggestion.themeId,
     hookStyle: suggestion.hookStyle.archetype,
     hookAngle: suggestion.hookStyle.suggestedHookLine,
-    hookStyleExemplars: [...suggestion.themePack.hookExemplars],
+    hookStyleExemplars: [...THEME_PACKS[suggestion.themeId].hookExemplars],
     pacingSecondsPerScene: suggestion.pacing.pacingSecondsPerScene,
     targetLengthLabel: suggestion.pacing.targetLengthLabel,
     loopStrategy: suggestion.pacing.loopStrategy,
@@ -1068,23 +1228,37 @@ export function buildRunSettingsFromSuggestion(suggestion: AutoThemeSuggestion):
   };
 }
 
-export function mapCaptionChoiceToKaraokeStyle(choice: CaptionStyleChoice, themeId?: ThemeId): KaraokeCaptionStyleId {
+export function mapCaptionChoiceToKaraokeStyle(
+  choice: CaptionStyleChoice,
+  themeId?: ThemeId,
+): KaraokeCaptionStyleId | null {
+  // Garbage choices / forged theme ids refuse (null) instead of
+  // silently defaulting to minimal; nothing supplied is echoed.
+  if (themeId !== undefined
+    && !Object.prototype.hasOwnProperty.call(THEME_PACKS, themeId)) {
+    return null;
+  }
   if (themeId === 'dead_deeds' || themeId === 'cinematic') return 'quiet_11pm';
   if (choice === 'bold_keywords') return 'bold_pop';
   if (choice === 'sentence') return 'quiet_11pm';
-  return 'minimal';
+  if (choice === 'minimal') return 'minimal';
+  return null;
 }
 
 export function applyAutoThemeAcceptance(
   _prev: StudioThemeWorkflowState,
   suggestion: AutoThemeSuggestion
 ): StudioThemeWorkflowState {
+  const runSettings = buildRunSettingsFromSuggestion(suggestion);
+  if (!runSettings || !runSettings.themeId) return createInitialThemeWorkflowState();
   return {
-    selectedThemeId: suggestion.themeId,
+    // Snapshot from the validated settings, not a second read of
+    // the (possibly getter-backed) suggestion.
+    selectedThemeId: runSettings.themeId,
     // Keep confirmation explicit so the user can change theme pack or rules manually before confirming.
     themeConfirmed: false,
     autoThemeAccepted: true,
-    runSettings: buildRunSettingsFromSuggestion(suggestion),
+    runSettings,
   };
 }
 
@@ -1094,30 +1268,59 @@ export function applyManualThemeSelection(
   custom?: CustomThemeInput,
   topic?: string
 ): StudioThemeWorkflowState {
+  try { return applyManualThemeSelectionInner(prev, themeId, custom, topic); }
+  catch { return createInitialThemeWorkflowState(); }
+}
+function applyManualThemeSelectionInner(
+  prev: StudioThemeWorkflowState,
+  themeId: ThemeId | 'custom',
+  custom?: CustomThemeInput,
+  topic?: string
+): StudioThemeWorkflowState {
+  // Forged theme ids refuse to the initial state; a sensitive/
+  // unbounded topic or custom mood is withheld, corrupt pacing
+  // falls back to the measured prior/default — never echoed.
+  // Getter-safe prev/custom snapshot: unreadable prior settings
+  // read as none (defaults below), never throw echoing.
+  const safeRead = (rec: unknown, key: string): unknown => {
+    if (!isRecB69(rec)) return undefined;
+    try { return rec[key]; } catch { return undefined; }
+  };
+  const prevClean = cleanRunSettingsB69(safeRead(prev, 'runSettings'));
+  const prevAccepted = safeRead(prev, 'autoThemeAccepted') === true;
+  const cleanTopic = typeof topic === 'string' && topic.trim()
+    && !unsafeTextB69(topic, 300) ? topic.trim() : undefined;
+  const rawCustomPacing = safeRead(custom, 'pacingSecondsPerScene');
+  const customPacing = finiteInB69(rawCustomPacing, 0.1, 60)
+    ? rawCustomPacing : undefined;
+  const rawCustomMood = safeRead(custom, 'musicMood');
+  const customMood = typeof rawCustomMood === 'string'
+    && rawCustomMood.trim() && !unsafeTextB69(rawCustomMood, 300)
+    ? rawCustomMood : undefined;
   if (themeId === 'custom') {
-    const nextRunSettings: AutoThemeRunSettings = prev.runSettings
+    const nextRunSettings: AutoThemeRunSettings = prevClean
       ? {
-          ...prev.runSettings,
+          ...prevClean,
           themeId: 'custom',
           hookAngle: 'Custom creator hook direction',
           hookStyleExemplars: [],
-          sourceTopic: (topic ?? prev.runSettings.sourceTopic ?? '').trim(),
-          pacingSecondsPerScene: custom?.pacingSecondsPerScene ?? prev.runSettings.pacingSecondsPerScene,
-          musicMood: custom?.musicMood ?? prev.runSettings.musicMood,
+          sourceTopic: cleanTopic ?? prevClean.sourceTopic,
+          pacingSecondsPerScene: customPacing ?? prevClean.pacingSecondsPerScene,
+          musicMood: customMood ?? prevClean.musicMood,
         }
       : {
           themeId: 'custom',
           hookStyle: 'Custom creator hook',
           hookAngle: 'Custom creator hook direction',
           hookStyleExemplars: [],
-          sourceTopic: (topic ?? '').trim(),
-          pacingSecondsPerScene: custom?.pacingSecondsPerScene ?? 3.5,
+          sourceTopic: cleanTopic ?? '',
+          pacingSecondsPerScene: customPacing ?? 3.5,
           targetLengthLabel: '15–30s focused cut',
           loopStrategy: 'clean_payoff_end',
           karaokeStyle: 'bold_pop',
           captionAnimationDefault: getDefaultCaptionAnimationForTheme({ karaokeStyle: 'bold_pop' }),
           captionRulesSummary: '3 words/screen · swap 0.8–1.0 s',
-          musicMood: custom?.musicMood ?? 'Custom ambient groove',
+          musicMood: customMood ?? 'Custom ambient groove',
           musicMixNote: 'Voice 100% / Music 5–10% (20–26 dB under voice)',
           voiceMixPct: 100,
           acceptedFromAutoTheme: false,
@@ -1126,17 +1329,21 @@ export function applyManualThemeSelection(
     return {
       selectedThemeId: 'custom',
       themeConfirmed: false,
-      autoThemeAccepted: prev.autoThemeAccepted,
+      autoThemeAccepted: prevAccepted,
       runSettings: nextRunSettings,
     };
   }
 
+  if (typeof themeId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(THEME_PACKS, themeId)) {
+    return createInitialThemeWorkflowState();
+  }
   const pack = THEME_PACKS[themeId];
-  const nextKaraoke = mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id);
-  const sourceTopic = (topic ?? prev.runSettings?.sourceTopic ?? '').trim();
-  const nextRunSettings: AutoThemeRunSettings = prev.runSettings
+  const nextKaraoke = mapCaptionChoiceToKaraokeStyle(pack.defaultCaptionStyle, pack.id) ?? 'minimal';
+  const sourceTopic = cleanTopic ?? prevClean?.sourceTopic ?? '';
+  const nextRunSettings: AutoThemeRunSettings = prevClean
     ? {
-        ...prev.runSettings,
+        ...prevClean,
         themeId: pack.id,
         hookStyle: pack.hookStyle,
         hookAngle: buildHookAngleBrief(sourceTopic, pack, 'balanced', false),
@@ -1177,7 +1384,7 @@ export function applyManualThemeSelection(
   return {
     selectedThemeId: pack.id,
     themeConfirmed: false,
-    autoThemeAccepted: prev.autoThemeAccepted,
+    autoThemeAccepted: prevAccepted,
     runSettings: nextRunSettings,
   };
 }
@@ -1186,28 +1393,91 @@ export function updateRunSettingsManually(
   prev: StudioThemeWorkflowState,
   patch: Partial<AutoThemeRunSettings>
 ): StudioThemeWorkflowState {
-  if (!prev.runSettings) return prev;
-  return {
-    ...prev,
-    runSettings: {
-      ...prev.runSettings,
-      ...patch,
-    },
+  // Batch 124: getter-safe state snapshot (no spread of prev);
+  // a patch that changes theme/topic un-confirms, and unreadable
+  // fields read initial/prior-clean, never throw echoing.
+  const safeRead = (rec: unknown, key: string): unknown => {
+    if (!isRecB69(rec)) return undefined;
+    try { return rec[key]; } catch { return undefined; }
   };
+  const prevClean = cleanRunSettingsB69(safeRead(prev, 'runSettings'));
+  const selected = safeRead(prev, 'selectedThemeId');
+  const baseState = (runSettings: AutoThemeRunSettings | null,
+    themeConfirmed: boolean): StudioThemeWorkflowState => ({
+    selectedThemeId: (selected === 'custom'
+      || (typeof selected === 'string'
+        && Object.prototype.hasOwnProperty.call(THEME_PACKS, selected)))
+      ? selected as ThemeId | 'custom' : null,
+    themeConfirmed,
+    autoThemeAccepted: safeRead(prev, 'autoThemeAccepted') === true,
+    runSettings,
+  });
+  if (!prevClean || !isRecB69(patch)) {
+    return prevClean
+      ? baseState(prevClean, safeRead(prev, 'themeConfirmed') === true
+        && prevClean.themeId === selected)
+      : createInitialThemeWorkflowState();
+  }
+  let merged: AutoThemeRunSettings | null = null;
+  try { merged = cleanRunSettingsB69({ ...prevClean, ...patch }); }
+  catch { merged = null; }
+  // A corrupt/sensitive patch is refused whole; prior measured
+  // settings stand, the patch value is never echoed.
+  if (!merged) {
+    return baseState(prevClean, safeRead(prev, 'themeConfirmed') === true
+      && prevClean.themeId === selected);
+  }
+  const stillConfirmed = safeRead(prev, 'themeConfirmed') === true
+    && merged.themeId === selected && merged.themeId !== null
+    && merged.sourceTopic.trim().length > 0;
+  return baseState(merged, stillConfirmed);
 }
 
+const selectedThemeOkB69 = (v: unknown): boolean =>
+  v === 'custom' || (typeof v === 'string'
+    && Object.prototype.hasOwnProperty.call(THEME_PACKS, v));
+
 export function confirmThemeWorkflowState(prev: StudioThemeWorkflowState): StudioThemeWorkflowState {
-  if (!prev.selectedThemeId) {
-    return { ...prev, themeConfirmed: false };
+  // Batch 124 (batch123 hunt #3): selected/settings theme must
+  // match (custom=custom, pack=itself, null never confirms);
+  // getter-safe snapshot, explicit fields only (no spread).
+  const safeRead = (rec: unknown, key: string): unknown => {
+    if (!isRecB69(rec)) return undefined;
+    try { return rec[key]; } catch { return undefined; }
+  };
+  const selected = safeRead(prev, 'selectedThemeId');
+  const runSettings = cleanRunSettingsB69(safeRead(prev, 'runSettings'));
+  const selectedOk = selectedThemeOkB69(selected);
+  if (!selectedOk || !runSettings || runSettings.themeId !== selected
+    || !runSettings.sourceTopic.trim()) {
+    return {
+      selectedThemeId: selectedOk ? selected as ThemeId | 'custom' : null,
+      themeConfirmed: false,
+      autoThemeAccepted: safeRead(prev, 'autoThemeAccepted') === true,
+      runSettings,
+    };
   }
   return {
-    ...prev,
+    selectedThemeId: selected as ThemeId | 'custom',
     themeConfirmed: true,
+    autoThemeAccepted: safeRead(prev, 'autoThemeAccepted') === true,
+    runSettings,
   };
 }
 
 export function canStartGeneration(state: StudioThemeWorkflowState): boolean {
-  return Boolean(state.selectedThemeId && state.themeConfirmed && hasReelTopic(state));
+  // Batch 124: confirmed AND selected/settings themes match AND
+  // a clean topic; throwing getters read false.
+  const safeRead = (rec: unknown, key: string): unknown => {
+    if (!isRecB69(rec)) return undefined;
+    try { return rec[key]; } catch { return undefined; }
+  };
+  const selected = safeRead(state, 'selectedThemeId');
+  const runSettings = cleanRunSettingsB69(safeRead(state, 'runSettings'));
+  return selectedThemeOkB69(selected)
+    && safeRead(state, 'themeConfirmed') === true
+    && runSettings !== null && runSettings.themeId === selected
+    && runSettings.sourceTopic.trim().length > 0;
 }
 
 export class TopicRequiredError extends Error {
@@ -1218,24 +1488,48 @@ export class TopicRequiredError extends Error {
 }
 
 export function hasReelTopic(state: StudioThemeWorkflowState): boolean {
-  return Boolean(state.runSettings?.sourceTopic?.trim());
+  try {
+    const runSettings = isRecB69(state) ? cleanRunSettingsB69(state.runSettings) : null;
+    return Boolean(runSettings?.sourceTopic.trim());
+  } catch { return false; }
 }
 
 export function formatAutoThemeDirectiveForPrompt(
   runSettings: AutoThemeRunSettings | null,
   themeName: string
 ): string {
-  if (!runSettings || !runSettings.sourceTopic?.trim()) {
-    throw new TopicRequiredError();
+  // Batch 124: validate the WHOLE run-settings record (incl.
+  // voiceMixPct 0-100 and a non-null themeId) — forged 2999 /
+  // themeId null previously emitted a directive. Throwing
+  // getters read the generic topic error, never echo.
+  try {
+    return formatAutoThemeDirectiveInner(runSettings, themeName);
+  } catch (e) {
+    if (e instanceof TopicRequiredError) throw e;
+    throw new TopicRequiredError(
+      'A clean reel topic is required before generating. Set a topic first.');
+  }
+}
+
+function formatAutoThemeDirectiveInner(
+  runSettings: AutoThemeRunSettings | null,
+  themeName: string
+): string {
+  const clean = cleanRunSettingsB69(runSettings);
+  if (!clean || clean.themeId === null || !clean.sourceTopic.trim()
+    || typeof themeName !== 'string' || !themeName.trim()
+    || unsafeTextB69(themeName, 120)) {
+    throw new TopicRequiredError(
+      'A clean reel topic is required before generating. Set a topic first.');
   }
   const parts = [
-    buildTopicPromptSection(runSettings.sourceTopic, runSettings.hookStyleExemplars),
-    `HOOK STYLE: ${runSettings.hookStyle}`,
-    `HOOK ANGLE: ${runSettings.hookAngle}`,
+    buildTopicPromptSection(clean.sourceTopic, clean.hookStyleExemplars),
+    `HOOK STYLE: ${clean.hookStyle}`,
+    `HOOK ANGLE: ${clean.hookAngle}`,
     `Theme Pack: ${themeName}`,
-    `Pacing: ${runSettings.pacingSecondsPerScene}s/scene, target length ${runSettings.targetLengthLabel}, ending: ${runSettings.loopStrategy === 'seamless_loop' ? 'seamless loop (end = start)' : 'clean payoff ending'}`,
-    `Captions: ${runSettings.karaokeStyle} (${runSettings.captionRulesSummary})`,
-    `Music: ${runSettings.musicMood} (${runSettings.musicMixNote})`,
+    `Pacing: ${clean.pacingSecondsPerScene}s/scene, target length ${clean.targetLengthLabel}, ending: ${clean.loopStrategy === 'seamless_loop' ? 'seamless loop (end = start)' : 'clean payoff ending'}`,
+    `Captions: ${clean.karaokeStyle} (${clean.captionRulesSummary})`,
+    `Music: ${clean.musicMood} (${clean.musicMixNote})`,
   ];
   return parts.join('\n');
 }

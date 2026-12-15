@@ -8,6 +8,8 @@
  * unmeasured is reported as not_measured, never filled in).
  */
 import type { ReelRun, ReelScene } from '../types/studio';
+import { beatRecutFingerprint, BEAT_RECUT_WINDOW_MAX_SEC } from './beatSnappedRecut';
+import { captionHasSensitivePattern, stripCaptionInvisible } from './captionRules';
 
 /** Editor bounds. Generation pacing is narrower (recipe 2.0–8.5s); the
  * editor allows a wider manual range but never a flash frame or a stall. */
@@ -27,13 +29,75 @@ export const MAX_CAPTION_CHARS = 2000;
 export const LONG_SCENE_ADVISORY_SEC = 15;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isRec = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// Batch 68 owner fix (batch67 hunt #1, worst): a phone/guarantee hook
+// was templated verbatim into variants, EXPORT_PRESETS was mutable,
+// unknown presets silently defaulted, and totals/split/caption
+// windows threw on NaN/Infinity. Text is screened on an NFKC /
+// invisible-stripped / separator-normalised fold (sensitive,
+// guarantee/clearance/non-commercial, injection) and withheld with
+// no echo; corrupt numbers fail closed unmeasured, never throw.
+const INVISIBLE_B68 = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const CLAIM_B68 = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted|commercial use allowed)\b|\bcc by (nc|nd)\b|\bnon commercial\b|\bpersonal use only\b/i;
+const INJECTION_B68 = /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool call)\s*>/i;
+function foldedB68(v: string): string {
+  const folded = stripCaptionInvisible(v.normalize('NFKC')).replace(/[-_/]+/g, ' ');
+  return folded.replace(/\b(?:[a-z] )+[a-z]\b/gi, (m) => m.replace(/ /g, ''));
+}
+function unsafeTextB68(v: unknown, max: number): boolean {
+  if (typeof v !== 'string' || v.length > max
+    || INVISIBLE_B68.test(v.replace(/[\t\n\r]/g, ''))) return true;
+  const folded = foldedB68(v);
+  return captionHasSensitivePattern(v) || CLAIM_B68.test(folded)
+    || INJECTION_B68.test(folded)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\d[\d .-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+const optUnsafeB68 = (v: unknown, max: number): boolean =>
+  v !== undefined && v !== null && v !== '' && unsafeTextB68(v, max);
+
+/**
+ * Corrupt scene durations fail closed unmeasured (batch 29; batch 68
+ * no-throw): totals read NaN, starts read [], caption windows read
+ * 0s, and timeline ops return ok:false — never an Infinity/negative
+ * timeline that renders or approves as if measured, and the corrupt
+ * value itself is never echoed.
+ */
+function corruptDurationIndex(scenes: readonly Pick<ReelScene, 'durationSec'>[]): number {
+  if (!Array.isArray(scenes) || scenes.length > MAX_SCENES) return 0;
+  return scenes.findIndex(
+    (s) => !isRec(s) || !finite(s.durationSec) || s.durationSec <= 0
+      || s.durationSec > MAX_TOTAL_SEC,
+  );
+}
+const durationsMeasurable = (
+  scenes: unknown,
+): scenes is Pick<ReelScene, 'durationSec'>[] =>
+  Array.isArray(scenes) && scenes.length <= MAX_SCENES
+  && corruptDurationIndex(scenes as never) < 0;
 
 export type TimelineOp =
   | { type: 'trim'; sceneIndex: number; durationSec: number }
   | { type: 'split'; sceneIndex: number; atSec: number }
   | { type: 'move'; sceneIndex: number; toIndex: number }
   | { type: 'caption_timing'; sceneIndex: number; offsetSec: number; durationSec: number }
-  | { type: 'caption_text'; sceneIndex: number; text: string };
+  | { type: 'caption_text'; sceneIndex: number; text: string }
+  /**
+   * Batch 34: beat-snapped re-cut apply (planBeatSnappedRecut ->
+   * applyBeatSnappedRecut in the UI). Server re-validates approval,
+   * fingerprint, total preservation and the snap-window bound —
+   * the client plan is never trusted as-is.
+   */
+  | {
+      type: 'beat_recut';
+      durationsSec: number[];
+      inputFingerprint: string;
+      approved: boolean;
+    };
 
 export interface TimelineResult {
   ok: boolean;
@@ -44,16 +108,26 @@ export interface TimelineResult {
 }
 
 export function totalDurationSec(scenes: Pick<ReelScene, 'durationSec'>[]): number {
-  return round2(scenes.reduce((a, s) => a + (Number(s.durationSec) || 0), 0));
+  // Batch 124: throwing scene getters read NaN (unmeasured).
+  try { return totalDurationSecInner(scenes); } catch { return NaN; }
+}
+function totalDurationSecInner(scenes: Pick<ReelScene, 'durationSec'>[]): number {
+  if (!durationsMeasurable(scenes)) return NaN;
+  const total = round2(scenes.reduce((a, s) => a + s.durationSec, 0));
+  return Number.isFinite(total) && total <= MAX_TOTAL_SEC ? total : NaN;
 }
 
-/** Start time of each scene on the timeline, in order. */
+/** Start time of each scene on the timeline, in order. [] = unmeasured. */
 export function sceneStartsSec(scenes: Pick<ReelScene, 'durationSec'>[]): number[] {
+  try { return sceneStartsSecInner(scenes); } catch { return []; }
+}
+function sceneStartsSecInner(scenes: Pick<ReelScene, 'durationSec'>[]): number[] {
+  if (!durationsMeasurable(scenes) || !Number.isFinite(totalDurationSec(scenes))) return [];
   const starts: number[] = [];
   let cursor = 0;
   for (const s of scenes) {
     starts.push(round2(cursor));
-    cursor += Number(s.durationSec) || 0;
+    cursor += s.durationSec;
   }
   return starts;
 }
@@ -72,6 +146,10 @@ function validIndex(scenes: ReelScene[], i: number): boolean {
 
 /** Split text at the word boundary nearest the given fraction. */
 export function splitTextAtFraction(text: string, fraction: number): [string, string] {
+  // Corrupt fraction or sensitive/claim text: both halves withheld
+  // (['', '']) — never a silently emptied half, never an echo.
+  if (unsafeTextB68(text, 20_000)
+    || !finite(fraction) || fraction <= 0 || fraction >= 1) return ['', ''];
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return [text.trim(), ''];
   const cut = Math.min(words.length - 1, Math.max(1, Math.round(words.length * fraction)));
@@ -79,9 +157,89 @@ export function splitTextAtFraction(text: string, fraction: number): [string, st
 }
 
 export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): TimelineResult {
+  // Batch 124: throwing scene/op getters read ok:false with a
+  // generic error; readable scenes are returned unchanged, an
+  // unreadable scene list reads [] — never throw echoing.
+  try { return applyTimelineOpInner(scenesIn, op); } catch {
+    let scenes: ReelScene[] = [];
+    try {
+      if (Array.isArray(scenesIn) && scenesIn.length <= MAX_SCENES) {
+        scenes = scenesIn.map((sc) => ({ ...sc }));
+      }
+    } catch { scenes = []; }
+    return fail(scenes, 'That timeline edit is corrupt (unreadable field); nothing was changed.');
+  }
+}
+function applyTimelineOpInner(scenesIn: ReelScene[], op: TimelineOp): TimelineResult {
+  if (!Array.isArray(scenesIn) || scenesIn.length > MAX_SCENES
+    || scenesIn.some((s) => !isRec(s))) {
+    return fail([], 'This draft has no measurable scene list to edit.');
+  }
+  if (!isRec(op) || typeof op.type !== 'string') {
+    return fail(scenesIn, 'That timeline edit is corrupt; nothing was changed.');
+  }
   const scenes = scenesIn.map((s) => ({ ...s }));
+  if (op.type === 'beat_recut') {
+    const corruptAt = corruptDurationIndex(scenes);
+    if (corruptAt >= 0) {
+      return fail(scenesIn, `Scene ${corruptAt + 1} has a corrupt duration; fix that scene before a beat re-cut.`);
+    }
+    if (op.approved !== true) {
+      return fail(scenesIn, 'Beat-snapped re-cut not approved — boundaries unchanged (approval gate).');
+    }
+    const currentFingerprint = beatRecutFingerprint(
+      scenes.map((sc, i) => ({ id: `scene-${i + 1}`, durationSec: sc.durationSec })),
+    );
+    if (op.inputFingerprint !== currentFingerprint) {
+      return fail(
+        scenesIn,
+        'Scenes do not match the re-cut plan fingerprint (durations changed since planning) — re-plan instead of applying a stale re-cut.',
+      );
+    }
+    if (!Array.isArray(op.durationsSec) || op.durationsSec.length !== scenes.length) {
+      return fail(scenesIn, 'Beat re-cut must supply exactly one duration per scene — no scene added or dropped.');
+    }
+    const msOf = (sec: number) => Math.round(sec * 1000);
+    let origBoundaryMs = 0;
+    let newBoundaryMs = 0;
+    for (let i = 0; i < scenes.length; i++) {
+      const d = op.durationsSec[i];
+      if (!Number.isFinite(d) || d < MIN_SCENE_SEC || d > MAX_SCENE_SEC) {
+        return fail(scenesIn, `Beat re-cut scene ${i + 1} duration is outside ${MIN_SCENE_SEC}–${MAX_SCENE_SEC}s (value withheld).`);
+      }
+      origBoundaryMs += msOf(scenes[i].durationSec);
+      newBoundaryMs += msOf(d);
+      if (i < scenes.length - 1
+        && Math.abs(newBoundaryMs - origBoundaryMs) > BEAT_RECUT_WINDOW_MAX_SEC * 1000) {
+        return fail(
+          scenesIn,
+          `Beat re-cut boundary ${i + 1} moves more than the ${BEAT_RECUT_WINDOW_MAX_SEC}s snap window — that is a re-edit, not a snap.`,
+        );
+      }
+    }
+    if (newBoundaryMs !== origBoundaryMs) {
+      return fail(scenesIn, 'Beat re-cut must preserve the total duration exactly.');
+    }
+    const moved = op.durationsSec.filter((d, i) => msOf(d) !== msOf(scenes[i].durationSec)).length;
+    const next = scenes.map((sc, i) => ({ ...sc, durationSec: Math.round(op.durationsSec[i] * 1000) / 1000 }));
+    return {
+      ok: true,
+      scenes: renumber(next),
+      summary: `Beat-snapped re-cut applied on approval (${moved} scene duration(s) changed, total preserved)`,
+    };
+  }
   if (!validIndex(scenes, op.sceneIndex)) {
-    return fail(scenesIn, `Scene ${op.sceneIndex + 1} does not exist on this draft.`);
+    return fail(scenesIn, 'That scene does not exist on this draft.');
+  }
+  // Any corrupt duration on the timeline blocks every op: totals,
+  // starts and caption windows computed from it would be invented.
+  const corrupt = corruptDurationIndex(scenes);
+  if (corrupt >= 0) {
+    return fail(
+      scenesIn,
+      `Scene ${corrupt + 1} has a corrupt duration (value withheld); ` +
+        'fix that scene before editing the timeline.'
+    );
   }
   const scene = scenes[op.sceneIndex];
 
@@ -95,9 +253,17 @@ export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): Timeline
       if (totalDurationSec(next) > MAX_TOTAL_SEC) {
         return fail(scenesIn, `That would make the reel longer than ${MAX_TOTAL_SEC}s.`);
       }
-      // Keep caption timing inside the new scene length.
+      // Keep caption timing inside the new scene length. Corrupt
+      // stored timing fails the trim instead of being rewritten as
+      // NaN timing with ok:true.
       const s = next[op.sceneIndex];
       if (s.captionOffsetSec !== undefined || s.captionDurationSec !== undefined) {
+        if (s.captionOffsetSec !== undefined && (!finite(s.captionOffsetSec) || s.captionOffsetSec < 0)) {
+          return fail(scenesIn, `Scene ${op.sceneIndex + 1} caption start is corrupt (value withheld); fix caption timing before trimming.`);
+        }
+        if (s.captionDurationSec !== undefined && (!finite(s.captionDurationSec) || s.captionDurationSec <= 0)) {
+          return fail(scenesIn, `Scene ${op.sceneIndex + 1} caption duration is corrupt (value withheld); fix caption timing before trimming.`);
+        }
         const offset = Math.min(s.captionOffsetSec ?? 0, Math.max(0, d - MIN_CAPTION_SEC));
         const dur = Math.min(s.captionDurationSec ?? d - offset, d - offset);
         next[op.sceneIndex] = { ...s, captionOffsetSec: round2(offset), captionDurationSec: round2(dur) };
@@ -107,16 +273,23 @@ export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): Timeline
     case 'split': {
       if (scenes.length >= MAX_SCENES) return fail(scenesIn, `A draft can have at most ${MAX_SCENES} scenes.`);
       const at = round2(Number(op.atSec));
-      const total = Number(scene.durationSec) || 0;
+      const total = scene.durationSec; // finite positive: checked above
       if (!Number.isFinite(at) || at < MIN_SCENE_SEC || total - at < MIN_SCENE_SEC) {
         return fail(scenesIn, `Split point must leave at least ${MIN_SCENE_SEC}s on each side (scene is ${total}s).`);
+      }
+      if (optUnsafeB68(scene.onScreenCaption, 20_000)
+        || optUnsafeB68(scene.voiceoverLine, 20_000)) {
+        return fail(scenesIn, `Scene ${op.sceneIndex + 1} caption/voice text is corrupt or withheld; fix it before splitting.`);
       }
       const fraction = at / total;
       const [capA, capB] = splitTextAtFraction(scene.onScreenCaption ?? '', fraction);
       const [voiceA, voiceB] = splitTextAtFraction(scene.voiceoverLine ?? '', fraction);
       const first: ReelScene = {
         ...scene, durationSec: at, onScreenCaption: capA, voiceoverLine: voiceA,
-        captionDurationSec: undefined, voiceLineStartSec: undefined, voiceLineEndSec: undefined,
+        // Caption timing described the unsplit scene; keeping the old
+        // offset could leave it past the first half's end.
+        captionOffsetSec: undefined, captionDurationSec: undefined,
+        voiceLineStartSec: undefined, voiceLineEndSec: undefined,
       };
       const second: ReelScene = {
         ...scene, durationSec: round2(total - at), onScreenCaption: capB, voiceoverLine: voiceB,
@@ -141,7 +314,7 @@ export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): Timeline
     case 'caption_timing': {
       const offset = round2(Number(op.offsetSec));
       const dur = round2(Number(op.durationSec));
-      const sceneDur = Number(scene.durationSec) || 0;
+      const sceneDur = scene.durationSec; // finite positive: checked above
       if (!Number.isFinite(offset) || offset < 0) return fail(scenesIn, 'Caption start cannot be before the scene starts.');
       if (!Number.isFinite(dur) || dur < MIN_CAPTION_SEC) return fail(scenesIn, `Caption must show for at least ${MIN_CAPTION_SEC}s.`);
       if (offset + dur > sceneDur + 0.001) {
@@ -152,22 +325,50 @@ export function applyTimelineOp(scenesIn: ReelScene[], op: TimelineOp): Timeline
       return { ok: true, scenes: renumber(next), summary: `Scene ${op.sceneIndex + 1} caption shows ${offset}s–${round2(offset + dur)}s` };
     }
     case 'caption_text': {
-      const text = String(op.text ?? '').trim().slice(0, MAX_CAPTION_CHARS);
+      if (typeof op.text !== 'string') {
+        return fail(scenesIn, 'Caption text must be text.');
+      }
+      const text = op.text.trim();
+      if (unsafeTextB68(text, MAX_CAPTION_CHARS) && text.length <= MAX_CAPTION_CHARS) {
+        return fail(scenesIn, 'Caption text is withheld (sensitive, claim or injection text); nothing was changed.');
+      }
+      if (text.length > MAX_CAPTION_CHARS) {
+        // Never silently truncate the creator's words at the cap.
+        return fail(
+          scenesIn,
+          `Caption is ${text.length} chars, over the ${MAX_CAPTION_CHARS}-char cap; shorten it deliberately instead of truncating it.`
+        );
+      }
       const next = scenes.map((s, i) => (i === op.sceneIndex ? { ...s, onScreenCaption: text } : s));
       return { ok: true, scenes: renumber(next), summary: `Scene ${op.sceneIndex + 1} caption text updated` };
     }
   }
 }
 
-/** Caption window actually used at render: explicit timing, else whole scene. */
+/**
+ * Caption window actually used at render: explicit timing, else whole
+ * scene. Corrupt scene/caption timing reads a 0s unmeasured window
+ * (batch 68 no-throw) instead of a NaN or silently clamped window
+ * that renders at the wrong time; corrupt values are never echoed.
+ */
 export function captionWindowSec(scene: ReelScene): { offsetSec: number; durationSec: number; explicit: boolean } {
-  const sceneDur = Number(scene.durationSec) || 0;
+  try { return captionWindowSecInner(scene); } catch {
+    return { offsetSec: 0, durationSec: 0, explicit: false };
+  }
+}
+function captionWindowSecInner(scene: ReelScene): { offsetSec: number; durationSec: number; explicit: boolean } {
+  const unmeasured = { offsetSec: 0, durationSec: 0, explicit: false };
+  if (!isRec(scene) || !finite(scene.durationSec) || scene.durationSec <= 0
+    || scene.durationSec > MAX_TOTAL_SEC) return unmeasured;
+  const sceneDur = scene.durationSec;
   if (scene.captionOffsetSec === undefined && scene.captionDurationSec === undefined) {
     return { offsetSec: 0, durationSec: sceneDur, explicit: false };
   }
-  const offset = Math.min(Math.max(0, scene.captionOffsetSec ?? 0), sceneDur);
-  const dur = Math.min(scene.captionDurationSec ?? sceneDur - offset, sceneDur - offset);
-  return { offsetSec: round2(offset), durationSec: round2(Math.max(0, dur)), explicit: true };
+  const offset = scene.captionOffsetSec ?? 0;
+  if (!finite(offset) || offset < 0 || offset >= sceneDur) return unmeasured;
+  const dur = scene.captionDurationSec ?? sceneDur - offset;
+  if (!finite(dur) || dur <= 0 || offset + dur > sceneDur + 0.001) return unmeasured;
+  return { offsetSec: round2(offset), durationSec: round2(Math.min(dur, sceneDur - offset)), explicit: true };
 }
 
 // ── Hook variants (deterministic templates, labelled as templates) ──
@@ -188,8 +389,19 @@ const cleanHook = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/[.!]+$/,
  * one (or none) and approval resets like any other content edit.
  */
 export function hookVariants(input: { hook: string; title?: string; topic?: string }): HookVariant[] {
-  const hook = cleanHook(input.hook ?? '');
-  const topic = cleanHook(input.topic ?? input.title ?? '');
+  try { return hookVariantsInner(input); } catch { return []; }
+}
+function hookVariantsInner(input: { hook: string; title?: string; topic?: string }): HookVariant[] {
+  // Sensitive/guarantee/injection hook, title or topic: no variants
+  // at all — the text is withheld, never templated or echoed.
+  if (!isRec(input) || optUnsafeB68(input.hook, 500)
+    || optUnsafeB68(input.title, 500) || optUnsafeB68(input.topic, 500)
+    || (input.hook !== undefined && typeof input.hook !== 'string')) return [];
+  const hook = cleanHook(typeof input.hook === 'string' ? input.hook : '');
+  const topic = cleanHook(
+    typeof input.topic === 'string' ? input.topic
+      : typeof input.title === 'string' ? input.title : '',
+  );
   const out: HookVariant[] = [];
   const seen = new Set<string>([hook.toLowerCase()]);
   const add = (templateName: string, text: string) => {
@@ -229,18 +441,49 @@ export interface CritiqueIssue {
  * rest say what a human/provider rework must do. No score is computed.
  */
 export function critiqueIssues(run: Pick<ReelRun, 'hook' | 'scenes' | 'coherenceLint' | 'critique'>): CritiqueIssue[] {
+  // Batch 124: throwing run/scene/lint getters read one withheld
+  // issue (no fix, no echo), never throw and never read clean.
+  try { return critiqueIssuesInner(run); } catch {
+    return [{
+      id: 'corrupt-run-withheld',
+      label: 'Draft checks are corrupt (details withheld)',
+      detail: 'A draft field could not be read; re-run the checks on this draft.',
+    }];
+  }
+}
+function critiqueIssuesInner(run: Pick<ReelRun, 'hook' | 'scenes' | 'coherenceLint' | 'critique'>): CritiqueIssue[] {
   const issues: CritiqueIssue[] = [];
-  const scenes = run.scenes ?? [];
-
-  for (const f of run.coherenceLint?.failedRules ?? []) {
+  if (!isRec(run)) return issues;
+  const scenes = Array.isArray(run.scenes) ? run.scenes.slice(0, MAX_SCENES) : [];
+  const failedRules = Array.isArray(run.coherenceLint?.failedRules)
+    ? run.coherenceLint.failedRules.slice(0, 50) : [];
+  for (const f of failedRules) {
+    const sceneOk = isRec(f) && Number.isInteger(f.sceneNumber)
+      && (f.sceneNumber as number) >= 1 && (f.sceneNumber as number) <= MAX_SCENES;
+    const ruleOk = isRec(f) && typeof f.rule === 'string'
+      && /^[A-Za-z0-9_-]{1,40}$/.test(f.rule);
     issues.push({
-      id: `lint-${f.sceneNumber}-${f.rule}`,
-      label: `Scene ${f.sceneNumber} failed check ${f.rule}`,
-      detail: f.reason,
+      id: sceneOk && ruleOk ? `lint-${f.sceneNumber}-${f.rule}` : `lint-withheld-${issues.length}`,
+      label: sceneOk && ruleOk
+        ? `Scene ${f.sceneNumber} failed check ${f.rule}`
+        : 'A scene failed a check (details withheld)',
+      detail: isRec(f) && !unsafeTextB68(f.reason, 1000) && typeof f.reason === 'string' && f.reason.trim()
+        ? f.reason : 'Check detail withheld — re-run the checks on this draft.',
     });
   }
   scenes.forEach((s, i) => {
-    const d = Number(s.durationSec) || 0;
+    if (!isRec(s) || !finite(s.durationSec) || s.durationSec <= 0
+      || s.durationSec > MAX_TOTAL_SEC) {
+      // Surface corruption as an issue with no mechanical fix instead
+      // of computing pacing/caption checks from a NaN/negative length.
+      issues.push({
+        id: `corrupt-duration-${i}`,
+        label: `Scene ${i + 1} duration is corrupt (value withheld)`,
+        detail: 'The timeline cannot be timed or rendered from this scene; regenerate or repair the draft data.',
+      });
+      return;
+    }
+    const d = s.durationSec;
     if (d > LONG_SCENE_ADVISORY_SEC) {
       issues.push({
         id: `long-scene-${i}`, label: `Scene ${i + 1} is ${d}s — a long hold (advisory, not a limit)`,
@@ -254,8 +497,18 @@ export function critiqueIssues(run: Pick<ReelRun, 'hook' | 'scenes' | 'coherence
         fix: { label: `Lengthen scene ${i + 1} to ${MIN_SCENE_SEC}s`, op: { type: 'trim', sceneIndex: i, durationSec: MIN_SCENE_SEC } },
       });
     }
-    const capWords = (s.onScreenCaption ?? '').trim().split(/\s+/).filter(Boolean).length;
-    const window = captionWindowSec(s);
+    const capWords = (typeof s.onScreenCaption === 'string' ? s.onScreenCaption : '')
+      .trim().split(/\s+/).filter(Boolean).length;
+    const window = captionWindowSec(s as ReelScene);
+    if (window.durationSec <= 0) {
+      issues.push({
+        id: `corrupt-caption-timing-${i}`,
+        label: `Scene ${i + 1} caption timing is corrupt`,
+        detail: `Caption timing (values withheld) does not fit the ${d}s scene; ` +
+          'reset caption timing in the timeline editor.',
+      });
+      return;
+    }
     // ~3 words/sec is a conservative reading pace for on-screen text.
     if (capWords > 0 && window.durationSec > 0 && capWords / window.durationSec > 3.5 && d >= MIN_CAPTION_SEC) {
       const needed = Math.min(d, round2(capWords / 3));
@@ -270,25 +523,31 @@ export function critiqueIssues(run: Pick<ReelRun, 'hook' | 'scenes' | 'coherence
           : undefined,
       });
     }
-    if (!s.onScreenCaption?.trim() && s.visualSourceType === 'text_card') {
+    if (!(typeof s.onScreenCaption === 'string' && s.onScreenCaption.trim()) && s.visualSourceType === 'text_card') {
       issues.push({
         id: `empty-textcard-${i}`, label: `Scene ${i + 1} is a text card with no text`,
         detail: 'Add caption text in the timeline editor — a blank card reads as a mistake.',
       });
     }
   });
-  const hookWords = (run.hook ?? '').trim().split(/\s+/).filter(Boolean).length;
+  const hookText = typeof run.hook === 'string' && !unsafeTextB68(run.hook, 500)
+    ? run.hook : '';
+  const hookWords = hookText.trim().split(/\s+/).filter(Boolean).length;
   if (hookWords > 12) {
-    const shorter = hookVariants({ hook: run.hook })[0];
+    const shorter = hookVariants({ hook: hookText })[0];
     issues.push({
       id: 'hook-long', label: `Hook is ${hookWords} words — long for the first seconds`,
       detail: 'Shorter hooks land faster. Template options are in Hook variants below.',
       fix: shorter ? { label: `Use template: “${shorter.text}”`, hookText: shorter.text } : undefined,
     });
   }
-  for (const reason of run.critique?.failedReasons ?? []) {
+  const failedReasons = Array.isArray(run.critique?.failedReasons)
+    ? run.critique.failedReasons.slice(0, 50) : [];
+  for (const reason of failedReasons) {
     issues.push({
-      id: `critique-${issues.length}`, label: 'Reviewer flagged this draft', detail: reason,
+      id: `critique-${issues.length}`, label: 'Reviewer flagged this draft',
+      detail: typeof reason === 'string' && reason.trim() && !unsafeTextB68(reason, 1000)
+        ? reason : 'Reviewer detail withheld — re-run the review on this draft.',
     });
   }
   return issues;
@@ -304,13 +563,16 @@ export interface ExportPreset {
   height: number;
   note: string;
 }
-export const EXPORT_PRESETS: ExportPreset[] = [
+export const EXPORT_PRESETS: readonly ExportPreset[] = Object.freeze(([
   { id: 'vertical_9_16', label: 'Vertical 9:16 — Reels / Shorts / TikTok', width: 1080, height: 1920, note: 'Default. Captions are authored for this frame.' },
   { id: 'square_1_1', label: 'Square 1:1 — feed post', width: 1080, height: 1080, note: 'Centre-crops the picture; captions reflow (smaller type, wrapped, lower-middle safe zone).' },
   { id: 'landscape_16_9', label: 'Landscape 16:9 — YouTube / desktop', width: 1920, height: 1080, note: 'Centre-crops the picture; captions reflow (height-sized type, wide wrap, lower-third safe zone).' },
-];
-export function exportPreset(id: string | undefined): ExportPreset {
-  return EXPORT_PRESETS.find((p) => p.id === id) ?? EXPORT_PRESETS[0];
+] as ExportPreset[]).map((preset) => Object.freeze(preset)));
+/** Unknown/missing id refuses (null) — never a silent default preset
+ *  presented as the requested frame. Callers must handle null. */
+export function exportPreset(id: string | undefined | null): ExportPreset | null {
+  if (typeof id !== 'string') return null;
+  return EXPORT_PRESETS.find((p) => p.id === id) ?? null;
 }
 
 export interface ExportQaCheck {
@@ -320,9 +582,20 @@ export interface ExportQaCheck {
   measuredValue: string;
 }
 
-/** QA from measured fields only; missing measurements stay not_measured. */
+/**
+ * Planning default, disclosed: rendered true peak must stay at/below
+ * this ceiling (platform transcode headroom). Above it the loudness
+ * check fails regardless of LUFS — a +5 dBTP render used to pass.
+ */
+export const TRUE_PEAK_CEILING_DBTP = -1.0;
+
+/**
+ * QA from measured fields only; missing measurements stay
+ * not_measured, but corrupt measurements (NaN/Infinity/negative size,
+ * 0-byte file, true peak above the ceiling) FAIL — never pass.
+ */
 export function exportQa(input: {
-  preset: ExportPreset;
+  preset: ExportPreset | null;
   measuredWidth?: number | null;
   measuredHeight?: number | null;
   measuredDurationSec?: number | null;
@@ -333,46 +606,131 @@ export function exportQa(input: {
   hasAudio?: boolean | null;
   sizeBytes?: number | null;
 }): ExportQaCheck[] {
+  // Batch 124 (batch123 hunt #2): forged measurements passed
+  // every check (29999s/2999 scenes, a supplied 2999x2999
+  // preset, 0.5-byte size, -2999 dBTP) and throwing getters
+  // threw echoing. Snapshot fields getter-safely (unreadable =
+  // corrupt, values withheld), require a known preset (id and
+  // exact dims), and bound every measurement fail-closed:
+  // durations within the 3600s timeline cap, sceneCount within
+  // MAX_SCENES, sizeBytes a positive integer, LUFS -70..0,
+  // true peak -60..+10 dBTP. Out-of-range reads fail, never pass.
+  const UNREADABLE = Symbol('unreadable');
+  const read = (rec: unknown, key: string): unknown => {
+    if (!isRec(rec)) return UNREADABLE;
+    try { return rec[key]; } catch { return UNREADABLE; }
+  };
+  const rawPreset = read(input, 'preset');
+  const presetId = read(rawPreset, 'id');
+  const canonical = typeof presetId === 'string'
+    ? EXPORT_PRESETS.find((pr) => pr.id === presetId) ?? null : null;
+  const presetDimsOk = canonical !== null
+    && read(rawPreset, 'width') === canonical.width
+    && read(rawPreset, 'height') === canonical.height;
+  const preset = presetDimsOk ? canonical : null;
+  const measuredWidth = read(input, 'measuredWidth');
+  const measuredHeight = read(input, 'measuredHeight');
+  const measuredDurationSec = read(input, 'measuredDurationSec');
+  const sceneTotalSec = read(input, 'sceneTotalSec');
+  const sceneCount = read(input, 'sceneCount');
+  const measuredLufs = read(input, 'measuredLufs');
+  const measuredTruePeakDb = read(input, 'measuredTruePeakDb');
+  const hasAudio = read(input, 'hasAudio');
+  const sizeBytes = read(input, 'sizeBytes');
+  const present = (v: unknown): v is number =>
+    v !== undefined && v !== null;
+  const corruptDim = (v: unknown) =>
+    present(v) && (!finite(v) || v <= 0 || !Number.isInteger(v));
   const checks: ExportQaCheck[] = [];
-  const { preset } = input;
-  if (input.measuredWidth && input.measuredHeight) {
-    const ok = input.measuredWidth === preset.width && input.measuredHeight === preset.height;
+
+  if (!preset || corruptDim(measuredWidth) || corruptDim(measuredHeight)) {
+    checks.push({
+      id: 'dimensions', label: 'Frame size', status: 'fail',
+      measuredValue: 'Corrupt or unknown frame-size measurement (values withheld).',
+    });
+  } else if (present(measuredWidth) && present(measuredHeight)) {
+    const ok = measuredWidth === preset.width && measuredHeight === preset.height;
     checks.push({
       id: 'dimensions', label: 'Frame size', status: ok ? 'pass' : 'fail',
-      measuredValue: `${input.measuredWidth}×${input.measuredHeight} (preset ${preset.width}×${preset.height})`,
+      measuredValue: `${measuredWidth}×${measuredHeight} (preset ${preset.width}×${preset.height})`,
     });
   } else {
     checks.push({ id: 'dimensions', label: 'Frame size', status: 'not_measured', measuredValue: 'Not rendered yet — render to measure.' });
   }
-  if (input.measuredDurationSec != null) {
-    const drift = Math.abs(input.measuredDurationSec - input.sceneTotalSec);
+
+  if (!finite(sceneTotalSec) || sceneTotalSec <= 0 || sceneTotalSec > MAX_TOTAL_SEC
+    || !Number.isInteger(sceneCount) || (sceneCount as number) < 1
+    || (sceneCount as number) > MAX_SCENES
+    || (present(measuredDurationSec)
+      && (!finite(measuredDurationSec) || measuredDurationSec < 0
+        || measuredDurationSec > MAX_TOTAL_SEC))) {
+    checks.push({
+      id: 'duration', label: 'Duration', status: 'fail',
+      measuredValue: 'Corrupt duration inputs (values withheld).',
+    });
+  } else if (present(measuredDurationSec)) {
+    const drift = Math.abs(measuredDurationSec - sceneTotalSec);
     checks.push({
       id: 'duration', label: 'Duration', status: drift <= 0.75 ? 'pass' : 'warn',
-      measuredValue: `${input.measuredDurationSec}s rendered vs ${input.sceneTotalSec}s of scenes (${input.sceneCount} scenes)`,
+      measuredValue: `${measuredDurationSec}s rendered vs ${sceneTotalSec}s of scenes (${sceneCount} scenes)`,
     });
   } else {
     checks.push({
       id: 'duration', label: 'Duration', status: 'not_measured',
-      measuredValue: `${input.sceneTotalSec}s of scenes (${input.sceneCount} scenes); rendered duration not measured yet.`,
+      measuredValue: `${sceneTotalSec}s of scenes (${sceneCount} scenes); rendered duration not measured yet.`,
     });
   }
-  if (input.measuredLufs != null) {
-    const ok = Math.abs(input.measuredLufs - -14) <= 2.5;
+
+  if ((present(measuredLufs)
+      && (!finite(measuredLufs) || measuredLufs < -70 || measuredLufs > 0))
+    || (present(measuredTruePeakDb)
+      && (!finite(measuredTruePeakDb) || measuredTruePeakDb < -60
+        || measuredTruePeakDb > 10))) {
+    checks.push({
+      id: 'loudness', label: 'Loudness', status: 'fail',
+      measuredValue: 'Corrupt loudness measurement (values withheld).',
+    });
+  } else if (present(measuredTruePeakDb) && measuredTruePeakDb > TRUE_PEAK_CEILING_DBTP) {
+    checks.push({
+      id: 'loudness', label: 'Loudness', status: 'fail',
+      measuredValue: `True peak ${measuredTruePeakDb} dBTP is above the ${TRUE_PEAK_CEILING_DBTP} dBTP ceiling — ` +
+        'clipping/distortion risk on platform transcode, regardless of LUFS' +
+        `${present(measuredLufs) ? ` (${measuredLufs} LUFS measured)` : ''}.`,
+    });
+  } else if (present(measuredLufs)) {
+    const ok = Math.abs(measuredLufs - -14) <= 2.5;
     checks.push({
       id: 'loudness', label: 'Loudness', status: ok ? 'pass' : 'warn',
-      measuredValue: `${input.measuredLufs} LUFS measured (target −14 ±2.5)${input.measuredTruePeakDb != null ? ` · true peak ${input.measuredTruePeakDb} dBTP` : ''}`,
+      measuredValue: `${measuredLufs} LUFS measured (target −14 ±2.5)` +
+        `${present(measuredTruePeakDb) ? ` · true peak ${measuredTruePeakDb} dBTP` : ' · true peak not measured'}`,
     });
   } else {
     checks.push({
       id: 'loudness', label: 'Loudness', status: 'not_measured',
-      measuredValue: input.hasAudio === false ? 'No audio track — no loudness claimed.' : 'Not measured yet — render to measure.',
+      measuredValue: hasAudio === false
+        ? 'No audio track — no loudness claimed.'
+        : present(measuredTruePeakDb)
+          ? `True peak ${measuredTruePeakDb} dBTP measured (within the ${TRUE_PEAK_CEILING_DBTP} dBTP ceiling); LUFS not measured yet.`
+          : 'Not measured yet — render to measure.',
     });
   }
-  checks.push({
-    id: 'size', label: 'File size',
-    status: input.sizeBytes ? 'pass' : 'not_measured',
-    measuredValue: input.sizeBytes ? `${Math.round(input.sizeBytes / 1024)} KB` : 'Not rendered yet.',
-  });
+
+  if (present(sizeBytes)
+    && (!finite(sizeBytes) || !Number.isInteger(sizeBytes) || sizeBytes < 0)) {
+    checks.push({
+      id: 'size', label: 'File size', status: 'fail',
+      measuredValue: 'Corrupt file size (value withheld).',
+    });
+  } else if (sizeBytes === 0) {
+    checks.push({ id: 'size', label: 'File size', status: 'fail', measuredValue: '0-byte render — nothing was written.' });
+  } else if (present(sizeBytes)) {
+    checks.push({
+      id: 'size', label: 'File size', status: 'pass',
+      measuredValue: `${Math.round(sizeBytes / 1024)} KB`,
+    });
+  } else {
+    checks.push({ id: 'size', label: 'File size', status: 'not_measured', measuredValue: 'Not rendered yet.' });
+  }
   return checks;
 }
 
@@ -380,7 +738,13 @@ export function exportQa(input: {
 
 export interface RailRow { label: string; value: string; ok: boolean }
 /** Sticky recipe rail rows from real current settings; unknowns say so. */
-export function recipeRail(input: {
+export function recipeRail(input: Parameters<typeof recipeRailInner>[0]): RailRow[] {
+  // Batch 124: throwing input getters read the unknown rows.
+  try { return recipeRailInner(input); } catch {
+    return recipeRailInner({ themeConfirmed: false, systemPaused: undefined as never });
+  }
+}
+function recipeRailInner(input: {
   topic?: string;
   styleLabel?: string;
   pacingSecPerScene?: number | null;
@@ -390,19 +754,43 @@ export function recipeRail(input: {
   themeConfirmed: boolean;
   systemPaused: boolean;
 }): RailRow[] {
+  const rec = (isRec(input) ? input : {}) as typeof input;
+  const cleanField = (v: unknown, max = 300): string =>
+    typeof v === 'string' && v.trim() && !unsafeTextB68(v, max) ? v.trim() : '';
+  const topic = cleanField(rec.topic);
+  const topicWithheld = typeof rec.topic === 'string' && rec.topic.trim().length > 0 && !topic;
+  const style = cleanField(rec.styleLabel);
+  const pacing = finite(rec.pacingSecPerScene)
+    && rec.pacingSecPerScene > 0 && rec.pacingSecPerScene <= 60
+    ? rec.pacingSecPerScene : null;
+  const evidence = cleanField(rec.pacingEvidence);
+  const themeConfirmed = rec.themeConfirmed === true;
+  const systemPaused = rec.systemPaused === true;
+  const systemKnown = typeof rec.systemPaused === 'boolean';
   return [
-    { label: 'Topic', value: input.topic?.trim() || 'Not set yet', ok: Boolean(input.topic?.trim()) },
-    { label: 'Style / theme', value: input.styleLabel?.trim() || (input.themeConfirmed ? 'Confirmed' : 'Not confirmed yet'), ok: input.themeConfirmed },
+    {
+      label: 'Topic',
+      value: topic || (topicWithheld
+        ? 'Topic withheld — remove sensitive or claim text first'
+        : 'Not set yet'),
+      ok: Boolean(topic),
+    },
+    { label: 'Style / theme', value: style || (themeConfirmed ? 'Confirmed' : 'Not confirmed yet'), ok: themeConfirmed },
     {
       label: 'Pacing',
-      value: input.pacingSecPerScene
-        ? `${input.pacingSecPerScene}s per scene${input.pacingEvidence ? ` · ${input.pacingEvidence}` : ''}`
+      value: pacing
+        ? `${pacing}s per scene${evidence ? ` · ${evidence}` : ''}`
         : 'Set by the recipe at generate time',
       ok: true,
     },
-    { label: 'Cost', value: input.costLabel?.trim() || 'Free providers first; exact cost shown after the run, capped by your limits', ok: true },
-    { label: 'Provider', value: input.providerLabel?.trim() || 'First available free provider; named in the draft after the run', ok: true },
-    { label: 'System', value: input.systemPaused ? 'Paused — resume to generate' : 'Ready', ok: !input.systemPaused },
+    { label: 'Cost', value: cleanField(rec.costLabel) || 'Free providers first; exact cost shown after the run, capped by your limits', ok: true },
+    { label: 'Provider', value: cleanField(rec.providerLabel) || 'First available free provider; named in the draft after the run', ok: true },
+    {
+      label: 'System',
+      value: !systemKnown ? 'System state unknown — check before generating'
+        : systemPaused ? 'Paused — resume to generate' : 'Ready',
+      ok: systemKnown && !systemPaused,
+    },
     { label: 'Approval', value: 'Draft waits for your approval; auto-publish is off', ok: true },
   ];
 }

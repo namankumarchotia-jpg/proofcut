@@ -28,6 +28,31 @@ import {
 } from '../src/lib/qualityPipeline';
 import type { ReframedClipRecord } from '../src/types/studio';
 import { uploadExtensionFor, formatUploadMb } from '../src/lib/uploadReel';
+import { groundingTextSensitive } from '../src/lib/groundingPolicy';
+import { confinedStagedPath } from './ffprobeVerify';
+
+/** Batch 82 guards for the ffmpeg builders below: inputs are
+ * safe local paths only (https/pipe: would make ffmpeg fetch),
+ * trim/duration numbers finite and bounded before they template
+ * into argv, filenames screened before echo, creator/clip ids
+ * slug-shaped before they join paths or the ass= filtergraph. */
+// Batch 86 owner fix (batch85 hunt #3): trimLen capped at the
+// 30s reel cap (3600s analysis decode before) and every analysis
+// entry point confines filePath by realpath to staged creator
+// storage (data/ or ~/workspace/user/files, batch85 videoLearning
+// pattern) — shape alone let /etc/hostname into ffmpeg argv.
+const trimOk = (start: unknown, len: unknown): boolean =>
+  typeof start === 'number' && Number.isFinite(start) && start >= 0 && start <= 86_400
+  && typeof len === 'number' && Number.isFinite(len) && len > 0 && len <= 30;
+const confinedAnalysisPath = (filePath: unknown): string | null =>
+  confinedStagedPath(filePath, { maxBytes: MAX_UPLOAD_BYTES });
+const safeDisplayFilename = (filename: unknown, ext = '.mp4'): string => {
+  const base = typeof filename === 'string' ? path.basename(filename).slice(0, 80) : '';
+  return base && !groundingTextSensitive(base)
+    && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/u.test(base)
+    ? base : `upload${ext} (name withheld)`;
+};
+export const REFRAME_MAX_ANALYSIS_POINTS = 5000;
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB chunked-upload cap
@@ -35,6 +60,9 @@ export const EXPORT_WIDTH = 1080;
 export const EXPORT_HEIGHT = 1920;
 
 function ensureSafeVideosDir(creatorId: string): string {
+  if (typeof creatorId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(creatorId)) {
+    throw new Error('Invalid creator directory path (withheld).');
+  }
   const dir = path.resolve(DATA_ROOT, creatorId, 'videos');
   if (!dir.startsWith(DATA_ROOT + path.sep)) {
     throw new Error('Invalid creator directory path.');
@@ -52,6 +80,11 @@ async function probeMedia(filePath: string): Promise<{
   hasAudio: boolean;
   rotationDeg: number;
 }> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined) {
+    throw new Error('Could not read valid video/image dimensions via ffprobe (path withheld).');
+  }
+  filePath = confined;
   const { stdout: raw } = await execFileAsync(
     'ffprobe',
     [
@@ -85,7 +118,8 @@ async function probeMedia(filePath: string): Promise<{
   const width = Number((swapped ? video?.height : video?.width) || 0);
   const height = Number((swapped ? video?.width : video?.height) || 0);
   const dur = Number(parsed.format?.duration || 0);
-  if (width < 16 || height < 16) {
+  if (!Number.isInteger(width) || !Number.isInteger(height)
+    || width < 16 || height < 16 || width > 16384 || height > 16384) {
     throw new Error('Could not read valid video/image dimensions via ffprobe.');
   }
   return {
@@ -139,18 +173,22 @@ export async function detectShotCuts(
   trimStartSec: number,
   trimLenSec: number
 ): Promise<number[]> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined || !trimOk(trimStartSec, trimLenSec)) return [];
   const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
-      '-i', filePath,
+      '-i', confined,
       '-t', String(trimLenSec),
       '-vf', "select='gt(scene,0.3)',showinfo",
       '-an', '-f', 'null', '-',
     ],
     60_000
   );
-  return parseSceneDetectOutput(out).filter((t) => t < trimLenSec - 0.2);
+  return parseSceneDetectOutput(out)
+    .filter((t) => Number.isFinite(t) && t >= 0 && t < trimLenSec - 0.2)
+    .slice(0, REFRAME_MAX_ANALYSIS_POINTS);
 }
 
 export async function detectSilenceStarts(
@@ -158,11 +196,13 @@ export async function detectSilenceStarts(
   trimStartSec: number,
   trimLenSec: number
 ): Promise<number[]> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined || !trimOk(trimStartSec, trimLenSec)) return [];
   const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
-      '-i', filePath,
+      '-i', confined,
       '-t', String(trimLenSec),
       '-af', 'silencedetect=noise=-35dB:d=0.35',
       '-vn', '-f', 'null', '-',
@@ -172,7 +212,7 @@ export async function detectSilenceStarts(
   const starts: number[] = [];
   const re = /silence_start:\s*([0-9.]+)/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(out)) !== null) {
+  while ((m = re.exec(out)) !== null && starts.length < REFRAME_MAX_ANALYSIS_POINTS) {
     const t = Number(m[1]);
     if (Number.isFinite(t) && t > 0.2 && t < trimLenSec - 0.2) {
       starts.push(Math.round(t * 100) / 100);
@@ -189,11 +229,13 @@ export async function measureLoudness(
   trimStartSec: number,
   trimLenSec: number
 ): Promise<LoudnormMeasurement | null> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined || !trimOk(trimStartSec, trimLenSec)) return null;
   const out = await runFfmpeg(
     [
       '-hide_banner',
       ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
-      '-i', filePath,
+      '-i', confined,
       '-t', String(trimLenSec),
       '-vn', '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json',
       '-f', 'null', '-',
@@ -214,13 +256,17 @@ export async function detectBeats(
   trimStartSec: number,
   trimLenSec: number
 ): Promise<{ beatTimestampsSec: number[]; bpm: number | null }> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined || !trimOk(trimStartSec, trimLenSec)) {
+    return { beatTimestampsSec: [], bpm: null };
+  }
   try {
     const { stdout } = await execFileAsync(
       'ffmpeg',
       [
         '-hide_banner',
         ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
-        '-i', filePath,
+        '-i', confined,
         '-t', String(Math.min(trimLenSec, 30)),
         '-vn', '-ac', '1', '-ar', '22050', '-f', 's16le', '-',
       ],
@@ -231,8 +277,11 @@ export async function detectBeats(
     );
     const res = detectBpmFromPcm16(samples, 22050);
     return {
-      beatTimestampsSec: (res.beatTimestampsSec ?? []).filter((t) => t < trimLenSec - 0.2),
-      bpm: res.detected ? res.bpm : null,
+      beatTimestampsSec: (res.beatTimestampsSec ?? [])
+        .filter((t) => Number.isFinite(t) && t >= 0 && t < trimLenSec - 0.2)
+        .slice(0, REFRAME_MAX_ANALYSIS_POINTS),
+      bpm: res.detected && res.bpm !== null && Number.isFinite(res.bpm) && res.bpm > 0 && res.bpm <= 400
+        ? res.bpm : null,
     };
   } catch {
     return { beatTimestampsSec: [], bpm: null };
@@ -248,14 +297,17 @@ export async function estimateSubjectFocal(
   isImage: boolean,
   trimStartSec: number,
   trimLenSec: number
-): Promise<{ xNorm: number; yNorm: number; confidence: number; frames: Uint8Array[] } | null> {
+ ): Promise<{ xNorm: number; yNorm: number; confidence: number; frames: Uint8Array[] } | null> {
+  const confined = confinedAnalysisPath(filePath);
+  if (!confined || typeof isImage !== 'boolean'
+    || !trimOk(trimStartSec, trimLenSec)) return null;
   try {
     const args = isImage
-      ? ['-hide_banner', '-i', filePath, '-vf', `scale=${FOCAL_W}:${FOCAL_H},format=gray`,
+      ? ['-hide_banner', '-i', confined, '-vf', `scale=${FOCAL_W}:${FOCAL_H},format=gray`,
          '-frames:v', '1', '-f', 'rawvideo', '-']
       : ['-hide_banner',
          ...(trimStartSec > 0 ? ['-ss', String(trimStartSec)] : []),
-         '-i', filePath, '-t', String(Math.min(trimLenSec, 30)),
+         '-i', confined, '-t', String(Math.min(trimLenSec, 30)),
          '-vf', `fps=2,scale=${FOCAL_W}:${FOCAL_H},format=gray`,
          '-f', 'rawvideo', '-'];
     const { stdout: buf } = await execFileAsync('ffmpeg', args, {
@@ -265,7 +317,7 @@ export async function estimateSubjectFocal(
     });
     const size = FOCAL_W * FOCAL_H;
     const frames: Uint8Array[] = [];
-    for (let off = 0; off + size <= buf.length; off += size) {
+    for (let off = 0; off + size <= buf.length && frames.length < 120; off += size) {
       frames.push(new Uint8Array(buf.subarray(off, off + size)));
     }
     const est = estimateFocalFromGrayFrames(frames, FOCAL_W, FOCAL_H);
@@ -283,18 +335,34 @@ export function framingRetainedPct(
   srcW: number,
   srcH: number
 ): number | null {
-  if (frames.length === 0) return null;
+  // Batch 86: real Uint8Array frames of exact 64x36 size, frame
+  // count bounded to the focal-pass maximum (10000 accepted
+  // before), crop getter-safe snapshot inside the source, and
+  // corrupt input returns null — never NaN (NaN frames gave NaN
+  // pct before).
+  let cx: unknown; let cy: unknown; let cw: unknown; let ch: unknown;
+  try {
+    const c = crop as Record<string, unknown>;
+    cx = c?.x; cy = c?.y; cw = c?.width; ch = c?.height;
+  } catch { return null; }
   const size = FOCAL_W * FOCAL_H;
-  const x0 = (crop.x / srcW) * FOCAL_W;
-  const x1 = ((crop.x + crop.width) / srcW) * FOCAL_W;
-  const y0 = (crop.y / srcH) * FOCAL_H;
-  const y1 = ((crop.y + crop.height) / srcH) * FOCAL_H;
+  if (!Array.isArray(frames) || frames.length === 0 || frames.length > 120
+    || !frames.every((f) => f instanceof Uint8Array && f.length === size)
+    || ![cx, cy, cw, ch].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    || (cw as number) <= 0 || (ch as number) <= 0
+    || !Number.isInteger(srcW) || !Number.isInteger(srcH)
+    || srcW < 16 || srcH < 16 || srcW > 16_384 || srcH > 16_384
+    || (cx as number) + (cw as number) > srcW
+    || (cy as number) + (ch as number) > srcH) return null;
+  const x0 = ((cx as number) / srcW) * FOCAL_W;
+  const x1 = (((cx as number) + (cw as number)) / srcW) * FOCAL_W;
+  const y0 = ((cy as number) / srcH) * FOCAL_H;
+  const y1 = (((cy as number) + (ch as number)) / srcH) * FOCAL_H;
   let total = 0;
   let inside = 0;
   for (let f = 0; f < frames.length; f++) {
     const frame = frames[f];
-    if (frame.length < size) continue;
-    const prev = f > 0 && frames[f - 1].length >= size ? frames[f - 1] : null;
+    const prev = f > 0 ? frames[f - 1] : null;
     if (prev) {
       let motionSum = 0;
       for (let i = 0; i < size; i++) motionSum += Math.abs(frame[i] - prev[i]);
@@ -314,7 +382,8 @@ export function framingRetainedPct(
     }
   }
   if (total <= 0) return null;
-  return Math.round((inside / total) * 1000) / 10;
+  const pct = Math.round((inside / total) * 1000) / 10;
+  return Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : null;
 }
 
 /**
@@ -337,10 +406,34 @@ export interface ReframeParams {
   stillDurationSec?: number;
 }
 
+// Batch 86: getter-safe snapshot — a throwing params/clip getter
+// echoed guarantee-phone text before; corrupt input now fails
+// with a generic withheld error / honest unburned note.
+function snapshotReframeParams<T extends ReframeParams>(params: T): T {
+  try {
+    const r = params as unknown as Record<string, unknown>;
+    return {
+      creatorId: r?.creatorId, filename: r?.filename, mimeType: r?.mimeType,
+      subjectXNorm: r?.subjectXNorm, subjectYNorm: r?.subjectYNorm,
+      focalMode: r?.focalMode, trimStartSec: r?.trimStartSec,
+      trimEndSec: r?.trimEndSec, animateStill: r?.animateStill,
+      stillDurationSec: r?.stillDurationSec,
+      base64Data: r?.base64Data, sourcePath: r?.sourcePath,
+    } as unknown as T;
+  } catch {
+    throw new Error('Reframe parameters corrupt (withheld).');
+  }
+}
+
 export async function reframeUploadedMediaTo916(params: ReframeParams & { base64Data: string }): Promise<ReframedClipRecord> {
+  params = snapshotReframeParams(params);
+  if (typeof params?.base64Data !== 'string'
+    || params.base64Data.length > Math.ceil(MAX_UPLOAD_BYTES * 1.4) + 1024) {
+    throw new Error('This file exceeds the 3 GB limit. Trim it or export a smaller copy, then upload again.');
+  }
   const cleanB64 = params.base64Data.includes(',') ? params.base64Data.split(',')[1] : params.base64Data;
   const buf = Buffer.from(cleanB64, 'base64');
-  if (buf.length === 0) throw new Error(`"${params.filename}" looks empty (0 MB). Pick the original file and try again.`);
+  if (buf.length === 0) throw new Error(`"${safeDisplayFilename(params.filename)}" looks empty (0 MB). Pick the original file and try again.`);
   if (buf.length > MAX_UPLOAD_BYTES) {
     throw new Error(`This file is ${formatUploadMb(buf.length)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`);
   }
@@ -355,13 +448,18 @@ export async function reframeUploadedMediaTo916(params: ReframeParams & { base64
 
 /** Reframe a file already streamed to disk by the raw upload endpoint. Consumes (deletes) the staged file. */
 export async function reframeUploadedMediaFileTo916(params: ReframeParams & { sourcePath: string }): Promise<ReframedClipRecord> {
+  params = snapshotReframeParams(params);
   const videosDir = ensureSafeVideosDir(params.creatorId);
-  const safeInputPath = path.resolve(params.sourcePath);
-  if (!safeInputPath.startsWith(videosDir + path.sep) || !fs.existsSync(safeInputPath)) {
+  // Batch 86: realpath confinement — a symlink staged inside
+  // videosDir pointing outside is refused, not followed.
+  const confined = typeof params.sourcePath === 'string'
+    ? confinedStagedPath(params.sourcePath, { maxBytes: MAX_UPLOAD_BYTES }) : null;
+  const safeInputPath = confined ?? '';
+  if (!confined || !safeInputPath.startsWith(videosDir + path.sep)) {
     throw new Error('Uploaded file was not found on the server. Upload it again.');
   }
   const size = fs.statSync(safeInputPath).size;
-  if (size === 0) { fs.rmSync(safeInputPath, { force: true }); throw new Error(`"${params.filename}" looks empty (0 MB). Pick the original file and try again.`); }
+  if (size === 0) { fs.rmSync(safeInputPath, { force: true }); throw new Error(`"${safeDisplayFilename(params.filename)}" looks empty (0 MB). Pick the original file and try again.`); }
   if (size > MAX_UPLOAD_BYTES) {
     fs.rmSync(safeInputPath, { force: true });
     throw new Error(`This file is ${formatUploadMb(size)} — the limit is 3 GB. Trim it or export a smaller copy, then upload again.`);
@@ -386,18 +484,19 @@ async function processReframedMedia(
       probed = await probeMedia(safeInputPath);
     } catch {
       throw new Error(
-        `ProofCut could not read "${filename}". The file may be damaged, or use a codec FFmpeg cannot decode. Export it as MP4 (H.264) or JPG and upload again.`
+        `ProofCut could not read "${safeDisplayFilename(filename)}". The file may be damaged, or use a codec FFmpeg cannot decode. Export it as MP4 (H.264) or JPG and upload again.`
       );
     }
     const trimStart =
-      !isImage && params.trimStartSec != null && Number.isFinite(params.trimStartSec) && params.trimStartSec > 0
+      !isImage && params.trimStartSec != null && Number.isFinite(params.trimStartSec)
+      && params.trimStartSec > 0 && params.trimStartSec <= 86_400
         ? params.trimStartSec
         : 0;
     const trimLen =
       !isImage &&
       params.trimEndSec != null &&
       Number.isFinite(params.trimEndSec) &&
-      params.trimEndSec > trimStart
+      params.trimEndSec > trimStart && params.trimEndSec <= 86_400 + 30
         ? Math.min(params.trimEndSec - trimStart, 30)
         : 30;
     if (!isImage && probed.durationSec != null && trimStart >= probed.durationSec) {
@@ -407,7 +506,8 @@ async function processReframedMedia(
     }
     const outputDurationSec = isImage
       ? params.animateStill
-        ? Math.min(Math.max(params.stillDurationSec ?? 24, 4), 30)
+        ? Math.min(Math.max(
+            Number.isFinite(params.stillDurationSec) ? (params.stillDurationSec as number) : 24, 4), 30)
         : undefined
       : Math.round(
           Math.min(trimLen, Math.max(0.5, (probed.durationSec ?? trimLen) - trimStart)) * 10
@@ -452,6 +552,11 @@ async function processReframedMedia(
       throw new Error('Output path confinement check failed.');
     }
 
+    if (![crop.width, crop.height, crop.x, crop.y]
+      .every((v) => Number.isInteger(v) && v >= 0 && v <= 16384)
+      || crop.width === 0 || crop.height === 0) {
+      throw new Error('Reframe crop geometry is corrupt (withheld).');
+    }
     const cropScale = `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y},scale=${EXPORT_WIDTH}:${EXPORT_HEIGHT}:flags=lanczos`;
     let loudnessNote: string;
     if (isImage && !animateStill) {
@@ -503,7 +608,7 @@ async function processReframedMedia(
         // errors must surface, not be masked by a second full encode.
         if (!isLoudnormFailure(err)) {
           throw new Error(
-            `ProofCut could not render "${filename}". The file may use a codec FFmpeg cannot decode. Export it as MP4 (H.264) and upload again.`
+            `ProofCut could not render "${safeDisplayFilename(filename)}". The file may use a codec FFmpeg cannot decode. Export it as MP4 (H.264) and upload again.`
           );
         }
         await runFfmpegEncode(
@@ -570,7 +675,7 @@ async function processReframedMedia(
     }
 
     fs.rmSync(safeInputPath, { force: true });
-    const safeDisplayName = path.basename(filename || `upload${ext}`).slice(0, 80);
+    const safeDisplayName = safeDisplayFilename(filename, ext);
     const focalNote =
       trackingMode === 'auto_focal_estimate_ffmpeg'
         ? `subject centre auto-estimated from motion/detail (${Math.round(cx * 100)}% X, ${Math.round(cy * 100)}% Y, confidence ${estimate?.confidence ?? 0}) — heuristic, not ML face tracking; adjust sliders and rebuild if wrong`
@@ -630,26 +735,53 @@ export async function burnCaptionsIntoClip(
   clip: ReframedClipRecord,
   scenes: AssSceneCaption[]
 ): Promise<ReframedClipRecord> {
-  if (clip.mimeType !== 'video/mp4') {
+  let clipIdRaw: unknown; let clipMime: unknown; let clipOut: unknown; let clipDur: unknown;
+  try {
+    const c = clip as unknown as Record<string, unknown>;
+    clipIdRaw = c?.id; clipMime = c?.mimeType;
+    clipOut = c?.outputFilename; clipDur = c?.durationSec;
+  } catch {
+    try {
+      clip.captionsBurned = false;
+      clip.captionBurnNote = 'Caption burn-in refused: clip record is corrupt (withheld); captions remain preview overlay.';
+    } catch { /* corrupt record: return as-is, nothing burned */ }
+    return clip;
+  }
+  if (clipMime !== 'video/mp4') {
     clip.captionsBurned = false;
     clip.captionBurnNote = 'Still-image export; captions remain preview overlay.';
     return clip;
   }
   const videosDir = ensureSafeVideosDir(creatorId);
-  const inputPath = path.resolve(videosDir, clip.outputFilename);
+  // Batch 82: clip id joins file names AND the ass= filtergraph —
+  // slug shape only, every derived path confined to videosDir.
+  if (typeof clipIdRaw !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(clipIdRaw)
+    || !Array.isArray(scenes) || scenes.length > 200
+    || (clipDur !== undefined
+      && (typeof clipDur !== 'number' || !Number.isFinite(clipDur) || clipDur <= 0 || clipDur > 3600))) {
+    clip.captionsBurned = false;
+    clip.captionBurnNote = 'Caption burn-in refused: clip record is corrupt (withheld); captions remain preview overlay.';
+    return clip;
+  }
+  const inputPath = path.resolve(videosDir, typeof clipOut === 'string' ? clipOut : '');
   if (!inputPath.startsWith(videosDir + path.sep) || !fs.existsSync(inputPath)) {
     clip.captionsBurned = false;
     clip.captionBurnNote = 'Export file not found for caption burn-in.';
     return clip;
   }
-  const cleanName = `${clip.id}-clean.mp4`;
+  const cleanName = `${clipIdRaw}-clean.mp4`;
   const cleanPath = path.resolve(videosDir, cleanName);
+  if (!cleanPath.startsWith(videosDir + path.sep)) {
+    clip.captionsBurned = false;
+    clip.captionBurnNote = 'Caption burn-in refused: path confinement check failed.';
+    return clip;
+  }
   if (!fs.existsSync(cleanPath)) fs.copyFileSync(inputPath, cleanPath);
-  const assName = `${clip.id}-captions.ass`;
+  const assName = `${clipIdRaw}-captions.ass`;
   const assPath = path.resolve(videosDir, assName);
-  const tmpOut = path.resolve(videosDir, `${clip.id}-burned.mp4`);
+  const tmpOut = path.resolve(videosDir, `${clipIdRaw}-burned.mp4`);
   try {
-    const total = clip.durationSec ?? scenes[scenes.length - 1]?.endSec ?? 30;
+    const total = (clipDur as number | undefined) ?? scenes[scenes.length - 1]?.endSec ?? 30;
     fs.writeFileSync(
       assPath,
       buildAssCaptions({ scenes, totalDurationSec: total })
