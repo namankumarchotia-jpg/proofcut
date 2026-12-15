@@ -5,7 +5,7 @@ import { GEMINI_TTS_VOICES } from '../lib/audioProcessing';
 import { PLAIN_COPY } from '../lib/uiV2';
 import { checkAsciBrandDisclosure, validateMaterialLicence } from '../lib/briefCrossCheck';
 import { validateSafeInboxDraft } from '../lib/inboxTriage';
-import { parseScreenplayFile } from '../lib/screenplayParser';
+import { scriptImportGate } from '../lib/batch28Wiring';
 
 interface VoiceMaterialInboxViewProps {
   workspace: CreatorWorkspace;
@@ -65,9 +65,21 @@ export function VoiceMaterialInboxView({
           if (typeof reader.result !== 'string') {
             throw new Error('Could not read screenplay file.');
           }
-          const parsed = parseScreenplayFile(file.name, reader.result);
+          // Batch 28: script-import audit — binary/empty imports
+          // block before they become material/generation input.
+          const gate = scriptImportGate({ filename: file.name, rawContent: reader.result });
+          if (!gate.allowed || !gate.script) {
+            setMatError(gate.blocks.join(' '));
+            return;
+          }
+          const parsed = gate.script;
           setContentText(parsed.plainTextSummary.slice(0, 4000));
           setKind('script_note');
+          // Licence honesty: imported script rights are unknown
+          // until verified — do not inherit creator-owned defaults.
+          setLicence('Unknown — imported script, verify rights before commercial use');
+          setCommercialAllowed(false);
+          if (gate.warns.length) setMatError(gate.disclosure);
           if (!title) setTitle(parsed.title || file.name.replace(/\.[^.]+$/, ''));
         } catch (err) {
           setMatError(err instanceof Error ? err.message : 'Invalid screenplay file.');
@@ -380,7 +392,7 @@ export function VoiceMaterialInboxView({
             const liveSafetyCheck =
               !item.aiDraftBlocked && replyVal.trim()
                 ? validateSafeInboxDraft(replyVal)
-                : { safeDraft: replyVal, warnings: [] };
+                : { safeDraft: replyVal, warnings: [], blocked: false, blockReasons: [] };
             return (
               <div
                 key={item.id}
@@ -449,7 +461,7 @@ export function VoiceMaterialInboxView({
                     )}
                     {liveSafetyCheck.warnings.length > 0 && (
                       <p role="alert" className="font-mono text-[#171A2E] bg-[#DDE2F2] border border-[#B92C14] p-1.5">
-                        <span className="text-[#B92C14]">[SAFETY GUARD]</span> {liveSafetyCheck.warnings.join(' ')}
+                        <span className="text-[#B92C14]">[SAFETY GUARD{liveSafetyCheck.blocked ? ' — DRAFT BLOCKED, rewrite it yourself' : ''}]</span> {liveSafetyCheck.warnings.join(' ')}
                       </p>
                     )}
                     {item.draftGuardWarnings && item.draftGuardWarnings.length > 0 && (
@@ -460,11 +472,13 @@ export function VoiceMaterialInboxView({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        disabled={liveSafetyCheck.blocked}
+                        title={liveSafetyCheck.blocked ? 'Draft blocked by the safety guard — rewrite it without pricing, payment, links or promises' : undefined}
                         onClick={() => handleInboxAction(item, 'approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedId === item.id ? 'Approved & Copied' : 'Approve & Copy (You Send Personally)'}
+                        {liveSafetyCheck.blocked ? 'Draft Blocked — Rewrite First' : copiedId === item.id ? 'Approved & Copied' : 'Approve & Copy (You Send Personally)'}
                       </button>
                       <button
                         type="button"

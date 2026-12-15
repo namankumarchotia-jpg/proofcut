@@ -7,6 +7,7 @@ import {
   detectBpmFromPcm16,
   encodeWavPcm16,
   isSafeRemoteMediaUrl,
+  measurePcm16Loudness,
   measureWavBase64Loudness,
   normalizeWavBase64,
   parseWavPcm16,
@@ -49,7 +50,7 @@ function makePulseTrainPcm16(bpm: number, sampleRate = 22050, durationSec = 12):
   return samples;
 }
 
-test('normalizeWavBase64 eliminates clipping and hits target speech loudness cleanly', () => {
+test('normalizeWavBase64 limits clipped input cleanly but normalized:false (batch35: cannot un-clip)', () => {
   const clippedWav = makeClippedVoiceWavBase64();
   const before = measureWavBase64Loudness(clippedWav);
   assert.equal(before.hasAudio, true);
@@ -61,8 +62,9 @@ test('normalizeWavBase64 eliminates clipping and hits target speech loudness cle
     peakCeilingDb: -1.5,
   });
 
-  assert.equal(report.normalized, true);
-  assert.equal(report.clippedSamples, 0, 'normalized WAV must have 0 clipped samples');
+  assert.equal(report.normalized, false, 'clipped input cannot claim normalized — distortion is baked in');
+  assert.ok(report.preClipped > 0);
+  assert.equal(report.clippedSamples, 0, 'limited WAV must have 0 clipped samples');
   assert.ok(report.peakDb <= -1.4, `expected peak <= -1.4 dBFS, got ${report.peakDb}`);
   assert.ok(report.rmsDb >= -23 && report.rmsDb <= -15, `expected RMS near -19 dBFS, got ${report.rmsDb}`);
 
@@ -188,4 +190,131 @@ test('isSafeRemoteMediaUrl blocks SSRF local/private/non-https URLs and allows p
   assert.equal(isSafeRemoteMediaUrl('https://localhost/audio.wav'), false);
   assert.equal(isSafeRemoteMediaUrl('https://192.168.1.5/audio.mp3'), false);
   assert.equal(isSafeRemoteMediaUrl('file:///etc/passwd'), false);
+});
+
+/* Batch29 defect 5: source guards (fmt/order/ranges, silence/NaN
+   loudness, normalize params, SSRF-shaped hosts). */
+
+function mkWavChunks(chunks: [string, Uint8Array][], declaredDataSize?: number): Uint8Array {
+  let len = 12;
+  for (const [, d] of chunks) len += 8 + d.length + (d.length % 2);
+  const out = new Uint8Array(len);
+  const v = new DataView(out.buffer);
+  out.set([82, 73, 70, 70], 0); v.setUint32(4, len - 8, true); out.set([87, 65, 86, 69], 8);
+  let o = 12;
+  for (const [id, d] of chunks) {
+    for (let i = 0; i < 4; i++) out[o + i] = id.charCodeAt(i);
+    v.setUint32(o + 4, id === 'data' && declaredDataSize !== undefined ? declaredDataSize : d.length, true);
+    out.set(d, o + 8);
+    o += 8 + d.length + (d.length % 2);
+  }
+  return out;
+}
+
+function mkFmt(channels: number, sampleRate: number): Uint8Array {
+  const fmt = new Uint8Array(16);
+  const fv = new DataView(fmt.buffer);
+  fv.setUint16(0, 1, true); fv.setUint16(2, channels, true);
+  fv.setUint32(4, sampleRate, true); fv.setUint16(14, 16, true);
+  return fmt;
+}
+
+test('parseWavPcm16 requires fmt before data and never invents format', () => {
+  const data = new Uint8Array(4800).fill(1);
+  assert.equal(parseWavPcm16(mkWavChunks([['data', data]])), null, 'no fmt');
+  assert.equal(
+    parseWavPcm16(mkWavChunks([['data', data], ['fmt ', mkFmt(1, 24000)]])),
+    null,
+    'data before fmt'
+  );
+  assert.ok(parseWavPcm16(mkWavChunks([['fmt ', mkFmt(2, 48000)], ['data', data]])));
+});
+
+test('parseWavPcm16 enforces channels 1-2, sampleRate 8000-192000, untruncated data', () => {
+  const data = new Uint8Array(4800).fill(1);
+  for (const [ch, rate] of [[0, 24000], [3, 24000], [255, 24000], [1, 1], [1, 7999], [1, 192001]] as const) {
+    assert.equal(parseWavPcm16(mkWavChunks([['fmt ', mkFmt(ch, rate)], ['data', data]])), null, `${ch}ch ${rate}Hz`);
+  }
+  for (const [ch, rate] of [[1, 8000], [2, 192000]] as const) {
+    assert.ok(parseWavPcm16(mkWavChunks([['fmt ', mkFmt(ch, rate)], ['data', data]])), `${ch}ch ${rate}Hz`);
+  }
+  // Declared data longer than the file, and a file cut mid-data.
+  assert.equal(parseWavPcm16(mkWavChunks([['fmt ', mkFmt(1, 24000)], ['data', data]], 9600)), null);
+  const clean = encodeWavPcm16(new Int16Array(24000).fill(1000), 24000, 1);
+  assert.equal(parseWavPcm16(clean.slice(0, clean.length - 1000)), null);
+});
+
+test('measurePcm16Loudness: silence hasAudio false, NaN sampleRate unmeasured', () => {
+  const silence = measurePcm16Loudness(new Int16Array(24000), 24000, 1);
+  assert.equal(silence.hasAudio, false);
+  assert.equal(silence.durationSec, 1);
+  assert.equal(silence.rmsDb, -96);
+
+  const voice = new Int16Array(24000).fill(10000);
+  const nan = measurePcm16Loudness(voice, NaN, 1);
+  assert.equal(nan.hasAudio, false);
+  assert.equal(nan.durationSec, 0);
+  assert.ok(Number.isFinite(nan.durationSec));
+  assert.equal(measurePcm16Loudness(voice, Infinity, 1).hasAudio, false);
+  assert.equal(measurePcm16Loudness(voice, 24000, NaN).hasAudio, false);
+  assert.equal(measurePcm16Loudness(voice, 24000, 1).hasAudio, true);
+});
+
+test('normalizeWavBase64 blocks NaN/positive-ceiling params without silencing voice', () => {
+  const b64 = Buffer.from(encodeWavPcm16(new Int16Array(24000).fill(10000), 24000, 1)).toString('base64');
+  for (const opts of [
+    { targetRmsDb: NaN, peakCeilingDb: NaN },
+    { targetRmsDb: NaN },
+    { peakCeilingDb: NaN },
+    { peakCeilingDb: 3 },
+    { targetRmsDb: Infinity },
+    { targetRmsDb: -1, peakCeilingDb: -1.5 },
+  ]) {
+    const out = normalizeWavBase64(b64, opts);
+    assert.equal(out.report.normalized, false, JSON.stringify(opts));
+    assert.equal(out.normalizedBase64, b64, 'input returned untouched');
+    assert.ok(out.report.rmsDb > -96, `voice not silenced, rms ${out.report.rmsDb}`);
+  }
+  // Silence: nothing to normalize, never claimed normalized.
+  const silentB64 = Buffer.from(encodeWavPcm16(new Int16Array(24000), 24000, 1)).toString('base64');
+  const silent = normalizeWavBase64(silentB64);
+  assert.equal(silent.report.normalized, false);
+  assert.equal(silent.normalizedBase64, silentB64);
+});
+
+test('isSafeRemoteMediaUrl blocks localhost subdomains/trailing dot, CGNAT, multicast, broadcast, .local/.internal', () => {
+  for (const u of [
+    'https://foo.localhost/x.mp4',
+    'https://localhost./x.mp4',
+    'https://foo.localhost./x.mp4',
+    'https://100.64.0.1/x.mp4',
+    'https://100.127.255.254/x.mp4',
+    'https://224.0.0.1/x.mp4',
+    'https://239.255.255.255/x.mp4',
+    'https://255.255.255.255/x.mp4',
+    'https://240.0.0.1/x.mp4',
+    'https://printer.local/x.mp4',
+    'https://service.internal/x.mp4',
+    'https://service.internal./x.mp4',
+  ]) {
+    assert.equal(isSafeRemoteMediaUrl(u), false, u);
+  }
+  // Public neighbours of the blocked ranges stay allowed.
+  assert.equal(isSafeRemoteMediaUrl('https://100.63.0.1/x.mp4'), true);
+  assert.equal(isSafeRemoteMediaUrl('https://100.128.0.1/x.mp4'), true);
+  assert.equal(isSafeRemoteMediaUrl('https://223.255.255.1/x.mp4'), true);
+  assert.equal(isSafeRemoteMediaUrl('https://cdn.example.com/clip.mp4'), true);
+});
+
+test('batch35: normalized honest on missed target/clipped input, short duration real', () => {
+  const wav64 = (samples: Int16Array) => Buffer.from(encodeWavPcm16(samples, 24000, 1)).toString('base64');
+  const quiet = normalizeWavBase64(wav64(new Int16Array(24000).fill(100)));
+  assert.equal(quiet.report.normalized, false);
+  assert.ok(quiet.report.rmsDb < -30, `quiet rms ${quiet.report.rmsDb} vs -19 target`);
+  const clipped = normalizeWavBase64(wav64(new Int16Array(24000).fill(32767)));
+  assert.equal(clipped.report.normalized, false);
+  assert.ok(clipped.report.preClipped > 0);
+  const onLevel = normalizeWavBase64(wav64(new Int16Array(24000).fill(4000)));
+  assert.equal(onLevel.report.normalized, true);
+  assert.equal(measurePcm16Loudness(new Int16Array(1000).fill(16000), 24000, 1).durationSec, 0.04);
 });

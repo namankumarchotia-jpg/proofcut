@@ -201,10 +201,12 @@ describe('OAuth config detection', () => {
   });
 
   it('configured only when both secrets present, still no account claimed', () => {
+    // Batch 67 flip: 1-char values no longer read configured
+    // (batch66 hunt) — plausible-length secrets are required.
     const out = oauthConfigStatus({
-      YOUTUBE_OAUTH_CLIENT_ID: 'x',
-      YOUTUBE_OAUTH_CLIENT_SECRET: 'y',
-      META_APP_ID: 'x',
+      YOUTUBE_OAUTH_CLIENT_ID: 'yt-client-id-123456',
+      YOUTUBE_OAUTH_CLIENT_SECRET: 'yt-client-secret-123456',
+      META_APP_ID: 'meta-app-id-123456',
     });
     assert.equal(out.find((p) => p.platform === 'youtube')?.configured, true);
     assert.match(
@@ -212,5 +214,87 @@ describe('OAuth config detection', () => {
       /No account is connected until a creator grants access/
     );
     assert.equal(out.find((p) => p.platform === 'instagram')?.configured, false);
+  });
+});
+
+describe('batch32 agency fail-closed source fixes', () => {
+  it('unknown status/actor/action can never approve', async () => {
+    const { decideAgencyClip: decide } = await import('./agencyClients');
+    assert.equal(decide({ status: 'whatever' } as never, 'client', 'approve').ok, false);
+    assert.equal(decide(null as never, 'client', 'approve').ok, false);
+    assert.equal(decide({ status: 'pending_client_approval' }, 'nobody' as never, 'approve').ok, false);
+    assert.equal(decide({ status: 'pending_client_approval' }, 'client', 'whatever' as never).ok, false);
+  });
+
+  it('authorization: invalid clock, string platforms, Feb-31, junk revocation, missing authoriser all block', () => {
+    const base = { ...activeAuth, platforms: [...activeAuth.platforms] };
+    assert.equal(checkAuthorization(clientWith(base), 'youtube', new Date('junk')).state, 'invalid');
+    assert.equal(
+      checkAuthorization(clientWith({ ...base, platforms: 'youtube' as never }), 'tube' as never, NOW).ok,
+      false
+    );
+    assert.equal(
+      checkAuthorization(clientWith({ ...base, expiresAt: '2099-02-31' }), 'youtube', NOW).state,
+      'invalid'
+    );
+    assert.equal(
+      checkAuthorization(clientWith({ ...base, revokedAt: 'garbage' }), 'youtube', NOW).ok,
+      false
+    );
+    assert.equal(
+      checkAuthorization(clientWith({ ...base, authorisedBy: '' }), 'youtube', NOW).ok,
+      false
+    );
+    assert.equal(checkAuthorization(clientWith(base), 'youtube', NOW).ok, true);
+  });
+
+  it('intake: expired/Feb-31/junk dates and fake-host identity refused; attestedAt preserved on round-trip', () => {
+    const auth = { authorisedBy: 'C', platforms: ['youtube'], expiresAt: '2027-06-01' };
+    assert.equal(validateAgencyClientInput(
+      { name: 'C', youtubeChannel: '@creator', authorization: { ...auth, expiresAt: '2020-01-01' } },
+      NOW.toISOString()).ok, false);
+    assert.equal(validateAgencyClientInput(
+      { name: 'C', youtubeChannel: 'https://fakeyoutube.com/@creator' }, NOW.toISOString()).ok, false);
+    assert.equal(validateAgencyClientInput(
+      { name: 'C', instagramHandle: 'https://instagram.com/p/ABC123' }, NOW.toISOString()).ok, false);
+    assert.equal(validateAgencyClientInput(
+      { name: 'C', youtubeChannel: '@creator', authorization: { ...auth, platforms: ['youtube', 'tiktok'] } },
+      NOW.toISOString()).ok, false);
+    const roundTrip = validateAgencyClientInput(
+      { name: 'C', youtubeChannel: '@creator', authorization: { ...auth, attestedAt: '2026-01-01T00:00:00Z' } },
+      NOW.toISOString());
+    assert.equal(roundTrip.ok, true);
+    assert.equal(roundTrip.client?.authorization?.attestedAt, '2026-01-01T00:00:00Z');
+    const noAuth = validateAgencyClientInput(
+      { name: 'C', youtubeChannel: '@creator' }, NOW.toISOString());
+    assert.equal(noAuth.ok, true);
+    assert.ok(noAuth.warnings.length > 0);
+  });
+
+  it('segment: no coercion, corrupt known duration blocks, absent duration warns unmeasured', () => {
+    assert.equal(validateClipSegment(null, true, NaN).ok, false);
+    assert.equal(validateClipSegment(0, 9999, NaN).ok, false);
+    assert.equal(validateClipSegment('5', 9, 30).ok, false);
+    const unmeasured = validateClipSegment(1, 9);
+    assert.equal(unmeasured.ok, true);
+    assert.match(unmeasured.warnings.join(' '), /unmeasured/);
+  });
+});
+
+describe('batch41 agency fail-closed source fixes', () => {
+  it('future attestation and implausible expiry horizon never active or stored', () => {
+    const future = clientWith({
+      authorisedBy: 'C', platforms: ['youtube'],
+      expiresAt: '9999-12-31', attestedAt: '2999-01-01T00:00:00Z',
+    });
+    assert.equal(checkAuthorization(future, 'youtube', NOW).ok, false);
+    const intake = validateAgencyClientInput(
+      { name: 'C', youtubeChannel: '@creator', authorization: { authorisedBy: 'C', platforms: ['youtube'], expiresAt: '2027-06-01', attestedAt: '2999-01-01T00:00:00Z' } },
+      NOW.toISOString());
+    assert.equal(intake.ok, false);
+    assert.equal(normalizeInstagramHandle('a..b'), '');
+    assert.equal(oauthConfigStatus({ YOUTUBE_OAUTH_CLIENT_ID: 'false', YOUTUBE_OAUTH_CLIENT_SECRET: 'TODO' })[0].configured, false);
+    assert.equal(nextImportStatus('metadata_only', 'draft_built'), 'metadata_only');
+    assert.equal(nextImportStatus('metadata_only', 'draft_built', { fileSupplied: true }), 'draft_built');
   });
 });

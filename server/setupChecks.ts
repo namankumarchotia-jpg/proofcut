@@ -60,14 +60,51 @@ export function getLocalEnvironmentChecks(): SetupServiceCheck[] {
   ];
 }
 
+/** Batch 42 owner fix: placeholder/whitespace env values are not
+ * configured. 'false'/'TODO'/'changeme'/'   ' (and invisible-char
+ * padding) never read Working/Waiting; presence alone is Waiting,
+ * never Working, until a live test verifies the key. Values are
+ * only inspected for shape here, never returned. */
+const PLACEHOLDER_ENV = /^(false|true|todo|changeme|change-me|placeholder|xxx+|none|null|undefined|your[-_ ].*|.*[-_ ]here|sk-xxx.*)$/i;
+const INVISIBLE_ENV = /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/;
+// Batch 78 (batch77 hunt #5): guarantee/clearance prose, phone-
+// shaped values (any digit script), bracket placeholders and
+// demo/example/fake/dummy-prefixed keys are not usable keys
+// (test-mode keys stay presence-usable; strict guard is stricter).
+// Presence is
+// still never verification — callers keep Waiting until live test.
+const DIGIT_BASES78 = [0x660,0x6f0,0x7c0,0x966,0x9e6,0xa66,0xae6,0xb66,0xbe6,0xc66,0xce6,0xd66,0xde6,0xe50,0xed0,0xf20,0x1040,0x1090,0x17e0,0x1810,0x1946,0x19d0,0x1a80,0x1a90,0x1b50,0x1bb0,0x1c40,0x1c50,0xa620,0xa8d0,0xa900,0xa9d0,0xa9f0,0xaa50,0xabf0,0xff10];
+const foldDigits78 = (t: string): string => t.normalize('NFKC').replace(/./gu, (ch) => {
+  const cp = ch.codePointAt(0) ?? 0;
+  for (const b of DIGIT_BASES78) if (cp >= b && cp <= b + 9) return String(cp - b);
+  return ch;
+});
+export function envValueUsable(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const t = v.trim();
+  if (t.length < 8 || t.length > 512 || PLACEHOLDER_ENV.test(t)
+    || INVISIBLE_ENV.test(v) || /[<>{}]/.test(t)
+    || /^(demo|example|fake|dummy)[-_]/i.test(t)
+    || /\bguarantee[ds]?\b|guar[a4]nteed/i.test(t)
+    || /\b(all rights cleared|rights cleared|rights-clear|clearance granted|cleared for (commercial|use)|fully cleared|licen[cs]e cleared)\b/i.test(t)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) return false;
+  const folded = foldDigits78(t);
+  if ((folded.match(/\+?\(?\d[\d ().-]{7,}\d/g) ?? [])
+    .some((r) => r.replace(/\D/g, '').length >= 9)
+    && !/[A-Za-z]/.test(folded.replace(/\d/g, ''))) return false;
+  // A bare long digit run (phone-shaped, any script) is not a key.
+  if (/^\+?[\d ().-]+$/.test(folded) && folded.replace(/\D/g, '').length >= 9) return false;
+  return true;
+}
+
 export function getStaticIntegrationChecks(): SetupServiceCheck[] {
   const checkedAt = new Date().toISOString();
-  const hasIg = Boolean(process.env.INSTAGRAM_ACCESS_TOKEN);
-  const hasYt = Boolean(process.env.YOUTUBE_CLIENT_ID);
-  const hasPexels = Boolean(process.env.PEXELS_API_KEY);
-  const hasPixabay = Boolean(process.env.PIXABAY_API_KEY);
-  const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
-  const hasSecondProvider = Boolean(process.env.OPENAI_API_KEY);
+  const hasIg = envValueUsable(process.env.INSTAGRAM_ACCESS_TOKEN);
+  const hasYt = envValueUsable(process.env.YOUTUBE_CLIENT_ID);
+  const hasPexels = envValueUsable(process.env.PEXELS_API_KEY);
+  const hasPixabay = envValueUsable(process.env.PIXABAY_API_KEY);
+  const hasEleven = envValueUsable(process.env.ELEVENLABS_API_KEY);
+  const hasSecondProvider = envValueUsable(process.env.OPENAI_API_KEY);
   const hasPiper = Boolean(safeExecFirstLine('piper --help'));
   const hasEdgeTts = Boolean(safeExecFirstLine('edge-tts --version'));
 
@@ -76,11 +113,11 @@ export function getStaticIntegrationChecks(): SetupServiceCheck[] {
       id: 'second-llm-provider',
       name: 'Second AI Provider (Multi-Provider Council Cross-Check)',
       category: 'model',
-      status: hasSecondProvider ? 'Working' : 'Not connected yet',
+      status: hasSecondProvider ? 'Waiting' : 'Not connected yet',
       checkedAt,
       detail: hasSecondProvider
-        ? 'Secondary provider key detected.'
-        : 'Only Gemini is configured (Council uses Gemini → OpenAI → Grok → OpenRouter; Anthropic is intentionally skipped).',
+        ? 'Secondary provider key present — presence is not verification; run the live test to confirm it works.'
+        : 'Only Gemini is configured (Council uses Gemini → OpenAI → Grok → OpenRouter; Anthropic is intentionally skipped). Placeholder/blank OPENAI_API_KEY values never count as configured.',
       missingRequirement: hasSecondProvider ? undefined : 'Optional: add OPENAI_API_KEY in local secrets for multi-provider council checks (Anthropic is intentionally skipped).',
     },
     {
@@ -130,12 +167,12 @@ export function getStaticIntegrationChecks(): SetupServiceCheck[] {
       id: 'pexels-api',
       name: 'Pexels Stock Footage API',
       category: 'media',
-      status: process.env.PEXELS_API_KEY?.trim() ? 'Waiting' : 'Needs key',
+      status: hasPexels ? 'Waiting' : 'Needs key',
       checkedAt,
-      detail: process.env.PEXELS_API_KEY?.trim()
+      detail: hasPexels
         ? 'PEXELS_API_KEY configured locally. Click Test to verify live Pexels API access.'
         : 'Free API tier — needs PEXELS_API_KEY in server env. Openverse & Pixabay handle stock media without it.',
-      missingRequirement: process.env.PEXELS_API_KEY?.trim() ? undefined : 'Optional free key: set PEXELS_API_KEY in server .env.',
+      missingRequirement: hasPexels ? undefined : 'Optional free key: set PEXELS_API_KEY in server .env (placeholder/blank values never count).',
     },
     {
       id: 'pixabay-api',

@@ -24,6 +24,7 @@ import {
 } from '../src/lib/costCalculator';
 import {
   buildTechnicalChecks,
+  deriveApprovalStatus,
   evaluateStrangerCritique,
   shouldPassToday,
   unavailableCritique,
@@ -45,6 +46,7 @@ import { sanitizeUntrustedText, validateSafeInboxDraft } from '../src/lib/inboxT
 import {
   buildSavedReelsPromptContext,
   createDefaultBrandKit,
+  KARAOKE_STYLES,
   sanitizeBrandKit,
 } from '../src/lib/desktopFeatures';
 import { computeWorkspaceDaySpendUsd, computeWorkspaceMonthSpendUsd } from './store';
@@ -58,7 +60,9 @@ import type {
   VoicePathId,
 } from '../src/types/studio';
 import { assignEditingCraftToScenes } from '../src/lib/editingEffects';
-import { hasRealEyesAndEarsEvidence } from '../src/lib/eyesAndEars';
+import { eyesAndEarsSummaryForCritique, hasRealEyesAndEarsEvidence } from '../src/lib/eyesAndEars';
+import { computeVoiceDeliveryFeatures, voiceEvidenceForCritique } from '../src/lib/voiceDelivery';
+import { resolveMeasuredSttRelabel, verifyTtsFromTranscriptLines, type TtsEarsVerification } from '../src/lib/ttsEarsHarness';
 import {
   createRecipe,
   suggestRecipePreset,
@@ -96,11 +100,14 @@ import {
 import {
   assertHookIsFresh,
   assertHookQuality,
+  assertHookTitleLength,
+  HOOK_TITLE_MAX_CHARS,
   buildTopicPromptSection,
   collectAllPackExemplars,
   extractTopicFromDirective,
   HookFreshnessError,
   repairHook,
+  shortenHookTitle,
   topicKeywords,
 } from '../src/lib/hookGuard';
 import {
@@ -120,14 +127,138 @@ import {
   visionStatusLabel,
 } from '../src/lib/generationQuality';
 import { buildSceneEditPlan } from '../src/lib/editRecipeTechniques';
+import { hasNegatedStanceSignal } from '../src/lib/stanceDetector';
 import { creativeEnginePromptBlock, analyseScriptStructure, directorLint, scriptRepairDirectives, directorTimeline } from '../src/lib/creativeEngine';
 import {
+  RAPID_LIST_PACING_CITATION,
+  RAPID_LIST_TTS_MAX_TEMPO,
+  auditRapidListTempo,
+  buildRapidListRecord,
+  normalizeRapidListConfig,
+  rapidListPacingPlan,
+  rapidListPointsFromScenes,
+  rapidListPromptBlock,
+  rapidListScriptViolations,
+  detectVerdictLine,
+  rapidListConfigWordBudget,
+  rapidListVariantConfig,
+  rapidListVariantPromptBlock,
+  rapidListVariantScriptViolations,
+  rapidListVariantSpec,
+  rapidListVariantWordBudget,
+  rapidListWordBudget,
+  type RapidListConfig,
+  type RapidListRunRecord,
+} from '../src/lib/rapidListFormat';
+import { memeCardStatus, sourceMemeCardsForPoints } from './memeCard';
+import { resolveVoiceDisclosure } from '../src/lib/humanVoice';
+import {
+  auditBrain,
+  brainPromptBlock,
+  selectBrainPlan,
+  type BrainIssue,
+  type BrainPlan,
+  type CaptionLanguageMode,
+} from '../src/lib/brainRules';
+import {
   computeMusicDuckingGain,
+  resolveArrangeDuckEnvelopeGain,
 } from '../src/lib/mediaSourcing';
 import {
   resolveKnowledgeBookContextForRun,
 } from '../src/data/knowledgeBook';
-import { localAssetFileExists, sourceRealVisualsForScenes } from './stockMedia';
+import { lookupNichePrior, nichePriorPromptBlock } from '../src/data/nichePriors';
+import { techniquePromptBlock } from '../src/lib/techniqueIntegration20261215';
+import { savedInstagramPromptBlock } from '../src/lib/savedInstagramIntegration20261215';
+import { deferredPromptBlock } from '../src/lib/deferredTechniques20261215';
+import {
+  fundamentalsGate,
+  fundamentalsJudgePromptBlock,
+  scoreFundamentals,
+} from '../src/lib/fundamentalsJudge';
+import { auditSeams, seamPlan, seamPlanDisclosures } from '../src/lib/seamLint';
+import { auditFailureFloor, auditFirstThreeSeconds, enforceFailureFloor, failureFloorRecord, type FailureFloorRecord, type FloorVisualKind } from '../src/lib/failureFloor';
+import { measureRenderGeometry } from '../src/lib/assBuilder';
+import { nichePromptBlock, resolveNicheId } from '../src/lib/nicheGenerality';
+import { auditCaptionGate, deriveCaptionFromSpeech, selectCaptionGrammar } from '../src/lib/captionGrammar';
+import { buildStockLicencePicks } from '../src/lib/stockLicenceRecord';
+import { localAssetFileExists, resolveMediaPath, sourceRealVisualsForScenes } from './stockMedia';
+import { resolvePremiseClipHook } from './videoSourcing';
+import {
+  createSourcingBudget,
+  SOURCING_PREMISE_BUDGET_MS,
+  SOURCING_TOTAL_BUDGET_MS,
+} from './sourcingDeadline';
+import { anchorBuyerDetail, buyerDetailUsed, lintOriginality, originalityPromptBlock, originalityRepairPromptBlock } from '../src/lib/originalityLint';
+import { applyStakeTitleCapShortening, ensureSpecificStakeHookCandidates, hookTournamentPromptBlock, runHookTournament } from '../src/lib/hookTournament';
+import { CAPTION_AUTHORING_PROMPT_BLOCK, isNounLabelCaption, lintAndRepairCaptions } from '../src/lib/captionLint';
+import { auditAntiMonotone, auditMonotone, auditVoiceAuthenticityProxy, buildTtsLaneGuidance, buildVoiceDirection, buildVoiceLaneStatus, composeTtsStyleDirection, voiceProviderRenderings } from '../src/lib/voiceDirection';
+import { createQuotaBudget, getSharedQuotaBudget, isOwnerIssuedReserveAttempt } from './quotaBudget';
+import {
+  applyHookCardToScene,
+  buildHookCardPlan,
+  decideHookVisualMatch,
+  type HookCardPlan,
+} from '../src/lib/hookVisualMatch';
+import { REPAIR_CAPS } from '../src/lib/repairAllocation';
+import {
+  createGuardedRepairAllocator,
+  distilledEvidenceDisclosure,
+} from '../src/lib/batch30Wiring';
+import { buildDuckingEnvelopeRecord } from '../src/lib/duckingEnvelope';
+import { sampleNightLuminanceForRun } from './nightFrameSampler';
+import { repairStanceFloor, stanceDensityPromptBlock, type StanceRewrite } from '../src/lib/stanceRepair';
+import { repairFirstSecondStake, type FirstSecondRewrite } from '../src/lib/firstSecondStake';
+import { pickReusableLicensedBgm, sourceBgmForReel } from './bgmSourcing';
+import { auditSoundPlan } from '../src/lib/soundPlanAudit';
+import { visualShareSummary } from '../src/lib/creatorVisualLane';
+import {
+  BGM_ARRANGE_CAP_MS,
+  BGM_SOURCING_CAP_MS,
+  EYES_EARS_CAP_MS,
+  EYES_EARS_FLOOR_MS,
+  JOB_WATCHDOG_MS,
+  MEME_CARD_CAP_MS,
+  OPTIONAL_STAGE_MIN_MS,
+  PIPELINE_STAGE_LABELS,
+  RESERVE_AFTER_ARRANGE_MS,
+  RESERVE_AFTER_BGM_MS,
+  RESERVE_AFTER_EYES_MS,
+  RESERVE_AFTER_MEME_MS,
+  RESERVE_AFTER_SOURCING_MS,
+  RESERVE_AFTER_VOICE_MS,
+  SOURCING_FLOOR_MS,
+  VOICE_CHAIN_CAP_MS,
+  VOICE_FLOOR_MS,
+  critiqueBudgetMs,
+  stageBudgetMs,
+  stageBudgetNote,
+} from './jobDeadline';
+import { arrangeBgm } from './bgmArranger';
+import { importVoiceTake, type VoiceTakeAlignmentReport } from './voiceTakeImport';
+import { assessGuidedTakeAlignment } from '../src/lib/guidedRecording';
+import path from 'node:path';
+import {
+  creatorOwnedMaterials,
+  referencedAssetIdsForRun,
+  selectUsedMaterialsForRun,
+} from '../src/lib/runAssetReferences';
+// Batch 23A: scriptCraft + scriptToVideo wiring (prompt blocks, dry
+// repair before sourcing/voice/render, final audit gate record).
+import { scriptWritingPromptBlock } from '../src/lib/scriptCraft';
+import { scriptToVideoPromptBlock } from '../src/lib/scriptToVideo';
+import {
+  auditScriptGate,
+  refreshScriptAudit,
+  repairScenesScriptDry,
+  type ScriptAuditRecord,
+} from '../src/lib/scriptAuditGate';
+import { measureAudioHookEvidence } from '../src/lib/audioHookEvidence';
+import { measureVisualEvidence } from '../src/lib/visualEvidence';
+import { captionBackingAlpha } from './serverRender';
+import { decodeBgmStemForHookMeasure } from './audioHookStemMeasure';
+import { approvalAuditBlockReason } from '../src/lib/batch25Wiring';
+import { assemblePipelineQualityAdvisory } from './batch37QualityAssembly';
 
 export const TEXT_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_TEXT_MODEL = 'gemini-3.1-flash-lite';
@@ -244,6 +375,72 @@ function getTtsClient(keySource: GeminiKeySource = 'platform'): GoogleGenAI {
   return getAiClients(keySource).tts;
 }
 
+
+/* Batch 85 Gemini error/probe hardening: provider-returned and
+ * caller-forged error fields are bounded + screened before they
+ * reach UI/logs; httpStatus/retryAfter are clamped to real ranges;
+ * quota violations are capped; reserve seams may only deny (the
+ * owner budget must also allow); TTS sample text is screened
+ * before sending. */
+const DIGIT_BASES85 = [0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6,
+  0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20,
+  0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+  0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
+  0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x11066, 0x110f0, 0x11136,
+  0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730,
+  0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60,
+  0x16ac0, 0x16b50, 0x1e140, 0x1e2f0];
+const foldDigits85 = (t: string): string =>
+  t.normalize('NFKC').replace(/./gu, (ch) => {
+    const cp = ch.codePointAt(0) ?? 0;
+    for (const base of DIGIT_BASES85) {
+      if (cp >= base && cp <= base + 9) return String(cp - base);
+    }
+    return ch;
+  });
+function sensitive85(text: string): boolean {
+  const folded = foldDigits85(text)
+    .replace(/\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g, '0')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g,
+      (m) => (m.split('.').every((o) => Number(o) <= 255) ? '0' : m));
+  return /guarante|guar[a4]nte|clearance|rights[ -]cleared/i.test(text)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\+?\(?\d[\d ().-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9)
+    || /\b(zero|one|two|three|four|five|six|seven|eight|nine)\b(\s+\b(zero|one|two|three|four|five|six|seven|eight|nine)\b){4,}/i.test(text)
+    || /\b(bearer\s+\S{8,}|(api[_-]?key|password|otp|cvv)\s*[:=]\s*\S+)/i.test(text);
+}
+const INVISIBLE85 = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/u;
+function cleanErrorText85(v: unknown, max: number, fallback: string): string {
+  if (typeof v !== 'string' || !v.trim()) return fallback;
+  const text = v.replace(/\s+/g, ' ').trim().slice(0, max);
+  return sensitive85(text) || INVISIBLE85.test(text) ? fallback : text;
+}
+const clampHttp85 = (v: unknown): number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 599 ? v : 0;
+const clampRetry85 = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0
+    ? Math.min(3600, Math.ceil(v)) : undefined;
+function cleanCode85(v: unknown): string {
+  return typeof v === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(v)
+    && !sensitive85(v) ? v : '';
+}
+/** Caller seam may only deny; corrupt/throwing seam = denial. */
+function seamDenial85(fn: (() => unknown) | undefined): { denied: boolean; disclosure: string } {
+  if (!fn) return { denied: false, disclosure: '' };
+  try {
+    const r = fn() as { allowed?: unknown; disclosure?: unknown } | null;
+    if (!r || typeof r !== 'object' || typeof r.allowed !== 'boolean') {
+      return { denied: true, disclosure: 'caller quota seam returned a corrupt reservation — withheld' };
+    }
+    return r.allowed
+      ? { denied: false, disclosure: '' }
+      : { denied: true, disclosure: cleanErrorText85(r.disclosure, 300, 'quota budget detail withheld') };
+  } catch {
+    return { denied: true, disclosure: 'caller quota seam failed — withheld' };
+  }
+}
+
 export interface ParsedGeminiError {
   httpStatus: number;
   code: string;
@@ -286,20 +483,43 @@ export class PipelineStageError extends Error {
     retryAfterSec?: number;
     elapsedMs: number;
   }) {
-    super(params.message);
+    // Batch 85: stage errors reach the UI verbatim, so every text
+    // field is bounded + screened and numeric fields clamped here
+    // at the source, whatever the caller forged.
+    super(cleanErrorText85(params.message, 2000, 'Pipeline stage failed (detail withheld).'));
     this.name = 'PipelineStageError';
-    this.stage = params.stage;
-    this.model = params.model;
-    this.provider = params.provider;
-    this.providerAttempts = params.providerAttempts;
-    this.plainMessage = params.plainMessage;
-    this.nextStep = params.nextStep;
-    this.chainDetail = params.chainDetail;
-    this.httpStatus = params.httpStatus;
-    this.code = params.code;
-    this.detail = params.detail;
-    this.retryAfterSec = params.retryAfterSec;
-    this.elapsedMs = params.elapsedMs;
+    this.stage = cleanErrorText85(params.stage, 120, 'Pipeline stage');
+    this.model = cleanErrorText85(params.model, 200, 'model withheld');
+    this.provider = params.provider === undefined ? undefined
+      : cleanErrorText85(params.provider, 80, 'provider withheld');
+    this.providerAttempts = Array.isArray(params.providerAttempts)
+      ? params.providerAttempts.slice(0, 16).map((a) => ({
+          stage: cleanErrorText85(a?.stage, 120, 'stage withheld'),
+          provider: cleanErrorText85(a?.provider, 80, 'provider withheld'),
+          model: cleanErrorText85(a?.model, 200, 'model withheld'),
+          status: a?.status === 'ok' ? 'ok' as const : (clampHttp85(a?.status) || 500),
+          detail: a?.detail === undefined ? undefined
+            : cleanErrorText85(a.detail, 600, 'attempt detail withheld'),
+          ms: typeof a?.ms === 'number' && Number.isFinite(a.ms)
+            ? Math.min(600_000, Math.max(0, a.ms)) : 0,
+        }))
+      : undefined;
+    this.plainMessage = params.plainMessage === undefined ? undefined
+      : cleanErrorText85(params.plainMessage, 1000, 'Stage failed (detail withheld).');
+    this.nextStep = params.nextStep === undefined ? undefined
+      : cleanErrorText85(params.nextStep, 1000, 'Check provider health in Setup & Health.');
+    this.chainDetail = Array.isArray(params.chainDetail)
+      ? params.chainDetail.slice(0, 16)
+          .map((line) => cleanErrorText85(line, 600, 'chain detail withheld'))
+      : undefined;
+    this.httpStatus = clampHttp85(params.httpStatus) || 500;
+    this.code = cleanCode85(params.code) || 'INTERNAL_ERROR';
+    this.detail = params.detail === undefined ? undefined
+      : cleanErrorText85(params.detail, 2000, 'Stage detail withheld.');
+    this.retryAfterSec = clampRetry85(params.retryAfterSec);
+    this.elapsedMs = typeof params.elapsedMs === 'number'
+      && Number.isFinite(params.elapsedMs)
+      ? Math.min(3_600_000, Math.max(0, params.elapsedMs)) : 0;
   }
 }
 
@@ -380,64 +600,91 @@ function logStage(
 }
 
 export function parseGeminiApiError(err: unknown): ParsedGeminiError {
-  const errObj = err as { status?: number; code?: number | string; message?: string } | null;
-  const rawMessage = err instanceof Error ? err.message : String(err ?? 'Unknown error');
-
-  if (rawMessage.includes('timed out after')) {
+  // Batch 85: getter-safe snapshot, bounded scan, clamped status/
+  // retry, allowlisted code, screened message/detail, capped quota
+  // violations. Forged fields never pass through verbatim.
+  let rawStatus: unknown;
+  let rawCode: unknown;
+  let rawMessage = 'Unknown error';
+  try {
+    const errObj = err as { status?: unknown; code?: unknown; message?: unknown } | null;
+    rawStatus = errObj?.status;
+    rawCode = errObj?.code;
+    const msg = err instanceof Error ? err.message
+      : typeof errObj?.message === 'string' ? errObj.message
+      : typeof err === 'string' ? err : 'Unknown error';
+    rawMessage = typeof msg === 'string' && msg ? msg.slice(0, 20_000) : 'Unknown error';
+  } catch {
     return {
-      httpStatus: 504,
-      code: 'STAGE_TIMEOUT',
-      message: rawMessage,
-      detail: rawMessage,
-      isTransient: true,
-      isQuotaOrRateLimit: false,
-      isTimeout: true,
+      httpStatus: 500, code: 'INTERNAL_ERROR',
+      message: 'Provider error withheld (corrupt error object).',
+      detail: 'Provider error withheld (corrupt error object).',
+      isTransient: false, isQuotaOrRateLimit: false, isTimeout: false,
     };
   }
 
-  let httpStatus = typeof errObj?.status === 'number' ? errObj.status : 0;
-  let code = typeof errObj?.code === 'string' ? errObj.code : '';
+  if (rawMessage.includes('timed out after')) {
+    const clean = cleanErrorText85(rawMessage, 600, 'Stage timed out.');
+    return {
+      httpStatus: 504, code: 'STAGE_TIMEOUT', message: clean, detail: clean,
+      isTransient: true, isQuotaOrRateLimit: false, isTimeout: true,
+    };
+  }
+
+  let httpStatus = clampHttp85(rawStatus);
+  let code = cleanCode85(rawCode);
   let apiMessage = rawMessage;
   let retryAfterSec: number | undefined;
   const quotaBits: string[] = [];
 
-  // Extract embedded JSON payload if @google/genai serialized an HTTP error body into Error.message
   const firstBrace = rawMessage.indexOf('{');
   const lastBrace = rawMessage.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
     try {
       const parsed = JSON.parse(rawMessage.slice(firstBrace, lastBrace + 1)) as {
         error?: {
-          code?: number;
-          message?: string;
-          status?: string;
+          code?: unknown; message?: unknown; status?: unknown;
           details?: Array<{
-            '@type'?: string;
-            retryDelay?: string;
+            retryDelay?: unknown;
             violations?: Array<{
-              quotaMetric?: string;
-              quotaId?: string;
-              quotaValue?: string;
-              quotaDimensions?: Record<string, string>;
+              quotaMetric?: unknown; quotaId?: unknown;
+              quotaValue?: unknown;
+              quotaDimensions?: Record<string, unknown>;
             }>;
           }>;
         };
       };
-      if (parsed?.error) {
-        if (typeof parsed.error.code === 'number') httpStatus = parsed.error.code;
-        if (parsed.error.status) code = parsed.error.status;
-        if (parsed.error.message) apiMessage = parsed.error.message;
-
-        for (const d of parsed.error.details ?? []) {
-          if (typeof d.retryDelay === 'string') {
-            const match = d.retryDelay.match(/([\d.]+)s/);
-            if (match) retryAfterSec = Math.ceil(Number(match[1]));
+      if (parsed?.error && typeof parsed.error === 'object') {
+        const embeddedStatus = clampHttp85(parsed.error.code);
+        if (embeddedStatus) httpStatus = embeddedStatus;
+        const embeddedCode = cleanCode85(parsed.error.status);
+        if (embeddedCode) code = embeddedCode;
+        if (typeof parsed.error.message === 'string') {
+          apiMessage = parsed.error.message.slice(0, 20_000);
+        }
+        const details = Array.isArray(parsed.error.details)
+          ? parsed.error.details.slice(0, 20) : [];
+        for (const d of details) {
+          if (typeof d?.retryDelay === 'string' && d.retryDelay.length <= 32) {
+            const match = d.retryDelay.match(/^([\d.]+)s$/);
+            if (match) retryAfterSec = clampRetry85(Number(match[1]));
           }
-          if (Array.isArray(d.violations)) {
-            for (const v of d.violations) {
-              const dimModel = v.quotaDimensions?.model ? `model=${v.quotaDimensions.model}` : '';
-              const metric = v.quotaId || v.quotaMetric || '';
-              const limit = v.quotaValue !== undefined ? `limit=${v.quotaValue}` : '';
+          if (Array.isArray(d?.violations)) {
+            for (const v of d.violations.slice(0, 5)) {
+              if (quotaBits.length >= 5) break;
+              const metricRaw = typeof v?.quotaId === 'string' ? v.quotaId
+                : typeof v?.quotaMetric === 'string' ? v.quotaMetric : '';
+              const metric = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(metricRaw)
+                && !sensitive85(metricRaw) ? metricRaw : '';
+              const modelRaw = v?.quotaDimensions?.model;
+              const dimModel = typeof modelRaw === 'string'
+                && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(modelRaw)
+                && !sensitive85(modelRaw) ? `model=${modelRaw}` : '';
+              const limitNum = typeof v?.quotaValue === 'string'
+                || typeof v?.quotaValue === 'number'
+                ? Number(v.quotaValue) : NaN;
+              const limit = Number.isFinite(limitNum) && limitNum >= 0
+                && limitNum <= 1_000_000_000 ? `limit=${Math.floor(limitNum)}` : '';
               const summary = [metric, dimModel, limit].filter(Boolean).join(', ');
               if (summary) quotaBits.push(summary);
             }
@@ -447,6 +694,12 @@ export function parseGeminiApiError(err: unknown): ParsedGeminiError {
     } catch {
       // Keep raw message if embedded JSON is partial
     }
+  }
+  if (retryAfterSec === undefined) {
+    // Bounded fallback: a huge violations flood truncates the JSON,
+    // but a sane retryDelay near the head still binds (clamped).
+    const m = rawMessage.match(/"retryDelay"\s*:\s*"([\d.]+)s"/);
+    if (m) retryAfterSec = clampRetry85(Number(m[1]));
   }
 
   if (!httpStatus) {
@@ -458,7 +711,6 @@ export function parseGeminiApiError(err: unknown): ParsedGeminiError {
     else if (rawMessage.includes('400') || rawMessage.includes('INVALID_ARGUMENT')) httpStatus = 400;
     else httpStatus = 500;
   }
-
   if (!code) {
     if (httpStatus === 429) code = 'RESOURCE_EXHAUSTED';
     else if (httpStatus === 503) code = 'UNAVAILABLE';
@@ -472,27 +724,20 @@ export function parseGeminiApiError(err: unknown): ParsedGeminiError {
   const isQuotaOrRateLimit = httpStatus === 429 || code === 'RESOURCE_EXHAUSTED';
   const isTransient =
     !isQuotaOrRateLimit &&
-    (httpStatus === 500 ||
-      httpStatus === 503 ||
-      httpStatus === 504 ||
-      rawMessage.includes('ECONNRESET') ||
-      rawMessage.includes('fetch failed') ||
+    (httpStatus === 500 || httpStatus === 503 || httpStatus === 504 ||
+      rawMessage.includes('ECONNRESET') || rawMessage.includes('fetch failed') ||
       rawMessage.includes('ETIMEDOUT'));
-
-  const detail =
+  const message = cleanErrorText85(
+    apiMessage, 600, 'Provider error detail withheld (sensitive text screened).');
+  const detail = cleanErrorText85(
     quotaBits.length > 0
-      ? `${apiMessage} [Quota details: ${quotaBits.join(' | ')}]`
-      : apiMessage;
-
+      ? `${message} [Quota details: ${quotaBits.join(' | ')}]`
+      : message,
+    1000, 'Provider error detail withheld (sensitive text screened).');
   return {
-    httpStatus,
-    code,
-    message: apiMessage,
-    detail,
-    retryAfterSec,
-    isTransient,
-    isQuotaOrRateLimit,
-    isTimeout: httpStatus === 504,
+    httpStatus, code, message, detail,
+    retryAfterSec: clampRetry85(retryAfterSec),
+    isTransient, isQuotaOrRateLimit, isTimeout: httpStatus === 504,
   };
 }
 
@@ -522,6 +767,12 @@ async function callGeminiStage<T>(
     timeoutMs: number;
     maxAttempts?: number;
     deadlineMs?: number;
+    /**
+     * Batch 18: quota reservation before EVERY attempt (transient
+     * retries included). Denial = no provider call for that attempt,
+     * thrown as QUOTA_BUDGET_DENIED with lane + reason disclosed.
+     */
+    reserveAttempt?: (attempt: number) => { allowed: boolean; disclosure: string };
   }
 ): Promise<{ result: T; elapsedMs: number }> {
   const maxAttempts = options.maxAttempts ?? 2;
@@ -557,6 +808,30 @@ async function callGeminiStage<T>(
     }
 
     const effectiveTimeout = Math.max(2000, Math.min(options.timeoutMs, remainingBudget));
+
+    if (options.reserveAttempt) {
+      const reservation = options.reserveAttempt(attempt);
+      if (!reservation.allowed) {
+        const elapsedMs = Date.now() - stageStart;
+        const err = new PipelineStageError({
+          stage: options.stage,
+          model: options.model,
+          httpStatus: 402,
+          code: 'QUOTA_BUDGET_DENIED',
+          message: `Quota budget denied ${options.stage} attempt ${attempt} — no provider call made (${reservation.disclosure}).`,
+          detail: reservation.disclosure,
+          elapsedMs,
+        });
+        logStage(options.runId, options.stage, 'FAIL', {
+          attempt,
+          model: options.model,
+          code: err.code,
+          elapsedMs,
+          detail: err.detail,
+        });
+        throw err;
+      }
+    }
 
     try {
       const result = await withTimeout(fn(), effectiveTimeout, `${options.stage} (${options.model})`);
@@ -666,78 +941,42 @@ function extractJsonObject<T>(raw: string, onRepairs?: (repairs: string[]) => vo
   return parsed.value;
 }
 
-async function runTextStageWithQuotaFallback<T>(params: {
-  runId: string;
-  stage: string;
-  preferredModel: string;
-  timeoutMs: number;
-  maxAttempts?: number;
-  deadlineMs?: number;
-  checkBeforeFallback?: () => { allowed: boolean; reason?: string };
-  invoke: (model: string, useThinkingLow: boolean) => Promise<T>;
-}): Promise<{
-  result: T;
-  elapsedMs: number;
-  usedModel: string;
-  fallbackReason?: string;
-}> {
-  const tryModel = async (model: string) =>
-    callGeminiStage(() => params.invoke(model, model === TEXT_MODEL), {
-      runId: params.runId,
-      stage: params.stage,
-      model,
-      timeoutMs: params.timeoutMs,
-      maxAttempts: params.maxAttempts ?? 2,
-      deadlineMs: params.deadlineMs,
-    });
-
-  try {
-    const { result, elapsedMs } = await tryModel(params.preferredModel);
-    return { result, elapsedMs, usedModel: params.preferredModel };
-  } catch (err) {
-    if (
-      err instanceof PipelineStageError &&
-      err.httpStatus === 429 &&
-      params.preferredModel === TEXT_MODEL
-    ) {
-      if (params.checkBeforeFallback) {
-        const capCheck = params.checkBeforeFallback();
-        if (!capCheck.allowed) {
-          throw new PipelineStageError({
-            stage: `${params.stage} (Fallback Cost Guard)`,
-            model: FALLBACK_TEXT_MODEL,
-            httpStatus: 402,
-            code: 'COST_CAP_EXCEEDED',
-            message: capCheck.reason ?? 'Fallback blocked to avoid exceeding per-reel or workspace cost cap.',
-            elapsedMs: err.elapsedMs,
-          });
-        }
-      }
-      const reason = `Primary ${TEXT_MODEL} hit HTTP 429 (${err.code}: ${err.detail ?? err.message}); switched transparently to ${FALLBACK_TEXT_MODEL}.`;
-      logStage(params.runId, params.stage, 'FALLBACK', {
-        fromModel: TEXT_MODEL,
-        toModel: FALLBACK_TEXT_MODEL,
-        httpStatus: 429,
-        code: err.code,
-        detail: err.detail ?? err.message,
-      });
-      const { result, elapsedMs } = await tryModel(FALLBACK_TEXT_MODEL);
-      return {
-        result,
-        elapsedMs,
-        usedModel: FALLBACK_TEXT_MODEL,
-        fallbackReason: reason,
-      };
-    }
-    throw err;
-  }
+/**
+ * Live connection probe for the Setup page (real API calls, full
+ * untruncated diagnostic, bounded timeouts).
+ *
+ * Batch 19 quota: every probe call reserves on the shared pool
+ * BEFORE the call — text/fallback/grounding on the setup lane, the
+ * TTS probe on the tts lane. Denial = that probe is NOT tested and
+ * no provider call is made, disclosed in its detail line (a full
+ * probe click wants up to 4 calls; the default setup cap is 1, so
+ * later probes honestly report quota-denied instead of silently
+ * burning generation's pool). A provider 429 stops all remaining
+ * probes — same shared pool, no fallback-model bypass.
+ */
+export interface ProbeGeminiDeps {
+  reserveAttempt?: (
+    lane: 'setup' | 'tts',
+    attempt: number
+  ) => { allowed: boolean; disclosure: string };
+  /** Test seams: mocked clients (no quota spend, no network). */
+  aiClient?: {
+    models: {
+      generateContent: (req: Record<string, unknown>) => Promise<{
+        text?: string;
+        candidates?: Array<{
+          groundingMetadata?: { groundingChunks?: unknown[] };
+          content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+        }>;
+      }>;
+    };
+  };
+  ttsClient?: ProbeGeminiDeps['aiClient'];
 }
 
-/**
- * Live connection probe for the Setup page (real API calls, full untruncated diagnostic, bounded timeouts).
- */
 export async function probeGeminiConnection(
-  keySource: GeminiKeySource = 'platform'
+  keySource: GeminiKeySource = 'platform',
+  deps?: ProbeGeminiDeps
 ): Promise<{
   keySource: GeminiKeySource;
   keySourceLabel: string;
@@ -754,11 +993,33 @@ export async function probeGeminiConnection(
   ttsDetail: string;
   ttsStatusCode?: number;
 }> {
+  // Batch 85: exact key source + getter-safe deps snapshot.
+  keySource = keySource === 'user_env' ? 'user_env' : 'platform';
+  try {
+    deps = deps ? {
+      reserveAttempt: deps.reserveAttempt,
+      aiClient: deps.aiClient, ttsClient: deps.ttsClient,
+    } : undefined;
+  } catch {
+    deps = undefined;
+    return {
+      keySource, keySourceLabel: getKeySourceDisplayLabel(keySource),
+      keyConfigured: false, textOk: false,
+      textDetail: 'Probe options corrupt/unreadable — not tested, no provider call made.',
+      fallbackTextOk: false,
+      fallbackTextDetail: 'Probe options corrupt/unreadable — not tested.',
+      groundingOk: false, groundingDetail: 'Probe options corrupt/unreadable — not tested.',
+      ttsOk: false, ttsDetail: 'Probe options corrupt/unreadable — not tested.',
+    };
+  }
+  if (deps?.reserveAttempt !== undefined && typeof deps.reserveAttempt !== 'function') {
+    deps = { ...deps, reserveAttempt: () => ({ allowed: false, disclosure: 'corrupt probe quota seam — withheld' }) };
+  }
   const keySourceLabel = getKeySourceDisplayLabel(keySource);
   const envVarName = keySource === 'user_env' ? 'USER_GEMINI_API_KEY' : 'GEMINI_API_KEY';
   const apiKey = resolveServerApiKey(keySource);
 
-  if (!apiKey) {
+  if (!apiKey && !deps?.aiClient) {
     const missingMsg =
       keySource === 'user_env'
         ? `${envVarName} is not set in local .env or Secrets. Add ${envVarName} locally on the server (never in the browser) and restart, or switch back to Platform Gemini Key.`
@@ -778,32 +1039,67 @@ export async function probeGeminiConnection(
     };
   }
 
-  const ai = getAiClient(keySource);
-  const ttsAi = getTtsClient(keySource);
+  const ai = deps?.aiClient ?? getAiClient(keySource);
+  const ttsAi = deps?.ttsClient ?? deps?.aiClient ?? getTtsClient(keySource);
+
+  let probeAttempt = 0;
+  let stoppedBy429 = false;
+  // Batch 85: caller seam may only deny; owner budget (in-memory
+  // with mocked clients, shared otherwise) must also allow.
+  const ownerBudget = deps?.aiClient || deps?.ttsClient
+    ? createQuotaBudget({ stateFile: null })
+    : getSharedQuotaBudget();
+  const reserveProbe = (lane: 'setup' | 'tts') => {
+    if (stoppedBy429) {
+      return {
+        allowed: false,
+        disclosure:
+          'an earlier probe hit HTTP 429; remaining probes stopped (same shared Gemini pool, no bypass)',
+      };
+    }
+    probeAttempt += 1;
+    const attempt = probeAttempt;
+    const seam = seamDenial85(
+      deps?.reserveAttempt ? () => deps.reserveAttempt!(lane, attempt) : undefined);
+    if (seam.denied) return { allowed: false, disclosure: seam.disclosure };
+    const r = ownerBudget.reserveAttempt(lane)(attempt);
+    return {
+      allowed: r.allowed,
+      disclosure: cleanErrorText85(r.disclosure, 300, 'quota budget detail withheld'),
+    };
+  };
+  const notTested = (what: string, disclosure: string) =>
+    `Not tested — ${what} skipped for quota budget, no provider call made (${cleanErrorText85(disclosure, 300, 'quota budget detail withheld')}).`;
 
   let textOk = false;
   let textDetail = '';
   let textStatusCode: number | undefined;
 
-  const t0 = Date.now();
-  try {
-    const res = await withTimeout(
-      ai.models.generateContent({
-        model: TEXT_MODEL,
-        contents: 'Reply with OK.',
-        config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
-      }),
-      STAGE_TIMEOUTS_MS.probeText,
-      `Setup probe (${TEXT_MODEL})`
-    );
-    textOk = Boolean(res.text);
-    textStatusCode = 200;
-    textDetail = `Connected (${TEXT_MODEL}) in ${Date.now() - t0}ms.`;
-  } catch (err) {
-    const parsed = parseGeminiApiError(err);
-    textOk = false;
-    textStatusCode = parsed.httpStatus;
-    textDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${TEXT_MODEL}: ${parsed.detail}`;
+  const textReservation = reserveProbe('setup');
+  if (!textReservation.allowed) {
+    textDetail = notTested(`Setup probe (${TEXT_MODEL})`, textReservation.disclosure);
+  } else {
+    const t0 = Date.now();
+    try {
+      const res = await withTimeout(
+        ai.models.generateContent({
+          model: TEXT_MODEL,
+          contents: 'Reply with OK.',
+          config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
+        }),
+        STAGE_TIMEOUTS_MS.probeText,
+        `Setup probe (${TEXT_MODEL})`
+      );
+      textOk = Boolean(res.text);
+      textStatusCode = 200;
+      textDetail = `Connected (${TEXT_MODEL}) in ${Date.now() - t0}ms.`;
+    } catch (err) {
+      const parsed = parseGeminiApiError(err);
+      if (parsed.httpStatus === 429 || parsed.isQuotaOrRateLimit) stoppedBy429 = true;
+      textOk = false;
+      textStatusCode = parsed.httpStatus;
+      textDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${TEXT_MODEL}: ${parsed.detail}`;
+    }
   }
 
   let fallbackTextOk = textOk;
@@ -811,96 +1107,125 @@ export async function probeGeminiConnection(
     ? `Standby (${FALLBACK_TEXT_MODEL}) — primary ${TEXT_MODEL} is active.`
     : '';
   if (!textOk) {
-    const tFb = Date.now();
-    try {
-      const fbRes = await withTimeout(
-        ai.models.generateContent({
-          model: FALLBACK_TEXT_MODEL,
-          contents: 'Reply with OK.',
-        }),
-        STAGE_TIMEOUTS_MS.probeText,
-        `Setup probe fallback (${FALLBACK_TEXT_MODEL})`
-      );
-      fallbackTextOk = Boolean(fbRes.text);
-      fallbackTextDetail = `Connected (${FALLBACK_TEXT_MODEL}) in ${Date.now() - tFb}ms. Used transparently when ${TEXT_MODEL} hits HTTP 429 daily free-tier quota.`;
-    } catch (err) {
-      const parsed = parseGeminiApiError(err);
+    const fbReservation = reserveProbe('setup');
+    if (!fbReservation.allowed) {
       fallbackTextOk = false;
-      fallbackTextDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${FALLBACK_TEXT_MODEL}: ${parsed.detail}`;
+      fallbackTextDetail = notTested(
+        `Setup probe fallback (${FALLBACK_TEXT_MODEL})`,
+        fbReservation.disclosure
+      );
+    } else {
+      const tFb = Date.now();
+      try {
+        const fbRes = await withTimeout(
+          ai.models.generateContent({
+            model: FALLBACK_TEXT_MODEL,
+            contents: 'Reply with OK.',
+          }),
+          STAGE_TIMEOUTS_MS.probeText,
+          `Setup probe fallback (${FALLBACK_TEXT_MODEL})`
+        );
+        fallbackTextOk = Boolean(fbRes.text);
+        fallbackTextDetail = `Connected (${FALLBACK_TEXT_MODEL}) in ${Date.now() - tFb}ms. Used transparently when ${TEXT_MODEL} hits HTTP 429 daily free-tier quota.`;
+      } catch (err) {
+        const parsed = parseGeminiApiError(err);
+        if (parsed.httpStatus === 429 || parsed.isQuotaOrRateLimit) stoppedBy429 = true;
+        fallbackTextOk = false;
+        fallbackTextDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${FALLBACK_TEXT_MODEL}: ${parsed.detail}`;
+      }
     }
   }
 
   let groundingOk = false;
   let groundingDetail = '';
   let groundingStatusCode: number | undefined;
-  const t1 = Date.now();
-  try {
-    const res = await withTimeout(
-      ai.models.generateContent({
-        model: TEXT_MODEL,
-        contents: 'What is today UTC date?',
-        config: {
-          tools: [{ googleSearch: {} }],
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      }),
-      STAGE_TIMEOUTS_MS.probeGrounding,
-      `Setup probe Search Grounding (${TEXT_MODEL})`
+  const groundingReservation = reserveProbe('setup');
+  if (!groundingReservation.allowed) {
+    groundingDetail = notTested(
+      `Setup probe Search Grounding (${TEXT_MODEL})`,
+      groundingReservation.disclosure
     );
-    const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks?.length ?? 0;
-    groundingOk = true;
-    groundingStatusCode = 200;
-    groundingState.recordOutcome(keySource, { ok: true });
-    groundingDetail = `Google Search Grounding active (${chunks} source chunk(s)) in ${Date.now() - t1}ms.`;
-  } catch (err) {
-    const parsed = parseGeminiApiError(err);
-    groundingOk = false;
-    groundingStatusCode = parsed.httpStatus;
-    if (parsed.httpStatus === 429) {
-      const verdict = classifyGrounding429({ retryAfterSec: parsed.retryAfterSec, detail: parsed.detail });
-      groundingState.recordOutcome(keySource, { ok: false, verdict, detail: parsed.detail });
+  } else {
+    const t1 = Date.now();
+    try {
+      const res = await withTimeout(
+        ai.models.generateContent({
+          model: TEXT_MODEL,
+          contents: 'What is today UTC date?',
+          config: {
+            tools: [{ googleSearch: {} }],
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        }),
+        STAGE_TIMEOUTS_MS.probeGrounding,
+        `Setup probe Search Grounding (${TEXT_MODEL})`
+      );
+      const rawChunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks;
+      const chunks = Array.isArray(rawChunks) ? Math.min(rawChunks.length, 1000) : 0;
+      groundingOk = true;
+      groundingStatusCode = 200;
+      groundingState.recordOutcome(keySource, { ok: true });
+      groundingDetail = `Google Search Grounding active (${chunks >= 1000 ? '1000+' : chunks} source chunk(s)) in ${Date.now() - t1}ms.`;
+    } catch (err) {
+      const parsed = parseGeminiApiError(err);
+      if (parsed.httpStatus === 429 || parsed.isQuotaOrRateLimit) stoppedBy429 = true;
+      groundingOk = false;
+      groundingStatusCode = parsed.httpStatus;
+      if (parsed.httpStatus === 429) {
+        const verdict = classifyGrounding429({ retryAfterSec: parsed.retryAfterSec, detail: parsed.detail });
+        groundingState.recordOutcome(keySource, { ok: false, verdict, detail: parsed.detail });
+      }
+      groundingDetail = parsed.isQuotaOrRateLimit
+        ? `HTTP 429 (${parsed.code}) on Search Grounding: ${parsed.detail}. Pipeline falls back to creator-owned material without inventing web trends.`
+        : `HTTP ${parsed.httpStatus} (${parsed.code}): ${parsed.detail}`;
     }
-    groundingDetail = parsed.isQuotaOrRateLimit
-      ? `HTTP 429 (${parsed.code}) on Search Grounding: ${parsed.detail}. Pipeline falls back to creator-owned material without inventing web trends.`
-      : `HTTP ${parsed.httpStatus} (${parsed.code}): ${parsed.detail}`;
   }
 
   let ttsOk = false;
   let ttsDetail = '';
   let ttsStatusCode: number | undefined;
-  const t2 = Date.now();
-  try {
-    const ttsRes = await withTimeout(
-      ttsAi.models.generateContent({
-        model: TTS_MODEL,
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: 'quiet check', speechMetadata: { style: 'Calm conversational voice' } }],
+  const ttsReservation = reserveProbe('tts');
+  if (!ttsReservation.allowed) {
+    ttsDetail = notTested(`Setup probe TTS (${TTS_MODEL})`, ttsReservation.disclosure);
+  } else {
+    const t2 = Date.now();
+    try {
+      const ttsRes = await withTimeout(
+        ttsAi.models.generateContent({
+          model: TTS_MODEL,
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: 'quiet check', speechMetadata: { style: 'Calm conversational voice' } }],
+            },
+          ],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } },
+            },
           },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } },
-          },
-        },
-      }),
-      STAGE_TIMEOUTS_MS.probeTts,
-      `Setup probe TTS (${TTS_MODEL})`
-    );
-    const part = ttsRes.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-    const byteLen = part?.data ? Buffer.from(part.data, 'base64').length : 0;
-    ttsOk = byteLen > 44;
-    ttsStatusCode = 200;
-    ttsDetail = ttsOk
-      ? `Connected (${TTS_MODEL}, ${part?.mimeType || 'audio/wav'}, ${byteLen} bytes) in ${Date.now() - t2}ms.`
-      : `Connected (${TTS_MODEL}) but returned empty audio payload.`;
-  } catch (err) {
-    const parsed = parseGeminiApiError(err);
-    ttsOk = false;
-    ttsStatusCode = parsed.httpStatus;
-    ttsDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${TTS_MODEL}: ${parsed.detail}`;
+        }),
+        STAGE_TIMEOUTS_MS.probeTts,
+        `Setup probe TTS (${TTS_MODEL})`
+      );
+      const part = ttsRes.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      const dataOk = typeof part?.data === 'string' && part.data.length <= 14_000_000;
+      const byteLen = dataOk ? Buffer.from(part.data as string, 'base64').length : 0;
+      const mimeOk = typeof part?.mimeType === 'string'
+        && /^audio\/[A-Za-z0-9][A-Za-z0-9.+-]{0,31}(;[A-Za-z0-9=._-]{1,40})?$/.test(part.mimeType)
+        && !sensitive85(part.mimeType) ? part.mimeType : 'audio/wav';
+      ttsOk = byteLen > 44;
+      ttsStatusCode = 200;
+      ttsDetail = ttsOk
+        ? `Connected (${TTS_MODEL}, ${mimeOk}, ${byteLen} bytes) in ${Date.now() - t2}ms.`
+        : `Connected (${TTS_MODEL}) but returned empty audio payload.`;
+    } catch (err) {
+      const parsed = parseGeminiApiError(err);
+      ttsOk = false;
+      ttsStatusCode = parsed.httpStatus;
+      ttsDetail = `HTTP ${parsed.httpStatus} (${parsed.code}) on ${TTS_MODEL}: ${parsed.detail}`;
+    }
   }
 
   return {
@@ -929,6 +1254,24 @@ export async function generateTtsPreview(params: {
   keySource?: GeminiKeySource;
   voiceName?: string;
   sampleText?: string;
+  /**
+   * Batch 19: reservation on the shared tts lane before the preview
+   * call (a preview competes with reel voiceover for the same pool).
+   * Denial = QUOTA_BUDGET_DENIED, no provider call, disclosed.
+   * Default: shared budget tts lane.
+   */
+  reserveAttempt?: (attempt: number) => { allowed: boolean; disclosure: string };
+  /** Test seam: mocked TTS client (no quota spend, no network). */
+  ttsClient?: {
+    models: {
+      generateContent: (req: Record<string, unknown>) => Promise<{
+        candidates?: Array<{
+          content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+        }>;
+        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+      }>;
+    };
+  };
 }): Promise<{
   audioWavBase64: string;
   audioMimeType: string;
@@ -940,12 +1283,46 @@ export async function generateTtsPreview(params: {
   costUsd: number;
   costInr: number;
 }> {
-  const keySource: GeminiKeySource = params.keySource ?? 'platform';
+  // Batch 85: getter-safe snapshot, exact key source, screened sample.
+  try {
+    params = {
+      keySource: params.keySource, voiceName: params.voiceName,
+      sampleText: params.sampleText, reserveAttempt: params.reserveAttempt,
+      ttsClient: params.ttsClient,
+    };
+  } catch {
+    throw new Error('TTS preview input was corrupt/unreadable — withheld, no provider call made.');
+  }
+  const keySource: GeminiKeySource = params.keySource === 'user_env' ? 'user_env' : 'platform';
   const voiceName = sanitizeGeminiVoiceName(params.voiceName);
+  if (!voiceName) throw new Error('Gemini voice name was not recognised and was withheld — choose a listed voice.'); // batch70
+  if (params.sampleText !== undefined && typeof params.sampleText !== 'string') {
+    throw new Error('TTS preview sample text was corrupt — withheld, no provider call made.');
+  }
   const sampleText =
     params.sampleText?.trim().slice(0, 220) ||
     '12:30 am, phone screen glowing in the dark — this is a live normalized voiceover check for dead deeds.';
-  const ttsAi = getTtsClient(keySource);
+  if (INVISIBLE85.test(sampleText) || sensitive85(sampleText)) {
+    throw new Error('TTS preview sample text withheld (sensitive text screened) — no provider call made.');
+  }
+  const ttsAi = params.ttsClient ?? getTtsClient(keySource);
+  // Batch 85: branded reserve is sole authority; any other seam may
+  // only deny and the owner tts lane must also allow.
+  const ownerBudget85 = params.ttsClient
+    ? createQuotaBudget({ stateFile: null }) : getSharedQuotaBudget();
+  const reserveTts85 = (attempt: number) => {
+    if (isOwnerIssuedReserveAttempt(params.reserveAttempt)) {
+      const r = params.reserveAttempt!(attempt);
+      return r && typeof r.allowed === 'boolean'
+        ? { allowed: r.allowed, disclosure: cleanErrorText85(r.disclosure, 300, 'quota budget detail withheld') }
+        : { allowed: false, disclosure: 'owner quota reservation corrupt — withheld' };
+    }
+    const seam = seamDenial85(
+      params.reserveAttempt ? () => params.reserveAttempt!(attempt) : undefined);
+    if (seam.denied) return { allowed: false, disclosure: seam.disclosure };
+    const r = ownerBudget85.reserveAttempt('tts')(attempt);
+    return { allowed: r.allowed, disclosure: cleanErrorText85(r.disclosure, 300, 'quota budget detail withheld') };
+  };
   const t0 = Date.now();
   const { result: ttsRes, elapsedMs } = await callGeminiStage(
     () =>
@@ -979,11 +1356,15 @@ export async function generateTtsPreview(params: {
       model: TTS_MODEL,
       timeoutMs: STAGE_TIMEOUTS_MS.probeTts,
       maxAttempts: 1,
+      // Batch 19: counted before the call on the tts lane; denial
+      // throws QUOTA_BUDGET_DENIED with no provider call made.
+      reserveAttempt: reserveTts85,
     }
   );
 
   const inlineAudio = ttsRes.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-  if (!inlineAudio?.data) {
+  if (!inlineAudio?.data || typeof inlineAudio.data !== 'string'
+    || inlineAudio.data.length > 14_000_000) {
     throw new PipelineStageError({
       stage: `TTS Play Test (${voiceName})`,
       model: TTS_MODEL,
@@ -1004,8 +1385,14 @@ export async function generateTtsPreview(params: {
   const cost = calculateStageCost({
     stage: `TTS Play Test (${voiceName})`,
     model: TTS_MODEL,
-    inputTokens: usage?.promptTokenCount,
-    outputTokens: usage?.candidatesTokenCount,
+    inputTokens: Number.isInteger(usage?.promptTokenCount)
+      && (usage!.promptTokenCount as number) >= 0
+      && (usage!.promptTokenCount as number) <= 2_000_000
+      ? usage!.promptTokenCount : undefined,
+    outputTokens: Number.isInteger(usage?.candidatesTokenCount)
+      && (usage!.candidatesTokenCount as number) >= 0
+      && (usage!.candidatesTokenCount as number) <= 2_000_000
+      ? usage!.candidatesTokenCount : undefined,
     durationMs: elapsedMs,
     status: 'ok',
   });
@@ -1047,6 +1434,47 @@ export async function generateFullReelRun(params: {
   recipeOverrideReason?: string;
   /** Active theme id, used only to suggest a recipe preset when none was sent. */
   themeId?: string;
+  /** Rapid Numbered List format config (Studio toggle). When present, the
+   * format sets pacing (point count × per-point seconds), Stage 2 rules,
+   * layout and the format lint. Values are clamped with disclosure. */
+  rapidList?: Partial<RapidListConfig> | null;
+  /** YouTube per-scene sourcing rung. Default ON (brain-driven): after
+   * licensed stock fails, a YouTube clip is tried before the text card.
+   * Licence unknown; human approval is the control. Set false to disable. */
+  videoSourcing?: boolean;
+  /** Batch 7 visual lane preference. */
+  visualLane?: 'auto'|'human'|'screen'|'stock_ok';
+  /** Batch 7: explicitly attempt a premise clip for scene 1. */
+  premiseClipHook?: boolean;
+  /** Caption language mode (English / Devanagari Hindi / Roman Hinglish).
+   * The brain applies it via prompt + audit; no transliteration engine. */
+  captionLanguageMode?: CaptionLanguageMode;
+  /** Buyer goal in plain words (series growth, leads, saves…), used by the
+   * brain to match one CTA to the promise. */
+  goal?: string;
+  /** Batch 3: recorded human voice take file (m4a/mp3/wav) that drives
+   * the reel instead of TTS. Segment-aligned to scenes; no cloning. */
+  voiceTakeFilePath?: string;
+  /** Batch 3: licence-honest BGM sourcing (Openverse Audio). Default ON. */
+  bgmSourcing?: boolean;
+  /**
+   * Batch 33C: resolved run mode (server.ts serverMode, never raw
+   * request text). Default agency. Currently threaded to the
+   * meme-card download/probe gate; stock/BGM sourcing still run
+   * agency-default inside this pipeline (owed, disclosed in report).
+   */
+  mode?: 'personal' | 'agency';
+  /** Batch 4 buyer-detail loop: the buyer's own number/mistake/example,
+   * supplied by the human (Studio prompt or headless caller). Fed to the
+   * personal-anchoring prompt verbatim; never embellished or invented. */
+  buyerDetail?: string;
+  /**
+   * Batch 12D: absolute job watchdog deadline (makeReelJobs context
+   * via server.ts). Post-script stage budgets are computed against
+   * it so caps sum inside the watchdog. Direct/batch-queue callers
+   * omit it and get JOB_WATCHDOG_MS from pipeline start.
+   */
+  jobDeadlineAtMs?: number;
   /** Structured job progress (stage/progress/provider attempts) for polling UI. */
   onProgress?: (update: {
     stage?: string;
@@ -1061,7 +1489,20 @@ export async function generateFullReelRun(params: {
 }): Promise<ReelRun> {
   const runStartMs = Date.now();
   const runId = `run-${runStartMs}`;
+  // Batch 20B: exact detail actually used by this run, persisted on
+  // every run record this function returns (made / nothing-worth /
+  // cost-stopped) so later shot-list wiring reads this run's detail
+  // instead of current intake. Same trim/600 cap as the payload.
+  const persistedBuyerDetail = params.buyerDetail?.trim().slice(0, 600) || undefined;
   const deadlineMs = runStartMs + PIPELINE_TOTAL_DEADLINE_MS;
+  // Batch 12D whole-job deadline: the 180s pipeline deadline above
+  // bounds LLM stages only; sourcing/BGM/voice/eyes/meme/critique
+  // budget against the 600s job watchdog (see jobDeadline.ts).
+  const jobDeadlineAtMs =
+    params.jobDeadlineAtMs && params.jobDeadlineAtMs > runStartMs
+      ? params.jobDeadlineAtMs
+      : runStartMs + JOB_WATCHDOG_MS;
+  const jobRemainingMs = () => Math.max(0, jobDeadlineAtMs - Date.now());
   const {
     workspace,
     focusPrompt,
@@ -1081,6 +1522,7 @@ export async function generateFullReelRun(params: {
     recipePresetId,
     recipeOverrideReason,
     themeId,
+    rapidList,
     onProgress,
   } = params;
   const activeBrandKit = sanitizeBrandKit(workspace.brandKit, createDefaultBrandKit());
@@ -1091,6 +1533,9 @@ export async function generateFullReelRun(params: {
   const keySource: GeminiKeySource = workspace.geminiKeySource ?? 'platform';
   const keySourceLabel = getKeySourceDisplayLabel(keySource);
   const costs: StageCostBreakdown[] = [];
+  // Batch 18: one shared quota budget for the whole run; every
+  // provider attempt below reserves on its lane before the call.
+  const quota = getSharedQuotaBudget();
   const todayIso = new Date().toISOString().slice(0, 10);
   const daySpentUsd = computeWorkspaceDaySpendUsd(workspace);
   const monthSpentUsd = computeWorkspaceMonthSpendUsd(workspace);
@@ -1131,6 +1576,7 @@ export async function generateFullReelRun(params: {
     });
     return {
       id: runId,
+      buyerDetail: persistedBuyerDetail,
       creatorId: workspace.id,
       createdAt: new Date().toISOString(),
       durationMs: Date.now() - runStartMs,
@@ -1174,13 +1620,19 @@ export async function generateFullReelRun(params: {
   // is skipped honestly when no Gemini key is configured.
   const ai = resolveServerApiKey(keySource) ? getAiClient(keySource) : null;
 
-  const commercialMaterials = workspace.materials;
-  const creatorMaterialsSummary = commercialMaterials
-    .map(
-      (m) =>
-        `- [${m.id}] (${m.origin} / ${m.kind}) "${sanitizeUntrustedText(m.title)}": ${sanitizeUntrustedText(m.contentText ?? m.source)} [Licence: ${sanitizeUntrustedText(m.licence)}]`
-    )
-    .join('\n');
+  // Only genuinely creator-owned material may be presented to Stage 2 as
+  // creator material. Workspace materials also accumulate licensed stock,
+  // meme cards and other third-party assets from earlier runs; offering
+  // those here caused the model to claim a stale NC stock asset as used.
+  const creatorMaterials = creatorOwnedMaterials(workspace.materials);
+  const creatorMaterialsSummary = creatorMaterials.length
+    ? creatorMaterials
+        .map(
+          (m) =>
+            `- [${m.id}] (${m.origin} / ${m.kind}) "${sanitizeUntrustedText(m.title)}": ${sanitizeUntrustedText(m.contentText ?? m.source)} [Licence: ${sanitizeUntrustedText(m.licence)}]`
+        )
+        .join('\n')
+    : '- No creator-owned material is available for this run.';
 
   const voiceEditsSummary =
     workspace.voiceProfile.learnedEdits.length > 0
@@ -1233,7 +1685,10 @@ Return ONLY valid JSON:
 
   const groundingKeyId = workspace.geminiKeySource ?? 'platform';
   const groundingTopicKey = buildGroundingTopicKey({ creatorId: workspace.id, day: todayIso, focus: workspace.niche });
-  const cachedTrends = groundingState.getCachedResult<TrendSignal[]>(groundingTopicKey);
+  // Batch41: cache hits expire by cachedAt/day and carry evidence;
+  // a bare cachedResult boolean never labels facts verified.
+  const cachedEntry = groundingState.getCachedResultEntry<TrendSignal[]>(groundingTopicKey);
+  const cachedTrends = cachedEntry?.payload ?? null;
   const groundingDecision = groundingState.decide(groundingKeyId, { callsThisRun: 0 });
   let groundingRecord: GroundingRunRecord;
   let groundingCallsMade = 0;
@@ -1241,7 +1696,12 @@ Return ONLY valid JSON:
   if (cachedTrends) {
     trendsChecked = cachedTrends;
     trendFreshnessNote = `Reused today's ${cachedTrends.length} searched signal(s); no new grounded call.`;
-    groundingRecord = buildGroundingRunRecord({ status: 'ok', reason: trendFreshnessNote, callsMade: 0, cachedResult: true });
+    groundingRecord = buildGroundingRunRecord({
+      status: 'ok', reason: trendFreshnessNote, callsMade: 0, cachedResult: true,
+      cacheEvidence: cachedEntry
+        ? { topicKey: cachedEntry.topicKey, cachedAt: cachedEntry.cachedAt }
+        : undefined,
+    });
   } else if (!ai) {
     trendFreshnessNote =
       'No Gemini key configured — Search Grounding skipped; proceeded from creator-owned material without inventing web trends. Text generation uses the configured provider chain.';
@@ -1259,7 +1719,6 @@ Return ONLY valid JSON:
       probe: groundingDecision.probe,
     });
   } else try {
-    groundingCallsMade = 1;
     const callRadar = () => callGeminiStage(
       () =>
         ai.models.generateContent({
@@ -1277,16 +1736,19 @@ Return ONLY valid JSON:
         timeoutMs: STAGE_TIMEOUTS_MS.stage1Trends,
         maxAttempts: 1,
         deadlineMs,
+        // Batch 18: grounding draws the generation lane, reserved
+        // before the call; denial = no call, disclosed below. A
+        // provider 429 earns NO backoff retry (batch 17 ears
+        // discipline) — the old per-minute retry burned a second
+        // generation call against the lane that just refused.
+        reserveAttempt: () => {
+          const r = quota.trySpend('generation');
+          if (r.allowed) groundingCallsMade += 1;
+          return r;
+        },
       }
     );
-    const { result: stage1Res, elapsedMs } = await callRadar().catch(async (err) => {
-      if (!(err instanceof PipelineStageError) || err.httpStatus !== 429) throw err;
-      const verdict = classifyGrounding429({ retryAfterSec: err.retryAfterSec, detail: err.detail || err.message });
-      // One short backoff, only for a clear per-minute limit. 10 s is a PLACEHOLDER ceiling.
-      if (verdict.kind !== 'per_minute' || !verdict.retryAfterSec || verdict.retryAfterSec > 10) throw err;
-      await new Promise((r) => setTimeout(r, verdict.retryAfterSec! * 1000));
-      return callRadar();
-    });
+    const { result: stage1Res, elapsedMs } = await callRadar();
     groundingState.recordOutcome(groundingKeyId, { ok: true });
 
     const s1Usage = stage1Res.usageMetadata;
@@ -1351,9 +1813,12 @@ Return ONLY valid JSON:
       ? { httpStatus: err.httpStatus, code: err.code, detail: err.detail || err.message, isQuotaOrRateLimit: err.httpStatus === 429 }
       : parseGeminiApiError(err);
     const elapsedMs = err instanceof PipelineStageError ? err.elapsedMs : 0;
-    const note = parsed.isQuotaOrRateLimit
-      ? `Google Search Grounding hit HTTP 429 (${parsed.code}) — proceeded strictly from creator-owned material without inventing web trends.`
-      : `Live web trend search unavailable (HTTP ${parsed.httpStatus} ${parsed.code}: ${parsed.detail.slice(0, 160)}) — proceeded from creator-owned material.`;
+    const note =
+      parsed.code === 'QUOTA_BUDGET_DENIED'
+        ? `Google Search Grounding skipped for quota budget — no provider call made (${parsed.detail}); proceeded strictly from creator-owned material without inventing web trends.`
+        : parsed.isQuotaOrRateLimit
+          ? `Google Search Grounding hit HTTP 429 (${parsed.code}) — no retry; proceeded strictly from creator-owned material without inventing web trends.`
+          : `Live web trend search unavailable (HTTP ${parsed.httpStatus} ${parsed.code}: ${parsed.detail.slice(0, 160)}) — proceeded from creator-owned material.`;
     costs.push(
       calculateStageCost({
         stage: '1. Market Radar (US Trends)',
@@ -1392,6 +1857,7 @@ Return ONLY valid JSON:
     logStage(runId, 'Budget Guard (Before Stage 2)', 'FAIL', { reason: budgetAfterS1.reason });
     return {
       id: runId,
+      buyerDetail: persistedBuyerDetail,
       creatorId: workspace.id,
       createdAt: new Date().toISOString(),
       durationMs: Date.now() - runStartMs,
@@ -1445,18 +1911,86 @@ Return ONLY valid JSON:
   // Always a plan: learned style > explicit target > cited cross-niche
   // medium band default (n=9). Unstyled runs no longer get hardcoded
   // 4 scenes / integer durations with no voice-word budget.
-  const pacing = resolvePacingPlan({
-    learnedAvgShotLengthSec: learnedStyle?.patterns.avgShotLengthSec,
-    targetPacingSec,
+  // Rapid Numbered List format: when chosen, the format sets the pacing
+  // plan (point count × per-point seconds) instead of learned/default
+  // pacing. Config clamps are disclosed in generationRepairs below.
+  const rapidListNormalized = rapidList ? normalizeRapidListConfig(rapidList) : null;
+  let rapidListConfig = rapidListNormalized?.config ?? null;
+  let pacing = rapidListConfig
+    ? {
+        plan: rapidListPacingPlan(rapidListConfig),
+        source: 'rapid_list_format' as const,
+        citation: RAPID_LIST_PACING_CITATION,
+      }
+    : resolvePacingPlan({
+        learnedAvgShotLengthSec: learnedStyle?.patterns.avgShotLengthSec,
+        targetPacingSec,
+      });
+  let pacingPlan = pacing.plan;
+  // Engine brain (2026-12-12): techniques distilled from research select
+  // hook family, structure, CTA, cadence and caption mode automatically by
+  // niche + goal. User choices (rapid-list toggle, caption mode) always
+  // win; the plan fills only what was not chosen and discloses its reasons.
+  const brainPlan: BrainPlan = selectBrainPlan({
+    topic: `${topic ?? ''} ${safeFocus}`.trim(),
+    niche: workspace.niche,
+    goal: params.goal,
+    captionMode: params.captionLanguageMode,
+    rapidListRequested: Boolean(rapidListConfig),
+    rapidListVariantOverride: rapidList?.variant,
+    verdictBudgetModeOverride: rapidList?.verdictBudgetMode,
   });
-  const pacingPlan = pacing.plan;
+  // Batch 6 verdict variant: brain-selected format variant (user override
+  // wins inside selectBrainPlan) applied before prompt/pacing use.
+  if (rapidListConfig && brainPlan.rapidListVariant?.variant && brainPlan.rapidListVariant.variant !== 'classic_terse') {
+    rapidListConfig = rapidListVariantConfig(brainPlan.rapidListVariant.variant, { ...rapidListConfig, verdictBudgetMode: brainPlan.rapidListVariant.verdictBudgetMode ?? rapidListConfig.verdictBudgetMode });
+    pacing = { plan: rapidListPacingPlan(rapidListConfig), source: 'rapid_list_format' as const, citation: RAPID_LIST_PACING_CITATION };
+    pacingPlan = pacing.plan;
+  }
+  // Batch 15A: premise default-on for rapid-list stance shapes
+  // (verdict_5/two_tier/classic_terse; B11/B12 originality 2->4 combo,
+  // n=1). Explicit creator choice always wins; normal reels opt-in.
+  const premiseClipHookResolved = resolvePremiseClipHook({
+    explicit: params.premiseClipHook,
+    variant: rapidListConfig?.variant,
+    rapidListEnabled: Boolean(rapidListConfig),
+  });
   const generationRepairs: string[] = [];
+  generationRepairs.push(
+    `Engine brain plan: hook ${brainPlan.hookFamily.replace(/_/g, ' ')} (${brainPlan.hookTriggers.join(' + ')}), structure ${brainPlan.structure.replace(/_/g, ' ')}, CTA ${brainPlan.cta.type}, cadence ${brainPlan.cadenceProfile}, captions ${brainPlan.captionMode.replace(/_/g, ' ')}. ${brainPlan.reasons.join(' ')}`
+  );
+  generationRepairs.push(`Premise clip hook ${premiseClipHookResolved.enabled ? 'ON' : 'off'}: ${premiseClipHookResolved.reason}. ${premiseClipHookResolved.quotaNote}`);
+  if (brainPlan.suggestedFormat === 'rapid_list' && !rapidListConfig) {
+    generationRepairs.push(
+      'Engine brain suggestion (not applied without your choice): this topic fits the Rapid Numbered List format — enable it in Studio to use it.'
+    );
+  }
+  // ML distillation prior (batch 2, 12 Dec 2026): n=3 single-creator style
+  // prior for this niche, when one exists. Advisory pacing/pattern prior,
+  // never a gate; niches below n=3 get no prior rather than a borrowed one.
+  const nichePrior = lookupNichePrior(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`);
+  if (nichePrior) {
+    generationRepairs.push(
+      `Niche prior (${nichePrior.niche}, n=${nichePrior.n}, ${nichePrior.creator}): median shot ${nichePrior.medianAvgShotSec}s, ${nichePrior.medianCutsPerMinute} cuts/min. Creator style, not niche law — used as a pacing prior only.`
+    );
+  }
+  if (rapidListNormalized) {
+    generationRepairs.push(
+      ...rapidListNormalized.notes.map((n) => `Rapid numbered list config: ${n}`)
+    );
+  }
   const kbContext = resolveKnowledgeBookContextForRun({
     focusPrompt: safeFocus,
     karaokeStyle: effectiveKaraokeStyle,
     musicMood: activeBrandKit.defaultMusicMood,
   });
-  const imageAssets = commercialMaterials.filter(
+  // Batch 30: strict distilled-evidence read over the bundled
+  // profiles in the run audit trail — per-niche Knowledge Book
+  // eligibility is n>=3 distinct videos AND >=2 creators;
+  // one-creator n>=3 is a creator pattern, not a niche rule, and
+  // corrupt/duplicate profiles are excluded by name, never counted.
+  generationRepairs.push(distilledEvidenceDisclosure());
+  const imageAssets = creatorMaterials.filter(
     (m) =>
       m.mediaUrl &&
       m.kind !== 'licensed_music_track' &&
@@ -1518,8 +2052,8 @@ INSTRUCTIONS:
    - ZERO colon headings (no "Lesson:", "Hook:").
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
-4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook is at most 9 words, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".
-${buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '' }) + '\n'}   Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${rapidListConfig ? rapidListVariantWordBudget(rapidListConfig.variant ?? 'classic_terse', rapidListConfig.perPointSec).maxWords : pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook ${rapidListConfig ? 'obeys the rapid-list title length rule below' : 'is at most 9 words'}, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. ${rapidListConfig ? 'Ending is the rapid-list follow CTA point (see format rules below) — NEVER "follow for more".' : 'Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".'}
+${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListVariantPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}${techniquePromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${savedInstagramPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${deferredPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${originalityPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', suppliedDetails: params.buyerDetail?.trim() ? [params.buyerDetail!.trim().slice(0, 600)] : undefined }) + '\n'}${CAPTION_AUTHORING_PROMPT_BLOCK + '\n'}${hookTournamentPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', count: 5, families: Array.from(new Set([brainPlan.hookFamily, 'premise_clip', 'mistake', 'curiosity', 'pain_point'])), buyerDetail: params.buyerDetail?.trim() || undefined, ...(rapidListConfig ? { maxTitleChars: HOOK_TITLE_MAX_CHARS, pointCount: rapidListConfig.pointCount } : {}) }) + '\n'}${nichePrior ? nichePriorPromptBlock(nichePrior) + '\n' : ''}${(() => { const nid = resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`); return nid ? nichePromptBlock(nid) + '\n' : ''; })()}${rapidListConfig ? stanceDensityPromptBlock({ niche: resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`) ?? workspace.niche, pointCount: rapidListConfig.pointCount, spokenWords: (() => { const b = rapidListConfigWordBudget(rapidListConfig); return { min: b.minWords, max: b.maxWords }; })(), surface: rapidListVariantSpec(rapidListConfig.variant).stanceSurface }) + '\n' : ''}${scriptWritingPromptBlock() + '\n'}${scriptToVideoPromptBlock() + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -1553,6 +2087,22 @@ Return structured JSON matching the exact schema.`;
       youtubeTitle: { type: Type.STRING },
       youtubeDescription: { type: Type.STRING },
       usedCreatorMaterialIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+      hookCandidates: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            text: { type: Type.STRING },
+            family: { type: Type.STRING },
+            firstSpokenLine: { type: Type.STRING },
+            firstVisualDescription: { type: Type.STRING },
+            firstCaption: { type: Type.STRING },
+            premiseVisualQuery: { type: Type.STRING },
+          },
+          required: ['id', 'text', 'family', 'firstSpokenLine', 'firstVisualDescription'],
+        },
+      },
       scenes: {
         type: Type.ARRAY,
         items: {
@@ -1597,6 +2147,7 @@ Return structured JSON matching the exact schema.`;
       'youtubeTitle',
       'youtubeDescription',
       'usedCreatorMaterialIds',
+      'hookCandidates',
       'scenes',
     ],
   };
@@ -1608,6 +2159,98 @@ Return structured JSON matching the exact schema.`;
 
   // Runs Stage 2 once and returns the parsed script data plus cost/usage.
   // Extracted so the hook-freshness guard (Round 15) can retry Stage 2 a single time.
+  // Batch 13 lane B repair allocation: created BEFORE the Stage-2
+  // loop so the originality/buyer-detail whole-script retry (first
+  // chronologically) is bound by the protected reserves — stance
+  // floor repair first (approval gate), first-second stake repair
+  // second (hook ceiling, deterministic fallback), originality last
+  // (advisory, whole-script rewrite, deterministic anchoring). All
+  // spends count against the generation lane cap only; the
+  // protected critique reserve is never drawn for repairs.
+  const repairStanceGate = Boolean(
+    rapidListConfig &&
+      rapidListVariantSpec(rapidListConfig.variant).stanceSeverity === 'fail'
+  );
+  // Batch 30: strict allocator — corrupt quota counters (NaN cap /
+  // remaining, non-boolean spend result, throwing counter) deny the
+  // spend instead of granting provider calls forever; denied = the
+  // provider must not be called for that repair.
+  const repairAllocator = createGuardedRepairAllocator({
+    stanceGate: repairStanceGate,
+    remainingInCap: () =>
+      getSharedQuotaBudget().snapshot().lanes.generation.remainingInCap,
+    // Batch 18: the allocator grant is a priority/cap decision only;
+    // it no longer spends the ledger itself (that counted ONE spend
+    // for a chain that could make several Gemini attempts, and
+    // burned the slot even when a non-Gemini seat answered). The
+    // ledger spend is reserved per provider attempt inside the
+    // chain, cap-only, so repairs never draw the protected reserve
+    // and no spend is recorded when no Gemini call is made.
+    spendGeneration: () => {
+      if (quota.snapshot().lanes.generation.remainingInCap <= 0)
+        return {
+          allowed: false,
+          disclosure:
+            'generation lane cap spent; reserve preserved for script/critique',
+        };
+      return {
+        allowed: true,
+        disclosure:
+          'generation lane cap check passed; ledger spend reserved per provider attempt (cap-only, protected reserve never drawn)',
+      };
+    },
+  });
+  // Batch 19: the allocator grants one LOGICAL slot per repair, but
+  // the chain behind it can attempt several Gemini calls. Those
+  // extra attempts previously reserved cap-only with no floor, so
+  // an originality retry chain (or a stance chain) could eat the
+  // protected stance/first-second reserves. Every repair chain
+  // attempt now reserves with protectRemaining = higher-priority
+  // reserve still held (stance > first-second > originality);
+  // denial = no Gemini call for that attempt, disclosed in the
+  // chain's quota disclosures, non-Gemini seats may still answer.
+  const repairReleased = new Set<'stance' | 'first_second' | 'originality'>();
+  const releaseRepair = (
+    kind: 'stance' | 'first_second' | 'originality',
+    reason: string
+  ) => {
+    repairReleased.add(kind);
+    repairAllocator.release(kind, reason);
+  };
+  const protectedRepairReserveFor = (
+    kind: 'stance' | 'first_second' | 'originality'
+  ): number => {
+    const held = (k: 'stance' | 'first_second') =>
+      repairReleased.has(k)
+        ? 0
+        : Math.max(0, REPAIR_CAPS[k] - repairAllocator.spent(k));
+    if (kind === 'originality')
+      return (repairStanceGate ? held('stance') : 0) + held('first_second');
+    if (kind === 'stance') return held('first_second');
+    return 0;
+  };
+  const reserveRepairAttempt = (
+    kind: 'stance' | 'first_second' | 'originality'
+  ) =>
+    quota.reserveAttempt('generation', {
+      capOnly: true,
+      protectRemaining: () => protectedRepairReserveFor(kind),
+      protectLabel:
+        kind === 'originality'
+          ? 'stance floor repair + first-second stake repair'
+          : kind === 'stance'
+            ? 'first-second stake repair'
+            : 'higher-priority repair',
+    });
+  // Batch 18: true only for the originality/buyer-detail whole-script
+  // retry iteration (cap-only generation spend, reserve protected).
+  let stage2CapOnly = false;
+  // 15 Dec 2026 panel lesson: ordinary Stage-2 retries (shape,
+  // hook-freshness, chain fallbacks) ate the whole generation lane
+  // before stance/first-second/originality repairs could run. The
+  // FIRST Stage-2 attempt is unprotected (a script must exist);
+  // every later attempt reserves behind the repair floor.
+  let stage2AttemptsSeen = 0;
   async function runStage2Once(
     promptText: string,
     allowShapeRetry = true
@@ -1628,10 +2271,35 @@ Return structured JSON matching the exact schema.`;
       geminiResponseSchema: stage2Schema,
       timeoutMs: STAGE_TIMEOUTS_MS.stage2Script,
       budgetMs: Math.max(0, deadlineMs - Date.now()),
+      // Batch 18: every Gemini attempt (incl. shape retry, hook/
+      // rapid/originality loop retries, transient/auth/model/key
+      // fallbacks inside the chain) reserves the generation lane
+      // before the call. Originality retries are cap-only: they may
+      // never draw the protected reserve.
+      // Batch 19: originality-retry iterations reserve through the
+      // repair floor so their chain attempts cannot eat the stance/
+      // first-second reserves; ordinary Stage-2 attempts unchanged.
+      reserveAttempt: stage2CapOnly
+        ? reserveRepairAttempt('originality')
+        : quota.reserveAttempt('generation', {
+            protectRemaining: () =>
+              stage2AttemptsSeen++ === 0
+                ? 0
+                : protectedRepairReserveFor('originality'),
+            protectLabel:
+              'stance floor repair + first-second stake repair',
+          }),
       onAttempt: (a) => onProgress?.({ providerAttempt: a }),
     }).catch((err) => {
+      const bits =
+        (err as { record?: { quotaDisclosures?: string[] } })?.record
+          ?.quotaDisclosures ?? [];
+      for (const bit of bits) generationRepairs.push(`Stage 2 quota: ${bit}`);
       throw toPipelineStageError(err, '2. Orchestrator, Council & Script');
     });
+    for (const bit of stage2Multi.quotaDisclosures) {
+      generationRepairs.push(`Stage 2 quota: ${bit}`);
+    }
     const stage2Res = {
       text: stage2Multi.text,
       usageMetadata: {
@@ -1733,16 +2401,59 @@ Return structured JSON matching the exact schema.`;
   let rejectedHook: string | null = null;
   let rejectedReason = '';
   let hookGuardRetries = 0;
+  // Rapid-list cadence/title guard: one bounded Stage-2 retry when the
+  // script itself cannot fit the format (over-budget spoken lines,
+  // over-long title, wrong point count) — discovered here, before
+  // sourcing/TTS, not after voice re-timing stretches every point.
+  let rapidScriptRetries = 0;
+  let originalityRetries = 0;
+  // Batch 5: whether the buyer-detail repair retry actually fired (vs
+  // budget-blocked) — anchoring disclosure states which path was taken.
+  let buyerDetailRetryFired = false;
+  let buyerDetailAnchored = false;
+  let buyerDetailUsedFinal: boolean | null = null;
+  let originalityResult: ReturnType<typeof lintOriginality> | null = null;
+  // Batch 4: first lint score (before any repair retry) so the run record
+  // shows before -> after, not just the final number.
+  let originalityBeforeScore: number | null = null;
+  let hookTournamentRecord: { candidates: { id: string; text: string; family: string; score: number }[]; winnerId: string; reasoning: string } | null = null;
+  let hookTournamentRan = false;
+  let premiseHookPlan: { query: string; hookText: string } | null = null;
+  // Batch 9: scene 1 concrete nouns ride in the premise query so the
+  // premise vision check (videoSourcing) verifies frames against the
+  // scene's own nouns, not only hook/query words. The stockMedia rung
+  // signature is {query, hookText}; nouns appended to the query also
+  // sharpen the YouTube search itself. Derived-noun disclosure in the
+  // sourcing note covers the no-nouns case honestly.
+  const makePremiseHookPlan = (query: string, hookText: string) => {
+    const nouns = (stage2Data.scenes?.[0]?.concreteNouns ?? [])
+      .map((n) => String(n).trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    const missing = nouns.filter(
+      (n) => !query.toLowerCase().includes(n.toLowerCase())
+    );
+    // Batch 9 live: ranking premise titles against the hook sentence
+    // alone matched nothing (reasons/balance/bleeding). Topic + scene
+    // nouns are the matchable premise; hook stays the spoken line.
+    const premiseText = [hookText, reelTopic, ...nouns].filter(Boolean).join(' ');
+    const searchQuery = [reelTopic, query, ...missing].filter(Boolean).join(' ');
+    return { query: searchQuery, hookText: premiseText };
+  };
+  let stage2RetryNote: string | null = null;
+  // Batch 13: enforced first-second hook card carried to sourcing.
+  let firstSecondHookCardPlan: HookCardPlan | null = null;
 
   for (;;) {
     const hookKeywordList = topicKeywords(reelTopic);
-    const promptText = rejectedHook
-      ? `${stage2Prompt}\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook of at most 9 words, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.` +
-        (hookKeywordList.length
+    const promptText = stage2RetryNote
+      ? `${stage2Prompt}${stage2RetryNote}` +
+        (rejectedHook && hookKeywordList.length
           ? ` The hook MUST contain at least one of these topic keywords verbatim: ${hookKeywordList.join(', ')}.`
           : '')
       : stage2Prompt;
     const attempt = await runStage2Once(promptText);
+    stage2CapOnly = false;
     stage2Data = attempt.stage2Data;
     stage2Multi = attempt.stage2Multi;
     stage2Elapsed = attempt.stage2Elapsed;
@@ -1771,6 +2482,7 @@ Return structured JSON matching the exact schema.`;
       });
       return {
         id: runId,
+        buyerDetail: persistedBuyerDetail,
         creatorId: workspace.id,
         createdAt: new Date().toISOString(),
         durationMs: Date.now() - runStartMs,
@@ -1816,6 +2528,184 @@ Return structured JSON matching the exact schema.`;
     try {
       assertHookIsFresh(stage2Data.hook ?? '', hookExemplars, reelTopic);
       assertHookQuality(stage2Data.hook ?? '');
+      if (rapidListConfig) {
+        const violations = [
+          ...rapidListScriptViolations({
+            config: rapidListConfig,
+            hook: stage2Data.hook ?? '',
+            spokenLines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+          }),
+          ...rapidListVariantScriptViolations({
+            config: rapidListConfig,
+            hook: stage2Data.hook ?? '',
+            spokenLines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+            captions: (stage2Data.scenes ?? []).map((sc) => sc.onScreenCaption ?? ''),
+          }),
+        ];
+        if (violations.length > 0 && rapidScriptRetries < 1) {
+          logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
+            reason: 'rapid-list script cannot fit the format cadence/title',
+            violations,
+            repair: 'one bounded retry with the exact over-budget lines quoted',
+          });
+          stage2RetryNote =
+            `\n\nRAPID LIST SCRIPT SENT BACK — it cannot fit the format. Fix every item and reply with the full corrected JSON script (same topic, hook still fresh, every other format rule unchanged):\n- ${violations.join('\n- ')}`;
+          rapidScriptRetries += 1;
+          continue;
+        }
+        if (violations.length > 0) {
+          generationRepairs.push(
+            `Rapid numbered list script still violates the format after one retry (${violations.join(' ')}); the format lint and pacing audit will judge it — approval stays gated.`
+          );
+        } else if (rapidScriptRetries > 0) {
+          generationRepairs.push(
+            'Rapid numbered list script was sent back once for over-budget spoken lines / title length; the retry fits the word budget and title limit.'
+          );
+        }
+      }
+      // Batch 3 originality gate (deterministic): a safe/generic script is
+      // sent back ONCE with concrete repair directives. Needs-buyer-input
+      // placeholders are never filled by invention.
+      originalityResult = lintOriginality({
+        hook: stage2Data.hook ?? '',
+        title: stage2Data.title ?? '',
+        lines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+      });
+      if (originalityBeforeScore === null) originalityBeforeScore = originalityResult.score;
+      // Batch 4: supplied buyer detail must actually appear in the script.
+      // Prompt-only anchoring was ignored live (12 Dec detail run).
+      const detailCheck = params.buyerDetail?.trim()
+        ? buyerDetailUsed(params.buyerDetail, [stage2Data.hook ?? '', ...(stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? '')])
+        : null;
+      if (detailCheck && !detailCheck.used && originalityRetries < 1 && deadlineMs - Date.now() > 75_000) {
+        // Batch 13 allocation: this whole-script retry is the
+        // lowest-priority repair — it may spend only generation cap
+        // above the protected stance/first-second reserves. Denied
+        // = deterministic buyer-detail anchoring below instead.
+        const alloc = repairAllocator.trySpend('originality');
+        if (alloc.allowed) {
+          logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
+            reason: 'buyer detail supplied but not used in script',
+            evidence: detailCheck.evidence,
+            allocation: alloc.disclosure,
+          });
+          stage2RetryNote = `\n\nBUYER DETAIL NOT USED — the buyer supplied this real detail and the script ignored it: "${params.buyerDetail!.trim().slice(0, 600)}". Rewrite so at least one scene anchors on this exact detail (their number/mistake/example, verbatim figures, no embellishment, no invented extension). Reply with the full corrected JSON script (same topic and format rules).`;
+          originalityRetries += 1;
+          buyerDetailRetryFired = true;
+          stage2CapOnly = true;
+          continue;
+        }
+        logStage(runId, '2. Orchestrator, Council & Script', 'FALLBACK', {
+          reason: 'buyer-detail retry denied by repair allocation; deterministic anchoring will run',
+          allocation: alloc.disclosure,
+        });
+      }
+      // Batch 5 stance-first: topic-list scripts (verdict ratio < 1/2)
+      // are sent back even when the aggregate lint score clears 3 — the
+      // judge scored those scripts originality 1–2 while lint said 3–6.
+      const topicListScript = originalityResult.flags.some((f) => f.code === 'topic_not_verdict');
+      if ((originalityResult.score < 3 || topicListScript) && originalityRetries < 1 && deadlineMs - Date.now() > 75_000) {
+        // Batch 13 allocation: originality spends only above the
+        // protected stance (gate) + first-second (hook ceiling)
+        // reserves; denied skips disclosed in generationRepairs.
+        const alloc = repairAllocator.trySpend('originality');
+        if (alloc.allowed) {
+          logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
+            reason: topicListScript ? 'topic-list script (points are topics, not verdicts)' : 'originality lint below threshold',
+            score: originalityResult.score,
+            verdictLines: originalityResult.counts.verdictLines,
+            claimLines: originalityResult.counts.claimLines,
+            allocation: alloc.disclosure,
+          });
+          stage2RetryNote = `\n\n${originalityRepairPromptBlock(originalityResult)}\nReply with the full corrected JSON script (same topic and format rules).`;
+          originalityRetries += 1;
+          stage2CapOnly = true;
+          continue;
+        }
+        logStage(runId, '2. Orchestrator, Council & Script', 'FALLBACK', {
+          reason: 'originality retry denied by repair allocation; script proceeds to stance/first-second repairs',
+          allocation: alloc.disclosure,
+        });
+      }
+      // Batch 3 hook tournament: provider candidates + the script hook,
+      // judged as first-second units. Freshness/quality eligibility is applied
+      // during scoring, so the winner passes by construction; reasoning disclosed.
+      try {
+        const providerCandidates = [
+          ...(stage2Data.hookCandidates ?? []),
+          {
+            id: 'script-hook',
+            text: stage2Data.hook ?? '',
+            family: brainPlan.hookFamily,
+            firstSpokenLine: stage2Data.scenes?.[0]?.voiceoverLine ?? '',
+            firstVisualDescription: stage2Data.scenes?.[0]?.visualDescription ?? '',
+            firstCaption: stage2Data.scenes?.[0]?.onScreenCaption,
+          },
+        ].filter((c, idx, arr) => c.text.trim() && arr.findIndex((o) => o.text.trim().toLowerCase() === c.text.trim().toLowerCase()) === idx);
+        // Batch 10: B9 fields offered no specific-stake candidate for the
+        // rebalance to pick. Inject stake candidate(s) derived only from
+        // the buyer detail when the field lacks stake; they face the same
+        // eligibility guard below, so injection never crowns a winner.
+        const ensuredStake = ensureSpecificStakeHookCandidates(providerCandidates, {
+          buyerDetail: params.buyerDetail?.trim() || undefined,
+          maxTitleChars: HOOK_TITLE_MAX_CHARS,
+          pointCount: rapidListConfig?.pointCount,
+        });
+        // Batch 13A: over-cap specific-stake candidates get a
+        // deterministic shorten-with-stake rewrite BEFORE eligibility
+        // (cap unchanged; non-stake over-cap still disqualified).
+        const stakeShortened = rapidListConfig
+          ? applyStakeTitleCapShortening(ensuredStake.candidates, {
+              maxTitleChars: HOOK_TITLE_MAX_CHARS,
+              buyerDetail: params.buyerDetail?.trim() || undefined,
+            })
+          : { candidates: ensuredStake.candidates, note: '' };
+        const candidates = stakeShortened.candidates;
+        if (stakeShortened.note) generationRepairs.push(stakeShortened.note);
+        if (ensuredStake.injected.length > 0) generationRepairs.push(ensuredStake.note);
+        if (candidates.length >= 2) {
+          const tourney = runHookTournament(candidates, {
+            eligibility: (candidate) => {
+              try {
+                assertHookIsFresh(candidate.text, hookExemplars, reelTopic);
+                assertHookQuality(candidate.text);
+                // Batch 9: rapid-list hook title cap enforced
+                // pre-tournament — B7's 45-char winner swapped in
+                // after the script-violation check and rendered at
+                // 56px. Over-cap candidates are disqualified disclosed.
+                if (rapidListConfig) assertHookTitleLength(candidate.text);
+                return { eligible: true };
+              } catch (err) {
+                return { eligible: false, reason: err instanceof Error ? err.message : 'freshness/quality guard rejected candidate' };
+              }
+            },
+          });
+          hookTournamentRan = true;
+          hookTournamentRecord = { candidates: tourney.ranked.map((r) => ({ id: r.candidate.id, text: r.candidate.text, family: String(r.candidate.family), score: r.total })), winnerId: tourney.winner.candidate.id, reasoning: tourney.reasoning };
+          generationRepairs.push(`Hook tournament candidates scored: ${tourney.ranked.map((r) => `"${r.candidate.text}" (${r.candidate.family}) ${r.total}/10`).join(' | ')}.`);
+          generationRepairs.push(
+            `Hook tournament: ${tourney.reasoning}${tourney.warning ? ` (${tourney.warning})` : ''}`
+          );
+          const winner = tourney.winner.candidate;
+        if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
+          premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
+        }
+          if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
+            premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
+          }
+          if (winner.id !== 'script-hook' && winner.text.trim() !== (stage2Data.hook ?? '').trim()) {
+            const prevHook = stage2Data.hook;
+            stage2Data.hook = winner.text;
+            if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+              stage2Data.scenes[0].onScreenCaption = winner.text;
+            }
+            generationRepairs.push(`Hook tournament winner "${winner.text}" (${winner.family}) replaced script hook "${prevHook}" (freshness-eligible by construction).`);
+          }
+        }
+      } catch (tourneyErr) {
+        generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); script hook kept.`);
+      }
       break;
     } catch (guardErr) {
       if (!(guardErr instanceof HookFreshnessError)) throw guardErr;
@@ -1851,6 +2741,7 @@ Return structured JSON matching the exact schema.`;
       });
       rejectedHook = stage2Data.hook;
       rejectedReason = guardErr.reason;
+      stage2RetryNote = `\n\nHOOK REJECTED — DO NOT REPEAT: the previous hook "${rejectedHook}" was rejected (${rejectedReason}). Write a NEW hook of at most 9 words, fresh for TOPIC, that does not copy or closely paraphrase it or any style exemplar.`;
       hookGuardRetries += 1;
     }
   }
@@ -1889,8 +2780,464 @@ Return structured JSON matching the exact schema.`;
     reason: effectiveRecipe.reason,
   });
 
-  // No BGM sourcing: generated reels carry voice/captions only.
-  const musicAsset = undefined as AssetProvenance | undefined;
+  // Batch 3 post-loop guarantee: hook-guard repair path breaks out of the
+  // Stage-2 loop before tournament/originality run (found live 12 Dec).
+  // Both still run here, before scenes are normalised.
+  {
+    // Batch 5: buyer detail lands by construction. The repair retry above
+    // gets first chance when budget allows; if the model still ignored
+    // the detail (or the retry was budget-blocked / hook-guard path
+    // skipped it), anchor the buyer's own words deterministically into a
+    // designated scene before anything downstream (captions, pacing,
+    // sourcing, TTS, critique) reads the script. Disclosed, never
+    // invented; no detail supplied = unchanged behaviour.
+    if (params.buyerDetail?.trim()) {
+      const anchored = anchorBuyerDetail(params.buyerDetail, stage2Data.scenes ?? [], {
+        hook: stage2Data.hook ?? '',
+        reason: buyerDetailRetryFired
+          ? 'model still ignored the supplied detail after the repair retry'
+          : 'model ignored the supplied detail and no repair retry ran (budget or guard path)',
+      });
+      if (anchored.anchored) {
+        stage2Data.scenes = anchored.scenes;
+        buyerDetailAnchored = true;
+        if (anchored.disclosure) generationRepairs.push(anchored.disclosure);
+        logStage(runId, '2. Orchestrator, Council & Script', 'FALLBACK', {
+          reason: 'buyer detail anchored deterministically',
+          sceneIndex: anchored.sceneIndex,
+          spokenLine: anchored.spokenLine,
+          caption: anchored.caption,
+          usedAfter: anchored.usedAfter,
+        });
+      }
+      buyerDetailUsedFinal = anchored.usedAfter;
+    }
+    // Batch 11: stance verdict floor repair (targeted rewrite of
+    // non-verdict scenes only, earned acceptance, disclosed; reserve
+    // preserved — repair never draws protected reserve). Batch 13:
+    // spends go through repair allocation — stance is priority 1
+    // (approval gate) with a protected reserve the originality
+    // retry above could not draw.
+    onProgress?.({ stage: PIPELINE_STAGE_LABELS.scriptRepairs, progress: 30 });
+    generationRepairs.push(...repairAllocator.drainDisclosures());
+    if (rapidListConfig && stage2Data.scenes?.length) {
+      const stanceRepair = await repairStanceFloor({
+        config: rapidListConfig,
+        scenes: stage2Data.scenes,
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+        niche: resolveNicheId(`${workspace.niche ?? ''} ${reelTopic}`) ?? workspace.niche,
+        maxAttempts: REPAIR_CAPS.stance,
+        trySpendQuota: () => repairAllocator.trySpend('stance'),
+        provider: deadlineMs - Date.now() > 75_000
+          ? async (req) => {
+              const multi = await callMultiLlmChain({
+                prompt: req.prompt, stage: 'Stance repair', keySource, expectJson: true,
+                timeoutMs: STAGE_TIMEOUTS_MS.stage2Script,
+                budgetMs: Math.max(0, deadlineMs - Date.now()),
+                reserveAttempt: reserveRepairAttempt('stance'),
+                onAttempt: (a) => onProgress?.({ providerAttempt: a }),
+              }).catch((err) => {
+                const bits =
+                  (err as { record?: { quotaDisclosures?: string[] } })?.record
+                    ?.quotaDisclosures ?? [];
+                for (const bit of bits) generationRepairs.push(`Stance repair quota: ${bit}`);
+                throw err;
+              });
+              for (const bit of multi.quotaDisclosures) {
+                generationRepairs.push(`Stance repair quota: ${bit}`);
+              }
+              costs.push(calculateStageCost({
+                stage: `2b. Stance floor repair (${multi.provider}/${multi.model})`,
+                provider: multi.provider, model: multi.model,
+                attemptedChain: multi.attemptedChain,
+                estimatedBeforeUsd: ESTIMATED_TEXT_STAGE_USD,
+                inputTokens: multi.inputTokens, outputTokens: multi.outputTokens,
+                thoughtTokens: multi.thoughtTokens, durationMs: multi.elapsedMs,
+                status: multi.usedFallback ? 'fallback' : 'ok',
+                errorMessage: multi.fallbackSummary,
+              }));
+              return extractJsonObject<{ rewrites: StanceRewrite[] }>(multi.text ?? '{}');
+            }
+          : null,
+      });
+      stage2Data.scenes = stanceRepair.scenes;
+      generationRepairs.push(...stanceRepair.disclosures);
+      releaseRepair(
+        'stance',
+        stanceRepair.floorMet
+          ? `stance floor met at ${stanceRepair.after.verdictPoints}/${stanceRepair.after.totalPoints}`
+          : `stance repair finished below floor at ${stanceRepair.after.verdictPoints}/${stanceRepair.after.totalPoints} (${stanceRepair.skippedReason ?? 'attempts spent'})`
+      );
+      generationRepairs.push(...repairAllocator.drainDisclosures());
+      // Batch 13 below-floor disclosure end to end: generationRepairs
+      // (here) + approval block reason (stanceBelowFloorBlockReason
+      // in canApproveReel, named even under an earlier block) +
+      // blocked_failed_format status via the rapid-list lint.
+      if (
+        !stanceRepair.floorMet &&
+        rapidListVariantSpec(rapidListConfig.variant).stanceSeverity === 'fail'
+      ) {
+        generationRepairs.push(
+          `Stance below floor end-to-end: verdicts ${stanceRepair.after.verdictPoints}/${stanceRepair.after.totalPoints} after repair allocation (stance spent ${repairAllocator.spent('stance')}/${REPAIR_CAPS.stance} granted call(s)); the rapid-list lint will fail on stance_ratio, approval status derives to blocked_failed_format unless an earlier gate blocks first, and the approval block reason names the stance floor either way. Auto-publish OFF; human approval cannot override.`
+        );
+      }
+    } else {
+      releaseRepair('stance', 'no rapid-list scenes to repair');
+      generationRepairs.push(...repairAllocator.drainDisclosures());
+    }
+    // Batch 4: always lint the FINAL script (hook-guard repair may have
+    // swapped the hook after the in-loop lint); before-score preserved.
+    const finalLint = lintOriginality({
+      hook: stage2Data.hook ?? '',
+      title: stage2Data.title ?? '',
+      lines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+      buyerDetail: params.buyerDetail?.trim() || undefined,
+    });
+    if (originalityBeforeScore === null) originalityBeforeScore = finalLint.score;
+    originalityResult = finalLint;
+    generationRepairs.push(
+      `Originality loop: before repair ${originalityBeforeScore}/10 -> final ${finalLint.score}/10 (${originalityRetries} repair retr${originalityRetries === 1 ? 'y' : 'ies'}; verdicts ${finalLint.counts.verdictLines}/${finalLint.counts.claimLines} claim lines, enemy/myth lines ${finalLint.counts.enemyOrMythLines}, concrete scenes ${finalLint.counts.concreteSceneLines}).${params.buyerDetail?.trim() ? ` Buyer detail supplied; used in final script: ${buyerDetailUsedFinal ? 'yes' : 'NO'}${buyerDetailAnchored ? ' (deterministic anchoring, disclosed above)' : ' (model placed it)'}.` : ' No buyer detail supplied; missing specifics stay placeholders, never invented.'}`
+    );
+  }
+  if (!hookTournamentRan) {
+    try {
+      const providerCandidates = [
+        ...(stage2Data.hookCandidates ?? []),
+        {
+          id: 'script-hook',
+          text: stage2Data.hook ?? '',
+          family: brainPlan.hookFamily,
+          firstSpokenLine: stage2Data.scenes?.[0]?.voiceoverLine ?? '',
+          firstVisualDescription: stage2Data.scenes?.[0]?.visualDescription ?? '',
+          firstCaption: stage2Data.scenes?.[0]?.onScreenCaption,
+        },
+      ].filter((c, idx, arr) => c.text.trim() && arr.findIndex((o) => o.text.trim().toLowerCase() === c.text.trim().toLowerCase()) === idx);
+      // Batch 10: same specific-stake field repair as the in-loop site.
+      const ensuredStake = ensureSpecificStakeHookCandidates(providerCandidates, {
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+        maxTitleChars: HOOK_TITLE_MAX_CHARS,
+        pointCount: rapidListConfig?.pointCount,
+      });
+      // Batch 13A: same shorten-with-stake before eligibility as the
+      // in-loop site (cap unchanged).
+      const stakeShortened = rapidListConfig
+        ? applyStakeTitleCapShortening(ensuredStake.candidates, {
+            maxTitleChars: HOOK_TITLE_MAX_CHARS,
+            buyerDetail: params.buyerDetail?.trim() || undefined,
+          })
+        : { candidates: ensuredStake.candidates, note: '' };
+      const candidates = stakeShortened.candidates;
+      if (stakeShortened.note) generationRepairs.push(stakeShortened.note);
+      if (ensuredStake.injected.length > 0) generationRepairs.push(ensuredStake.note);
+      if (candidates.length >= 2) {
+        const tourney = runHookTournament(candidates, {
+          eligibility: (candidate) => {
+            try {
+              assertHookIsFresh(candidate.text, hookExemplars, reelTopic);
+              assertHookQuality(candidate.text);
+              // Batch 9: pre-tournament hook-title cap (see in-loop site).
+              if (rapidListConfig) assertHookTitleLength(candidate.text);
+              return { eligible: true };
+            } catch (err) {
+              return { eligible: false, reason: err instanceof Error ? err.message : 'freshness/quality guard rejected candidate' };
+            }
+          },
+        });
+        hookTournamentRecord = { candidates: tourney.ranked.map((r) => ({ id: r.candidate.id, text: r.candidate.text, family: String(r.candidate.family), score: r.total })), winnerId: tourney.winner.candidate.id, reasoning: tourney.reasoning };
+        generationRepairs.push(`Hook tournament candidates scored: ${tourney.ranked.map((r) => `"${r.candidate.text}" (${r.candidate.family}) ${r.total}/10`).join(' | ')}.`);
+        generationRepairs.push(`Hook tournament: ${tourney.reasoning}${tourney.warning ? ` (${tourney.warning})` : ''}`);
+        const winner = tourney.winner.candidate;
+        if (premiseClipHookResolved.enabled || String(winner.family) === 'premise_clip' || brainPlan.hookFamily === 'premise_clip') {
+          premiseHookPlan = makePremiseHookPlan(winner.premiseVisualQuery || winner.firstVisualDescription || winner.text, winner.text);
+        }
+        if (winner.id !== 'script-hook' && winner.text.trim() !== (stage2Data.hook ?? '').trim()) {
+          const prevHook = stage2Data.hook;
+          stage2Data.hook = winner.text;
+          if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+            stage2Data.scenes[0].onScreenCaption = winner.text;
+          }
+          generationRepairs.push(`Hook tournament winner "${winner.text}" (${winner.family}) replaced script hook "${prevHook}" (freshness-eligible by construction).`);
+        }
+      } else {
+        generationRepairs.push('Hook tournament: fewer than 2 candidates returned; script hook is a default, not a pick.');
+      }
+    } catch (tourneyErr) {
+      generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); script hook kept.`);
+    }
+  }
+
+  // Batch 12 lane C: final first-second triple-stake audit. Runs AFTER
+  // tournament winner swap, buyer-detail anchoring and stance repair —
+  // the tournament scores candidate units but its swap carries only hook
+  // text into scene 1, so spoken/visual can stay generic under a stakeful
+  // title. One budget-guarded provider call maximum, generation lane cap
+  // only (protected critique reserve never drawn), earned per-channel
+  // acceptance, everything disclosed in generationRepairs. Batch 13:
+  // the call is allocation priority 2 (hook ceiling; stance gate
+  // first), and quota unavailable/exhausted or still-failing runs
+  // deterministic buyer-verbatim fallback enforcement (stake line /
+  // enforced hook card carried to sourcing below).
+  if (stage2Data.scenes?.[0]) {
+    try {
+      const rapidBudget = rapidListConfig
+        ? rapidListConfigWordBudget(rapidListConfig)
+        : null;
+      const rapidSpec = rapidListConfig
+        ? rapidListVariantSpec(rapidListConfig.variant)
+        : null;
+      const firstSecond = await repairFirstSecondStake({
+        hook: stage2Data.hook ?? '',
+        scene: stage2Data.scenes[0],
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+        restOfScriptTexts: (stage2Data.scenes ?? [])
+          .slice(1)
+          .flatMap((sc) => [sc.voiceoverLine ?? '', sc.onScreenCaption ?? '']),
+        maxSpokenWords: rapidBudget
+          ? rapidBudget.maxWords
+          : pacingPlan.maxVoiceWordsPerScene,
+        minSpokenWords: rapidBudget ? rapidBudget.minWords : undefined,
+        minCaptionWords: rapidSpec ? rapidSpec.captionWords.min : undefined,
+        maxCaptionWords: rapidSpec ? rapidSpec.captionWords.max : undefined,
+        // Fallback must not break the stance gate it sits behind:
+        // a verdict scene-1 line stays a verdict or fallback refuses.
+        spokenFallbackGuard:
+          rapidSpec?.stanceSurface === 'spoken'
+            ? (candidate, original) =>
+                detectVerdictLine(original).verdict && !hasNegatedStanceSignal(original) &&
+                !(detectVerdictLine(candidate).verdict && !hasNegatedStanceSignal(candidate))
+                  ? 'original scene-1 line already reads as a verdict and the buyer fragment does not'
+                  : null
+            : undefined,
+        trySpendQuota: () => repairAllocator.trySpend('first_second'),
+        provider: deadlineMs - Date.now() > 75_000
+          ? async (req) => {
+              const multi = await callMultiLlmChain({
+                prompt: req.prompt, stage: 'First-second repair', keySource, expectJson: true,
+                timeoutMs: STAGE_TIMEOUTS_MS.stage2Script,
+                budgetMs: Math.max(0, deadlineMs - Date.now()),
+                reserveAttempt: reserveRepairAttempt('first_second'),
+                onAttempt: (a) => onProgress?.({ providerAttempt: a }),
+              }).catch((err) => {
+                const bits =
+                  (err as { record?: { quotaDisclosures?: string[] } })?.record
+                    ?.quotaDisclosures ?? [];
+                for (const bit of bits) {
+                  generationRepairs.push(`First-second repair quota: ${bit}`);
+                }
+                throw err;
+              });
+              for (const bit of multi.quotaDisclosures) {
+                generationRepairs.push(`First-second repair quota: ${bit}`);
+              }
+              costs.push(calculateStageCost({
+                stage: `2c. First-second stake repair (${multi.provider}/${multi.model})`,
+                provider: multi.provider, model: multi.model,
+                attemptedChain: multi.attemptedChain,
+                estimatedBeforeUsd: ESTIMATED_TEXT_STAGE_USD,
+                inputTokens: multi.inputTokens, outputTokens: multi.outputTokens,
+                thoughtTokens: multi.thoughtTokens, durationMs: multi.elapsedMs,
+                status: multi.usedFallback ? 'fallback' : 'ok',
+                errorMessage: multi.fallbackSummary,
+              }));
+              return extractJsonObject<FirstSecondRewrite>(multi.text ?? '{}');
+            }
+          : null,
+      });
+      stage2Data.scenes[0] = firstSecond.scene;
+      firstSecondHookCardPlan = firstSecond.fallback?.hookCardPlan ?? null;
+      generationRepairs.push(...firstSecond.disclosures);
+    } catch (firstSecondErr) {
+      generationRepairs.push(
+        `First-second triple-stake audit skipped (${firstSecondErr instanceof Error ? firstSecondErr.message : 'error'}); scene 1 kept as scripted, disclosed.`
+      );
+    }
+  }
+  releaseRepair('first_second', 'first-second audit/repair finished');
+  generationRepairs.push(
+    ...repairAllocator.drainDisclosures(),
+    repairAllocator.summary()
+  );
+
+  // Batch 23A: bounded dry script repair (scriptCraft repairScriptDry
+  // via scriptAuditGate) on the FINAL script — after tournament,
+  // buyer-detail anchoring, stance and first-second repairs, before
+  // BGM/sourcing/TTS/render spend anything on these words. Zero
+  // provider calls. Pipeline invariants guarded: hook locked
+  // (tournament/first-second own it), spoken/caption word budgets,
+  // rapid-list stance verdicts preserved; every applied/refused
+  // change disclosed in generationRepairs and the scriptAudit record.
+  let scriptRepairRecord: ScriptAuditRecord['repair'];
+  if (stage2Data.scenes?.length) {
+    try {
+      const rapidBudget = rapidListConfig
+        ? rapidListConfigWordBudget(rapidListConfig)
+        : null;
+      const rapidSpec = rapidListConfig
+        ? rapidListVariantSpec(rapidListConfig.variant)
+        : null;
+      const repaired = repairScenesScriptDry(
+        {
+          hook: stage2Data.hook ?? '',
+          scenes: stage2Data.scenes,
+          buyerDetail: params.buyerDetail?.trim() || null,
+          niche: workspace.niche,
+          topic: reelTopic || stage2Data.title || null,
+          structure: rapidListConfig ? 'rapid_list' : brainPlan.structure,
+          pointCount: rapidListConfig?.pointCount,
+        },
+        {
+          hookLocked: true,
+          maxSpokenWords: rapidBudget
+            ? rapidBudget.maxWords
+            : pacingPlan.maxVoiceWordsPerScene,
+          maxCaptionWords: rapidSpec ? rapidSpec.captionWords.max : 11,
+          guard: (change, scene) => {
+            // Rapid-list stance gate sits behind this repair: a
+            // verdict surface line must stay a verdict.
+            if (!rapidSpec || rapidSpec.stanceSeverity !== 'fail') return null;
+            if (
+              rapidSpec.stanceSurface === 'spoken' &&
+              (change.kind === 'spoken_line' ||
+                change.kind === 'join_connector' ||
+                change.kind === 'greeting_strip')
+            ) {
+              const afterLine =
+                change.after.split('|').pop()?.trim() ?? change.after;
+              if (
+                detectVerdictLine(scene.voiceoverLine).verdict && !hasNegatedStanceSignal(scene.voiceoverLine) &&
+                !(detectVerdictLine(afterLine).verdict && !hasNegatedStanceSignal(afterLine))
+              ) {
+                return 'original line already reads as a stance verdict and the repaired line does not';
+              }
+            }
+            if (
+              rapidSpec.stanceSurface === 'caption' &&
+              change.kind === 'payoff_proof_caption' &&
+              detectVerdictLine(scene.onScreenCaption).verdict && !hasNegatedStanceSignal(scene.onScreenCaption) &&
+              !(detectVerdictLine(change.after).verdict && !hasNegatedStanceSignal(change.after))
+            ) {
+              return 'original caption already reads as a stance verdict and the repaired caption does not';
+            }
+            return null;
+          },
+        }
+      );
+      stage2Data.scenes = repaired.scenes;
+      stage2Data.hook = repaired.hook;
+      scriptRepairRecord = repaired.repair;
+      generationRepairs.push(...repaired.disclosures);
+      // Repair touched spoken lines after the originality final lint;
+      // re-lint so the record judges the script that actually ships.
+      const relint = lintOriginality({
+        hook: stage2Data.hook ?? '',
+        title: stage2Data.title ?? '',
+        lines: (stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+      });
+      if (originalityResult && relint.score !== originalityResult.score) {
+        generationRepairs.push(
+          `Originality re-lint after dry script repair: ${originalityResult.score}/10 -> ${relint.score}/10 (record updated to the repaired script).`
+        );
+      }
+      originalityResult = relint;
+      if (params.buyerDetail?.trim()) {
+        buyerDetailUsedFinal = buyerDetailUsed(params.buyerDetail, [
+          stage2Data.hook ?? '',
+          ...(stage2Data.scenes ?? []).map((sc) => sc.voiceoverLine ?? ''),
+        ]).used;
+      }
+    } catch (scriptRepairErr) {
+      generationRepairs.push(
+        `Dry script repair skipped (${scriptRepairErr instanceof Error ? scriptRepairErr.message : 'error'}); script kept as written, disclosed. Final script audit below still gates approval.`
+      );
+    }
+  }
+
+  // Batch 3 BGM sourcing: licence-honest Openverse Audio track, filtered
+  // at sourcing time for commercial use (NC/ND/unknown excluded), licence
+  // + creator + source recorded. Honest null + reason when nothing usable;
+  // the reel then carries voice/captions only, disclosed. A Studio-chosen
+  // licensedMusicAssetId (human choice) wins over auto-sourcing.
+  let musicAsset: AssetProvenance | undefined;
+  let bgmNote = '';
+  const chosenMusic = licensedMusicAssetId
+    ? workspace.materials.find((m) => m.id === licensedMusicAssetId)
+    : undefined;
+  if (chosenMusic) {
+    musicAsset = chosenMusic;
+    bgmNote = `Music: Studio-chosen track "${chosenMusic.title}" (licence ${chosenMusic.licence}).`;
+  } else if (params.bgmSourcing !== false) {
+    onProgress?.({ stage: PIPELINE_STAGE_LABELS.bgmSourcing, progress: 34 });
+    // Batch 12D: BGM overall cap, shrunk against the job deadline
+    // (reserve = sourcing floor + everything after sourcing). This
+    // stage took ~2 minutes in the 14 Dec live run before scene
+    // sourcing even started. Optional stage: skipped disclosed
+    // when <5s of budget remains.
+    const bgmBudgetMs = stageBudgetMs({
+      capMs: BGM_SOURCING_CAP_MS,
+      remainingMs: jobRemainingMs(),
+      reserveAfterMs: RESERVE_AFTER_BGM_MS,
+    });
+    generationRepairs.push(
+      stageBudgetNote({
+        stage: 'BGM sourcing',
+        budgetMs: bgmBudgetMs,
+        capMs: BGM_SOURCING_CAP_MS,
+        remainingMs: jobRemainingMs(),
+        reserveAfterMs: RESERVE_AFTER_BGM_MS,
+        fallback: 'honest no-music (voice/captions only)',
+      })
+    );
+    if (bgmBudgetMs < OPTIONAL_STAGE_MIN_MS) {
+      bgmNote =
+        'No BGM attached: BGM sourcing skipped — job-deadline budget exhausted ' +
+        '(reserves for sourcing/voice/eyes/meme/critique preserved). Reel carries voice/captions only.';
+    } else try {
+      const sourced = await sourceBgmForReel({
+        creatorId: workspace.id,
+        mood: effectiveRecipe.mood,
+        niche: workspace.niche,
+        topic: topicPromptSection ?? safeFocus ?? '',
+        mode: 'agency',
+        reelDurationSec: pacingPlan.targetTotalSec,
+        needBeatAlignedDrop: brainPlan.soundPlan.bgmIntro === 'tonal_buildup',
+        budgetMs: bgmBudgetMs,
+      });
+      if (sourced.asset) {
+        musicAsset = sourced.asset;
+        if (!workspace.materials.some((m) => m.id === sourced.asset!.id)) {
+          workspace.materials.unshift(sourced.asset);
+        }
+        bgmNote = `Music sourced: ${sourced.note}`;
+      } else {
+        bgmNote = `No BGM attached: ${sourced.reason} Reel carries voice/captions only.`;
+      }
+    } catch (bgmErr) {
+      bgmNote = `No BGM attached: sourcing failed (${bgmErr instanceof Error ? bgmErr.message : 'error'}). Reel carries voice/captions only.`;
+    }
+  } else {
+    bgmNote = 'BGM sourcing off for this run; reel carries voice/captions only.';
+  }
+  // Batch 13C: reuse before silence. B11-live shipped with no BGM
+  // (45s cap exhausted by download timeouts; judge sound 7 -> 6)
+  // although a licence-recorded track already sat in workspace
+  // materials. When fresh sourcing produced nothing and BGM is not
+  // switched off, reuse the best already-licensed workspace track
+  // whose file is actually on disk — disclosed, licence unchanged.
+  if (!musicAsset && params.bgmSourcing !== false) {
+    const reusable = pickReusableLicensedBgm(workspace.materials, {
+      mood: effectiveRecipe.mood,
+    });
+    if (reusable && localAssetFileExists(workspace.id, reusable.mediaUrl)) {
+      musicAsset = reusable;
+      bgmNote +=
+        ` Reused already-licensed workspace track "${reusable.title}" ` +
+        `(licence ${reusable.licence}${reusable.moodTag ? `, mood ${reusable.moodTag}` : ''}` +
+        `${typeof reusable.bpm === 'number' ? `, measured ${reusable.bpm} BPM` : ''}) ` +
+        'instead of shipping voice-only; fresh sourcing failure above stands disclosed.';
+    }
+  }
+  generationRepairs.push(bgmNote);
 
   // Normalize draft scenes (preserving verified creator_original uploads if picked)
   const rawDraftScenes: ReelScene[] = (stage2Data.scenes ?? []).slice(0, 12).map((sc, idx) => {
@@ -1906,13 +3253,13 @@ Return structured JSON matching the exact schema.`;
     return {
       sceneNumber: idx + 1,
       durationSec: pacingPlan.perSceneSec,
-      visualSourceType: pickedCreatorAsset ? 'creator_original' : 'licensed_stock',
+      visualSourceType: pickedCreatorAsset ? 'creator_original' : 'text_card', // batch94: no asset/licence evidence yet; sourcing attaches real record
       visualAssetId: pickedCreatorAsset?.id,
       visualDescription: sc.visualDescription,
       onScreenCaption: sc.onScreenCaption.trim(),
       voiceoverLine: sc.voiceoverLine.trim(),
       soundCue: musicAsset
-        ? `Track "${musicAsset.title}" (${musicAsset.bpm ? `${musicAsset.bpm} BPM` : 'timed'}, ducked 20–26 dB under voice)`
+        ? `Track "${musicAsset.title}" (${brainPlan.soundPlan.bgmIntro.replace(/_/g, ' ')} intro, ducked under voice, licence ${musicAsset.licence})`
         : 'No music — voice/silence only',
       safeZoneNote: sc.safeZoneNote || 'Center safe zone (x:38-452, y:24%-68%)',
       // Stage 2 now authors these; default when the model omits them.
@@ -1936,7 +3283,29 @@ Return structured JSON matching the exact schema.`;
     ...captionVoiceRepair.repairs.map((r) => `Scene ${r.sceneNumber}: ${r.action}`),
     ...captionVoiceRepair.flags.map((r) => `Scene ${r.sceneNumber} FLAGGED: ${r.action}`)
   );
-  let draftScenes = captionVoiceRepair.scenes;
+  // Batch 4 caption authoring: noun-list/abstract filler captions are
+  // repaired from the spoken line's sharpest phrase or flagged unresolved.
+  // Batch 6: rapid-list labels are accumulating point text governed by
+  // the format lint (two-tier verdict captions included). Running the
+  // generic caption repair here replaced labels with voice substrings,
+  // which C1 then reverted to noun labels — churn with false notes.
+  const captionLint = (() => {
+    if (!rapidListConfig) return lintAndRepairCaptions(captionVoiceRepair.scenes);
+    // Batch 7: rapid labels are no longer exempt. Repair only noun labels
+    // with a sharp complete phrase that is not the voice line; unresolved
+    // labels stay and fail the rapid noun_label lint (approval blocked).
+    const repaired = lintAndRepairCaptions(captionVoiceRepair.scenes);
+    const scenes = repaired.scenes.map((sc, i) => {
+      const original = captionVoiceRepair.scenes[i];
+      if (!isNounLabelCaption(original.onScreenCaption)) return original;
+      if (!isNounLabelCaption(sc.onScreenCaption) && sc.onScreenCaption.trim().toLowerCase() !== sc.voiceoverLine.trim().toLowerCase()) return sc;
+      return original;
+    });
+    const notes = repaired.repairs.filter((r) => /noun|filler|fragment/i.test(r));
+    return { scenes, repairs: notes };
+  })();
+  generationRepairs.push(...captionLint.repairs);
+  let draftScenes = captionLint.scenes;
   {
     const paced = enforcePacingPlan(draftScenes, pacingPlan);
     draftScenes = paced.scenes;
@@ -1972,16 +3341,168 @@ Return structured JSON matching the exact schema.`;
   let sceneVisualRecords: SceneVisualRecord[] = [];
   let textCardScenes: number[] = [];
   try {
+    // Batch 9 live: if every tournament candidate was disqualified
+    // over-cap, the script hook must not ship over-cap either.
+    if (rapidListConfig && stage2Data.hook) {
+      const shortened = shortenHookTitle(stage2Data.hook, HOOK_TITLE_MAX_CHARS);
+      if (shortened.changed) {
+        const prevHook = stage2Data.hook;
+        stage2Data.hook = shortened.text;
+        if (draftScenes[0] && draftScenes[0].onScreenCaption?.trim() === prevHook.trim()) {
+          draftScenes[0].onScreenCaption = shortened.text;
+        }
+        generationRepairs.push(
+          `Hook title cap repair: "${prevHook}" (${prevHook.length} chars) deterministically shortened to "${shortened.text}" (${shortened.text.length} chars, fits=${shortened.fits}) so the rapid-list title renders at full size; disclosed, not provider-written.`
+        );
+        if (premiseHookPlan) premiseHookPlan = makePremiseHookPlan(draftScenes[0]?.visualDescription || shortened.text, shortened.text);
+        // Batch 13: enforced hook card follows the shortened hook,
+        // buyer stake line preserved verbatim.
+        if (firstSecondHookCardPlan) {
+          firstSecondHookCardPlan = buildHookCardPlan(
+            shortened.text,
+            firstSecondHookCardPlan.reason,
+            { stakeLine: firstSecondHookCardPlan.stakeLine }
+          );
+        }
+      }
+    }
+    if (premiseClipHookResolved.enabled && !premiseHookPlan) {
+      premiseHookPlan = makePremiseHookPlan(draftScenes[0]?.visualDescription || stage2Data.hook || stage2Data.title, stage2Data.hook || stage2Data.title);
+    }
+    // Batch 11A premise-vision quota-first: the premise rung inside
+    // sourceRealVisualsForScenes runs before the stock loop (stock
+    // vision) and the eyes lane runs after sourcing, so premise
+    // verification is this run's first vision-lane spend by
+    // construction. Snapshot the lane before sourcing so the run
+    // record shows what premise had to work with; ordering cannot
+    // create quota, and a capped lane is disclosed, never hidden.
+    if (premiseHookPlan) {
+      const visionLane = getSharedQuotaBudget().snapshot().lanes.vision;
+      generationRepairs.push(
+        `Premise vision quota-first: vision lane ${visionLane.spentToday}/${visionLane.cap} used today, ${visionLane.remainingSpendable} spendable before sourcing; ` +
+          'premise verification spends before stock-vision/eyes lanes in this run' +
+          (visionLane.remainingSpendable === 0
+            ? ' — lane exhausted, premise clip cannot be vision-verified and scene 1 will fall to the designed hook card unless creator/proof material covers it.'
+            : '.')
+      );
+    }
+    // Batch 12A sourcing deadline: one shared budget for premise
+    // (child <=90s) + stock + per-scene YouTube, all sourcing
+    // <=240s, with a host-class circuit breaker on download hangs.
+    // Batch 12D: the 240s cap is now also bounded by the whole-job
+    // deadline — min(240s, remaining job time - 280s reserve for
+    // voice/arrange/eyes/meme/critique/finalize), floored at 60s.
+    // Attempt 2 (14 Dec) proved 240s alone still starves critique
+    // when BGM/script already spent ~150s. The premise child
+    // (<=90s) is clamped by this total, so it shrinks with it.
+    onProgress?.({ stage: PIPELINE_STAGE_LABELS.sceneSourcing, progress: 48 });
+    const sourcingBudgetMs = stageBudgetMs({
+      capMs: SOURCING_TOTAL_BUDGET_MS,
+      remainingMs: jobRemainingMs(),
+      reserveAfterMs: RESERVE_AFTER_SOURCING_MS,
+      floorMs: SOURCING_FLOOR_MS,
+    });
+    const sourcingBudget = createSourcingBudget({ budgetMs: sourcingBudgetMs });
+    generationRepairs.push(
+      `Sourcing deadline budget: premise <=${Math.round(Math.min(SOURCING_PREMISE_BUDGET_MS, sourcingBudgetMs) / 1000)}s, ` +
+        `all scene sourcing <=${Math.round(sourcingBudgetMs / 1000)}s ` +
+        `(cap ${Math.round(SOURCING_TOTAL_BUDGET_MS / 1000)}s, ${Math.round(jobRemainingMs() / 1000)}s of job time left, ` +
+        `${Math.round(RESERVE_AFTER_SOURCING_MS / 1000)}s reserved for voice/arrange/eyes/meme/critique/finalize), ` +
+        'per-download timeout min(existing cap, remaining budget); a download hang trips its host class for the run ' +
+        'and scenes fall through to hook/text cards disclosed. Critique budget floor preserved.'
+    );
     const sourced = await sourceRealVisualsForScenes({
       workspace,
       scenes: draftScenes,
       reelTitle: stage2Data.title,
       recipe: effectiveRecipe,
+      videoSourcing: params.videoSourcing !== false,
+      visualPolicy: { lane: params.visualLane ?? 'auto' },
+      premiseHook: premiseHookPlan ?? undefined,
+      // Batch 15A: scene-1 generic YouTube vision-scored vs real hook.
+      hookText: stage2Data.hook ?? undefined,
+      // Batch 10B: buyer figures may become a proof-card scene.
+      buyerDetail: params.buyerDetail?.trim() || undefined,
+      sourcingBudget,
     });
     sourcedScenes = sourced.scenes;
     sceneVisualRecords = sourced.sceneVisualRecords;
     textCardScenes = sourced.textCardScenes;
     generationRepairs.push(...sourced.visualFallbackNotes);
+    // Batch 11A hook visual match: scene 1 must show the hook stake
+    // or become a designed hook card — never irrelevant/unscored
+    // stock (B10 printer defect; generic-YouTube skip alone left
+    // unscored stock able to fill scene 1). The premise vision call
+    // already scored the hook stake (asset tag below); stock vision
+    // relevance is the fallback score. No extra vision call here.
+    if (sourcedScenes.length > 0 && (stage2Data.hook ?? '').trim()) {
+      const scene1 = sourcedScenes[0];
+      const boundAsset = scene1.visualAssetId
+        ? workspace.materials.find((m) => m.id === scene1.visualAssetId)
+        : undefined;
+      const decision = decideHookVisualMatch({
+        hookText: stage2Data.hook,
+        premiseAttempted: Boolean(premiseHookPlan && params.videoSourcing !== false),
+        scene1,
+        premiseVisionVerified: Boolean(boundAsset?.tags?.includes('premise_vision_verified')),
+        // Batch 46: markers keep only with a declaration from
+        // evidence — bound creator asset origin, proof-card plan on
+        // the scene, or the sourcing text-card rung record.
+        creatorMaterialDeclared: boundAsset?.origin === 'creator_original',
+        proofCardDeclared: Boolean(scene1.proofCard?.lines?.length),
+        textCardDeclared: textCardScenes.includes(scene1.sceneNumber),
+      });
+      generationRepairs.push(decision.note);
+      // Batch 13 first-second enforcement: the visual channel failed
+      // the triple-stake audit and quota could not repair it, so
+      // scene 1 is the enforced stake hook card — unless creator /
+      // proof / premise-verified material genuinely shows the stake.
+      // Vision-scored stock against the scene need does NOT supersede:
+      // the described shot already failed the stake audit.
+      const enforcedPlan = firstSecondHookCardPlan;
+      const superseded =
+        decision.kind === 'keep' &&
+        (decision.scoreSource === 'creator' ||
+          decision.scoreSource === 'proof_card' ||
+          decision.scoreSource === 'premise_vision');
+      if (enforcedPlan && superseded) {
+        generationRepairs.push(
+          `First-second fallback enforcement: enforced hook card superseded by ${decision.scoreSource.replace(/_/g, ' ')} material on scene 1, which shows the stake; card not applied, disclosed.`
+        );
+      } else if (enforcedPlan) {
+        sourcedScenes[0] = applyHookCardToScene(
+          scene1 as unknown as Record<string, unknown>,
+          enforcedPlan
+        ) as unknown as ReelScene;
+        if (!textCardScenes.includes(scene1.sceneNumber)) textCardScenes.push(scene1.sceneNumber);
+        sceneVisualRecords = sceneVisualRecords.filter((r) => r.sceneIndex !== scene1.sceneNumber);
+        generationRepairs.push(
+          `First-second fallback enforcement applied: ${enforcedPlan.note}`
+        );
+      } else if (decision.kind === 'hook_card') {
+        sourcedScenes[0] = applyHookCardToScene(
+          scene1 as unknown as Record<string, unknown>,
+          decision.plan
+        ) as unknown as ReelScene;
+        if (!textCardScenes.includes(scene1.sceneNumber)) textCardScenes.push(scene1.sceneNumber);
+        sceneVisualRecords = sceneVisualRecords.filter((r) => r.sceneIndex !== scene1.sceneNumber);
+      }
+    } else if (firstSecondHookCardPlan && sourcedScenes.length > 0) {
+      // No hook text for the match decision, but enforcement still
+      // holds: the card carries the buyer stake line.
+      sourcedScenes[0] = applyHookCardToScene(
+        sourcedScenes[0] as unknown as Record<string, unknown>,
+        firstSecondHookCardPlan
+      ) as unknown as ReelScene;
+      if (!textCardScenes.includes(sourcedScenes[0].sceneNumber))
+        textCardScenes.push(sourcedScenes[0].sceneNumber);
+      sceneVisualRecords = sceneVisualRecords.filter(
+        (r) => r.sceneIndex !== sourcedScenes[0].sceneNumber
+      );
+      generationRepairs.push(
+        `First-second fallback enforcement applied: ${firstSecondHookCardPlan.note}`
+      );
+    }
     logStage(runId, '2B. Scene Visual Sourcing', 'OK', {
       scenesCount: sourcedScenes.length,
       providersUsed: sourced.providersUsed,
@@ -2006,6 +3527,15 @@ Return structured JSON matching the exact schema.`;
     generationRepairs.push(
       `Scene visual sourcing failed (${reason}); all ${sourcedScenes.length} scene(s) fell back to labelled text cards. Approval remains gated by critique and lint.`
     );
+    if (firstSecondHookCardPlan && sourcedScenes.length > 0) {
+      sourcedScenes[0] = applyHookCardToScene(
+        sourcedScenes[0] as unknown as Record<string, unknown>,
+        firstSecondHookCardPlan
+      ) as unknown as ReelScene;
+      generationRepairs.push(
+        `First-second fallback enforcement applied after sourcing failure: ${firstSecondHookCardPlan.note}`
+      );
+    }
     logStage(runId, '2B. Scene Visual Sourcing', 'FALLBACK', { reason, textCardScenes });
   }
 
@@ -2023,6 +3553,7 @@ Return structured JSON matching the exact schema.`;
     captionAnimationOverride,
     preferredTransition: transitionOverride,
     recipe: effectiveRecipe,
+    midPointInterrupts: rapidListConfig?.variant === 'verdict_5',
   });
   const musicDuckGain = computeMusicDuckingGain(includeVoiceover);
 
@@ -2052,7 +3583,12 @@ Return structured JSON matching the exact schema.`;
   const primaryCaption = captionOptions.find((c) => c.lintPassed) ?? captionOptions[0];
   const primaryHashtags = primaryCaption?.text.match(/#[A-Za-z0-9_]+/g) ?? [];
 
-  onProgress?.({ stage: '3. Voice Chain', progress: 62 });
+  onProgress?.({
+    stage: params.voiceTakeFilePath
+      ? PIPELINE_STAGE_LABELS.voiceHumanTake
+      : PIPELINE_STAGE_LABELS.voiceTtsChain,
+    progress: 62,
+  });
   // ── STAGE 3: Voice Chain (ElevenLabs Paid balance-checked -> Gemini TTS -> edge-tts -> text-led) ─
   let audioWavBase64: string | undefined;
   let audioMimeType: string | undefined;
@@ -2060,17 +3596,146 @@ Return structured JSON matching the exact schema.`;
   let audioVoicePath: VoicePathId = 'text_led';
   let audioVoicePathDetail = 'Text-led (voiceover switched off for this reel).';
   let audioLoudness: AudioLoudnessReport | undefined;
+  // Batch 17: tempo actually applied by the voice chain (1 = none),
+  // declared to the TTS ears harness instead of parsed from notes.
+  let audioTempoFactor = 1;
   const fullNarration = normalizedScenes.map((s) => s.voiceoverLine).join(' ');
 
-  if (includeVoiceover && fullNarration.trim().length > 0 && checkBudget(ESTIMATED_TTS_STAGE_USD).allowed) {
-    const chosenVoice = sanitizeGeminiVoiceName(ttsVoiceName || workspace.voiceProfile.ttsVoiceName);
-    const ttsStyle = `${workspace.voiceProfile.ttsStyleDirection}. Speak naturally like a young Indian person talking quietly at night, clear Hindi/Hinglish pronunciation, never theatrical or robotic.`;
+  // Batch 3 voice direction + anti-monotone audit (deterministic, disclosed).
+  const voiceDirection = buildVoiceDirection({
+    lines: normalizedScenes.map((s) => s.voiceoverLine),
+    plan: brainPlan,
+    baseStyleDirection: workspace.voiceProfile.ttsStyleDirection,
+    niche: workspace.niche,
+    goal: params.goal,
+    topic: reelTopic,
+    // Batch 15: beat-derived pacing/emphasis/pauses by niche/format.
+    beatDirection: true,
+    format: rapidListConfig ? 'rapid_list' : undefined,
+  });
+  const voiceRenderings = voiceProviderRenderings(voiceDirection);
+  generationRepairs.push(auditVoiceAuthenticityProxy(voiceDirection).disclosure);
+  const antiMonotone = auditAntiMonotone(voiceDirection);
+  if (antiMonotone.issues.length) {
+    generationRepairs.push(`Anti-monotone audit ${antiMonotone.score}/100: ${antiMonotone.issues.map((i) => i.repairDirective).join(' ')}`);
+  }
+  if (!params.voiceTakeFilePath) {
+    const ttsGuidance = buildTtsLaneGuidance({ geminiTtsAvailable: Boolean(resolveServerApiKey(keySource)) });
+    if (ttsGuidance.showRecordedTakeRecommendation) {
+      generationRepairs.push(`Voice lane guidance: ${ttsGuidance.headline} ${ttsGuidance.evidenceNote ?? ''}`.trim());
+    }
+  }
+  const monotone = auditMonotone(normalizedScenes.map((s) => s.voiceoverLine));
+  generationRepairs.push(
+    `Voice direction: ${voiceDirection.lines.length} directed line(s), pauses ${voiceDirection.totalPauseSec.toFixed(2)}s total; anti-monotone ${monotone.score}/100 (${monotone.grade})${monotone.issues.length ? ` — ${monotone.issues.map((i) => i.repairDirective).join(' ')}` : ''}`
+  );
+  const voiceLane = buildVoiceLaneStatus({
+    // Batch 40: evidenced file, not a fabricated take object.
+    humanTakeEvidenced: Boolean(params.voiceTakeFilePath),
+    elevenLabs: 'unknown',
+    geminiTtsAvailable: Boolean(resolveServerApiKey(keySource)),
+  });
+  generationRepairs.push(`Voice lane: ${voiceLane.summary}`);
+
+  let voiceTakeReport: VoiceTakeAlignmentReport | null = null;
+  if (includeVoiceover && params.voiceTakeFilePath) {
+    // Recorded human take drives the reel (segment-aligned, no cloning).
+    // Batch 12D: import ffmpeg calls share the voice-stage budget
+    // against the job deadline; failure falls back to TTS disclosed.
+    const takeBudgetMs = stageBudgetMs({
+      capMs: VOICE_CHAIN_CAP_MS,
+      remainingMs: jobRemainingMs(),
+      reserveAfterMs: RESERVE_AFTER_VOICE_MS,
+      floorMs: VOICE_FLOOR_MS,
+    });
+    generationRepairs.push(
+      stageBudgetNote({
+        stage: 'human voice take import',
+        budgetMs: takeBudgetMs,
+        capMs: VOICE_CHAIN_CAP_MS,
+        remainingMs: jobRemainingMs(),
+        reserveAfterMs: RESERVE_AFTER_VOICE_MS,
+        fallback: 'TTS chain',
+      })
+    );
+    const imported = await importVoiceTake(
+      params.voiceTakeFilePath,
+      normalizedScenes.map((s) => ({ sceneNumber: s.sceneNumber, durationSec: s.durationSec, voiceoverLine: s.voiceoverLine })),
+      { timeoutMs: takeBudgetMs }
+    );
+    if (imported.ok) {
+      voiceTakeReport = imported.report;
+      audioWavBase64 = imported.alignedWavBase64;
+      audioMimeType = 'audio/wav';
+      audioVoiceName = 'Human recorded take';
+      audioVoicePath = 'human_take';
+      audioVoicePathDetail = `Recorded human take, segment-aligned (${imported.report.segments.length} speech segment(s)); ${imported.report.warnings.join(' ') || 'no alignment warnings.'}`;
+      audioLoudness = {
+        preRmsDb: imported.report.loudness.rmsDb,
+        prePeakDb: imported.report.loudness.peakDb,
+        preClipped: imported.report.loudness.clippedSamples,
+        rmsDb: imported.report.loudness.rmsDb,
+        estimatedLufs: imported.report.loudness.estimatedLufs,
+        peakDb: imported.report.loudness.peakDb,
+        clippedSamples: imported.report.loudness.clippedSamples,
+        normalized: true,
+        durationSec: imported.report.alignedDurationSec,
+      };
+      generationRepairs.push(`Human voice take imported: ${audioVoicePathDetail}`);
+      generationRepairs.push(assessGuidedTakeAlignment(imported.report.scenes).note);
+    } else {
+      generationRepairs.push(`Human voice take import failed (${imported.reason}); falling back to TTS chain.`);
+    }
+  }
+
+  if (!audioWavBase64 && includeVoiceover && fullNarration.trim().length > 0 && checkBudget(ESTIMATED_TTS_STAGE_USD).allowed) {
+    const sanitizedChosenVoice = sanitizeGeminiVoiceName(ttsVoiceName || workspace.voiceProfile.ttsVoiceName);
+    const chosenVoice = sanitizedChosenVoice || sanitizeGeminiVoiceName(undefined);
+    if (!sanitizedChosenVoice) generationRepairs.push('Gemini voice name was not recognised and was withheld; documented default voice used, disclosed.'); // batch70
+    // Batch 17 direction-dilution fix: the directed plan already
+    // carries the workspace base verbatim + arc + per-line beat
+    // clauses. The old prepend duplicated the base and, on
+    // non-rapid runs, added a generic quiet-night direction
+    // contradicting the directed arc/pace. Compose from
+    // the plan only (rapid pace override inside compose).
+    const ttsStyle = composeTtsStyleDirection({
+      plan: voiceDirection,
+      rapidList: Boolean(rapidListConfig),
+    });
+    generationRepairs.push(ttsStyle.disclosure);
+    // Batch 12D: whole voice chain (all attempts) capped against
+    // the job deadline; attempts shrink/skip disclosed inside.
+    const voiceBudgetMs = stageBudgetMs({
+      capMs: VOICE_CHAIN_CAP_MS,
+      remainingMs: jobRemainingMs(),
+      reserveAfterMs: RESERVE_AFTER_VOICE_MS,
+      floorMs: VOICE_FLOOR_MS,
+    });
+    generationRepairs.push(
+      stageBudgetNote({
+        stage: 'voice chain',
+        budgetMs: voiceBudgetMs,
+        capMs: VOICE_CHAIN_CAP_MS,
+        remainingMs: jobRemainingMs(),
+        reserveAfterMs: RESERVE_AFTER_VOICE_MS,
+        fallback: 'text-led voice',
+      })
+    );
     const voiceResult = await generateVoiceoverWithChain({
-      text: fullNarration,
+      text: voiceDirection.directedText || fullNarration,
       voiceName: chosenVoice,
-      styleDirection: ttsStyle,
+      styleDirection: ttsStyle.styleDirection,
       keySource,
       timeoutMs: STAGE_TIMEOUTS_MS.stage3Tts,
+      totalBudgetMs: voiceBudgetMs,
+      targetDurationSec: rapidListConfig
+        ? rapidListConfig.pointCount * rapidListConfig.perPointSec
+        : undefined,
+      maxTempo: rapidListConfig ? RAPID_LIST_TTS_MAX_TEMPO : undefined,
+      elevenLabsVoiceSettings: voiceRenderings.elevenLabs.voiceSettings,
+      edgeRatePercent: voiceRenderings.edgeTts.ratePercent,
+      // Batch 19: Gemini TTS attempts reserve the shared tts lane.
+      reserveTtsAttempt: quota.reserveAttempt('tts'),
     });
     audioWavBase64 = voiceResult.audioWavBase64;
     audioMimeType = voiceResult.audioMimeType;
@@ -2078,12 +3743,39 @@ Return structured JSON matching the exact schema.`;
     audioVoicePath = voiceResult.voicePath;
     audioVoicePathDetail = voiceResult.voicePathDetail;
     audioLoudness = voiceResult.loudness;
+    audioTempoFactor = voiceResult.tempoFactor ?? 1;
+    if (voiceResult.budgetNote) generationRepairs.push(voiceResult.budgetNote);
+    // Batch 17: TTS fallbacks are disclosed in the run record, not
+    // only in cost-breakdown error text.
+    if (voiceResult.fallbackNotes.length) {
+      generationRepairs.push(
+        `Voice fallback disclosed: ${voiceResult.fallbackNotes.join(' ')} Final voice path: ${audioVoicePath}.`
+      );
+    }
     costs.push(voiceResult.stageCost);
     logStage(runId, voiceResult.stageCost.stage, audioWavBase64 ? 'OK' : 'FALLBACK', {
       voicePath: audioVoicePath,
       attemptedChain: voiceResult.attemptedChain,
       costUsd: voiceResult.stageCost.costUsd,
     });
+    if (rapidListConfig && audioLoudness?.durationSec) {
+      const targetSec = rapidListConfig.pointCount * rapidListConfig.perPointSec;
+      generationRepairs.push(
+        `Rapid numbered list voice cadence: measured ${audioLoudness.durationSec.toFixed(1)}s vs ${targetSec.toFixed(1)}s target (${(audioLoudness.durationSec / rapidListConfig.pointCount).toFixed(2)}s/point vs ${rapidListConfig.perPointSec}s). ${audioVoicePathDetail}`
+      );
+    }
+  } else if (!audioWavBase64 && includeVoiceover) {
+    // Batch 17: silent TTS skip disclosed. Before, a budget-denied
+    // or empty-narration run kept the initial "voiceover switched
+    // off" detail — a false reason in the run record/UI.
+    const budget = checkBudget(ESTIMATED_TTS_STAGE_USD);
+    const reason = !fullNarration.trim()
+      ? 'narration text was empty, so no TTS was attempted'
+      : !budget.allowed
+        ? `TTS stage budget denied (${budget.reason ?? 'cost limit'})`
+        : 'TTS was not attempted';
+    audioVoicePathDetail = `Text-led fallback (no voiceover generated): ${reason}. Disclosed, not a design choice.`;
+    generationRepairs.push(`Voice fallback disclosed: ${audioVoicePathDetail}`);
   }
 
   // ── Re-time scenes to the voice (Round 12 §2.3) ─
@@ -2093,22 +3785,53 @@ Return structured JSON matching the exact schema.`;
   // word-level, timestamps). Cuts snap to the beat only inside pause gaps.
   let voiceLineTimings: VoiceLineTiming[] = [];
   let voiceTimingSource: ReelRun['voiceTimingSource'] = 'none';
-  if (audioWavBase64 && audioLoudness?.durationSec) {
+  if (audioWavBase64 && voiceTakeReport) {
+    // Batch 7: aligned take slots ARE the scene durations. Word-share
+    // re-timing reintroduced drift; segment slots (incl. extensions
+    // instead of cut speech) now drive cuts directly.
+    let cursor = 0;
+    voiceLineTimings = voiceTakeReport.scenes.map((sc) => {
+      const dur = sc.slotDurationSec ?? sc.targetDurationSec;
+      const timing = { text: sc.voiceoverLine, startSec: Math.round(cursor*100)/100, endSec: Math.round((cursor+dur)*100)/100, estimated: false };
+      cursor += dur;
+      return timing;
+    });
+    voiceTimingSource = 'segment_aligned_take';
+    normalizedScenes = normalizedScenes.map((sc, i) => {
+      const dur = voiceTakeReport!.scenes[i]?.slotDurationSec ?? voiceTakeReport!.scenes[i]?.targetDurationSec ?? sc.durationSec;
+      return { ...sc, durationSec: dur, voiceLineStartSec: voiceLineTimings[i]?.startSec, voiceLineEndSec: voiceLineTimings[i]?.endSec,
+        punchInAtSec: rapidListConfig?.variant === 'verdict_5' && dur >= 2.0 ? Math.round((dur/2)*100)/100 : sc.punchInAtSec };
+    });
+    logStage(runId, '3A. Re-time Scenes to Voice', 'OK', { voiceTimingSource, sceneDurationsSec: normalizedScenes.map((s)=>s.durationSec) });
+  } else if (audioWavBase64 && audioLoudness?.durationSec) {
     const derived = deriveVoiceLineDurations(
-      normalizedScenes.map((s) => ({ text: s.voiceoverLine })),
+      normalizedScenes.map((s, i) => ({
+        text: s.voiceoverLine,
+        pauseBeforeSec: voiceDirection.lines[i]?.pauseBeforeSec,
+        pauseAfterSec: voiceDirection.lines[i]?.pauseAfterSec,
+        paceWpm: voiceDirection.lines[i]?.paceWpm,
+      })),
       audioLoudness.durationSec
     );
     if (derived) {
       voiceLineTimings = derived.timings;
       voiceTimingSource = derived.voiceTimingSource;
-      const reTimed = retimeScenesToVoice(normalizedScenes, voiceLineTimings, beatTimestampsSec);
+      const reTimed = retimeScenesToVoice(
+        normalizedScenes,
+        voiceLineTimings,
+        beatTimestampsSec,
+        rapidListConfig ? rapidListConfig.perPointSec : undefined
+      );
       normalizedScenes = reTimed.scenes.map((s) => ({
         ...s,
-        // Punch-ins were placed on the old durations — clamp inside the new window.
+        // Batch 7: verdict mid-point punches re-centre on the re-timed
+        // duration; other punch-ins clamp inside the new window.
         punchInAtSec:
-          s.punchInAtSec == null
-            ? s.punchInAtSec
-            : Math.max(0.3, Math.min(s.durationSec - 0.3, s.punchInAtSec)),
+          rapidListConfig?.variant === 'verdict_5' && s.durationSec >= 2.0
+            ? Math.round((s.durationSec / 2) * 100) / 100
+            : s.punchInAtSec == null
+              ? s.punchInAtSec
+              : Math.max(0.3, Math.min(s.durationSec - 0.3, s.punchInAtSec)),
       }));
       if (musicTrack) {
         musicTrack.beatSynced = reTimed.cutsSnapped > 0;
@@ -2126,15 +3849,97 @@ Return structured JSON matching the exact schema.`;
     }
   }
 
+  // ── Batch 3: arrange BGM so the sound plan is audible ──
+  // Tonal buildup / diegetic arc rendered onto the sourced track with
+  // pre-ducked voice windows; render's existing ducked mix then plays the
+  // arranged WAV. Failure keeps the raw track, disclosed.
+  // Batch 22B: record the arrange envelope factor so the sound-plan
+  // audit measures the STACKED ducking (envelope x render gain),
+  // not volumeRatio alone. Raw-track fallback = envelope 1.
+  // Batch 23B: the envelope is DERIVED from the render gain
+  // (target 0.07 / render 0.08 = 0.875) instead of the old fixed
+  // 0.35, whose stack 0.35 x 0.08 = 0.028 vanished under speech.
+  // volumeRatio is re-aligned to actual voice presence so plan,
+  // audit and serverRender all read the same render gain.
+  const duckingResolution = resolveArrangeDuckEnvelopeGain({
+    hasVoice: Boolean(audioWavBase64),
+    renderGain: computeMusicDuckingGain(Boolean(audioWavBase64)),
+  });
+  if (musicTrack) musicTrack.volumeRatio = duckingResolution.renderGain ?? musicTrack.volumeRatio;
+  let arrangeEnvelopeGain: number | null = musicAsset ? 1 : null;
+  let arrangeVoiceWindows: Array<{ startSec: number; endSec: number }> | undefined;
+  // Batch 30: whether the arranged WAV (with baked envelope) is the
+  // track on the run, for the persisted ducking-envelope record.
+  let arrangeSucceeded = false;
+  if (musicAsset) {
+    onProgress?.({ stage: PIPELINE_STAGE_LABELS.bgmArrange, progress: 68 });
+    try {
+      const srcPath = resolveMediaPath(workspace.id, musicAsset.mediaUrl);
+      if (srcPath) {
+        const totalSec = normalizedScenes.reduce((a, s) => a + s.durationSec, 0);
+        const cuts: number[] = [];
+        let cursor = 0;
+        normalizedScenes.forEach((s, i) => {
+          if (i > 0) cuts.push(Math.round(cursor * 1000) / 1000);
+          cursor += s.durationSec;
+        });
+        const payoffSec = cuts.length ? cuts[Math.max(0, cuts.length - 2)] : totalSec * 0.7;
+        const voiceWindows: Array<{ startSec: number; endSec: number }> = [];
+        cursor = 0;
+        normalizedScenes.forEach((s) => {
+          if (s.voiceoverLine.trim()) voiceWindows.push({ startSec: cursor, endSec: cursor + s.durationSec });
+          cursor += s.durationSec;
+        });
+        const arrangedName = `arranged-${runId}.wav`;
+        const arrangedPath = path.join(path.dirname(srcPath), arrangedName);
+        // Batch 12D: arrange (beat analysis + ffmpeg) capped
+        // against the job deadline; raw track kept disclosed.
+        const arrangeBudgetMs = stageBudgetMs({
+          capMs: BGM_ARRANGE_CAP_MS,
+          remainingMs: jobRemainingMs(),
+          reserveAfterMs: RESERVE_AFTER_ARRANGE_MS,
+        });
+        const arranged = await arrangeBgm({
+          musicPath: srcPath,
+          outputPath: arrangedPath,
+          timeoutMs: arrangeBudgetMs,
+          plan: {
+            intro: brainPlan.soundPlan.bgmIntro,
+            reelDurationSec: totalSec,
+            dropSec: cuts[1] ?? Math.min(3, totalSec * 0.3),
+            payoffSec,
+            cutTimestampsSec: cuts,
+            voiceWindows: audioWavBase64 ? voiceWindows : undefined,
+            duckGain: duckingResolution.envelopeGain,
+            renderGain: duckingResolution.renderGain ?? undefined,
+            licenceNote: musicAsset.licence || 'licence unknown',
+            commercialAllowed: (musicAsset as { commercialAllowed?: boolean }).commercialAllowed === true,
+          },
+        });
+        musicAsset.mediaUrl = `/api/creators/${workspace.id}/audio/${arrangedName}`;
+        arrangeEnvelopeGain = audioWavBase64 ? duckingResolution.envelopeGain : 1;
+        arrangeVoiceWindows = audioWavBase64 ? voiceWindows : undefined;
+        arrangeSucceeded = true;
+        generationRepairs.push(`BGM arranged (${brainPlan.soundPlan.bgmIntro.replace(/_/g, ' ')}): ${arranged.description}`);
+        generationRepairs.push(duckingResolution.disclosure);
+      }
+    } catch (arrErr) {
+      generationRepairs.push(`BGM arrangement failed (${arrErr instanceof Error ? arrErr.message : 'error'}); raw track used with render ducking.`);
+    }
+  }
+
   // ── STAGE 3B: Real Eyes & Ears Inspection (Vision Frames + STT + BPM + Loudness) ─
-  onProgress?.({ stage: '3B. Eyes & Ears Inspection', progress: 72 });
-  const usedMaterials = workspace.materials.filter(
-    (m) =>
-      (stage2Data.usedCreatorMaterialIds ?? []).includes(m.id) ||
-      normalizedScenes.some((s) => s.visualAssetId === m.id) ||
-      (musicAsset && m.id === musicAsset.id)
+  onProgress?.({ stage: PIPELINE_STAGE_LABELS.eyesEars, progress: 72 });
+  let usedMaterials = selectUsedMaterialsForRun(
+    {
+      scenes: normalizedScenes,
+      usedCreatorMaterialIds: stage2Data.usedCreatorMaterialIds ?? [],
+      licensedMusicAssetId: musicAsset?.id,
+      musicTrack,
+    },
+    workspace.materials
   );
-  const technicalChecks = buildTechnicalChecks({
+  let technicalChecks = buildTechnicalChecks({
     scenes: normalizedScenes,
     audioWavBase64,
     hasLicensedMusic: Boolean(musicTrack),
@@ -2144,6 +3949,7 @@ Return structured JSON matching the exact schema.`;
 
   const candidateRunForInspection: ReelRun = {
     id: runId,
+    buyerDetail: persistedBuyerDetail,
     creatorId: workspace.id,
     createdAt: new Date().toISOString(),
     durationMs: Date.now() - runStartMs,
@@ -2178,7 +3984,7 @@ Return structured JSON matching the exact schema.`;
     beatTimestampsSec: musicAsset?.beatTimestampsSec,
     aiDisclosure: {
       usesAiVisuals: normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference'),
-      usesAiVoice: Boolean(audioWavBase64),
+      usesAiVoice: resolveVoiceDisclosure({ audioVoicePath, hasAudio: Boolean(audioWavBase64), voiceName: audioVoiceName }).usesAiVoice,
       voiceCloned: false,
       disclosureText: '',
       platformFlags: [],
@@ -2194,6 +4000,20 @@ Return structured JSON matching the exact schema.`;
   };
 
   let eyesAndEars: ClipEyesAndEarsReport;
+  // Batch 6 shared quota budget: generation/critique are protected lanes
+  // (recorded, reserve-backed). Batch 17 ears-quota enforcement: STT
+  // spend is reserved PER PROVIDER ATTEMPT inside the ears lane
+  // (reserveSttAttempt below), counted before each call. Denial means
+  // NO STT call and ears-unavailable disclosed — the old code spent
+  // once up front, logged the denial, and ran ears anyway borrowing
+  // against the shared total while retries went uncounted. The
+  // reserve is protected-lane-only; ears never borrow it. No spend
+  // is recorded when ears never run (cost-cap skip / no audio).
+  // Batch 18: the old code spent generation+critique here — AFTER
+  // generation had already run, with both results ignored, and
+  // critique still ran when denied (and the critique spend was
+  // recorded even when the cost cap stopped critique below).
+  // Generation/critique now reserve per attempt inside their chains.
   const budgetForEyes = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
   if (!budgetForEyes.allowed) {
     eyesAndEars = {
@@ -2214,10 +4034,11 @@ Return structured JSON matching the exact schema.`;
       loudness: audioLoudness ?? null,
       nonSpeechSegments: [],
       nonSpeechSummary: 'Unavailable — cost limit reached.',
-      silenceRatioPct: 100,
-      speechRatioPct: 0,
-      musicRatioPct: 0,
-      emphasisPeaksCount: 0,
+      // Batch 89: unmeasured ratios are null, never fabricated.
+      silenceRatioPct: null,
+      speechRatioPct: null,
+      musicRatioPct: null,
+      emphasisPeaksCount: null,
       traceableOverallScore: 0,
       scoreCitations: [],
       costBreakdown: [],
@@ -2226,9 +4047,30 @@ Return structured JSON matching the exact schema.`;
     };
   } else {
     try {
+      // Batch 12D: eyes+ears total capped against the job deadline
+      // (frames+vision+STT one clock inside runRealEyesAndEarsOnRun).
+      const eyesBudgetMs = stageBudgetMs({
+        capMs: EYES_EARS_CAP_MS,
+        remainingMs: jobRemainingMs(),
+        reserveAfterMs: RESERVE_AFTER_EYES_MS,
+        floorMs: EYES_EARS_FLOOR_MS,
+      });
+      generationRepairs.push(
+        stageBudgetNote({
+          stage: 'eyes & ears',
+          budgetMs: eyesBudgetMs,
+          capMs: EYES_EARS_CAP_MS,
+          remainingMs: jobRemainingMs(),
+          reserveAfterMs: RESERVE_AFTER_EYES_MS,
+          fallback: 'honest eyes/ears unavailable labels',
+        })
+      );
       eyesAndEars = await runRealEyesAndEarsOnRun({
         workspace,
         run: candidateRunForInspection,
+        budgetMs: eyesBudgetMs,
+        reserveSttAttempt: () => quota.trySpend('stt'),
+        reserveVisionAttempt: quota.reserveAttempt('vision'),
       });
       for (const ec of eyesAndEars.costBreakdown) {
         costs.push(ec);
@@ -2266,10 +4108,10 @@ Return structured JSON matching the exact schema.`;
         loudness: audioLoudness ?? null,
         nonSpeechSegments: [],
         nonSpeechSummary: `Unavailable: ${reason}`,
-        silenceRatioPct: 100,
-        speechRatioPct: 0,
-        musicRatioPct: 0,
-        emphasisPeaksCount: 0,
+        silenceRatioPct: null, // Batch 89: unmeasured, never fabricated
+        speechRatioPct: null,
+        musicRatioPct: null,
+        emphasisPeaksCount: null,
         traceableOverallScore: 0,
         scoreCitations: [],
         costBreakdown: [],
@@ -2283,11 +4125,129 @@ Return structured JSON matching the exact schema.`;
     }
   }
 
+  // Batch 17: quota snapshot AFTER ears so STT attempt spends (or the
+  // denial) are in the numbers; denial/429 chain entries surface in
+  // generationRepairs, never buried.
+  generationRepairs.push(`Quota budget snapshot: ${quota.snapshot().disclosure}`);
+  for (const entry of eyesAndEars.sttAttemptedChain ?? []) {
+    if (/ears quota/i.test(entry)) generationRepairs.push(`STT ears quota: ${entry}`);
+  }
+  for (const entry of eyesAndEars.visionProviderChain ?? []) {
+    if (/quota/i.test(entry)) generationRepairs.push(`Eyes vision quota: ${entry}`);
+  }
+
+  // Batch 26A + 27C: persist measured audio-hook evidence on the
+  // run (voice-stem onset/peak/RMS from the WAV, first word from
+  // ears word marks/transcript, loudness from the existing report).
+  // Batch 27C measurement point: the BGM stem file as it now stands
+  // (arranged WAV when arrangement ran, envelope baked in; else the
+  // raw track, looped in decode exactly as render loops it) is
+  // decoded locally and measured with the render gain
+  // (musicTrack.volumeRatio) so BGM stem level, in-mix level,
+  // premix onset and masking are real measurements on BGM runs.
+  // Decode failure / no stem file leaves them unmeasured, disclosed
+  // in generationRepairs + the evidence record; nothing fabricated.
+  // Raw measurements only — approval recomputes the audit.
+  const bgmStemDecode = musicTrack
+    ? await decodeBgmStemForHookMeasure({
+        filePath: musicAsset ? resolveMediaPath(workspace.id, musicAsset.mediaUrl) : null,
+        timeoutMs: Math.min(10_000, Math.max(1_000, jobRemainingMs())),
+      })
+    : null;
+  if (bgmStemDecode) generationRepairs.push(bgmStemDecode.note);
+  const audioHookEvidence = measureAudioHookEvidence({
+    audioWavBase64,
+    eyesAndEars,
+    hasBgm: Boolean(musicTrack),
+    bgmWavBase64: bgmStemDecode?.bgmWavBase64 ?? null,
+    bgmGain: musicTrack?.volumeRatio ?? null,
+    voiceGain: 1,
+    audioLoudness: audioLoudness ?? null,
+  });
+  generationRepairs.push(audioHookEvidence.disclosure);
+  const approvalAuditBlock = approvalAuditBlockReason({
+    hook: stage2Data.hook,
+    scenes: normalizedScenes,
+    audioHookEvidence,
+    audioWavBase64,
+  });
+  if (approvalAuditBlock) {
+    generationRepairs.push(`${approvalAuditBlock} Agency approval is blocked until the opening is fixed; personal mode warns.`);
+  }
+
+  // Batch 17: TTS ears harness wired with ZERO extra quota — it
+  // verifies the rendered TTS against the direction plan using the
+  // transcriptLines eyes/ears already produced. No new STT call.
+  // Pairing is asserted (same-run artefact + plan), NOT fingerprint-
+  // verified: no render-time stamp exists yet, and computing one
+  // post-hoc from the same plan would fake verification. Human
+  // takes / text-led runs are refused by the harness and not wired.
+  let ttsEars: TtsEarsVerification | undefined;
+  if (
+    audioWavBase64 &&
+    (audioVoicePath === 'gemini_tts' || audioVoicePath === 'elevenlabs_paid' || audioVoicePath === 'edge_tts')
+  ) {
+    ttsEars = verifyTtsFromTranscriptLines({
+      artefact: {
+        artefactId: runId,
+        voicePath: audioVoicePath,
+        voiceName: audioVoiceName,
+        durationSec: audioLoudness?.durationSec,
+        tempoFactor: audioTempoFactor,
+        disclosure: resolveVoiceDisclosure({
+          audioVoicePath,
+          hasAudio: Boolean(audioWavBase64),
+          voiceName: audioVoiceName,
+        }).disclosureBit,
+      },
+      plan: voiceDirection,
+      transcriptLines: eyesAndEars.transcriptLines,
+      sttEngine: eyesAndEars.sttEngineUsed,
+      acousticSegments: eyesAndEars.nonSpeechSegments,
+      earsUnavailableReason:
+        eyesAndEars.transcriptLines.length === 0
+          ? `STT ears produced no transcript (${eyesAndEars.sttEngineUsed}).`
+          : undefined,
+      quotaDisclosure: (eyesAndEars.sttAttemptedChain ?? [])
+        .filter((entry) => /ears quota/i.test(entry))
+        .join(' ') || undefined,
+    });
+    generationRepairs.push(`TTS ears verification: ${ttsEars.disclosure}`);
+    for (const issue of ttsEars.issues) {
+      generationRepairs.push(`TTS ears: ${issue}`);
+    }
+    logStage(runId, '3B. TTS Ears Verification (zero extra quota)', ttsEars.status === 'ears_unavailable' || ttsEars.status === 'unpaired' ? 'FALLBACK' : 'OK', {
+      status: ttsEars.status,
+      pairing: ttsEars.pairing,
+      marksLevel: ttsEars.marksLevel,
+      wordErrorRate: ttsEars.wordMatch.wordErrorRate,
+      proxyScore: ttsEars.proxyScore,
+      extraSttCalls: 0,
+    });
+  }
+
+  // Batch 17: facts only, no scores in front of the judge — the
+  // old constant-derived dimension scores flattered the critique.
   const eyesSummaryForCritique = hasRealEyesAndEarsEvidence(eyesAndEars)
-    ? `Eyes & Ears (${eyesAndEars.analysisStatus}, score ${eyesAndEars.traceableOverallScore}/10): ${eyesAndEars.scoreCitations
-        .map((c) => `${c.dimension}: ${c.status === 'unavailable' ? `Unavailable (${c.unavailableReason})` : `${c.score}/10 — ${c.observedFact}`}`)
-        .join(' | ')}`
+    ? eyesAndEarsSummaryForCritique(eyesAndEars)
     : `${visionStatusLabel(eyesAndEars)} — no visual evidence was scored or invented. (${eyesAndEars.unavailableReason ?? 'missing media frames, binary, or API key'})`;
+  // Batch 5: voice sub-score judged on heard audio evidence (STT lines +
+  // delivery features), with the unheard fallback disclosed in-prompt.
+  const voiceEvidenceBlock = voiceEvidenceForCritique({
+    transcriptLines: eyesAndEars.transcriptLines,
+    delivery:
+      eyesAndEars.voiceDelivery ??
+      computeVoiceDeliveryFeatures({
+        transcriptLines: eyesAndEars.transcriptLines,
+        segments: eyesAndEars.nonSpeechSegments,
+        silenceRatioPct: eyesAndEars.silenceRatioPct,
+        emphasisPeaksCount: eyesAndEars.emphasisPeaksCount,
+        sttEngine: eyesAndEars.sttEngineUsed,
+      }),
+    hasVoiceTrack: Boolean(audioWavBase64),
+  }) + (ttsEars
+    ? `\nTTS EARS VERIFICATION (deterministic proxy over the existing STT transcript, zero extra quota; NOT a judge score): ${ttsEars.disclosure}`
+    : '');
 
 
   // ── Coherence lint L1–L6 + C1, with ONE deterministic repair pass ──
@@ -2300,6 +4260,41 @@ Return structured JSON matching the exact schema.`;
   // construction. L2/L3/L5/L6 stay blocking (repair would invent
   // evidence). A critique that still fails blocks approval as before;
   // the human Rework action remains the next step, never auto-posting.
+  onProgress?.({ stage: PIPELINE_STAGE_LABELS.coherenceLint, progress: 74 });
+  // Batch 17 coordinator wiring: measured_stt only via script alignment,
+  // scenes retimed from measured windows before L1; count equality is
+  // not evidence. Zero extra quota (existing transcriptLines).
+  const sttRelabel = audioWavBase64
+    ? resolveMeasuredSttRelabel({
+        scriptLines: normalizedScenes.map((s) => s.voiceoverLine),
+        transcript: eyesAndEars.transcriptLines.length
+          ? {
+              engine: eyesAndEars.sttEngineUsed,
+              segments: eyesAndEars.transcriptLines,
+              // Batch 19: validated provider word marks when produced.
+              ...(eyesAndEars.wordMarks?.length
+                ? { words: eyesAndEars.wordMarks }
+                : {}),
+            }
+          : null,
+        currentSource: voiceTimingSource ?? 'none',
+      })
+    : null;
+  if (sttRelabel) {
+    generationRepairs.push(`Voice timing provenance: ${sttRelabel.disclosure}`);
+    if (sttRelabel.measuredTimings) {
+      voiceTimingSource = 'measured_stt';
+      voiceLineTimings = sttRelabel.measuredTimings.map((t) => ({ ...t, estimated: false }));
+      normalizedScenes = normalizedScenes.map((sc, i) => {
+        const t = sttRelabel.measuredTimings![i];
+        return t ? { ...sc, durationSec: Math.max(0.4, Math.round((t.endSec - t.startSec) * 100) / 100), voiceLineStartSec: t.startSec, voiceLineEndSec: t.endSec } : sc;
+      });
+    } else {
+      // Downgrade path: an unbacked measured_stt becomes honest none;
+      // estimated/segment labels pass through unchanged.
+      voiceTimingSource = sttRelabel.voiceTimingSource;
+    }
+  }
   const runLint = () =>
     lintRunCoherence(
       buildLintInputs({
@@ -2316,10 +4311,9 @@ Return structured JSON matching the exact schema.`;
     );
   let coherenceLint = runLint();
   if (!coherenceLint.allPassed) {
-    const sttWindows =
-      audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length
-        ? eyesAndEars.transcriptLines.map((l) => ({ startSec: l.startSec, endSec: l.endSec }))
-        : null;
+    const sttWindows = sttRelabel?.measuredTimings
+      ? sttRelabel.measuredTimings.map((l) => ({ startSec: l.startSec, endSec: l.endSec }))
+      : null;
     const repaired = repairLintFailuresOnce({
       scenes: normalizedScenes,
       report: coherenceLint,
@@ -2338,9 +4332,6 @@ Return structured JSON matching the exact schema.`;
       extraLlmCalls: 0,
     });
   }
-  if (audioWavBase64 && eyesAndEars.transcriptLines.length === normalizedScenes.length) {
-    voiceTimingSource = 'measured_stt';
-  }
   normalizedScenes = normalizedScenes.map((sc) => ({
     ...sc,
     coherenceLint: coherenceLint.scenes.find((s) => s.sceneNumber === sc.sceneNumber),
@@ -2350,6 +4341,113 @@ Return structured JSON matching the exact schema.`;
     failedRules: coherenceLint.failedRules.map((f) => `S${f.sceneNumber}:${f.rule}`),
     vision: visionStatusLabel(eyesAndEars),
   });
+
+  // Rapid Numbered List: build points from the final scenes, source meme
+  // cards (licence unknown, disclosed), then layout + format lint. Card
+  // sourcing failure is a disclosed fallback, never terminal.
+  let rapidListRecord: RapidListRunRecord | undefined;
+  if (rapidListConfig) {
+    const points = rapidListPointsFromScenes(normalizedScenes);
+    let cardLaneNote: string;
+    if (rapidListConfig.cardSource === 'meme') {
+      const status = memeCardStatus();
+      onProgress?.({ stage: PIPELINE_STAGE_LABELS.memeSourcing, progress: 76 });
+      // Batch 12D: meme sourcing overall cap against the job
+      // deadline (critique+finalize reserve held back). Optional
+      // stage: skipped disclosed when <5s of budget remains.
+      const memeBudgetMs = stageBudgetMs({
+        capMs: MEME_CARD_CAP_MS,
+        remainingMs: jobRemainingMs(),
+        reserveAfterMs: RESERVE_AFTER_MEME_MS,
+      });
+      generationRepairs.push(
+        stageBudgetNote({
+          stage: 'meme card sourcing',
+          budgetMs: memeBudgetMs,
+          capMs: MEME_CARD_CAP_MS,
+          remainingMs: jobRemainingMs(),
+          reserveAfterMs: RESERVE_AFTER_MEME_MS,
+          fallback: 'scene visuals in card slots',
+        })
+      );
+      if (memeBudgetMs < OPTIONAL_STAGE_MIN_MS) {
+        generationRepairs.push(
+          'Meme card sourcing skipped — job-deadline budget exhausted ' +
+            '(critique reserve preserved); card slots fall back to scene visuals.'
+        );
+        cardLaneNote = `${status.note} Sourcing skipped this run (job-deadline budget).`;
+      } else try {
+        const sourced = await sourceMemeCardsForPoints({ workspace, points, budgetMs: memeBudgetMs, mode: params.mode ?? 'agency' });
+        generationRepairs.push(...sourced.notes);
+        cardLaneNote = `${status.note} Sourced ${sourced.sourcedCount} meme card(s) for this run.`;
+      } catch (cardErr) {
+        const reason = cardErr instanceof Error ? cardErr.message : 'meme card sourcing failed';
+        generationRepairs.push(
+          `Meme card sourcing failed (${reason}); card slots fall back to scene visuals.`
+        );
+        cardLaneNote = `${status.note} Sourcing failed this run (${reason}).`;
+      }
+    } else if (rapidListConfig.cardSource === 'stock') {
+      cardLaneNote =
+        'Card source set to stock: the upper-right slot reuses each scene visual; no meme lane used.';
+      points.forEach((p) => {
+        const sc = normalizedScenes[p.index - 1];
+        if (sc?.visualAssetId) {
+          p.cardAssetId = sc.visualAssetId;
+          p.cardSource = 'Scene stock visual (reused as card)';
+          const asset = workspace.materials.find((m) => m.id === sc.visualAssetId);
+          p.cardLicence = asset?.licence ?? 'licence unknown';
+        }
+      });
+    } else {
+      cardLaneNote = 'Card source set to none: no upper-right card images on this run.';
+    }
+    rapidListRecord = buildRapidListRecord({
+      config: rapidListConfig,
+      configNotes: rapidListNormalized?.notes ?? [],
+      titleHook: stage2Data.hook,
+      handle: workspace.handle,
+      points,
+      cardLaneNote,
+      // Prompt instructs strongest point last / no early payoff
+      // (rapidListPromptBlock) — declared, not assumed (batch90).
+      payoffLastDeclared: true,
+      midPointInterrupts: normalizedScenes.map((sc) => typeof sc.punchInAtSec === 'number'),
+    });
+    generationRepairs.push(auditRapidListTempo({ durationsSec: normalizedScenes.map((sc)=>sc.durationSec), punchInAtSec: normalizedScenes.map((sc)=>sc.punchInAtSec) }).note);
+    generationRepairs.push(
+      ...rapidListRecord.layout.warnings.map((w) => `Rapid numbered list layout: ${w}`),
+      ...rapidListRecord.lint.issues.map(
+        (i) => `Rapid numbered list ${i.severity === 'fail' ? 'FAIL' : 'warning'}: ${i.note}`
+      )
+    );
+    logStage(runId, '3C. Rapid Numbered List Lint', rapidListRecord.lint.passed ? 'OK' : 'FAIL', {
+      points: points.length,
+      issues: rapidListRecord.lint.issues,
+      cardLaneNote,
+      midPointInterrupts: normalizedScenes.map((sc) => typeof sc.punchInAtSec === 'number'),
+    });
+    // Cards are sourced after the first technical-check pass. Refresh the
+    // used-material set from actual references so meme/stock cards are
+    // rights-recorded and stale model claims cannot re-enter the run.
+    usedMaterials = selectUsedMaterialsForRun(
+      {
+        scenes: normalizedScenes,
+        usedCreatorMaterialIds: stage2Data.usedCreatorMaterialIds ?? [],
+        licensedMusicAssetId: musicAsset?.id,
+        musicTrack,
+        rapidList: rapidListRecord,
+      },
+      workspace.materials
+    );
+    technicalChecks = buildTechnicalChecks({
+      scenes: normalizedScenes,
+      audioWavBase64,
+      hasLicensedMusic: Boolean(musicTrack),
+      musicTrack,
+      usedMaterials,
+    });
+  }
   const pacingAcceptanceResult: PacingAcceptance = {
     ...pacingAcceptance(normalizedScenes, pacingPlan),
     source: pacing.source,
@@ -2360,30 +4458,422 @@ Return structured JSON matching the exact schema.`;
     ...pacingAcceptanceResult,
   });
 
-  onProgress?.({ stage: '3C. Coherence Lint & Repairs', progress: 78, repairs: [...generationRepairs] });
-  onProgress?.({ stage: '4. Independent Stranger Critique', progress: 82 });
+  // Engine brain audit: hook stack, four-mistake diagnostic, first second,
+  // open loops, cadence profile, caption readability + language mode.
+  // Advisory (disclosed + shown to the judge); existing hard gates unchanged.
+  // Batch 13C: post-sourcing originality re-lint with visual
+  // evidence. The script-stage lint cannot credit a proof card or
+  // premise clip that did not exist yet; B11-live judge originality
+  // rose 2 -> 4 on proof+premise together while the lint credited
+  // neither. Shares come from the rendered scene assignment;
+  // premise counts only the vision-verified premise rung.
+  if (originalityResult) {
+    const shares = visualShareSummary(normalizedScenes);
+    if (shares.proofCard > 0 || shares.premise > 0) {
+      originalityResult = lintOriginality({
+        hook: stage2Data.hook ?? '',
+        title: stage2Data.title ?? '',
+        lines: normalizedScenes.map((sc) => sc.voiceoverLine ?? ''),
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+        visualEvidence: {
+          proofCardScenes: shares.proofCard,
+          premiseScenes: shares.premise,
+          totalScenes: shares.total,
+        },
+      });
+    }
+    generationRepairs.push(
+      `Originality lint (deterministic): before ${originalityBeforeScore ?? originalityResult.score}/10 -> final ${originalityResult.score}/10 — stock ${originalityResult.components.stockPhrases.score}/${originalityResult.components.stockPhrases.max}, specificity ${originalityResult.components.specificity.score}/${originalityResult.components.specificity.max}, stance ${originalityResult.components.stance.score}/${originalityResult.components.stance.max}, generic ${originalityResult.components.genericClaims.score}/${originalityResult.components.genericClaims.max}.${originalityResult.counts.visualEvidenceCredit > 0 ? ` Visual evidence credited: proof card ${originalityResult.counts.proofCardScenes} + premise ${originalityResult.counts.premiseScenes} scene(s) (+${originalityResult.counts.visualEvidenceCredit} inside specificity cap).` : ''}${originalityResult.needsBuyerInput.length ? ` Needs buyer input (never invented): ${originalityResult.needsBuyerInput.map((n) => n.placeholder).join(' ')}` : ''}`
+    );
+  }
+  // Batch 13C: deterministic sound-plan floor disclosure (BGM
+  // presence / BPM-vs-mood / ducking / cue coverage). Advisory only;
+  // judge and fundamentals scoring unchanged.
+  generationRepairs.push(
+    auditSoundPlan({
+      hasBgm: Boolean(musicTrack),
+      bpm: musicTrack?.bpm ?? null,
+      mood: effectiveRecipe.mood,
+      hasVoice: includeVoiceover,
+      duckGain: musicTrack?.volumeRatio,
+      // Batch 22B stacked-ducking read (envelope x render gain).
+      arrangeEnvelopeGain: musicTrack ? arrangeEnvelopeGain : undefined,
+      voiceWindows: arrangeVoiceWindows,
+      reelDurationSec: normalizedScenes.reduce((a, s) => a + s.durationSec, 0),
+      sceneCount: normalizedScenes.length,
+      soundCueCount: normalizedScenes.filter((sc) => (sc.soundCue ?? '').trim()).length,
+      sfxArcCount: brainPlan.soundPlan.sfxArc.length,
+      // Batch 45: licence read at source — note verbatim, use exact;
+      // restrictive notes fail agency/unspecified, never cleared.
+      bgmLicenceNote: musicTrack?.licence ?? null,
+      bgmLicenceUse: params.mode === 'personal' ? 'personal' : 'agency',
+    }).note
+  );
+  const brainIssues: BrainIssue[] = auditBrain({
+    scenes: normalizedScenes,
+    title: stage2Data.title,
+    plan: brainPlan,
+  });
+  generationRepairs.push(
+    ...brainIssues.map((i) => `Engine brain ${i.severity}: ${i.message}`)
+  );
+  logStage(runId, '3C. Engine Brain Audit', brainIssues.length === 0 ? 'OK' : 'FALLBACK', {
+    issues: brainIssues,
+  });
+
+  // Batch 2 (12 Dec 2026): J/L-cut seam lint + editing-fundamentals stack.
+  // Advisory and disclosed; the fundamentals gate caps the overall when a
+  // core fundamental (cuts/pacing/captions/sound) fails so effects cannot
+  // mask weak fundamentals. Existing hard gates unchanged.
+  const seamIssues = auditSeams(normalizedScenes);
+  generationRepairs.push(...seamIssues.map((i) => `Seam lint ${i.severity}: ${i.message}`));
+  // Batch 33C: seamPlan production caller (was test-only). Advisory
+  // disclosure only — render does not apply J/L overlap/cover, and
+  // unknown/corrupt seams stay needs_review for the approver.
+  const seamPlans = seamPlan(normalizedScenes);
+  generationRepairs.push(...seamPlanDisclosures(seamPlans));
+  const fundamentals = scoreFundamentals({
+    scenes: normalizedScenes,
+    title: stage2Data.title,
+    plan: brainPlan,
+    hasBgm: Boolean(musicTrack),
+  });
+  const fundamentalsResult = fundamentalsGate(fundamentals);
+  generationRepairs.push(
+    `Editing fundamentals (deterministic, advisory): ${Object.entries(fundamentals.scores)
+      .map(([dim, score]) => `${dim}=${score === null ? 'unmeasured' : score.toFixed(1)}`)
+      .join(', ')}; overall ${fundamentalsResult.overall === null ? 'unmeasured' : fundamentalsResult.overall.toFixed(1)}${fundamentalsResult.capped ? ` (capped: core failing ${fundamentalsResult.failingCore.join(', ')})` : ''}; weakest first repair: ${fundamentalsResult.weakest ?? 'none'}.`
+  );
+  logStage(runId, '3C. Fundamentals Stack', fundamentalsResult.pass ? 'OK' : 'FALLBACK', {
+    scores: fundamentals.scores,
+    gate: fundamentalsResult,
+    seamIssues,
+    seamPlans,
+  });
+
+  // Batch 14 floor + batch 17 enforcement: catastrophic guarantee
+  // failures BLOCK approval (deriveApprovalStatus + canApproveReel
+  // read failureFloorRunRecord); major failures disclose. Inputs
+  // are real recorded values only — no hardcoded motion, stance
+  // disclosure, denominator, or estimated-as-measured loudness.
+  // The audit runs AFTER the caption gate below so it reads final
+  // captions, not a stale pre-repair state.
+  let failureFloorRunRecord: FailureFloorRecord | undefined;
+  {
+    const floorKind = (sc: (typeof normalizedScenes)[number]): FloorVisualKind =>
+      sc.creatorPlaceholder ? 'placeholder'
+      : sc.fallbackRung === 'hook_card' || sc.hookCard ? 'hook_card'
+      : sc.fallbackRung === 'proof_card' || sc.proofCard ? 'proof'
+      : sc.fallbackRung === 'premise_youtube' ? 'premise'
+      : sc.fallbackRung === 'creator' || sc.visualSourceType === 'creator_original' ? 'creator'
+      : sc.fallbackRung === 'text_card' || sc.visualSourceType === 'text_card' ? 'text_card'
+      : sc.visualSourceType === 'licensed_stock' || sc.visualSourceType === 'third_party_reference' || sc.fallbackRung === 'candidate' || sc.fallbackRung === 'requery' || sc.fallbackRung === 'youtube' ? 'stock'
+      : 'unknown';
+    const buildFloorInputs = () => {
+      const floorScenes = normalizedScenes.map((sc) => ({
+        durationSec: sc.durationSec,
+        visualKind: floorKind(sc),
+        caption: sc.onScreenCaption,
+        // Real motion signals only; absent = unknown (description
+        // read), never hardcoded true for non-card kinds.
+        hasMotion:
+          sc.kenBurnsPreset || sc.punchInAtSec != null ? true : undefined,
+      }));
+      const first = normalizedScenes[0];
+      const floorScene1 = {
+        voiceoverLine: first?.voiceoverLine ?? '',
+        onScreenCaption: first?.onScreenCaption ?? '',
+        visualDescription: first?.visualDescription ?? '',
+        visualKind: first ? floorKind(first) : 'unknown' as FloorVisualKind,
+        hookCardText: first?.hookCard?.stakeLine ?? first?.hookCard?.hookText ?? undefined,
+      };
+      return { floorScenes, floorScene1, first };
+    };
+    // Batch 14F caption gate: captions come from the spoken line,
+    // never visual/object labels ("notebook · pen" root cause).
+    // Grammar auto-selected by content type; blocking captions are
+    // repaired deterministically from speech or disclosed unrepaired.
+    const captionGrammar = selectCaptionGrammar({
+      niche: workspace.niche ?? undefined,
+      topic: topic ?? safeFocus,
+      isRapidList: Boolean(rapidListConfig),
+      hasVoiceover: includeVoiceover,
+    });
+    let captionRepairs = 0;
+    const captionBlocking: string[] = [];
+    for (const sc of normalizedScenes) {
+      const gate = auditCaptionGate({
+        caption: sc.onScreenCaption,
+        voiceoverLine: sc.voiceoverLine,
+        visualDescription: sc.visualDescription,
+        concreteNouns: sc.concreteNouns,
+        durationSec: sc.captionDurationSec ?? sc.durationSec,
+        grammar: captionGrammar,
+      });
+      if (gate.blocking.length && sc.voiceoverLine.trim()) {
+        const derived = deriveCaptionFromSpeech(sc.voiceoverLine, captionGrammar);
+        if (derived && derived.caption !== sc.onScreenCaption) {
+          generationRepairs.push(
+            `Caption gate (${captionGrammar.type}) scene ${sc.sceneNumber}: "${sc.onScreenCaption}" blocked (${gate.blocking[0]}); repaired from spoken line to "${derived.caption}" (alignment ${derived.alignmentScore.toFixed(2)}).`
+          );
+          sc.onScreenCaption = derived.caption;
+          captionRepairs++;
+          continue;
+        }
+      }
+      if (gate.blocking.length) captionBlocking.push(`scene ${sc.sceneNumber}: ${gate.blocking.join('; ')}`);
+      else if (gate.warnings.length) generationRepairs.push(`Caption gate (${captionGrammar.type}) scene ${sc.sceneNumber} warning: ${gate.warnings.join('; ')}`);
+    }
+    generationRepairs.push(
+      `Caption gate (${captionGrammar.type}, batch 14): ${captionRepairs} repaired from speech, ${captionBlocking.length} blocking unrepaired${captionBlocking.length ? ` — ${captionBlocking.join(' | ')}` : ''}. Captions derive from script/transcript only, never object labels.`
+    );
+    // Final floor audit on post-caption-gate scenes (batch 17).
+    const { floorScenes, floorScene1, first } = buildFloorInputs();
+    const floor = auditFailureFloor({
+      shape: rapidListConfig ? rapidListConfig.variant : undefined,
+      niche: workspace.niche ?? undefined,
+      topic: topic ?? safeFocus,
+      buyerDetail: params.buyerDetail?.trim() || undefined,
+      hook: stage2Data.hook ?? '',
+      scene1: floorScene1,
+      scenes: floorScenes,
+      bgm: {
+        present: Boolean(musicTrack),
+        // Real design choice: BGM sourcing explicitly off, and the
+        // off-note actually recorded in generationRepairs.
+        silenceByDesign: params.bgmSourcing === false,
+        silenceDisclosed: generationRepairs.some((r) =>
+          r.includes('BGM sourcing off')
+        ),
+        bpm: musicTrack?.bpm ?? null,
+        mood: effectiveRecipe.mood,
+        duckGain: musicTrack?.volumeRatio,
+        hasVoice: Boolean(audioWavBase64),
+      },
+      stance: {
+        verdictLines: originalityResult?.counts.verdictLines ?? 0,
+        // Real denominator; no Math.max(1, …) invention. No
+        // originality read = invalid stance read, disclosed.
+        totalLines: originalityResult?.counts.claimLines ?? 0,
+        disclosed: generationRepairs.some((r) => /stance/i.test(r)),
+      },
+      durationSec: normalizedScenes.reduce((a, sc) => a + sc.durationSec, 0),
+      loudnessLufs: audioLoudness?.estimatedLufs ?? null,
+      loudnessSource: audioLoudness ? 'estimated' : 'unknown',
+      soundCueCount: normalizedScenes.filter((sc) => (sc.soundCue ?? '').trim()).length,
+    });
+    failureFloorRunRecord = failureFloorRecord(floor);
+    generationRepairs.push(floor.note);
+    generationRepairs.push(enforceFailureFloor(floor).disclosure);
+    // Batch 18A: cover/caption geometry measured from the exact ASS
+    // renderer layout (margins/anchors/font/wrap/shrink fit, rapid
+    // zones, hook-card paper) instead of the previous honest
+    // unmeasured fail. Layout geometry, not rendered pixels — the
+    // audit evidence names the source.
+    const renderGeometry = measureRenderGeometry({
+      run: {
+        scenes: normalizedScenes,
+        rapidList: rapidListRecord,
+        brandKitSnapshot: activeBrandKit,
+      },
+      brandKit: activeBrandKit,
+    });
+    // Batch 20B: card-paper vs rapid-stack overlaps are measured
+    // and sequenced by the renderer; disclose both in the run's
+    // repair trail instead of rendering text over paper silently.
+    for (const resolution of renderGeometry.overlapResolutions) {
+      generationRepairs.push(`Layout overlap sequenced: ${resolution}`);
+    }
+    const firstThree = auditFirstThreeSeconds({
+      shape: rapidListConfig ? rapidListConfig.variant : undefined,
+      niche: workspace.niche ?? undefined,
+      topic: topic ?? safeFocus,
+      buyerDetail: params.buyerDetail?.trim() || undefined,
+      hook: stage2Data.hook ?? '',
+      scene1: floorScene1,
+      scenes: floorScenes,
+      patternInterruptAtSec: first?.punchInAtSec ?? undefined,
+      coverBoxes: renderGeometry.coverBoxes,
+      captionBox: renderGeometry.captionBox ?? undefined,
+      geometrySource: renderGeometry.source,
+    });
+    generationRepairs.push(
+      `First-3-seconds audit proxy ${firstThree.proxyScore.toFixed(1)}/10 (checklist, NOT a judge score)${firstThree.rankedFixes.length ? `; top fixes: ${firstThree.rankedFixes.slice(0, 3).map((f) => f.id).join(', ')}` : ''}.`
+    );
+    logStage(runId, '3C. Failure Floor', floor.floorMet ? 'OK' : 'FALLBACK', {
+      floor,
+      firstThree,
+      enforcement: enforceFailureFloor(floor),
+    });
+  }
+
+  // Batch 23A final script audit on the sourced, caption-gated
+  // scenes: dry rubric (shown to buyer, labelled), payoff delivery
+  // and script-visual coherence. Agency semantics here — flagged
+  // lines / payoff fail derive blocked_failed_lint below and block
+  // canApproveReel (recomputed there from scenes, never this
+  // summary); personal mode warns at approval instead. The record
+  // persists on the run as scriptAudit.
+  const scriptGate = auditScriptGate(
+    {
+      hook: stage2Data.hook ?? '',
+      scenes: normalizedScenes,
+      buyerDetail: params.buyerDetail?.trim() || null,
+      niche: workspace.niche,
+      topic: reelTopic || stage2Data.title || null,
+      structure: rapidListConfig ? 'rapid_list' : brainPlan.structure,
+      pointCount: rapidListConfig?.pointCount,
+    },
+    'agency',
+    scriptRepairRecord
+  );
+  generationRepairs.push(scriptGate.record.disclosure);
+  generationRepairs.push(
+    ...scriptGate.blockedReasons.map(
+      (r) => `Script audit gate BLOCK (agency; personal warns): ${r}`
+    ),
+    ...scriptGate.warnings.map((w) => `Script audit warning: ${w}`)
+  );
+  logStage(runId, '3C. Script Audit Gate', scriptGate.agencyPassed ? 'OK' : 'FAIL', {
+    rubricTotal: scriptGate.record.rubric.total,
+    payoffVerdict: scriptGate.record.payoff.verdict,
+    coherencePassed: scriptGate.record.coherence.passed,
+    flagged: scriptGate.record.coherence.flagged,
+    blockedReasons: scriptGate.blockedReasons,
+  });
+
+  // Batch 29: persist raw visual-measurement evidence on the run
+  // (visual twin of batch 26A audio evidence). Layout rects come
+  // from the exact ASS layout geometry, caption-band alpha from the
+  // renderer's backing-alpha rule over the brand scrim, type base
+  // from the karaoke spec — layout geometry, not rendered pixels.
+  // Subject box / mean colour need a real vision/pixel measurement
+  // and stay unmeasured (named), never derived from focalPoint.
+  // Approval recomputes the batch-27 visual audit from these numbers.
+  const visualGeometry = measureRenderGeometry({
+    run: {
+      scenes: normalizedScenes,
+      rapidList: rapidListRecord,
+      brandKitSnapshot: activeBrandKit,
+      karaokeStyle: effectiveKaraokeStyle,
+    },
+    brandKit: activeBrandKit,
+    karaokeStyle: effectiveKaraokeStyle,
+  });
+  const visualEvidence = measureVisualEvidence({
+    source: 'ass_layout',
+    method:
+      'Layout rects from measureRenderGeometry (exact ASS layout inputs, 1080x1920); ' +
+      'caption-band alpha from captionBackingAlpha(brandKit.scrimOpacity) as rendered; ' +
+      'type base from the karaoke style spec. Subject box and mean colour unmeasured — no pixel/vision measurement taken.',
+    layoutRects: visualGeometry.layoutRects.length ? visualGeometry.layoutRects : null,
+    captionBand: { alpha: captionBackingAlpha(activeBrandKit.scrimOpacity) },
+    typeBasePx: KARAOKE_STYLES[effectiveKaraokeStyle].fontSizePx,
+    canvasAspect: 9 / 16,
+    scenes: normalizedScenes,
+  });
+  generationRepairs.push(visualEvidence.disclosure);
+
+  // Batch 31B: night-luminance sampler — writes the raw per-scene
+  // samples batch 30's approval/render gate recomputes from.
+  // Local ffmpeg source-frame pixels (scene midpoint) + card
+  // colour arithmetic only: ZERO provider quota, disclosed in the
+  // record and generationRepairs. Scenes without a local file /
+  // card colour stay declared_only = unmeasured and cannot pass;
+  // a sampler failure degrades to no samples (unmeasured warn),
+  // never to an assumed night pass and never kills generation.
+  const nightSampling = (() => {
+    try {
+      return sampleNightLuminanceForRun({
+        scenes: normalizedScenes,
+        assets: workspace.materials,
+        cardSurfaceHex: activeBrandKit.backgroundHex,
+        resolveFile: (assetId) => {
+          const asset = workspace.materials.find((m) => m.id === assetId);
+          return asset ? resolveMediaPath(workspace.id, asset.mediaUrl) : null;
+        },
+      });
+    } catch (nightErr) {
+      generationRepairs.push(
+        `Night luminance sampler failed (${nightErr instanceof Error ? nightErr.message : 'error'}); no samples persisted — night reads unmeasured at approval, not passed. Zero provider quota was spent.`
+      );
+      return null;
+    }
+  })();
+  if (nightSampling) generationRepairs.push(nightSampling.disclosure);
+
+  // Batch 37: pipeline quality assembly — the batch36 advisory
+  // quality plan (first-3s stake echo, originality second use,
+  // creator micro-takes, sound-off ladder, voice-duck rehearsal)
+  // assembled dry from the exact snapshot about to be persisted and
+  // disclosed in generationRepairs. Advisory only: approvalEffect
+  // none, 0 provider calls, nothing published, human approval gate
+  // untouched; corrupt/unmeasured sections block in their line,
+  // never a silent pass. Stake = persisted buyerDetail only (the
+  // generated hook is never substituted); BGM licence verbatim.
+  // Placed before Stage 4 so both the budget-stopped and completed
+  // run records carry the same lines.
+  const qualityAdvisory = assemblePipelineQualityAdvisory({
+    run: {
+      hook: stage2Data.hook,
+      buyerDetail: persistedBuyerDetail,
+      scenes: normalizedScenes,
+      brain: { plan: brainPlan },
+      musicTrack,
+      duckingEnvelope:
+        musicTrack && arrangeEnvelopeGain !== null
+          ? {
+              voiceWindows: arrangeVoiceWindows ?? [],
+              envelopeGain: arrangeEnvelopeGain,
+              renderGain: musicTrack.volumeRatio,
+            }
+          : undefined,
+    },
+    context: {
+      priorHooks: workspace.reelRuns
+        .filter((r) => typeof r.hook === 'string' && r.hook.trim())
+        .slice(0, 200)
+        .map((r) => r.hook),
+      bgmLicence: musicAsset
+        ? {
+            licenceNote: musicAsset.licence || 'licence unknown',
+            commercialAllowed: musicAsset.commercialAllowed,
+          }
+        : musicTrack?.licence
+          ? { licenceNote: musicTrack.licence }
+          : {},
+    },
+  });
+  generationRepairs.push(...qualityAdvisory.lines);
+
+  onProgress?.({ stage: PIPELINE_STAGE_LABELS.formatAudits, progress: 78, repairs: [...generationRepairs] });
+  onProgress?.({ stage: PIPELINE_STAGE_LABELS.critique, progress: 82 });
   // ── STAGE 4: Measurable Technical Checks + Independent Stranger Critique ───
   const stage4Prompt = `${JUDGE_PREAMBLE}CANDIDATE VIDEO:
 - Title: ${stage2Data.title}
+- Engine brain plan: hook ${brainPlan.hookFamily.replace(/_/g, ' ')}, structure ${brainPlan.structure.replace(/_/g, ' ')}, CTA ${brainPlan.cta.type}, captions ${brainPlan.captionMode.replace(/_/g, ' ')}. Brain audit issues: ${brainIssues.length === 0 ? 'none' : brainIssues.map((i) => i.message).join(' | ')}
 - Recommended format: ${recommendedFormat}
 - Hook at 0.0s: "${stage2Data.hook}"
 - Captions: ${captionOptions.map((c) => `[${c.label}] ${c.text}`).join(' | ')}
 - Audio state: ${
     audioWavBase64 && musicTrack
-      ? `Normalized prebuilt voice (${audioVoiceName}, RMS ${audioLoudness?.rmsDb} dBFS, 0 clipped) + licensed human track "${musicTrack.title}" (${musicTrack.bpm ? `${musicTrack.bpm} BPM, ${musicTrack.beatSynced ? 'beat-synced cuts' : 'timed'}` : 'timed cuts'})`
+      ? `${audioVoicePath === 'human_take' ? 'Recorded human voice take (segment-aligned)' : `Normalized prebuilt voice (${audioVoiceName})`}, RMS ${audioLoudness?.rmsDb} dBFS + licence-recorded track "${musicTrack.title}" (${musicTrack.licence}, ${brainPlan.soundPlan.bgmIntro.replace(/_/g, ' ')} intro arranged, ducked under voice)`
       : audioWavBase64
-      ? `Normalized prebuilt synthetic voice (${audioVoiceName}, 0 clipped), no music`
+      ? `${audioVoicePath === 'human_take' ? 'Recorded human voice take (segment-aligned)' : `Normalized prebuilt synthetic voice (${audioVoiceName}, directed delivery)`}, no music`
       : musicTrack
       ? `Text-led + licensed human track "${musicTrack.title}" (${musicTrack.licence})`
       : 'Text-led / sound-off only (no voice or music)'
   }
+- Originality lint (deterministic, verify against scenes): ${originalityResult ? `${originalityResult.score}/10, needs buyer input: ${originalityResult.needsBuyerInput.length}` : 'not run'}
+- Script audit (deterministic dry rubric, verify against scenes — not your score, do not copy it): rubric ${scriptGate.record.rubric.total}/10 (hook ${scriptGate.record.rubric.components.hook.score}, retention ${scriptGate.record.rubric.components.retention.score}, payoff ${scriptGate.record.rubric.components.payoff.score}, voice ${scriptGate.record.rubric.components.voice.score}); payoff ${scriptGate.record.payoff.verdict}; script-visual coherence ${scriptGate.record.coherence.passed ? 'passed' : `flagged ${scriptGate.record.coherence.flagged.length} line(s)`}
 - Creator-owned assets used: ${usedMaterials.filter((m) => m.origin === 'creator_original').length}
 - Technical checks summary: ${technicalChecks.checks.map((c) => `${c.label}=${c.status} (${c.measuredValue})`).join('; ')}
 - Real Eyes & Ears evidence: ${eyesSummaryForCritique}
+${voiceEvidenceBlock}
 - Scenes:
 ${normalizedScenes.map((s) => `  S${s.sceneNumber} (${s.durationSec}s${s.beatSynced ? `, ${s.beatCount} beats` : ''}, ${s.visualSourceType}): SCREEN="${s.onScreenCaption}" | ${audioWavBase64 ? `VOICE="${s.voiceoverLine}"` : 'VOICE=none (text-led)'}`).join('\n')}
 
-${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptStructure(stage2Data.hook, normalizedScenes).notes) + ' ' + JSON.stringify(directorLint(stage2Data.hook, normalizedScenes)) + ' DIRECTOR TIMELINE: ' + JSON.stringify(directorTimeline(normalizedScenes)) + ' REPAIR DIRECTIVES (judge whether script needs these; do not invent scores): ' + JSON.stringify(scriptRepairDirectives(stage2Data.hook, normalizedScenes))}\n\n${JUDGE_RUBRIC}`;
+${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptStructure(stage2Data.hook, normalizedScenes).notes) + ' ' + JSON.stringify(directorLint(stage2Data.hook, normalizedScenes)) + ' DIRECTOR TIMELINE: ' + JSON.stringify(directorTimeline(normalizedScenes)) + ' REPAIR DIRECTIVES (judge whether script needs these; do not invent scores): ' + JSON.stringify(scriptRepairDirectives(stage2Data.hook, normalizedScenes))}${rapidListRecord ? `\nRAPID NUMBERED LIST FORMAT: ${rapidListRecord.points.length} points, title hook "${rapidListRecord.titleHook}", format lint ${rapidListRecord.lint.passed ? 'PASS' : 'FAIL'} ${JSON.stringify(rapidListRecord.lint.issues)}. Judge it as a rapid list: short specific points, strongest last, final follow CTA is the format's ending (not a follow-beg defect). Card lane: ${rapidListRecord.cardLaneNote}` : ''}\n\n${fundamentalsJudgePromptBlock()}\nDeterministic fundamentals pre-scores (verify, do not blindly copy): ${JSON.stringify(fundamentals.scores)}; gate overall ${fundamentalsResult.overall === null ? 'unmeasured' : fundamentalsResult.overall.toFixed(1)}${fundamentalsResult.capped ? ' capped by failing core ' + fundamentalsResult.failingCore.join(', ') : ''}.\n\n${JUDGE_RUBRIC}`;
 
   const budgetBeforeS4 = checkBudget(ESTIMATED_FALLBACK_TEXT_STAGE_USD);
   if (!budgetBeforeS4.allowed) {
@@ -2391,6 +4881,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     logStage(runId, 'Budget Guard (Before Stage 4)', 'FAIL', { reason: budgetBeforeS4.reason });
     return {
       id: runId,
+      buyerDetail: persistedBuyerDetail,
       creatorId: workspace.id,
       createdAt: new Date().toISOString(),
       durationMs: Date.now() - runStartMs,
@@ -2415,7 +4906,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
       audioTrackNote: technicalChecks.musicNote,
       aiDisclosure: {
         usesAiVisuals: normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference'),
-        usesAiVoice: Boolean(audioWavBase64),
+        usesAiVoice: resolveVoiceDisclosure({ audioVoicePath, hasAudio: Boolean(audioWavBase64), voiceName: audioVoiceName }).usesAiVoice,
         voiceCloned: false,
         disclosureText: 'Stopped before Stranger Critique due to cost cap.',
         platformFlags: [],
@@ -2428,6 +4919,12 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
       keySourceLabel,
       approvalStatus: 'stopped_cost_limit',
       lastError: budgetBeforeS4.reason,
+      scriptAudit: scriptGate.record,
+      audioHookEvidence,
+      visualEvidence,
+      nightLuminanceSamples: nightSampling?.samples,
+      nightSampler: nightSampling?.record,
+      generationRepairs,
     };
   }
 
@@ -2471,6 +4968,18 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
   let critiqueCostUsd = 0;
   let critiqueResilience: Awaited<ReturnType<typeof callMultiLlmChain>>['resilience'] | undefined;
   try {
+    // Batch 37: no critique window is invented past the watchdog.
+    // Reserves upstream hold two attempt windows + finalize, so a
+    // near-zero budget means earlier stages overran — critique is
+    // skipped disclosed (draft blocked, critique unmeasured) and no
+    // quota is spent on a doomed attempt.
+    const critiqueBudget = critiqueBudgetMs(jobRemainingMs());
+    if (critiqueBudget < OPTIONAL_STAGE_MIN_MS) {
+      throw new Error(
+        `Critique skipped disclosed: only ${Math.round(jobRemainingMs() / 1000)}s of job time left, ` +
+          'so no critique window fits before finalize — critique unmeasured, draft blocked, no quota spent.'
+      );
+    }
     const stage4Multi = await callMultiLlmChain({
       prompt: stage4Prompt,
       stage: 'Critique',
@@ -2478,9 +4987,16 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
       expectJson: true,
       geminiResponseSchema: stage4Schema,
       timeoutMs: STAGE_TIMEOUTS_MS.stage4Critique,
-      budgetMs: Math.max(0, deadlineMs - Date.now()),
+      budgetMs: critiqueBudget,
+      // Batch 18: critique reserves its own protected lane per
+      // Gemini attempt; denial = no Gemini critique call, disclosed
+      // below (non-Gemini seats may still critique — different pool).
+      quotaLane: 'critique',
       onAttempt: (a) => onProgress?.({ providerAttempt: a }),
     });
+    for (const bit of stage4Multi.quotaDisclosures) {
+      generationRepairs.push(`Critique quota: ${bit}`);
+    }
     critiqueProviderLabel = `${stage4Multi.provider}/${stage4Multi.model}`;
     critiqueResilience = stage4Multi.resilience;
     critiqueElapsed = stage4Multi.elapsedMs;
@@ -2499,7 +5015,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     });
     costs.push(s4Cost);
     critiqueCostUsd = s4Cost.costUsd;
-    onProgress?.({ stage: '4. Independent Stranger Critique', progress: 92, costUsd: sumCostBreakdown(costs).totalCostUsd });
+    onProgress?.({ stage: PIPELINE_STAGE_LABELS.critique, progress: 92, costUsd: sumCostBreakdown(costs).totalCostUsd });
 
     const jsonRepairs: string[] = [];
     const rawCritique = extractJsonObject<Record<string, unknown>>(stage4Multi.text ?? '{}', (r) =>
@@ -2532,6 +5048,10 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
           : 'Single-provider notice: Only Gemini is configured in this workspace. Add Meta (paid), OpenAI, Grok, or OpenRouter keys for cross-provider review.',
     });
   } catch (critiqueErr) {
+    const quotaBits =
+      (critiqueErr as { record?: { quotaDisclosures?: string[] } })?.record
+        ?.quotaDisclosures ?? [];
+    for (const bit of quotaBits) generationRepairs.push(`Critique quota: ${bit}`);
     const stageErr = toPipelineStageError(critiqueErr, '4. Independent Stranger Critique');
     const reason =
       critiqueErr instanceof Error && !(critiqueErr instanceof PipelineStageError)
@@ -2559,6 +5079,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     .digest('hex')
     .slice(0, 12);
 
+  generationRepairs.push(`Quota budget snapshot (end of run): ${quota.snapshot().disclosure}`);
   logStage(runId, '4. Independent Stranger Critique', critique.overallScore > 0 ? 'OK' : 'FALLBACK', {
     provider: critiqueProviderLabel,
     elapsedMs: critiqueElapsed,
@@ -2568,15 +5089,18 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
   });
 
   const usesAiVisuals = normalizedScenes.some((s) => s.visualSourceType === 'ai_generated_reference');
-  const usesAiVoice = Boolean(audioWavBase64);
+  const voiceDisclosure = resolveVoiceDisclosure({ audioVoicePath, hasAudio: Boolean(audioWavBase64), voiceName: audioVoiceName });
+  const usesAiVoice = voiceDisclosure.usesAiVoice;
   const disclosureBits: string[] = [];
-  if (usesAiVoice) disclosureBits.push(`prebuilt synthetic voice (${audioVoiceName}, never cloned)`);
+  if (usesAiVoice) disclosureBits.push(voiceDisclosure.disclosureBit);
   if (usesAiVisuals) disclosureBits.push('AI-generated reference backdrops');
 
   const disclosureText =
     disclosureBits.length > 0
-      ? `AI Disclosure: Uses ${disclosureBits.join(' and ')}. Keep platform AI disclosure enabled when uploading.`
-      : 'Human creator material & text only — no synthetic visuals or voice used.';
+      ? `AI Disclosure: Uses ${disclosureBits.join(' and ')}.${voiceDisclosure.kind === 'human_recorded' ? ' Voice is human-recorded, not synthetic.' : ''} Keep platform AI disclosure enabled when uploading.`
+      : voiceDisclosure.kind === 'human_recorded'
+        ? 'Human-recorded voice (recorded by the creator, not synthetic, never cloned) — no synthetic visuals or voice used.'
+        : 'Human creator material & text only — no synthetic visuals or voice used.';
 
   const youtubeHandover: YouTubeShortsHandover = {
     title: (stage2Data.youtubeTitle || stage2Data.title).slice(0, 95),
@@ -2597,7 +5121,10 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     audioWavBase64,
     eyesAndEars,
   });
-  const retentionRead = computeRetentionRead(normalizedScenes, hookScore);
+  const retentionRead = computeRetentionRead(normalizedScenes, hookScore, {
+    hook: stage2Data.hook,
+    eyesAndEars,
+  });
   const thumbnailOptions = buildThumbnailOptionsBlueprint({
     hook: stage2Data.hook,
     scenes: normalizedScenes,
@@ -2618,6 +5145,47 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
 
   return {
     id: runId,
+    buyerDetail: persistedBuyerDetail,
+    // Batch 22B: per-pick stock licence snapshot persisted in the run
+    // record (verbatim labels; missing asset = licence unknown).
+    stockLicencePicks: buildStockLicencePicks({
+      scenes: normalizedScenes,
+      assets: workspace.materials,
+    }),
+    // Batch 23A script audit summary (display evidence; approval
+    // recomputes the gate from scenes — see scriptAuditGate).
+    scriptAudit: scriptGate.record,
+    // Batch 26A persisted audio measurements (approval recomputes).
+    audioHookEvidence,
+    // Batch 29 persisted visual measurements (approval recomputes).
+    visualEvidence,
+    // Batch 31B persisted night-luminance raw samples + sampler
+    // provenance (approval recomputes the strict audit; partial/
+    // absent reads unmeasured/blocked, never a declared pass).
+    nightLuminanceSamples: nightSampling?.samples,
+    nightSampler: nightSampling?.record,
+    // Batch 30 persisted ducking envelope (approval recomputes the
+    // stacked-ducking audit from these inputs; absent/corrupt reads
+    // unmeasured, stale reads unmeasured — never assumed envelope 1).
+    duckingEnvelope:
+      musicTrack && arrangeEnvelopeGain !== null
+        ? buildDuckingEnvelopeRecord({
+            source: !audioWavBase64
+              ? 'no_voice_solo'
+              : arrangeSucceeded
+                ? 'arranged_envelope'
+                : 'raw_track_fallback',
+            hasBgm: true,
+            hasVoice: Boolean(audioWavBase64),
+            envelopeGain: arrangeEnvelopeGain,
+            renderGain: musicTrack.volumeRatio,
+            rampMs: 80,
+            reelDurationSec: normalizedScenes.reduce((a, s) => a + s.durationSec, 0),
+            voiceWindows: arrangeVoiceWindows ?? [],
+            scenes: normalizedScenes,
+            licensedMusicAssetId: musicAsset?.id ?? null,
+          })
+        : undefined,
     creatorId: workspace.id,
     createdAt: new Date().toISOString(),
     durationMs: Date.now() - runStartMs,
@@ -2659,6 +5227,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     technicalChecks,
     critique,
     eyesAndEars,
+    ttsEars,
     hookScore,
     retentionRead,
     thumbnailOptions,
@@ -2698,6 +5267,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     savedReelsUsedCount,
     batchJobId,
     generationRepairs,
+    failureFloor: failureFloorRunRecord,
     versions: [
       {
         version: 1,
@@ -2718,21 +5288,49 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     keySource,
     keySourceLabel,
     pacingAcceptance: pacingAcceptanceResult,
+    rapidList: rapidListRecord,
+    brain: { plan: brainPlan, issues: brainIssues },
+    originality: originalityResult
+      ? {
+          beforeScore: originalityBeforeScore ?? originalityResult.score,
+          finalScore: originalityResult.score,
+          repairRetries: originalityRetries,
+          buyerDetailSupplied: Boolean(params.buyerDetail?.trim()),
+          buyerDetailUsed: buyerDetailUsedFinal,
+          buyerDetailAnchored,
+          verdictLines: originalityResult.counts.verdictLines,
+          claimLines: originalityResult.counts.claimLines,
+          enemyOrMythLines: originalityResult.counts.enemyOrMythLines,
+          concreteSceneLines: originalityResult.counts.concreteSceneLines,
+          needsBuyerInput: originalityResult.needsBuyerInput,
+          hookTournament: hookTournamentRecord,
+        }
+      : undefined,
     editPlan: buildSceneEditPlan({
       title: stage2Data.title,
       scenes: normalizedScenes,
       perSceneSec: pacingPlan.perSceneSec,
       creditEnabled: Boolean(musicTrack?.creatorCredit),
     }),
-    // Status-honest: pending only when critique, lint and pacing all pass.
-    approvalStatus:
-      critique.verdict !== 'PASS'
-        ? 'blocked_failed_critique'
-        : !coherenceLint.allPassed
-          ? 'blocked_failed_lint'
-          : !pacingAcceptanceResult.passed
-            ? 'blocked_failed_pacing'
-            : 'pending_creator_approval',
+    // Status-honest: pending only when critique, lint, pacing and the
+    // rapid-list format lint (when the format was chosen) all pass.
+    // A below-floor stance read fails that lint -> blocked_failed_format.
+    approvalStatus: deriveApprovalStatus({
+      critiqueVerdict: critique.verdict,
+      coherencePassed: coherenceLint.allPassed,
+      pacingPassed: pacingAcceptanceResult.passed,
+      rapidLintPassed: rapidListRecord ? rapidListRecord.lint.passed : null,
+      // Batch 17: catastrophic floor failure blocks approval.
+      failureFloorPassed: failureFloorRunRecord
+        ? failureFloorRunRecord.catastrophic.length === 0
+        : null,
+      // Batch 23A: script audit gate (coherence flagged / payoff
+      // fail) blocks agency approval; personal warns at decision.
+      scriptGatePassed: scriptGate.agencyPassed,
+      // Batch 26A: measured audio-hook / first-frame audit fail
+      // blocks agency approval; unmeasured warns disclosed only.
+      approvalAuditPassed: approvalAuditBlock === null,
+    }),
   };
 }
 
@@ -2798,10 +5396,12 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
 
   const editMulti = await callMultiLlmChain({
     prompt,
+    stage: 'Targeted edit',
     keySource: workspace.geminiKeySource ?? 'platform',
     expectJson: true,
     geminiResponseSchema: editSchema,
     timeoutMs: STAGE_TIMEOUTS_MS.targetedEdit,
+    quotaLane: 'generation',
   });
 
   const stageCost = calculateStageCost({
@@ -2945,6 +5545,9 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
       ]),
     ]);
   }
+  // Batch 23A: script audit summary follows the edited script
+  // (approval recomputes the gate regardless).
+  updatedRun.scriptAudit = refreshScriptAudit(updatedRun);
   if (affectedPart !== 'captions') {
     updatedRun.coherenceLint = relintRun(updatedRun, workspace.materials);
     updatedRun.scenes = updatedRun.scenes.map((sc) => ({
@@ -2952,7 +5555,8 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
       coherenceLint: updatedRun.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
     }));
   }
-  const usedMaterials = workspace.materials.filter((m) => updatedRun.usedCreatorMaterialIds.includes(m.id));
+  const usedMaterials = selectUsedMaterialsForRun(updatedRun, workspace.materials);
+  updatedRun.usedCreatorMaterialIds = referencedAssetIdsForRun(updatedRun, workspace.materials);
   updatedRun.technicalChecks = buildTechnicalChecks({
     scenes: updatedRun.scenes,
     audioWavBase64: updatedRun.audioWavBase64,
@@ -2967,7 +5571,10 @@ Modify ONLY the "${affectedPart}" part cleanly to fulfill the creator's sentence
     audioWavBase64: updatedRun.audioWavBase64,
     eyesAndEars: updatedRun.eyesAndEars,
   });
-  updatedRun.retentionRead = computeRetentionRead(updatedRun.scenes, updatedRun.hookScore);
+  updatedRun.retentionRead = computeRetentionRead(updatedRun.scenes, updatedRun.hookScore, {
+    hook: updatedRun.hook,
+    eyesAndEars: updatedRun.eyesAndEars,
+  });
   updatedRun.thumbnailOptions = buildThumbnailOptionsBlueprint({
     hook: updatedRun.hook,
     scenes: updatedRun.scenes,
@@ -3029,6 +5636,7 @@ Write ONLY the plain reply text.`;
     keySource: workspace.geminiKeySource ?? 'platform',
     timeoutMs: STAGE_TIMEOUTS_MS.inboxDraft,
     geminiOnly: true,
+    quotaLane: 'generation',
   });
 
   const cost = calculateStageCost({

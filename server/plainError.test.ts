@@ -15,7 +15,8 @@ describe('plain API errors (11 Dec P3)', () => {
       error: 'That request was not valid JSON. Check the body and try again.',
       code: 'INVALID_JSON',
     });
-    assert.equal(jsonBodyError({ type: 'entity.too.large' })?.status, 413);
+    assert.equal(jsonBodyError({ type: 'entity.too.large', status: 413 })?.status, 413);
+    assert.equal(jsonBodyError({ type: 'entity.too.large' }), null); // forged type alone (batch49A)
     assert.equal(jsonBodyError(new Error('boom')), null);
     assert.equal(jsonBodyError(null), null);
   });

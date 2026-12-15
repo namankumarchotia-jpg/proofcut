@@ -43,7 +43,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
 
   for (const tc of nicheCases) {
     it(`maps "${tc.topic}" to existing pack "${tc.expectedTheme}" with full rule-cited reasons`, () => {
-      const suggestion = suggestAutoTheme({ topicOrNiche: tc.topic });
+      const suggestion = suggestAutoTheme({ topicOrNiche: tc.topic })!; // clean topic: batch69 null only on corrupt/sensitive
       assert.equal(suggestion.themeId, tc.expectedTheme);
       assert.ok(Object.prototype.hasOwnProperty.call(THEME_PACKS, suggestion.themeId));
       assert.ok(suggestion.themeReasons.length >= 1);
@@ -65,7 +65,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
       topicOrNiche: 'personal finance tax saving mistake',
       platform: 'tiktok',
       format: 'talking_head',
-    });
+    })!;
 
     assert.equal(res.themeId, 'finance');
     assert.match(res.pacing.targetLengthLabel, /<15s/);
@@ -81,7 +81,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const res = suggestAutoTheme({
       topicOrNiche: 'real estate house tour and pet friendly home garden guide',
       platform: 'tiktok',
-    });
+    })!;
 
     assert.equal(res.themeId, 'education');
     assert.match(res.pacing.targetLengthLabel, /1–3 min/);
@@ -95,7 +95,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const reach = suggestAutoTheme({
       topicOrNiche: 'productivity habit reset',
       goal: 'reach_shares',
-    });
+    })!;
     assert.match(reach.hookStyle.ctaDirective, /DM|send/i);
     assert.ok(reach.hookStyle.reasons.some((r) => r.ruleNumber === 2));
 
@@ -103,7 +103,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
       topicOrNiche: 'AI workflow prompts',
       goal: 'saves',
       platform: 'tiktok',
-    });
+    })!;
     assert.match(savesTikTok.pacing.targetLengthLabel, /<15s/);
     assert.ok(savesTikTok.hookStyle.reasons.some((r) => r.ruleNumber === 3));
     assert.ok(savesTikTok.pacing.reasons.some((r) => r.ruleNumber === 3));
@@ -113,7 +113,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const res = suggestAutoTheme({
       topicOrNiche: 'feeling lonely and peaceful burnout recovery',
       emotion: 'low_arousal',
-    });
+    })!;
     assert.match(res.hookStyle.emotionFramingNote, /reframe|awe|amusement|practical/i);
     assert.ok(res.hookStyle.reasons.some((r) => r.ruleNumber === 7));
   });
@@ -122,7 +122,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const saturated = suggestAutoTheme({
       topicOrNiche: 'coffee brewing gear review',
       trendStatus: 'saturated_over_500k',
-    });
+    })!;
     assert.match(saturated.musicRules.strategyLabel, /skip saturated/i);
     assert.equal(saturated.musicRules.voiceMixPct, 100);
     assert.equal(saturated.musicRules.musicMixRangePct, '5–10%');
@@ -132,7 +132,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const rising = suggestAutoTheme({
       topicOrNiche: 'coffee brewing gear review',
       trendStatus: 'rising_early',
-    });
+    })!;
     assert.match(rising.musicRules.strategyLabel, /rising trend/i);
     assert.ok(rising.musicRules.reasons.some((r) => r.ruleNumber === 8));
   });
@@ -142,7 +142,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
       topicOrNiche: 'skincare winter barrier transformation',
       format: 'transformation',
       seasonalTiming: '4_to_6_weeks',
-    });
+    })!;
     assert.ok(blend.themeReasons.some((r) => r.ruleNumber === 9));
     assert.match(blend.themeReasons.find((r) => r.ruleNumber === 9)!.reason, /70% evergreen/i);
     assert.ok(blend.pacing.pacingSecondsPerScene >= 4.0);
@@ -152,7 +152,7 @@ describe('suggestAutoTheme deterministic topic/niche mapping & rule reasons', ()
     const skip = suggestAutoTheme({
       topicOrNiche: 'tax deadline filing tips',
       seasonalTiming: 'under_1_week_unshot',
-    });
+    })!;
     assert.match(skip.themeReasons.find((r) => r.ruleNumber === 9)!.reason, /skip/i);
   });
 });
@@ -172,7 +172,7 @@ describe('Accept / manual edit / no-silent-default workflow state', () => {
 
   it('accepting Auto Theme populates ThemePicker + run settings and allows manual changes before confirming', () => {
     const initial = createInitialThemeWorkflowState();
-    const suggestion = suggestAutoTheme({ topicOrNiche: 'personal finance investing' });
+    const suggestion = suggestAutoTheme({ topicOrNiche: 'personal finance investing' })!;
 
     const accepted = applyAutoThemeAcceptance(initial, suggestion);
     assert.equal(accepted.selectedThemeId, 'finance');

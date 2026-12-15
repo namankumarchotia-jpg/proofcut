@@ -55,7 +55,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
     mockFetch(async (url) =>
       isGroq(url) ? new Response('rate limited', { status: 429 }) : ok('fallback answer'));
     const t0 = Date.now();
-    const res = await callMultiLlmChain({ prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
     assert.equal(res.text, 'fallback answer');
     assert.equal(res.provider, 'openrouter');
     assert.equal(res.usedFallback, true);
@@ -68,7 +68,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
       isGroq(url)
         ? new Response('not json{{{', { status: 200, headers: { 'Content-Type': 'application/json' } })
         : ok('recovered'));
-    const res = await callMultiLlmChain({ prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
     assert.equal(res.text, 'recovered');
     assert.ok(res.attemptedChain.join(' ').match(/groq/i));
   });
@@ -78,7 +78,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
       isGroq(url)
         ? new Response(JSON.stringify({ choices: [{ message: { content: '   ' } }] }), { status: 200 })
         : ok('non-empty'));
-    const res = await callMultiLlmChain({ prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
     assert.equal(res.text, 'non-empty');
   });
 
@@ -88,7 +88,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
       return ok('after disconnect');
     });
     const t0 = Date.now();
-    const res = await callMultiLlmChain({ prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', stage: 'Script writing', timeoutMs: 5_000 });
     assert.equal(res.text, 'after disconnect');
     assert.ok(calls.filter(isGroq).length <= 4, `groq calls bounded, got ${calls.filter(isGroq).length}`);
     assert.ok(Date.now() - t0 < 8_000, 'no hung job');
@@ -104,6 +104,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
     });
     const t0 = Date.now();
     const res = await callMultiLlmChain({
+      fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, 
       prompt: 'hi', stage: 'Script writing', timeoutMs: 1_600, budgetMs: 6_000,
     });
     const elapsed = Date.now() - t0;
@@ -116,7 +117,7 @@ describe('provider chaos: fault injection falls through to the next seat', () =>
     mockFetch(async () => new Response('slow down', { status: 429 }));
     const t0 = Date.now();
     await assert.rejects(
-      callMultiLlmChain({ prompt: 'hi', stage: 'Script writing', timeoutMs: 3_000, budgetMs: 6_000 }),
+      callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', stage: 'Script writing', timeoutMs: 3_000, budgetMs: 6_000 }),
       (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         assert.match(msg, /Script writing/);

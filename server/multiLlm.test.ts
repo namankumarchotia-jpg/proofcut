@@ -51,7 +51,7 @@ describe('Meta Model API provider (paid, opt-in)', () => {
       return okJson('openai answer');
     }) as typeof fetch;
 
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
     assert.ok(res.attemptedChain.some((a) => a.includes('meta/muse-spark-1.3: skipped (no MODEL_API_KEY')));
@@ -69,7 +69,7 @@ describe('Meta Model API provider (paid, opt-in)', () => {
       return okJson('{"ok":true}');
     }) as typeof fetch;
 
-    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
     assert.equal(res.provider, 'meta');
     assert.equal(res.model, META_MODEL_API_MODEL);
     assert.equal(seenUrl, META_MODEL_API_CHAT_URL);
@@ -103,7 +103,7 @@ describe('Meta Model API provider (paid, opt-in)', () => {
       return okJson('openai after meta 429');
     }) as typeof fetch;
 
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.equal(res.text, 'openai after meta 429');
     assert.ok(urls[0].includes('api.meta.ai'), 'Meta attempted before OpenAI');
@@ -124,7 +124,7 @@ describe('generation failure fix (8 Dec 2026)', () => {
       body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return okJson('meta first');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'meta');
     assert.deepEqual(urls, ['https://api.meta.ai/v1/chat/completions']);
     assert.equal(body.reasoning_effort, 'low');
@@ -143,7 +143,7 @@ describe('generation failure fix (8 Dec 2026)', () => {
       }
       return okJson('openai fallback');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
   });
 
@@ -154,7 +154,7 @@ describe('generation failure fix (8 Dec 2026)', () => {
         JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: '{"a":' }, { type: 'text', text: '1}' }] } }] }),
         { status: 200 }
       )) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
     assert.equal(res.text, '{"a":1}');
   });
 
@@ -171,7 +171,7 @@ describe('generation failure fix (8 Dec 2026)', () => {
       }
       return Promise.resolve(okJson('after timeout'));
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 1_600 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 1_600 });
     assert.equal(res.provider, 'openai');
     assert.equal(res.text, 'after timeout');
   });
@@ -185,12 +185,12 @@ describe('free fallback chain repair', () => {
       return okJson('groq answer');
     }) as typeof fetch;
     process.env.GROQ_API_KEY = 'test-groq-key';
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'groq');
     assert.deepEqual(urls, ['https://api.groq.com/openai/v1/chat/completions']);
     delete process.env.GROQ_API_KEY;
     process.env.OPENROUTER_API_KEY = 'test-or-key';
-    const res2 = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res2 = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.ok(res2.attemptedChain.some((a) => a.includes('groq/') && a.includes('skipped')));
   });
 
@@ -205,7 +205,7 @@ describe('free fallback chain repair', () => {
       bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return okJson('or free answer');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openrouter');
     assert.equal(bodies[0].model, 'openrouter/free');
   });
@@ -219,7 +219,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
       urls.push(String(url));
       return okJson('openai answer');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.deepEqual(urls, ['https://api.openai.com/v1/chat/completions']);
     for (const seat of ['groq/', 'cloudflare/']) {
@@ -241,7 +241,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
       urls.push(String(url));
       return okJson('openai answer');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.ok(!urls.some((u) => u.includes('cloudflare.com')));
     assert.ok(res.attemptedChain.some((a) => a.includes('cloudflare/') && a.includes('BOTH')));
@@ -257,7 +257,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
       seenInit = init;
       return okJson('{"ok":true}');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', expectJson: true, timeoutMs: 2_000 });
     assert.equal(res.provider, 'cloudflare');
     assert.equal(res.model, '@cf/openai/gpt-oss-20b');
     assert.equal(
@@ -280,7 +280,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
       urls.push(String(url));
       return okJson('openai answer');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.ok(!urls.some((u) => u.includes('sambanova.ai')), 'SambaNova must not be called');
     assert.equal(getProviderKeyPresenceList().find((x) => x.id === 'sambanova'), undefined);
@@ -296,7 +296,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
         ? new Response('rate limited', { status: 429 })
         : okJson('groq 20b answer');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'groq');
     assert.equal(res.model, 'openai/gpt-oss-20b');
     assert.deepEqual(models, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
@@ -314,7 +314,7 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
       hosts.push(new URL(String(url)).host);
       return new Response('rate limited', { status: 429 });
     }) as typeof fetch;
-    await assert.rejects(() => callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 }));
+    await assert.rejects(() => callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 }));
     const firstAt = (h: string) => hosts.indexOf(h);
     assert.ok(firstAt('api.groq.com') < firstAt('api.cloudflare.com'));
     assert.ok(firstAt('api.cloudflare.com') < firstAt('openrouter.ai'));
@@ -340,11 +340,11 @@ describe('dead-seat circuit memory (PR-B, live 402/400 evidence)', () => {
       if (String(url).includes('api.meta.ai')) return new Response('insufficient balance', { status: 402 });
       return okJson('groq free answer');
     }) as typeof fetch;
-    const first = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const first = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(first.provider, 'groq');
     assert.deepEqual(hosts, ['api.meta.ai', 'api.groq.com']);
     hosts.length = 0;
-    const second = await callMultiLlmChain({ prompt: 'hi again', timeoutMs: 2_000 });
+    const second = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi again', timeoutMs: 2_000 });
     assert.equal(second.provider, 'groq');
     assert.deepEqual(hosts, ['api.groq.com'], 'benched Meta must not be re-tried');
     assert.ok(second.attemptedChain.some((a) => a.includes('meta/') && a.includes('circuit open after HTTP 402')));
@@ -360,7 +360,7 @@ describe('dead-seat circuit memory (PR-B, live 402/400 evidence)', () => {
       return okJson('answer');
     }) as typeof fetch;
     providerHealth.remember('grok', 400);
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'openai');
     assert.ok(!hosts.includes('api.x.ai'));
     providerHealth.reset('grok');
@@ -371,7 +371,7 @@ describe('dead-seat circuit memory (PR-B, live 402/400 evidence)', () => {
     process.env.GROQ_API_KEY = 'test-groq-key';
     globalThis.fetch = (async () => new Response('rate limited', { status: 429 })) as typeof fetch;
     await assert.rejects(
-      () => callMultiLlmChain({ prompt: 'hi', timeoutMs: 30_000, budgetMs: 2_000 }),
+      () => callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 30_000, budgetMs: 2_000 }),
       (err: unknown) => {
         const rec = (err as { record?: { deadlineMs: number } }).record;
         return rec?.deadlineMs === 2_000;
@@ -389,7 +389,7 @@ describe('free-chain ordering by measured reliability (idea #21)', () => {
       hosts.push(new URL(String(url)).host);
       return okJson('groq free first');
     }) as typeof fetch;
-    const res = await callMultiLlmChain({ prompt: 'hi', timeoutMs: 2_000 });
+    const res = await callMultiLlmChain({ fetchImpl: ((...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => unknown)(...a)) as typeof fetch, prompt: 'hi', timeoutMs: 2_000 });
     assert.equal(res.provider, 'groq');
     assert.deepEqual(hosts, ['api.groq.com']);
   });

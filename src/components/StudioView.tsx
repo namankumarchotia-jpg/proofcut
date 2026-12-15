@@ -17,7 +17,15 @@ import {
 } from '../lib/costCalculator';
 import { apiFetchJson, formatApiErrorForUi, makeReelAndWait, type MakeReelJobStatus } from '../lib/apiClient';
 import { BehindTheScenesPanel } from './BehindTheScenesPanel';
+import { LatestDraftEntry, selectLatestDraft, type LatestDraft } from './LatestDraftEntry';
+import { CreatorShotListPanel } from './CreatorShotListPanel';
+import { extractMicroTakesFromQualityPlan, type MicroTakeFeedItem } from '../lib/microTakesFeed';
 import { canApproveReel } from '../lib/critiqueRules';
+import { scriptGateForRun } from '../lib/scriptAuditGate';
+import { approvalAuditsForRun } from '../lib/batch25Wiring';
+import { describeAudioHookEvidence } from '../lib/audioHookEvidence';
+import type { ProofCutMode } from '../lib/personalMode';
+import { plainCoherenceReason, plainCoherenceSummary } from '../lib/coherenceLint';
 import {
   GENERATION_STAGES,
   buildApprovalAssets,
@@ -36,12 +44,20 @@ import {
   type ReelRecipePresetId,
 } from '../lib/reelRecipe';
 import {
+  TYPE_SCALE_PRESETS,
+  TYPE_SCALE_PRESET_IDS,
+  suggestTypeScalePreset,
+  type TypeScalePresetId,
+} from '../lib/typeScale';
+import {
   buildClipHandoverPack,
   buildSafeHashtagPack,
   computeClipRetentionCurve,
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
 import { hasRealEyesAndEarsEvidence } from '../lib/eyesAndEars';
+import { assessStakeIntake, buildStakeIntakePlan } from '../lib/stakeIntake';
+import { StakeIntakeFields } from './StakeIntakeFields';
 import { planLearnedPacing, visionStatusLabel } from '../lib/generationQuality';
 import { computeHookScore, computeRetentionRead } from '../lib/hookScore';
 import { exportScriptToFountain } from '../lib/screenplayParser';
@@ -91,6 +107,8 @@ import {
   formatHumanVoiceStatus,
   loadHumanVoiceTake,
   selectVoiceoverSource,
+  voiceAvailabilityFromProviderStatus,
+  voiceBlockedGateReason,
 } from '../lib/humanVoice';
 import {
   deleteLearnedStyle,
@@ -122,9 +140,16 @@ interface StudioViewProps {
   initialTopic?: string;
   onTopicChange?: (topic: string) => void;
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
+  /** Latest draft lives in another pipeline (upload/agency): App routes
+   * to its queue. Topic drafts open in place, no routing needed. */
+  onOpenLatestDraft?: (draft: LatestDraft) => void;
+  /** Batch 23A: personal mode warns on quality gates (incl. script
+   * audit) instead of blocking; agency blocks. Server re-resolves
+   * mode — this prop is display/request only, never authority. */
+  mode?: ProofCutMode;
 }
 
-export function StudioView({ workspace, initialRunId, initialTopic, onTopicChange, onWorkspaceUpdated }: StudioViewProps) {
+export function StudioView({ workspace, initialRunId, initialTopic, onTopicChange, onWorkspaceUpdated, onOpenLatestDraft, mode = 'agency' }: StudioViewProps) {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     initialRunId ?? workspace.reelRuns[0]?.id ?? null
   );
@@ -274,6 +299,126 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
     }
   };
   const [recipeTouched, setRecipeTouched] = useState(false);
+  // Rapid Numbered List format toggle (off by default). When on, the
+  // format sets pacing/layout/lint server-side; point count and type
+  // scale preset are creator choices, suggested preset is overridable.
+  const [rapidListEnabled, setRapidListEnabled] = useState(false);
+  const [visualLane, setVisualLane] = useState<'auto'|'human'|'screen'|'stock_ok'>('auto');
+  // Batch 15A premise default (evidence n=1, labelled in the UI
+  // text below): B11/B12 live tight_words verdict_5 run with a
+  // vision-verified premise clip + proof card scored originality
+  // 4 vs 2 without one (overall 5.8 -> 6.2, script variance
+  // confounds). Rapid-list stance shapes therefore default premise
+  // ON; normal reels stay opt-in. The creator's explicit toggle
+  // always wins (premiseTouched), and the server policy mirror is
+  // premiseClipDefaultForShape/resolvePremiseClipHook in
+  // server/videoSourcing.ts. Quota budget disclosed under the
+  // toggle: at most 2 vision-lane calls, reserve protected.
+  const [premiseClipHook, setPremiseClipHook] = useState(false);
+  const [premiseTouched, setPremiseTouched] = useState(false);
+  const handleRapidListEnabled = (enabled: boolean) => {
+    setRapidListEnabled(enabled);
+    if (!premiseTouched) setPremiseClipHook(enabled);
+  };
+  const [rapidListPoints, setRapidListPoints] = useState(7);
+  const [rapidListTypeScale, setRapidListTypeScale] = useState<TypeScalePresetId>('perfect_fourth');
+  // Video sourcing compact status (YouTube rung + Instagram pasted URL).
+  // Plain language from the server: what is on, what is off, and why.
+  const [videoSourcingNote, setVideoSourcingNote] = useState<string | null>(null);
+  const [instagramUrl, setInstagramUrl] = useState('');
+  const [instagramPullNote, setInstagramPullNote] = useState<string | null>(null);
+  const [instagramPulling, setInstagramPulling] = useState(false);
+  // Batch 4 buyer-detail loop: one tight, skippable prompt. The buyer's
+  // own number/mistake/example is the originality no template can copy;
+  // empty = placeholders owed, never invented detail.
+  const [buyerDetail, setBuyerDetail] = useState('');
+  // Batch 17 stake elicitation + batch 18 structured per-field
+  // intake: one labelled field per niche stake slot, answers kept
+  // per niche so a topic/niche change never leaks one niche's
+  // answers into another's detail, and reset when the workspace
+  // changes so one client's detail is never sent for another.
+  // Vague detail stays non-binding and disclosed; generation is
+  // not blocked, honesty is. The payload sends
+  // stakeIntake.sendableDetail — the exact assessed string, with
+  // placeholder/topic-copied parts withheld.
+  const [stakeAnswersByNiche, setStakeAnswersByNiche] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const stakeWorkspaceRef = useRef(workspace.id);
+  useEffect(() => {
+    if (stakeWorkspaceRef.current === workspace.id) return;
+    stakeWorkspaceRef.current = workspace.id;
+    setBuyerDetail('');
+    setStakeAnswersByNiche({});
+  }, [workspace.id]);
+  const stakeIntakePlan = useMemo(
+    () => buildStakeIntakePlan({ niche: workspace.niche, topic: createTopic }),
+    [workspace.niche, createTopic]
+  );
+  const stakeNicheKey = stakeIntakePlan.niche ?? 'generic';
+  const stakeAnswers = stakeAnswersByNiche[stakeNicheKey] ?? {};
+  const handleStakeAnswer = (key: string, value: string) =>
+    setStakeAnswersByNiche((prev) => ({
+      ...prev,
+      [stakeNicheKey]: { ...(prev[stakeNicheKey] ?? {}), [key]: value },
+    }));
+  const stakeIntake = useMemo(
+    () =>
+      assessStakeIntake({
+        niche: workspace.niche,
+        topic: createTopic,
+        buyerDetail,
+        answers: stakeAnswers,
+      }),
+    // stakeAnswers is derived from stakeAnswersByNiche + niche key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workspace.niche, createTopic, buyerDetail, stakeAnswersByNiche, stakeNicheKey]
+  );
+  // Caption language mode: brain default English; creator can override to
+  // Devanagari Hindi or Roman Hinglish. Preview line shows the script.
+  const [captionLanguageMode, setCaptionLanguageMode] = useState<
+    'english' | 'devanagari_hindi' | 'roman_hinglish'
+  >('english');
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/video-sourcing/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setVideoSourcingNote(
+          `${data.youtube?.note ?? ''} ${data.instagram?.note ?? ''}`.trim()
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setVideoSourcingNote('Video sourcing status could not be loaded.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const pullInstagramClip = async () => {
+    if (!instagramUrl.trim() || instagramPulling) return;
+    setInstagramPulling(true);
+    setInstagramPullNote(null);
+    try {
+      const resp = await fetch(`/api/creators/${workspace.id}/video-sourcing/instagram`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: instagramUrl.trim() }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setInstagramPullNote(data?.error ?? 'Instagram clip pull failed.');
+      } else {
+        setInstagramPullNote(data?.note ?? 'Clip pulled into materials.');
+        setInstagramUrl('');
+      }
+    } catch {
+      setInstagramPullNote('Instagram clip pull failed — server unreachable.');
+    } finally {
+      setInstagramPulling(false);
+    }
+  };
   const suggestedRecipe = useMemo(
     () =>
       suggestRecipePreset({
@@ -332,13 +477,72 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       .filter((l): l is string => Boolean(l && l.length > 0));
   }, [selectedRun?.scenes]);
 
+  // Batch 37: micro-takes feed for CreatorShotListPanel. Fetched
+  // only on explicit click from the read-only advisory quality-plan
+  // endpoint (0 provider calls, approval untouched, nothing
+  // published) and validated fail-closed before it reaches the
+  // panel. Keyed to a run signature so stale takes for edited copy
+  // or another run are never shown.
+  const microTakesSignature = selectedRun
+    ? `${selectedRun.id}|${selectedRun.hook}|${selectedRun.buyerDetail ?? ''}|${selectedRun.scenes.map((sc) => `${sc.durationSec}:${sc.onScreenCaption}:${sc.voiceoverLine ?? ''}`).join('|')}`
+    : '';
+  const [microTakesFeed, setMicroTakesFeed] = useState<{
+    signature: string; takes: MicroTakeFeedItem[] | null; reason: string | null;
+  } | null>(null);
+  const [microTakesBusy, setMicroTakesBusy] = useState(false);
+  const microTakes = microTakesFeed?.signature === microTakesSignature
+    ? microTakesFeed.takes : null;
+  const microTakesReason = microTakesFeed?.signature === microTakesSignature
+    ? microTakesFeed.reason : null;
+  async function handleLoadMicroTakes() {
+    if (!selectedRun?.scenes?.length || microTakesBusy) return;
+    const signature = microTakesSignature;
+    const sceneCount = selectedRun.scenes.length;
+    setMicroTakesBusy(true);
+    try {
+      const plan = await apiFetchJson<unknown>(
+        `/api/creators/${workspace.id}/reels/${selectedRun.id}/quality-plan`,
+        { method: 'POST', body: {} },
+      );
+      const result = extractMicroTakesFromQualityPlan(plan, sceneCount);
+      setMicroTakesFeed({ signature, takes: result.takes, reason: result.reason });
+    } catch (err) {
+      setMicroTakesFeed({
+        signature, takes: null,
+        reason: `Micro-takes could not be loaded (${formatApiErrorForUi(err)}); nothing shown rather than guessing.`,
+      });
+    } finally {
+      setMicroTakesBusy(false);
+    }
+  }
+
+  // Batch 40: TTS availability comes from real configured provider
+  // state (/api/providers/status), never a hardcoded true. Until the
+  // status loads — or if it fails — every TTS lane is unconfirmed.
+  const [voiceAvailability, setVoiceAvailability] = useState(() =>
+    voiceAvailabilityFromProviderStatus(null)
+  );
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/providers/status?keySource=${encodeURIComponent(workspace.geminiKeySource ?? 'platform')}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (active) setVoiceAvailability(voiceAvailabilityFromProviderStatus(d?.providers));
+      })
+      .catch(() => {
+        if (active) setVoiceAvailability(voiceAvailabilityFromProviderStatus(null));
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspace.geminiKeySource]);
+
   const voiceSelection = useMemo(() => {
     return selectVoiceoverSource({
       humanTake: humanVoiceTake,
-      elevenLabsPaid: false,
-      geminiTtsAvailable: true,
+      ...voiceAvailability,
     });
-  }, [humanVoiceTake]);
+  }, [humanVoiceTake, voiceAvailability]);
 
   useEffect(() => {
     if (initialRunId && workspace.reelRuns.some((r) => r.id === initialRunId)) {
@@ -366,6 +570,41 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
     if (!found) return;
     setSelectedCaptionId(found.id);
     setEditedCaption(found.text);
+  }
+
+  // Batch 8 guided recording: upload the kept take to the selected
+  // run, hash-bound to the script it was read from. Server aligns it,
+  // replaces the voice, corrects disclosure and resets approval.
+  async function handleUploadGuidedTake(
+    take: HumanVoiceTake,
+    scriptLines: string[]
+  ): Promise<{ ok: boolean; message: string }> {
+    if (!selectedRun) return { ok: false, message: 'Take saved locally. Select a reel to apply it.' };
+    try {
+      const data = await apiFetchJson<{
+        guidedTake: { alignment: { assessment: { note: string } } };
+        approvalReset: boolean;
+        workspace: CreatorWorkspace;
+      }>(`/api/creators/${workspace.id}/reels/${selectedRun.id}/guided-take`, {
+        method: 'POST',
+        timeoutMs: 120_000,
+        body: {
+          audioBase64: take.audioDataUrl,
+          mimeType: take.mimeType,
+          scriptLines,
+          scriptHash: take.scriptHash,
+        },
+      });
+      onWorkspaceUpdated(data.workspace);
+      return {
+        ok: true,
+        message: `Human take applied to this reel. ${data.guidedTake.alignment.assessment.note}${
+          data.approvalReset ? ' Approval was reset because the voice changed — review and approve again.' : ''
+        } Re-render to export with this voice.`,
+      };
+    } catch (err) {
+      return { ok: false, message: `Take saved locally but not applied to the reel: ${formatApiErrorForUi(err)}` };
+    }
   }
 
   async function handleTargetedEdit() {
@@ -421,6 +660,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
+          mode,
           selectedCaptionId,
           editedCaption: editedCaption.trim(),
           note: action === 'approve' ? 'Approved by creator for manual posting.' : 'Rejected by creator.',
@@ -476,6 +716,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+            rapidList: rapidListEnabled
+              ? { pointCount: rapidListPoints, typeScalePreset: rapidListTypeScale, cardSource: 'meme' as const }
+              : undefined,
+            captionLanguageMode,
+            buyerDetail: stakeIntake.sendableDetail || undefined,
+            visualLane,
+            premiseClipHook,
         },
         {
           onProgress: (job) => {
@@ -538,6 +785,13 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             recipeOverrideReason: recipeTouched
               ? `Creator override in Studio run settings before generation (suggested preset was "${suggestedRecipe.presetId}").`
               : undefined,
+            rapidList: rapidListEnabled
+              ? { pointCount: rapidListPoints, typeScalePreset: rapidListTypeScale, cardSource: 'meme' as const }
+              : undefined,
+            captionLanguageMode,
+            buyerDetail: stakeIntake.sendableDetail || undefined,
+            visualLane,
+            premiseClipHook,
         },
         {
           onProgress: (job) => {
@@ -724,7 +978,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       const report = data.run.eyesAndEars;
       setStatusNotice(
         hasRealEyesAndEarsEvidence(report)
-          ? `Eyes & Ears inspection complete (${report?.analysisStatus ?? 'available'} · traceable score ${report?.traceableOverallScore}/10).`
+          ? `Eyes & Ears inspection complete (${report?.analysisStatus ?? 'available'} · ${report?.scoredDimensionCount ? `vision score ${report.traceableOverallScore}/10 over ${report.scoredDimensionCount} scored dimension(s), other dimensions observed-unknown` : 'evidence observed, no dimension scored'}).`
           : `Eyes & Ears unavailable: ${report?.unavailableReason ?? 'missing binary, frames, or API key'}.`
       );
     } catch (err) {
@@ -736,6 +990,14 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
 
   function handleDownloadClipPack() {
     if (!selectedRun) return;
+    // Batch 35: the handover pack is an export surface — refuse the
+    // download itself when the voice is blocked, not just flag
+    // releaseBlocked inside the pack.
+    const packVoiceBlock = voiceBlockedGateReason(selectedRun);
+    if (packVoiceBlock) {
+      setErrorMsg(packVoiceBlock);
+      return;
+    }
     const pack = buildClipHandoverPack(
       selectedRun,
       workspace.handle,
@@ -781,7 +1043,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
   }
 
   const isPassedToday = selectedRun ? selectedRun.decision === 'nothing_worth_making' : false;
-  const isFailedCritique = selectedRun ? ['blocked_failed_critique','blocked_failed_lint','blocked_failed_pacing'].includes(selectedRun.approvalStatus) : false;
+  const isFailedCritique = selectedRun ? ['blocked_failed_critique','blocked_failed_lint','blocked_failed_pacing','blocked_failed_format'].includes(selectedRun.approvalStatus) : false;
   const isApproved = selectedRun
     ? selectedRun.approvalStatus === 'approved_ready_to_post' ||
       selectedRun.approvalStatus === 'posted_manually'
@@ -797,9 +1059,43 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
     : null;
   const activeRetentionRead =
     selectedRun && activeHookScore
-      ? selectedRun.retentionRead ?? computeRetentionRead(selectedRun.scenes, activeHookScore)
+      ? selectedRun.retentionRead ??
+        computeRetentionRead(selectedRun.scenes, activeHookScore, {
+          hook: selectedRun.hook,
+          eyesAndEars: selectedRun.eyesAndEars,
+        })
       : null;
   const approvalGate = selectedRun ? canApproveReel(selectedRun) : null;
+  // Batch 23A script audit: persisted summary when present, else
+  // recomputed from scenes for display (legacy runs labelled as such
+  // in the panel). The gate itself always recomputes server-side.
+  const scriptGate = selectedRun ? scriptGateForRun(selectedRun, mode) : null;
+  const scriptAudit = selectedRun?.scriptAudit ?? scriptGate?.record ?? null;
+  // Batch 26A: audio-hook audit recomputed from persisted evidence
+  // (old runs without evidence read unmeasured, disclosed).
+  const approvalAudits = selectedRun ? approvalAuditsForRun(selectedRun, {}, mode) : null;
+  // Personal mode mirrors the server decision: quality gates warn,
+  // only nothing-made / cost-stopped / catastrophic floor hard-block.
+  const personalOverride =
+    mode === 'personal' &&
+    selectedRun !== null &&
+    selectedRun !== undefined &&
+    selectedRun.decision !== 'nothing_worth_making' &&
+    selectedRun.approvalStatus !== 'stopped_cost_limit' &&
+    (selectedRun.failureFloor?.catastrophic.length ?? 0) === 0 &&
+    // Batch 28: corrupt critique scores/durations/visual
+    // measurements are integrity failures — personal mode warns on
+    // taste/quality gates but never overrides corrupt data.
+    (approvalAudits?.integrity.blockedReasons.length ?? 0) === 0 &&
+    // Batch 29: same for batch-28 audit hard blocks (timeline
+    // corruption, licence flag tamper, corrupt WAV/filter plan).
+    (approvalAudits?.batch29.hardBlockedReasons.length ?? 0) === 0 &&
+    // Batch 35: unknown/cloned voice is a hard block in personal
+    // mode too — the server decision refuses it (VOICE_BLOCKED),
+    // so the button must not offer a personal override for it.
+    voiceBlockedGateReason(selectedRun) === null;
+  const approveDisabled =
+    approvalBusy || isApproved || (!approvalGate?.allowed && !personalOverride);
   const approvalState = selectedRun ? describeApprovalState(selectedRun) : null;
   const generateState = generateButtonState({
     generating: studioGenerating,
@@ -825,6 +1121,27 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
           {PLAIN_COPY.brief} {PLAIN_COPY.briefExample}
         </p>
       </div>
+      {/* Batch 14 lane G: latest draft (incl. Full Auto) one tap from Create. */}
+      <LatestDraftEntry
+        draft={selectLatestDraft(workspace)}
+        onOpen={(draft) => {
+          if (draft.kind === 'topic') {
+            setSelectedRunId(draft.id);
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            document
+              .getElementById('pc-selected-draft')
+              ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+          } else {
+            onOpenLatestDraft?.(draft);
+          }
+        }}
+        onCreate={() => {
+          const topicInput = document.getElementById('create-topic');
+          topicInput?.scrollIntoView({ block: 'center' });
+          topicInput?.focus();
+        }}
+        createLabel="Start with a topic below"
+      />
       {/* Create v2 progressive disclosure: 3 calm steps, check before generate */}
       <StepIndicator steps={CREATE_STEPS} current={wizardStep} label="Create steps" />
       <div className="flex flex-wrap items-center gap-2">
@@ -912,7 +1229,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
       </section>
       {/* Run Selector Strip */}
       {selectedRun && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#C6CCE4] pb-3">
+        <div id="pc-selected-draft" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#C6CCE4] pb-3">
           <div>
             <p className="text-sm text-[#454B66]">
               Selected draft · {new Date(selectedRun.createdAt).toLocaleString()} · {selectedRun.durationMs ? `${(selectedRun.durationMs / 1000).toFixed(1)}s` : 'fixture'} ·{' '}
@@ -993,6 +1310,18 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
         </div>
       )}
 
+      {selectedRun?.scenes?.length ? (
+        <div className="space-y-2">
+          <CreatorShotListPanel scenes={selectedRun.scenes} coveredSceneIndexes={selectedRun.scenes.flatMap((sc, i) => sc.fallbackRung === 'creator' ? [i] : [])} runBuyerDetail={selectedRun.buyerDetail ?? null} buyerDetailSupplied={selectedRun.originality?.buyerDetailSupplied ?? null} microTakes={microTakes} />
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void handleLoadMicroTakes()} disabled={microTakesBusy} className="min-h-11 border border-[#8B93B8] bg-[#FFFFFF] px-3 py-1.5 text-sm font-medium text-[#171A2E] hover:border-[#B92C14] disabled:cursor-not-allowed disabled:opacity-50">
+              {microTakesBusy ? 'Loading micro-takes…' : microTakes ? 'Reload micro-takes (advisory)' : 'Load micro-takes (advisory)'}
+            </button>
+            <span className="text-[11px] font-mono text-[#4E5570]">Read-only quality plan; no provider call, approval unchanged, nothing published.</span>
+          </div>
+          {microTakesReason ? <p role="status" className="text-[11px] font-mono text-[#454B66]">{microTakesReason}</p> : null}
+        </div>
+      ) : null}
       <BehindTheScenesPanel
         job={processJob}
         errorMessage={processJob?.status === 'error' ? errorMsg : null}
@@ -1350,6 +1679,143 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 : ' · The same suggestion is used automatically if you leave this on Auto.'}
             </p>
           </div>
+
+          {/* RAPID NUMBERED LIST — format toggle. Numbered-promise hook,
+              points accumulate on the left, meme card swaps upper-right,
+              follow CTA last. Reference: @realahmadbranding reel, n=1. */}
+          <div className="border-t border-[#C6CCE4] pt-3">
+            <label htmlFor="run-setting-rapid-list" className="block text-sm font-medium text-[#2B3049] mb-1">
+              Rapid Numbered List format
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                id="run-setting-rapid-list"
+                value={rapidListEnabled ? 'on' : 'off'}
+                onChange={(e) => handleRapidListEnabled(e.target.value === 'on')}
+                className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono"
+              >
+                <option value="off">Off — normal reel</option>
+                <option value="on">On — numbered points, meme cards, follow CTA last</option>
+              </select>
+              {rapidListEnabled && (
+                <>
+                  <select
+                    aria-label="Number of points"
+                    value={rapidListPoints}
+                    onChange={(e) => setRapidListPoints(Number(e.target.value))}
+                    className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+                  >
+                    {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                      <option key={n} value={n}>
+                        {n} points
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Type scale preset"
+                    value={rapidListTypeScale}
+                    onChange={(e) => setRapidListTypeScale(e.target.value as TypeScalePresetId)}
+                    className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+                  >
+                    {TYPE_SCALE_PRESET_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {TYPE_SCALE_PRESETS[id].name} {TYPE_SCALE_PRESETS[id].ratio}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+            <p className="text-[11px] font-mono text-[#4E5570] mt-1">
+              {rapidListEnabled
+                ? `${rapidListPoints} points at ~1.5s each (~${Math.round(rapidListPoints * 1.5)}s). Meme cards from Imgflip (licence unknown, approval still required). Type scale: ${TYPE_SCALE_PRESETS[rapidListTypeScale].name} — ${TYPE_SCALE_PRESETS[rapidListTypeScale].vibe}. ${suggestTypeScalePreset(createTopic).hasSignal ? `Suggested for this topic: ${TYPE_SCALE_PRESETS[suggestTypeScalePreset(createTopic).presetId].name} (your choice wins).` : 'No type-scale signal read from this topic — pick a preset deliberately (your choice wins).'}`
+                : 'Off: pacing and structure follow the theme/recipe above.'}
+            </p>
+          </div>
+
+          <div className="border-t border-[#C6CCE4] pt-3">
+            <label htmlFor="run-setting-visual-lane" className="block text-sm font-medium text-[#2B3049] mb-1">Scene visuals</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <select id="run-setting-visual-lane" value={visualLane} onChange={(e)=>setVisualLane(e.target.value as typeof visualLane)} className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono">
+                <option value="auto">Auto — my footage first, stock demoted</option>
+                <option value="human">Me on camera first</option>
+                <option value="screen">Screen proof / real numbers first</option>
+                <option value="stock_ok">Stock is fine</option>
+              </select>
+              <label className="flex items-center gap-1.5 text-xs text-[#2B3049]">
+                <input type="checkbox" checked={premiseClipHook} onChange={(e)=>{ setPremiseTouched(true); setPremiseClipHook(e.target.checked); }} className="accent-[#B92C14]" />
+                Premise-clip hook (YouTube, licence unknown)
+              </label>
+            </div>
+            <p className="text-[11px] font-mono text-[#4E5570] mt-1">Upload footage in Upload to Reel and label it on-camera/screen-proof; Studio assigns it before stock. Premise clips are credited only when actually sourced and vision-verified. {rapidListEnabled && !premiseTouched ? 'Premise defaults ON for rapid-list stance shapes (evidence n=1: one live verdict run scored originality 4 with a verified premise clip vs 2 without); untick to turn it off — your choice then sticks. ' : 'Premise defaults on only for rapid-list stance shapes (evidence n=1); normal reels are opt-in. '}Quota budget when on: at most 2 vision-lane calls per run (shared vision lane, default cap 3/day; the protected generation/critique reserve is never used). Quota-blocked or unverified premise sourcing falls back disclosed, with no premise credit.</p>
+          </div>
+
+          {/* VIDEO SOURCING — compact status + Instagram pasted URL.
+              YouTube is a per-scene rung in generation (licence unknown,
+              approval is the control); Instagram has no search API. */}
+          <div className="border-t border-[#C6CCE4] pt-3">
+            <label htmlFor="instagram-reel-url" className="block text-sm font-medium text-[#2B3049] mb-1">
+              Video sourcing
+            </label>
+            <p className="text-[11px] font-mono text-[#4E5570]">
+              {videoSourcingNote ?? 'Checking video sourcing status…'}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <input
+                id="instagram-reel-url"
+                type="url"
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
+                placeholder="Paste an Instagram reel URL to pull it as a clip"
+                className="flex-1 min-w-[220px] px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={pullInstagramClip}
+                disabled={instagramPulling || !instagramUrl.trim()}
+                className="px-2.5 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] text-xs font-mono disabled:opacity-50"
+              >
+                {instagramPulling ? 'Pulling…' : 'Pull clip'}
+              </button>
+            </div>
+            {instagramPullNote && (
+              <p className="text-[11px] font-mono text-[#4E5570] mt-1">{instagramPullNote}</p>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <label htmlFor="caption-language-mode" className="text-[11px] font-mono text-[#4E5570]">
+                Caption language
+              </label>
+              <select
+                id="caption-language-mode"
+                value={captionLanguageMode}
+                onChange={(e) =>
+                  setCaptionLanguageMode(
+                    e.target.value as 'english' | 'devanagari_hindi' | 'roman_hinglish'
+                  )
+                }
+                className="px-2 py-1.5 border border-[#8B93B8] bg-[#E7EAF6] text-[#171A2E] font-mono text-[11px]"
+              >
+                <option value="english">English</option>
+                <option value="roman_hinglish">Hinglish (Roman script)</option>
+                <option value="devanagari_hindi">Hindi (Devanagari)</option>
+              </select>
+              <span className="text-[11px] font-mono text-[#4E5570]">
+                {captionLanguageMode === 'roman_hinglish'
+                  ? 'Preview: "yeh galti aapko mehngi padegi"'
+                  : captionLanguageMode === 'devanagari_hindi'
+                    ? 'Preview: "यह गलती आपको महंगी पड़ेगी"'
+                    : 'Preview: "this mistake is costing you"'}
+              </span>
+            </div>
+            <StakeIntakeFields
+              plan={stakeIntakePlan}
+              assessment={stakeIntake}
+              answers={stakeAnswers}
+              onAnswerChange={handleStakeAnswer}
+              extraDetail={buyerDetail}
+              onExtraDetailChange={setBuyerDetail}
+            />
+          </div>
         </section>
       )}
 
@@ -1435,9 +1901,12 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
               <VoiceRecorder
                 projectId={workspace.id}
                 scriptLines={voiceoverScriptLines}
+                scriptDurationsSec={selectedRun?.scenes.map((sc) => sc.durationSec)}
                 initialTake={humanVoiceTake}
                 activeVoiceLabel={voiceSelection.displayVoiceLabel}
                 onTakeChange={(take) => setHumanVoiceTake(take)}
+                runId={selectedRun?.id}
+                onUploadGuidedTake={handleUploadGuidedTake}
               />
             </Suspense>
 
@@ -1708,7 +2177,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             <div className="approval-card border border-[#6E7699] p-4 bg-[#FFFFFF] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C6CCE4] pb-2">
                 <h3 className="text-sm font-semibold text-[#171A2E]">Your approval</h3>
-                <ProofSeal variant={isApproved ? 'approved' : 'decision'} />
+                <ProofSeal variant={isApproved ? 'approved' : 'decision'} humanApprovalAttested={isApproved} />
                 <span className="text-xs font-mono font-semibold text-[#B92C14]">Auto-publish: OFF — you approve &amp; post</span>
               </div>
 
@@ -1815,6 +2284,100 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                 </div>
               )}
 
+              {scriptAudit && (
+                <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-[#171A2E]">Script audit</h4>
+                    <span className="font-mono text-[11px] text-[#454B66]">
+                      Dry rubric {scriptAudit.rubric.total}/10 · payoff {scriptAudit.payoff.verdict} · figures {scriptAudit.figures?.verdict ?? 'unrecorded'} · coherence{' '}
+                      {scriptAudit.coherence.passed ? 'passed' : `${scriptAudit.coherence.flagged.length} line(s) flagged`}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-[#454B66]">
+                    Hook {scriptAudit.rubric.components.hook.score}/{scriptAudit.rubric.components.hook.max} · Retention{' '}
+                    {scriptAudit.rubric.components.retention.score}/{scriptAudit.rubric.components.retention.max} · Payoff{' '}
+                    {scriptAudit.rubric.components.payoff.score}/{scriptAudit.rubric.components.payoff.max} · Voice{' '}
+                    {scriptAudit.rubric.components.voice.score}/{scriptAudit.rubric.components.voice.max}
+                  </p>
+                  <p className="text-[11px] text-[#4E5570]">{scriptAudit.rubric.label}</p>
+                  {!selectedRun.scriptAudit && (
+                    <p className="text-[11px] text-[#4E5570]">
+                      Recomputed from this run's scenes for display — no script audit was recorded at generation.
+                    </p>
+                  )}
+                  {scriptGate && scriptGate.blockedReasons.length > 0 && (
+                    <div>
+                      <p className="font-mono text-[11px] text-[#B92C14] mb-1">
+                        {mode === 'personal'
+                          ? 'Personal mode warning — agency would block approval on:'
+                          : 'Blocking approval (agency):'}
+                      </p>
+                      <ul className="list-disc list-inside space-y-0.5 text-[#20243A]">
+                        {scriptGate.blockedReasons.map((r, idx) => (
+                          <li key={idx}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {scriptGate && scriptGate.warnings.length > 0 && (
+                    <ul className="list-disc list-inside space-y-0.5 text-[#454B66]">
+                      {scriptGate.warnings.map((w, idx) => (
+                        <li key={idx}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {scriptAudit.repair && scriptAudit.repair.changes.length > 0 && (
+                    <details>
+                      <summary className="min-h-11 cursor-pointer py-2 font-medium text-[#2B3049]">
+                        Dry script repairs applied before sourcing ({scriptAudit.repair.changes.length}) — rubric{' '}
+                        {scriptAudit.repair.rubricBefore} → {scriptAudit.repair.rubricAfter}
+                      </summary>
+                      <ul className="list-disc list-inside space-y-0.5 text-[#454B66]">
+                        {scriptAudit.repair.changes.map((c, idx) => (
+                          <li key={idx}>
+                            Scene {(c.beatIndex ?? 0) + 1} ({c.kind.replace(/_/g, ' ')}): “{c.before}” → “{c.after}” — {c.reason}
+                          </li>
+                        ))}
+                        {scriptAudit.repair.rejected.map((r, idx) => (
+                          <li key={`rejected-${idx}`}>{r}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+
+              {approvalAudits && selectedRun.scenes.length > 0 && (
+                <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-3 space-y-1 text-xs">
+                  <h4 className="text-xs font-semibold text-[#171A2E]">Audio hook audit</h4>
+                  <p className="text-[11px] text-[#20243A]">
+                    {describeAudioHookEvidence(selectedRun.audioHookEvidence, approvalAudits.audio)}
+                  </p>
+                  {approvalAudits.audio.issues.length > 0 && (
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-[#454B66]">
+                      {approvalAudits.audio.issues.map((issue, idx) => (
+                        <li key={idx}>{issue}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[11px] text-[#4E5570]">
+                    {approvalAudits.integrity.disclosure}
+                  </p>
+                  <p className="text-[11px] text-[#4E5570]">
+                    {approvalAudits.batch29.disclosure}
+                  </p>
+                  <p className="text-[11px] text-[#4E5570]">
+                    {approvalAudits.audio.verdict === 'fail'
+                      ? mode === 'personal'
+                        ? 'Personal mode warning — agency approval would block on this measured fail.'
+                        : 'Measured fail: agency approval is blocked until the opening audio is fixed.'
+                      : approvalAudits.audio.verdict === 'pass'
+                        ? 'Measured pass on the recorded evidence. Human approval still required.'
+                        : 'Not a pass: unmeasured or warning items are disclosed above and do not block approval.'}
+                  </p>
+                </div>
+              )}
+
               {(isFailedCritique || approvalState?.state === 'blocked') && (
                 <div className="space-y-1.5">
                   <button
@@ -1855,14 +2418,22 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                     ))}
                   </div>
 
+                  {personalOverride && approvalGate && !approvalGate.allowed && (
+                    <p role="status" className="border border-[#FFC24B] bg-[#FFF6E0] p-2.5 text-xs text-[#171A2E]">
+                      Personal mode: quality gates above warn instead of blocking, so you can still approve.
+                      Agency mode would block on: {approvalGate.reason}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => handleDecision('approve')}
-                      disabled={approvalBusy || isApproved || !approvalGate?.allowed}
+                      disabled={approveDisabled}
                       title={
                         !isApproved && approvalGate && !approvalGate.allowed
-                          ? approvalGate.reason
+                          ? personalOverride
+                            ? `Personal mode warning (agency would block): ${approvalGate.reason}`
+                            : approvalGate.reason
                           : undefined
                       }
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
@@ -2286,7 +2857,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   selectedRun.coherenceLint
                     ? selectedRun.coherenceLint.allPassed
                       ? 'Passed — captions and pictures line up.'
-                      : 'FAILED — blocks approval. Open to see which rule failed.'
+                      : plainCoherenceSummary(selectedRun.coherenceLint)
                     : 'No check stored for this draft.'
                 }
               >
@@ -2328,6 +2899,21 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                         : 'none — text-led run'}
                   </p>
                 )}
+                {selectedRun.originality && selectedRun.originality.needsBuyerInput.length > 0 && (
+                  <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2.5 space-y-1">
+                    <p className="text-xs font-mono font-semibold text-[#171A2E]">
+                      Needs your detail (originality {selectedRun.originality.beforeScore}/10 → {selectedRun.originality.finalScore}/10)
+                    </p>
+                    <ul className="list-none space-y-0.5 text-[11px] font-mono text-[#454B66]">
+                      {selectedRun.originality.needsBuyerInput.map((need, idx) => (
+                        <li key={idx}>{need.placeholder} — {need.ask}</li>
+                      ))}
+                    </ul>
+                    <p className="text-[11px] font-mono text-[#4E5570]">
+                      Add it in "Your number, mistake, or example" above and regenerate; nothing was invented for you.
+                    </p>
+                  </div>
+                )}
                 {selectedRun.generationRepairs && selectedRun.generationRepairs.length > 0 && (
                   <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2.5 space-y-1">
                     <p className="text-xs font-mono font-semibold text-[#171A2E]">
@@ -2358,7 +2944,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                               <span className={r.passed ? 'text-[#B92C14]' : 'text-[#171A2E] underline underline-offset-2'}>
                                 [{r.passed ? 'PASS' : 'FAIL'}]
                               </span>{' '}
-                              {r.rule}: {r.reason}
+                              {r.rule}: {plainCoherenceReason(r)}
                             </li>
                           ))}
                         </ul>
@@ -2495,7 +3081,9 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                       <span className="font-semibold text-[#171A2E]">
                         <span className={hasReal ? 'text-[#B92C14]' : 'text-[#454B66]'}>[{statusTag}]</span>{' '}
                         {hasReal
-                          ? `Traceable Clip Score: ${ee.traceableOverallScore}/10`
+                          ? ee.scoredDimensionCount
+                            ? `Vision Score: ${ee.traceableOverallScore}/10 (${ee.scoredDimensionCount} scored dimension(s); other dimensions observed, quality unknown)`
+                            : 'Eyes & Ears evidence observed — no dimension scored (presence is not quality)'
                           : 'Real Eyes & Ears analysis unavailable (no numbers invented)'}
                       </span>
                       <span className="text-[11px] text-[#4E5570]">
@@ -2522,7 +3110,9 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                               <span className={`font-semibold ${cit.status === 'unavailable' ? 'text-[#4E5570]' : 'text-[#B92C14]'}`}>
                                 {cit.status === 'unavailable'
                                   ? '[UNAVAILABLE]'
-                                  : `${cit.score}/10`}
+                                  : cit.score === null || cit.status === 'unknown'
+                                    ? '[OBSERVED — QUALITY UNKNOWN]'
+                                    : `${cit.score}/10`}
                               </span>
                             </div>
                             <p className="font-mono text-[11px] text-[#4E5570]">

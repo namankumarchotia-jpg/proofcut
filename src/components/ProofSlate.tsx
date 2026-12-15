@@ -42,6 +42,11 @@ export function PacingTicks({
   label?: string;
 }) {
   const count = pacingTickCount(secondsPerShot, targetSeconds);
+  // Corrupt pacing is unmeasured (NaN): render no ticks, never a
+  // neutral invented ruler.
+  if (!Number.isFinite(count)) {
+    return <span role="img" aria-label={label ?? 'Cut ruler: pacing unmeasured'} />;
+  }
   return (
     <span className="inline-flex items-end gap-[3px]" role="img" aria-label={label ?? `Cut ruler: about ${count} cuts`}>
       {Array.from({ length: count }, (_, i) => (
@@ -82,17 +87,20 @@ const SEAL_STYLES: Record<ProofSealVariant, string> = {
 export function ProofSeal({
   variant,
   detail,
+  humanApprovalAttested,
   children,
 }: {
   variant: ProofSealVariant;
   detail?: string;
+  /** Required true when variant is 'approved': attests a real human approval. */
+  humanApprovalAttested?: boolean;
   children?: ReactNode;
 }) {
   return (
     <span
       className={`proof-seal font-evidence inline-flex min-h-7 -rotate-2 items-center border-[1.5px] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${SEAL_STYLES[variant]}`}
     >
-      {children ?? proofSealLabel(variant, detail)}
+      {children ?? proofSealLabel(variant, detail, { humanApprovalAttested })}
     </span>
   );
 }

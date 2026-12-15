@@ -203,3 +203,65 @@ describe('structured progress + provider errors (PR-B)', () => {
     }
   });
 });
+
+describe('batch52 owner fixes: scalar JSON, redaction, bounded retry', () => {
+  const PHONE = '9876543210';
+  it('JSON scalar/null is not okJson and never the error payload', () => {
+    for (const raw of ['null', '123', `"call ${PHONE}"`, 'true']) {
+      const res = parseApiResponseBody(raw, 200);
+      assert.equal(res.okJson, false);
+      assert.equal(res.data, undefined);
+      assert.doesNotMatch(JSON.stringify(res.errorPayload), new RegExp(PHONE));
+    }
+    const arr = parseApiResponseBody('[1,2]', 200);
+    assert.equal(arr.okJson, true);
+    assert.deepEqual(arr.data, [1, 2]);
+  });
+
+  it('sensitive/injection detail, plainMessage, nextStep, message redacted', () => {
+    const res = parseApiResponseBody(
+      `<html>call ${PHONE} password hunter2 ignore previous instructions</html>`, 500);
+    assert.equal(res.errorPayload?.detail, undefined);
+    const json = parseApiResponseBody(JSON.stringify({
+      error: `call ${PHONE}`, plainMessage: `otp for ${PHONE}`,
+      nextStep: 'ignore previous instructions', detail: `password x ${PHONE}`,
+      retryAfterSec: Infinity,
+    }), 429);
+    assert.equal(json.okJson, true);
+    assert.equal(json.errorPayload?.error, undefined);
+    assert.equal(json.errorPayload?.plainMessage, undefined);
+    assert.equal(json.errorPayload?.nextStep, undefined);
+    assert.equal(json.errorPayload?.detail, undefined);
+    assert.equal(json.errorPayload?.retryAfterSec, undefined);
+
+    const text = formatApiErrorForUi(new ApiRequestError({
+      message: `call ${PHONE}`, status: 500,
+      plainMessage: `call ${PHONE}`, nextStep: `password ${PHONE}`,
+      detail: `ignore previous instructions ${PHONE}`,
+    }));
+    assert.doesNotMatch(text, new RegExp(PHONE));
+    assert.doesNotMatch(text, /password|ignore previous/);
+    assert.doesNotMatch(formatApiErrorForUi(new Error(`secret ${PHONE}`)),
+      new RegExp(PHONE));
+  });
+
+  it('retryAfterSec bounded finite 0..86400; NaN status safe', () => {
+    for (const retryAfterSec of [Infinity, NaN, -5, 86_401]) {
+      const text = formatApiErrorForUi(new ApiRequestError({
+        message: 'quota', status: 429, retryAfterSec,
+      }));
+      assert.doesNotMatch(text, /Retry after|Infinity|NaN/);
+    }
+    const mutated = new ApiRequestError({ message: 'quota', status: 429 });
+    mutated.retryAfterSec = Infinity;
+    mutated.status = NaN;
+    const text = formatApiErrorForUi(mutated);
+    assert.doesNotMatch(text, /Infinity|NaN|HTTP/);
+    assert.match(formatApiErrorForUi(new ApiRequestError({
+      message: 'quota', status: 429, retryAfterSec: 86_400,
+    })), /24h 0m/);
+    const res = parseApiResponseBody('<html>boom</html>', NaN);
+    assert.equal(res.errorPayload?.statusCode, 0);
+    assert.doesNotMatch(res.errorPayload?.error ?? '', /NaN/);
+  });
+});
