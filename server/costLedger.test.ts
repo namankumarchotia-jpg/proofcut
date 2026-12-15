@@ -51,3 +51,14 @@ describe('cost ledger (separate from 250-event audit truncation)', () => {
     assert.deepEqual(entry.techniqueIds, ['beat-cut']);
   });
 });
+
+describe('batch27 corrupt ledger fails closed', () => {
+  it('corrupt bucket/total/clock read NaN, corrupt record counts unknown', () => {
+    const l = emptyCostLedger(); l.byDayUsd['2026-12-14'] = NaN; l.totalUsd = -5;
+    const sp = ledgerSpend(l, '2026-12-14T10:00:00.000Z');
+    assert.ok(Number.isNaN(sp.todayUsd) && Number.isNaN(sp.totalUsd));
+    assert.ok(Number.isNaN(ledgerSpend(emptyCostLedger(), 'not-a-date').todayUsd));
+    const l2 = emptyCostLedger(); recordCost(l2, { stage: 'x', costUsd: NaN });
+    assert.equal(l2.unknownCostEvents, 1); assert.equal(l2.totalUsd, 0);
+  });
+});

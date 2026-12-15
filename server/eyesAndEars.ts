@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { GoogleGenAI } from '@google/genai';
+import { createHash } from 'crypto';
 import type {
   ClipEyesAndEarsReport,
   CreatorWorkspace,
@@ -18,68 +18,124 @@ import {
   computeTraceableClipScore,
   type NonSpeechAudioAnalysis,
 } from '../src/lib/eyesAndEars';
-import { sanitizeUntrustedText } from '../src/lib/inboxTriage';
 import { VISION_SKIPPED_LABEL } from '../src/lib/generationQuality';
 import { parseModelJsonObject } from '../src/lib/providerOutputRepair';
-import { callMultiLlmChain, resolveGoogleKeyPrimary, resolveGoogleKeySecondary } from './multiLlm';
+import { callMultiLlmChain } from './multiLlm';
+import { transcribeWavWithEarsLane, type SttEarsClient, type SttQuotaReserve } from './sttEars';
+import { sanitizeEarsWordMarks, type EarsWordMark } from '../src/lib/ttsEarsHarness';
+import { computeVoiceDeliveryFeatures } from '../src/lib/voiceDelivery';
 import { getLiveEngineRegistry } from './engineRegistry';
+import { EYES_EARS_CAP_MS } from './jobDeadline';
+import { screenedOwnerText } from './ownerTextScreen';
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
-const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
-const FALLBACK_AUDIO_MODEL = 'gemini-3.1-flash-lite';
+/** Batch 89 (batch88 hunt #2): frame/audio bounds. */
+export const MAX_EYES_FRAME_BYTES = 2_000_000;
+export const MAX_EYES_WAV_BASE64_CHARS = 16_000_000;
 
-function safeResolveLocalAssetFile(creatorId: string, mediaUrl?: string): string | null {
-  if (!mediaUrl || typeof mediaUrl !== 'string') return null;
+export function isSafeEyesCreatorId(creatorId: unknown): creatorId is string {
+  return typeof creatorId === 'string' && creatorId.length <= 120
+    && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(creatorId)
+    && !creatorId.includes('..');
+}
+const EYES_INVISIBLE =
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/u;
+function confinedRealFile(baseDir: string, candidate: string): string | null {
+  try {
+    if (!fs.existsSync(baseDir) || !fs.existsSync(candidate)) return null;
+    const base = fs.realpathSync(baseDir);
+    const real = fs.realpathSync(candidate);
+    // Symlinks escaping the creator/public root never resolve.
+    if (!real.startsWith(base + path.sep)) return null;
+    return fs.statSync(real).isFile() ? real : null;
+  } catch { return null; }
+}
+
+export function safeResolveLocalAssetFile(
+  creatorId: string, mediaUrl?: string,
+): string | null {
+  if (!isSafeEyesCreatorId(creatorId)) return null;
+  if (!mediaUrl || typeof mediaUrl !== 'string'
+    || mediaUrl.length > 500 || EYES_INVISIBLE.test(mediaUrl)) return null;
   if (mediaUrl.startsWith('data:')) return null;
 
-  // Match /api/creators/:id/media/:file, /videos/:file, or /audio/:file
-  const mediaPrefix = `/api/creators/${creatorId}/media/`;
-  if (mediaUrl.startsWith(mediaPrefix)) {
-    const fname = path.basename(mediaUrl.slice(mediaPrefix.length));
-    const baseDir = path.resolve(DATA_ROOT, creatorId, 'media');
-    const candidate = path.resolve(baseDir, fname);
-    if (candidate.startsWith(baseDir + path.sep) && fs.existsSync(candidate)) {
-      return candidate;
+  for (const subDir of ['media', 'videos', 'audio'] as const) {
+    const prefix = `/api/creators/${creatorId}/${subDir}/`;
+    if (mediaUrl.startsWith(prefix)) {
+      const rest = mediaUrl.slice(prefix.length);
+      // Exact one filename segment; never basename-launder traversal.
+      if (!rest || /[/\\%]/.test(rest) || rest === '.' || rest === '..') {
+        return null;
+      }
+      const baseDir = path.resolve(DATA_ROOT, creatorId, subDir);
+      return confinedRealFile(baseDir, path.resolve(baseDir, rest));
     }
-    return null;
   }
 
-  const videoPrefix = `/api/creators/${creatorId}/videos/`;
-  if (mediaUrl.startsWith(videoPrefix)) {
-    const fname = path.basename(mediaUrl.slice(videoPrefix.length));
-    const baseDir = path.resolve(DATA_ROOT, creatorId, 'videos');
-    const candidate = path.resolve(baseDir, fname);
-    if (candidate.startsWith(baseDir + path.sep) && fs.existsSync(candidate)) {
-      return candidate;
-    }
-    return null;
-  }
-
-  const audioPrefix = `/api/creators/${creatorId}/audio/`;
-  if (mediaUrl.startsWith(audioPrefix)) {
-    const fname = path.basename(mediaUrl.slice(audioPrefix.length));
-    const baseDir = path.resolve(DATA_ROOT, creatorId, 'audio');
-    const candidate = path.resolve(baseDir, fname);
-    if (candidate.startsWith(baseDir + path.sep) && fs.existsSync(candidate)) {
-      return candidate;
-    }
-    return null;
-  }
-
-  // Local static public assets (e.g. /assets/...)
   if (mediaUrl.startsWith('/')) {
-    const cleaned = mediaUrl.replace(/^\/+/, '');
-    const candidate = path.resolve(PUBLIC_ROOT, cleaned);
-    if (candidate.startsWith(PUBLIC_ROOT + path.sep) && fs.existsSync(candidate)) {
-      return candidate;
+    if (/\\|%/.test(mediaUrl)) return null;
+    const segments = mediaUrl.replace(/^\/+/, '').split('/');
+    if (segments.some((seg) => seg === '..' || seg === '.' || seg === '')) {
+      return null;
     }
+    return confinedRealFile(
+      PUBLIC_ROOT, path.resolve(PUBLIC_ROOT, ...segments));
   }
-
   return null;
 }
 
-function extractFrameToSmallJpegBase64(inputPath: string, seekSec = 0): string | null {
+/**
+ * Batch 89: an inline data:image frame reaches the vision
+ * provider only when bounded, strictly base64, and content-
+ * sniffed (magic + structural tail) as its declared mime.
+ * Anything else is unmeasured — never sent unsniffed/unbounded.
+ */
+export function screenedDataImageFrame(
+  mediaUrl: unknown,
+): { mimeType: string; dataBase64: string } | null {
+  if (typeof mediaUrl !== 'string'
+    || mediaUrl.length > Math.ceil(MAX_EYES_FRAME_BYTES * 1.4) + 64) {
+    return null;
+  }
+  const m = /^data:image\/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/
+    .exec(mediaUrl);
+  if (!m) return null;
+  let buf: Buffer;
+  try { buf = Buffer.from(m[2], 'base64'); } catch { return null; }
+  if (buf.length < 512 || buf.length > MAX_EYES_FRAME_BYTES
+    || buf.toString('base64').replace(/=+$/, '')
+      !== m[2].replace(/=+$/, '')) return null;
+  const mime = m[1] === 'jpg' ? 'jpeg' : m[1];
+  const sniffed = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff
+      && buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9
+    ? 'jpeg'
+    : buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG'
+      && buf.toString('ascii', buf.length - 8, buf.length - 4) === 'IEND'
+    ? 'png'
+    : buf.toString('ascii', 0, 4) === 'RIFF'
+      && buf.toString('ascii', 8, 12) === 'WEBP'
+      && buf.readUInt32LE(4) === buf.length - 8
+    ? 'webp'
+    : /^GIF8[79]a$/.test(buf.toString('ascii', 0, 6))
+      && buf[buf.length - 1] === 0x3b
+    ? 'gif' : null;
+  return sniffed === mime
+    ? { mimeType: `image/${mime}`, dataBase64: buf.toString('base64') }
+    : null;
+}
+
+/** Finite stage budget: NaN/Infinity read as the bounded cap,
+ * never as NaN/Infinity caps downstream. */
+export function boundedEyesBudgetMs(budgetMs: unknown): number {
+  if (budgetMs === undefined || budgetMs === null) return EYES_EARS_CAP_MS;
+  if (typeof budgetMs !== 'number' || !Number.isFinite(budgetMs)) {
+    return EYES_EARS_CAP_MS;
+  }
+  return Math.max(0, Math.min(EYES_EARS_CAP_MS, Math.floor(budgetMs)));
+}
+
+function extractFrameToSmallJpegBase64(inputPath: string, seekSec = 0, timeoutMs = 10_000): string | null {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-frame-'));
   const outPath = path.join(tmpDir, 'frame.jpg');
   try {
@@ -87,7 +143,8 @@ function extractFrameToSmallJpegBase64(inputPath: string, seekSec = 0): string |
       '-y',
       '-v',
       'error',
-      ...(seekSec > 0 ? ['-ss', String(seekSec)] : []),
+      ...(Number.isFinite(seekSec) && seekSec > 0
+        ? ['-ss', String(Math.min(3600, seekSec))] : []),
       '-i',
       inputPath,
       '-frames:v',
@@ -98,9 +155,20 @@ function extractFrameToSmallJpegBase64(inputPath: string, seekSec = 0): string |
       '5',
       outPath,
     ];
-    execFileSync('ffmpeg', args, { timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync('ffmpeg', args, {
+      timeout: Number.isFinite(timeoutMs)
+        ? Math.max(500, Math.min(10_000, timeoutMs)) : 10_000,
+      maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+    });
     if (!fs.existsSync(outPath)) return null;
-    return fs.readFileSync(outPath).toString('base64');
+    const buf = fs.readFileSync(outPath);
+    // Bounded + sniffed before any vision-provider send.
+    if (buf.length < 512 || buf.length > MAX_EYES_FRAME_BYTES
+      || buf[0] !== 0xff || buf[1] !== 0xd8
+      || buf[buf.length - 2] !== 0xff || buf[buf.length - 1] !== 0xd9) {
+      return null;
+    }
+    return buf.toString('base64');
   } catch {
     return null;
   } finally {
@@ -118,12 +186,13 @@ function extractJsonFromText<T>(raw: string): T {
   return parsed.value;
 }
 
-function decodePcm16FromFileViaFfmpeg(filePath: string): Int16Array | null {
+function decodePcm16FromFileViaFfmpeg(filePath: string, timeoutMs = 12_000): Int16Array | null {
   try {
     const pcmBuf = execFileSync(
       'ffmpeg',
       ['-v', 'error', '-i', filePath, '-t', '30', '-f', 's16le', '-ac', '1', '-ar', '22050', 'pipe:1'],
-      { maxBuffer: 4 * 1024 * 1024, timeout: 12_000, stdio: ['ignore', 'pipe', 'pipe'] }
+      { maxBuffer: 4 * 1024 * 1024, timeout: Number.isFinite(timeoutMs)
+        ? Math.max(500, Math.min(12_000, timeoutMs)) : 12_000, stdio: ['ignore', 'pipe', 'pipe'] }
     );
     const count = Math.floor(pcmBuf.length / 2);
     const arr = new Int16Array(count);
@@ -136,12 +205,14 @@ function decodePcm16FromFileViaFfmpeg(filePath: string): Int16Array | null {
   }
 }
 
-function decodePcm16FromWavBase64ViaFfmpeg(wavBase64: string): Int16Array | null {
+function decodePcm16FromWavBase64ViaFfmpeg(wavBase64: string, timeoutMs = 12_000): Int16Array | null {
+  if (typeof wavBase64 !== 'string'
+    || wavBase64.length > MAX_EYES_WAV_BASE64_CHARS) return null;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-pcm-'));
   const inPath = path.join(tmpDir, 'voice.wav');
   try {
     fs.writeFileSync(inPath, Buffer.from(wavBase64, 'base64'));
-    return decodePcm16FromFileViaFfmpeg(inPath);
+    return decodePcm16FromFileViaFfmpeg(inPath, timeoutMs);
   } catch {
     return null;
   } finally {
@@ -149,140 +220,60 @@ function decodePcm16FromWavBase64ViaFfmpeg(wavBase64: string): Int16Array | null
   }
 }
 
-async function transcribeWavWithGemini(params: {
-  wavBase64: string;
-  keySource: CreatorWorkspace['geminiKeySource'];
-  totalDurationSec: number;
-}): Promise<{
-  lines: TranscriptEvidenceLine[];
-  sttEngine: string;
-  cost: StageCostBreakdown;
-}> {
-  const keys = [
-    resolveGoogleKeyPrimary(params.keySource),
-    resolveGoogleKeySecondary(params.keySource),
-  ].filter((k): k is string => Boolean(k));
-
-  const attempted: string[] = [];
-  if (keys.length === 0) {
-    return {
-      lines: [],
-      sttEngine: 'Unavailable (no Google API key)',
-      cost: calculateStageCost({
-        stage: 'Ears: Speech-to-Text',
-        provider: 'gemini',
-        model: TRANSCRIBE_MODEL,
-        status: 'failed',
-        errorMessage: 'No Google key configured for audio transcription.',
-      }),
-    };
-  }
-
-  for (const apiKey of keys) {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
-    for (const model of [TRANSCRIBE_MODEL, FALLBACK_AUDIO_MODEL]) {
-      const t0 = Date.now();
-      try {
-        const res = await Promise.race([
-          ai.models.generateContent({
-            model,
-            contents: {
-              parts: [
-                { inlineData: { mimeType: 'audio/wav', data: params.wavBase64 } },
-                {
-                  text: `Transcribe the exact spoken words in this audio into short timestamped lines (total audio ~${params.totalDurationSec}s). Return ONLY valid JSON: {"lines": [{"startSec": 0.0, "endSec": 2.5, "text": "exact words heard"}]}. Never invent words that are not spoken.`,
-                },
-              ],
-            },
-            config: model === FALLBACK_AUDIO_MODEL ? { responseMimeType: 'application/json' } : undefined,
-          }),
-          new Promise<never>((_r, reject) =>
-            setTimeout(() => reject(new Error(`${model} transcription timed out after 18s`)), 18_000)
-          ),
-        ]);
-
-        const rawText = (res.text ?? '').trim();
-        let parsedLines: TranscriptEvidenceLine[] = [];
-        try {
-          const obj = extractJsonFromText<{ lines?: Array<{ startSec?: number; endSec?: number; text?: string }> }>(rawText);
-          parsedLines = (obj.lines ?? [])
-            .filter((l) => typeof l.text === 'string' && l.text.trim().length > 0)
-            .map((l, idx) => ({
-              startSec: Number((l.startSec ?? idx * 2.5).toFixed(1)),
-              endSec: Number((l.endSec ?? (idx + 1) * 2.5).toFixed(1)),
-              text: sanitizeUntrustedText(l.text!.trim()).slice(0, 220),
-              sttEngine: `gemini/${model}`,
-            }));
-        } catch {
-          // If gemini-3.5-transcribe returned plain verbatim text instead of JSON, split cleanly by sentence
-          const sentences = rawText
-            .split(/(?<=[.!?।])\s+/)
-            .map((s) => sanitizeUntrustedText(s.trim()))
-            .filter(Boolean);
-          const step = sentences.length > 0 ? params.totalDurationSec / sentences.length : params.totalDurationSec;
-          parsedLines = sentences.map((s, idx) => ({
-            startSec: Number((idx * step).toFixed(1)),
-            endSec: Number(((idx + 1) * step).toFixed(1)),
-            text: s.slice(0, 220),
-            sttEngine: `gemini/${model}`,
-          }));
-        }
-
-        attempted.push(`gemini/${model}: OK`);
-        return {
-          lines: parsedLines,
-          sttEngine: `gemini/${model}`,
-          cost: calculateStageCost({
-            stage: `Ears: Speech-to-Text (${model})`,
-            provider: 'gemini',
-            model,
-            attemptedChain: attempted,
-            inputTokens: res.usageMetadata?.promptTokenCount,
-            outputTokens: res.usageMetadata?.candidatesTokenCount,
-            durationMs: Date.now() - t0,
-            status: model === TRANSCRIBE_MODEL ? 'ok' : 'fallback',
-          }),
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        attempted.push(`gemini/${model}: FAIL (${msg.includes('429') ? 'HTTP 429' : 'error'})`);
-      }
-    }
-  }
-
-  return {
-    lines: [],
-    sttEngine: `Failed (${attempted.join(' | ')})`,
-    cost: calculateStageCost({
-      stage: 'Ears: Speech-to-Text',
-      provider: 'gemini',
-      model: TRANSCRIBE_MODEL,
-      attemptedChain: attempted,
-      status: 'failed',
-      errorMessage: `All STT models failed: ${attempted.join(' | ')}`,
-    }),
-  };
-}
-
 /**
  * Runs REAL Eyes & Ears inspection on a ReelRun:
  *  - EYES: Samples actual frames via FFmpeg 4.4.2 and analyzes every frame with Vision LLM (Gemini Vision -> OpenAI Vision).
- *  - EARS: Real speech-to-text (Gemini Transcribe), real BPM onset DSP, real loudness measurement, real non-speech audio classification.
+ *  - EARS: Real speech-to-text (Gemini audio understanding (gemini-3.5-flash)), real BPM onset DSP, real loudness measurement, real non-speech audio classification.
  *  - TRACEABLE SCORE: Every score component cites an observed frame, transcript line, beat, or loudness reading.
  */
 export async function runRealEyesAndEarsOnRun(params: {
   workspace: CreatorWorkspace;
   run: ReelRun;
+  /**
+   * Batch 12D whole-stage cap (frame extraction + vision chain +
+   * STT lane + PCM decodes, one clock). Default EYES_EARS_CAP_MS
+   * (90s); the pipeline shrinks it against the job deadline.
+   * Before this the stage stacked 4x10s frames + 52s vision chain
+   * + 45/30s STT attempts + 2x12s PCM decodes (~170s worst case).
+   * Allocation inside the cap: frames share a <=10s slice with
+   * vision/STT reserves held back, vision gets min(30s, remaining
+   * minus STT+PCM reserves), STT gets min(45s, remaining minus PCM
+   * reserve) — the batch-9 45s primary window is preserved, the
+   * retry only runs on time the primary did not use. Exhaustion
+   * degrades to the existing honest
+   * unavailable labels — no score is invented.
+   */
+  budgetMs?: number;
+  /**
+   * Batch 17: quota reservation per STT provider attempt (pipeline
+   * wires the shared budget's stt lane). Denial = no STT call,
+   * ears-unavailable disclosed; the cap binds retries too.
+   */
+  reserveSttAttempt?: SttQuotaReserve;
+  /**
+   * Batch 18: quota reservation per EYES vision provider attempt
+   * (pipeline wires the shared budget's vision lane). Denial = no
+   * vision call at all (capped enhancer lane — denial does not fall
+   * through to a paid OpenAI vision call), disclosed in
+   * visionProviderChain. Default: the multi-LLM chain's own vision
+   * lane reservation, so direct callers are budgeted too.
+   */
+  reserveVisionAttempt?: (attempt: number) => { allowed: boolean; disclosure: string };
+  /** Test seam: mocked STT client (no quota spend, no network). */
+  sttClientFactory?: (apiKey: string) => SttEarsClient;
 }): Promise<ClipEyesAndEarsReport> {
   const startMs = Date.now();
+  const budgetMs = boundedEyesBudgetMs(params.budgetMs);
+  const deadlineAtMs = startMs + budgetMs;
+  const remainingMs = () => Math.max(0, deadlineAtMs - Date.now());
+  const budgetNote = `Eyes & Ears overall cap ${Math.round(budgetMs / 1000)}s (frames+vision+STT share one clock)`;
   const { workspace, run } = params;
   const costs: StageCostBreakdown[] = [];
   const registry = getLiveEngineRegistry();
-  const desktopPy = registry.engines.find((e) => e.id === 'desktop_python_eyes_ears');
-  const ffmpegAvailable = registry.engines.find((e) => e.id === 'ffmpeg')?.status === 'Connected';
+  const registryEngines = Array.isArray(registry?.engines)
+    ? registry.engines : [];
+  const desktopPy = registryEngines.find((e) => e.id === 'desktop_python_eyes_ears');
+  const ffmpegAvailable = registryEngines.find((e) => e.id === 'ffmpeg')?.status === 'Connected';
 
   // 1. Sample real frames across scenes using local FFmpeg 4.4.2
   interface SampledFrameInput {
@@ -291,6 +282,7 @@ export async function runRealEyesAndEarsOnRun(params: {
     sceneNumber: number;
     expectedCaption: string;
     jpegBase64: string;
+    mimeType: string;
     sourceLabel: string;
   }
 
@@ -298,7 +290,10 @@ export async function runRealEyesAndEarsOnRun(params: {
   let cursorSec = 0;
 
   // Gather candidate real local visual files (scene assets + reframed clips + creator visual materials)
-  const fallbackVisualAsset = workspace.materials.find(
+  const materials = Array.isArray(workspace.materials)
+    ? workspace.materials.slice(0, 200) : [];
+  const scenes = Array.isArray(run.scenes) ? run.scenes.slice(0, 64) : [];
+  const fallbackVisualAsset = materials.find(
     (m) =>
       m.mediaUrl &&
       m.kind !== 'licensed_music_track' &&
@@ -306,24 +301,29 @@ export async function runRealEyesAndEarsOnRun(params: {
       !m.mediaUrl.includes('/audio/')
   );
 
-  for (let idx = 0; idx < Math.min(4, run.scenes.length); idx++) {
-    const sc = run.scenes[idx];
+  for (let idx = 0; idx < Math.min(4, scenes.length); idx++) {
+    // Hold back vision (<=30s) + STT (<=45s) + PCM (<=5s) reserves;
+    // frame extraction may only spend what is left above them.
+    const frameSliceMs = remainingMs() - 80_000;
+    if (frameSliceMs < 1_000 && sampledFrames.length > 0) break;
+    const sc = scenes[idx];
     const asset =
-      (sc.visualAssetId ? workspace.materials.find((m) => m.id === sc.visualAssetId) : undefined) ??
+      (sc.visualAssetId ? materials.find((m) => m.id === sc.visualAssetId) : undefined) ??
       fallbackVisualAsset;
 
     let jpegBase64: string | null = null;
-    let sourceLabel = asset?.title ?? 'scene asset';
+    let mimeType = 'image/jpeg';
+    let sourceLabel = screenedOwnerText(asset?.title, 120, 'scene asset');
 
     if (asset?.mediaUrl) {
       if (asset.mediaUrl.startsWith('data:image/')) {
-        const b64 = asset.mediaUrl.split(',')[1];
-        if (b64) jpegBase64 = b64;
+        const frame = screenedDataImageFrame(asset.mediaUrl);
+        if (frame) { jpegBase64 = frame.dataBase64; mimeType = frame.mimeType; }
       } else {
         const localPath = safeResolveLocalAssetFile(workspace.id, asset.mediaUrl);
         if (localPath) {
           const isVideo = /\.(mp4|webm|mov)$/i.test(localPath);
-          jpegBase64 = extractFrameToSmallJpegBase64(localPath, isVideo ? Math.min(cursorSec, 3) : 0);
+          jpegBase64 = extractFrameToSmallJpegBase64(localPath, isVideo ? Math.min(cursorSec, 3) : 0, Math.max(1_000, frameSliceMs));
         }
       }
     }
@@ -333,8 +333,8 @@ export async function runRealEyesAndEarsOnRun(params: {
       const rc = workspace.reframedClips![0];
       const rcPath = safeResolveLocalAssetFile(workspace.id, rc.mediaUrl);
       if (rcPath) {
-        jpegBase64 = extractFrameToSmallJpegBase64(rcPath, 0);
-        sourceLabel = rc.sourceFilename;
+        jpegBase64 = extractFrameToSmallJpegBase64(rcPath, 0, Math.max(1_000, frameSliceMs));
+        sourceLabel = screenedOwnerText(rc.sourceFilename, 120, 'reframed clip');
       }
     }
 
@@ -342,24 +342,28 @@ export async function runRealEyesAndEarsOnRun(params: {
       sampledFrames.push({
         frameIndex: sampledFrames.length,
         timestampSec: Number(cursorSec.toFixed(1)),
-        sceneNumber: sc.sceneNumber,
-        expectedCaption: sc.onScreenCaption,
+        sceneNumber: Number.isInteger(sc.sceneNumber) && sc.sceneNumber >= 0
+          ? sc.sceneNumber : idx + 1,
+        expectedCaption: screenedOwnerText(sc.onScreenCaption, 200, ''),
         jpegBase64,
+        mimeType,
         sourceLabel,
       });
     }
-    cursorSec += sc.durationSec || 4;
+    cursorSec += Number.isFinite(sc.durationSec)
+      && sc.durationSec >= 0.1 && sc.durationSec <= 120 ? sc.durationSec : 4;
   }
 
   // Deduplicate identical consecutive base64 payloads only for vision token efficiency while preserving per-scene timestamp records
   const uniqueImagesForVision: Array<{ mimeType: string; dataBase64: string; frameIndex: number }> = [];
   const seenHashes = new Set<string>();
   for (const sf of sampledFrames) {
-    const sig = sf.jpegBase64.slice(0, 64) + ':' + sf.jpegBase64.length;
+    // Full-content hash: prefix+length collisions never merge frames.
+    const sig = createHash('sha256').update(sf.jpegBase64).digest('hex');
     if (!seenHashes.has(sig) || uniqueImagesForVision.length < 2) {
       seenHashes.add(sig);
       uniqueImagesForVision.push({
-        mimeType: 'image/jpeg',
+        mimeType: sf.mimeType,
         dataBase64: sf.jpegBase64,
         frameIndex: sf.frameIndex,
       });
@@ -379,7 +383,7 @@ export async function runRealEyesAndEarsOnRun(params: {
     visionProviderChain = [VISION_SKIPPED_LABEL];
     visionModelUsed = 'unavailable';
   } else {
-    const visionPrompt = `You are the EYES vision inspector for a 9:16 vertical short video ("${sanitizeUntrustedText(run.title)}").
+    const visionPrompt = `You are the EYES vision inspector for a 9:16 vertical short video ("${screenedOwnerText(run.title, 200, 'untitled clip')}").
 I have attached ${uniqueImagesForVision.length} REAL sampled frame(s) from this clip (at timestamps ${uniqueImagesForVision.map((u) => `${sampledFrames[u.frameIndex].timestampSec}s`).join(', ')}).
 For EACH attached image in order, describe ONLY what is ACTUALLY visible in the pixels — NEVER invent faces, objects, or text that are not visible!
 Return ONLY valid JSON:
@@ -400,30 +404,47 @@ Return ONLY valid JSON:
     try {
       const visionCall = await callMultiLlmChain({
         prompt: visionPrompt,
-        keySource: workspace.geminiKeySource ?? 'platform',
+        stage: 'Eyes vision',
+        keySource: workspace.geminiKeySource === 'user_env'
+          ? 'user_env' : 'platform',
         expectJson: true,
         timeoutMs: 26_000,
+        quotaLane: 'vision',
+        reserveAttempt: params.reserveVisionAttempt,
+        stopOnQuotaDenial: true,
+        // Batch 12D: vision chain deadline bounded by the stage cap
+        // with the STT reserve (<=45s) + PCM reserve (<=5s) held back.
+        budgetMs: Math.max(1_500, Math.min(30_000, remainingMs() - 50_000)),
         imageParts: uniqueImagesForVision.map((u) => ({
           mimeType: u.mimeType,
           dataBase64: u.dataBase64,
         })),
       });
 
-      visionProviderChain = visionCall.attemptedChain;
-      visionModelUsed = `${visionCall.provider}/${visionCall.model}`;
+      const screenChain = (chain: unknown): string[] =>
+        (Array.isArray(chain) ? chain.slice(0, 20) : [])
+          .map((c) => screenedOwnerText(c, 160, 'provider note withheld'));
+      visionProviderChain = screenChain(visionCall.attemptedChain);
+      const visionProvider = screenedOwnerText(
+        visionCall.provider, 60, 'unavailable');
+      const visionModel = screenedOwnerText(
+        visionCall.model, 80, 'unavailable');
+      visionModelUsed = `${visionProvider}/${visionModel}`;
 
       costs.push(
         calculateStageCost({
-          stage: `Eyes: Vision Frame Inspection (${visionCall.provider}/${visionCall.model})`,
+          stage: `Eyes: Vision Frame Inspection (${visionProvider}/${visionModel})`,
           provider: visionCall.provider,
           model: visionCall.model,
-          attemptedChain: visionCall.attemptedChain,
+          attemptedChain: visionProviderChain,
           inputTokens: visionCall.inputTokens,
           outputTokens: visionCall.outputTokens,
           thoughtTokens: visionCall.thoughtTokens,
           durationMs: visionCall.elapsedMs,
           status: visionCall.usedFallback ? 'fallback' : 'ok',
-          errorMessage: visionCall.fallbackSummary,
+          errorMessage: visionCall.fallbackSummary === undefined ? undefined
+            : screenedOwnerText(visionCall.fallbackSummary, 240,
+              'vision fallback detail withheld'),
         })
       );
 
@@ -439,31 +460,76 @@ Return ONLY valid JSON:
         }>;
       }>(visionCall.text);
 
-      const rawFrames = parsed.frames ?? [];
+      const rawFrames = (Array.isArray(parsed.frames)
+        ? parsed.frames.slice(0, uniqueImagesForVision.length) : []);
+      // Batch 89: an observation binds only to the attached image
+      // it names (or positionally when counts match exactly). A
+      // short vision array never reuses the last observation for
+      // later scenes; missing reads unmeasured, score 0.
+      const obsBySampled = new Map<number, (typeof rawFrames)[number]>();
+      uniqueImagesForVision.forEach((u, pos) => {
+        const named = rawFrames.find((f) => f && typeof f === 'object'
+          && Number.isInteger(f.frameIndex) && f.frameIndex === pos);
+        const obs = named ?? (rawFrames.length === uniqueImagesForVision.length
+          && rawFrames[pos] && typeof rawFrames[pos] === 'object'
+          && !Number.isInteger(rawFrames[pos].frameIndex)
+          ? rawFrames[pos] : undefined);
+        if (obs) obsBySampled.set(u.frameIndex, obs);
+      });
       visionFrames = sampledFrames.map((sf, idx) => {
-        const obs = rawFrames[Math.min(idx, Math.max(0, rawFrames.length - 1))];
+        const obs = obsBySampled.get(idx);
+        if (!obs) {
+          return {
+            frameIndex: idx,
+            timestampSec: sf.timestampSec,
+            sceneNumber: sf.sceneNumber,
+            thumbnailDataUrl: `data:${sf.mimeType};base64,${sf.jpegBase64}`,
+            action: `Sampled frame (${sf.sourceLabel}) — vision observation missing for this frame`,
+            facesAndEmotion: 'Unavailable',
+            onScreenText: 'Unavailable',
+            sceneChangeDetected: false,
+            thumbnailScore: 0,
+            visualHookNote: 'No vision observation returned for this frame — no visual score invented.',
+            visionModel,
+            visionProvider: visionProvider as VisionFrameObservation['visionProvider'],
+          };
+        }
+        const score = obs.thumbnailScore;
         return {
           frameIndex: idx,
           timestampSec: sf.timestampSec,
           sceneNumber: sf.sceneNumber,
-          thumbnailDataUrl: `data:image/jpeg;base64,${sf.jpegBase64}`,
-          action: sanitizeUntrustedText(obs?.action || `Sampled frame from ${sf.sourceLabel}`).slice(0, 220),
-          facesAndEmotion: sanitizeUntrustedText(obs?.facesAndEmotion || 'No face detected in sampled pixels').slice(0, 140),
-          onScreenText: sanitizeUntrustedText(obs?.onScreenText || 'None visible in raw frame').slice(0, 140),
-          sceneChangeDetected: idx === 0 ? false : Boolean(obs?.sceneChangeDetected ?? idx > 0),
-          thumbnailScore: Math.max(1, Math.min(10, Number(obs?.thumbnailScore ?? 6.5))),
-          visualHookNote: sanitizeUntrustedText(obs?.visualHookNote || 'Observed frame analyzed by Vision model.').slice(0, 180),
-          visionModel: visionCall.model,
-          visionProvider: visionCall.provider,
+          thumbnailDataUrl: `data:${sf.mimeType};base64,${sf.jpegBase64}`,
+          action: screenedOwnerText(obs.action, 220,
+            `Sampled frame from ${sf.sourceLabel}`),
+          facesAndEmotion: screenedOwnerText(obs.facesAndEmotion, 140,
+            'No face detected in sampled pixels'),
+          onScreenText: screenedOwnerText(obs.onScreenText, 140,
+            'None visible in raw frame'),
+          sceneChangeDetected: idx > 0 && obs.sceneChangeDetected === true,
+          // NaN/out-of-range scores are unmeasured (0), never clamped in.
+          thumbnailScore: typeof score === 'number'
+            && Number.isFinite(score) && score >= 1 && score <= 10
+            ? score : 0,
+          visualHookNote: screenedOwnerText(obs.visualHookNote, 180,
+            'Observed frame analyzed by Vision model.'),
+          visionModel,
+          visionProvider: visionProvider as VisionFrameObservation['visionProvider'],
         };
       });
     } catch (visErr) {
-      const errMsg = visErr instanceof Error ? visErr.message : String(visErr);
+      const errMsg = screenedOwnerText(
+        visErr instanceof Error ? visErr.message : '', 240,
+        'vision provider error withheld');
+      const rawQuota = (visErr as { record?: { quotaDisclosures?: unknown } })
+        ?.record?.quotaDisclosures;
+      const quotaBits = (Array.isArray(rawQuota) ? rawQuota.slice(0, 10) : [])
+        .map((c) => screenedOwnerText(c, 160, 'quota note withheld'));
       // PR-A / sell-ready #11: every vision provider failing degrades
       // gracefully — one honest label, reason kept short, no FAILED
       // provider-chain noise, and no visual score invented below.
-      visionUnavailableReason = `${VISION_SKIPPED_LABEL}: ${errMsg.slice(0, 160)}`;
-      visionProviderChain = [VISION_SKIPPED_LABEL];
+      visionUnavailableReason = `${VISION_SKIPPED_LABEL}: ${errMsg}`;
+      visionProviderChain = [VISION_SKIPPED_LABEL, ...quotaBits];
       visionModelUsed = 'unavailable';
       costs.push(
         calculateStageCost({
@@ -471,18 +537,18 @@ Return ONLY valid JSON:
           provider: 'gemini',
           model: 'gemini-3.1-flash-lite',
           status: 'fallback',
-          errorMessage: `${VISION_SKIPPED_LABEL}: ${errMsg.slice(0, 200)}`,
+          errorMessage: `${VISION_SKIPPED_LABEL}: ${errMsg}`,
         })
       );
       visionFrames = sampledFrames.map((sf, idx) => ({
         frameIndex: idx,
         timestampSec: sf.timestampSec,
         sceneNumber: sf.sceneNumber,
-        thumbnailDataUrl: `data:image/jpeg;base64,${sf.jpegBase64}`,
+        thumbnailDataUrl: `data:${sf.mimeType};base64,${sf.jpegBase64}`,
         action: `Sampled frame (${sf.sourceLabel}) — ${VISION_SKIPPED_LABEL}`,
         facesAndEmotion: VISION_SKIPPED_LABEL,
         onScreenText: 'Unavailable',
-        sceneChangeDetected: idx > 0,
+        sceneChangeDetected: false,
         thumbnailScore: 0,
         visualHookNote: 'Vision model unavailable — no visual score invented.',
         visionModel: 'unavailable',
@@ -493,19 +559,45 @@ Return ONLY valid JSON:
 
   // 3. EARS — Real Speech-to-Text + Real PCM Beat/Tempo + Loudness + Non-Speech Sound Analysis
   let transcriptLines: TranscriptEvidenceLine[] = [];
+  // Batch 19: validated provider word marks, persisted on the report
+  // (eyesAndEars.wordMarks) for ASS/canvas karaoke + lint consumers.
+  let wordMarks: EarsWordMark[] | undefined;
+  let sttAttemptedChain: string[] = [];
   let sttEngineUsed = 'None (no speech audio track)';
-  let loudness = run.audioLoudness ?? null;
+  let deliveryNotes: string | null = null;
+  // Batch 89: run-supplied bpm/beat note/loudness are claims, not
+  // measurements — measuredBpm/loudness start unmeasured (null)
+  // and are filled only from PCM/WAV measurement below.
+  let loudness: ClipEyesAndEarsReport['loudness'] = null;
   let nonSpeech: NonSpeechAudioAnalysis | null = null;
-  let measuredBpm: number | null = run.musicTrack?.bpm ?? null;
-  let beatGridNote = run.musicTrack?.beatSyncNote ?? 'No music track attached.';
+  let measuredBpm: number | null = null;
+  let bpmMeasuredFromPcm = false;
+  let beatGridNote = run.musicTrack
+    ? 'Music track attached; BPM unmeasured until local PCM analysis.'
+    : 'No music track attached.';
 
-  const totalDurSec = run.scenes.reduce((s, sc) => s + sc.durationSec, 0) || 15;
+  const totalDurSec = scenes.reduce(
+    (sum, sc) => sum + (Number.isFinite(sc.durationSec)
+      && sc.durationSec >= 0.1 && sc.durationSec <= 120
+      ? sc.durationSec : 4), 0) || 15;
+  const audioWavBase64 = typeof run.audioWavBase64 === 'string'
+    && run.audioWavBase64.length > 0
+    && run.audioWavBase64.length <= MAX_EYES_WAV_BASE64_CHARS
+    ? run.audioWavBase64 : null;
+  if (run.audioWavBase64 && !audioWavBase64) {
+    sttEngineUsed = 'Unavailable (audio payload corrupt or oversize)';
+  }
 
-  if (run.audioWavBase64) {
-    if (!loudness) {
+  if (audioWavBase64) {
+    {
       try {
-        const m = measureWavBase64Loudness(run.audioWavBase64);
-        if (m.hasAudio) {
+        const m = measureWavBase64Loudness(audioWavBase64);
+        const inRange = (v: number, lo: number, hi: number) =>
+          Number.isFinite(v) && v >= lo && v <= hi;
+        if (m.hasAudio && inRange(m.rmsDb, -90, 0)
+          && inRange(m.peakDb, -90, 3) && inRange(m.estimatedLufs, -90, 3)
+          && Number.isInteger(m.clippedSamples) && m.clippedSamples >= 0
+          && inRange(m.durationSec, 0.01, 3600)) {
           loudness = {
             preRmsDb: m.rmsDb,
             prePeakDb: m.peakDb,
@@ -523,56 +615,97 @@ Return ONLY valid JSON:
       }
     }
 
-    const stt = await transcribeWavWithGemini({
-      wavBase64: run.audioWavBase64,
-      keySource: workspace.geminiKeySource ?? 'platform',
+    const stt = await transcribeWavWithEarsLane({
+      wavBase64: audioWavBase64,
+      keySource: workspace.geminiKeySource === 'user_env'
+        ? 'user_env' : 'platform',
       totalDurationSec: loudness?.durationSec ?? totalDurSec,
+      // Batch 12D: STT attempts+backoff bounded by the stage cap
+      // with the PCM decode reserve (<=5s) held back; 45s primary
+      // window preserved (batch 9), retry uses leftover only.
+      totalBudgetMs: Math.max(0, Math.min(45_000, remainingMs() - 5_000)),
+      reserveAttempt: params.reserveSttAttempt,
+      clientFactory: params.sttClientFactory,
     });
-    transcriptLines = stt.lines;
-    sttEngineUsed = stt.sttEngine;
+    transcriptLines = Array.isArray(stt.lines) ? stt.lines.slice(0, 100) : [];
+    wordMarks = sanitizeEarsWordMarks(stt.wordMarks);
+    sttAttemptedChain = (Array.isArray(stt.attemptedChain)
+      ? stt.attemptedChain.slice(0, 20) : [])
+      .map((c) => screenedOwnerText(c, 160, 'provider note withheld'));
+    sttEngineUsed = screenedOwnerText(
+      stt.sttEngine, 160, 'Unavailable (engine label withheld)');
+    deliveryNotes = stt.deliveryNotes === null ? null
+      : screenedOwnerText(stt.deliveryNotes, 500, 'delivery notes withheld');
     costs.push(stt.cost);
 
-    const voicePcm = decodePcm16FromWavBase64ViaFfmpeg(run.audioWavBase64);
+    const voicePcm = decodePcm16FromWavBase64ViaFfmpeg(audioWavBase64, remainingMs());
     if (voicePcm && voicePcm.length > 0) {
-      nonSpeech = analyzeAudioSegmentsFromPcm16(voicePcm, 22050);
+      const voiceNonSpeech = analyzeAudioSegmentsFromPcm16(voicePcm, 22050);
+      // batch70: empty segments = unmeasured, never 0% silence evidence
+      nonSpeech = voiceNonSpeech.segments.length ? voiceNonSpeech : null;
     }
   }
 
   // Also analyze attached licensed music track PCM for BPM + non-speech texture
   const musicAsset = run.licensedMusicAssetId
-    ? workspace.materials.find((m) => m.id === run.licensedMusicAssetId)
+    ? materials.find((m) => m.id === run.licensedMusicAssetId)
     : undefined;
   const localMusicPath = safeResolveLocalAssetFile(workspace.id, musicAsset?.mediaUrl);
   if (localMusicPath) {
-    const musicPcm = decodePcm16FromFileViaFfmpeg(localMusicPath);
+    const musicPcm = decodePcm16FromFileViaFfmpeg(localMusicPath, remainingMs());
     if (musicPcm && musicPcm.length > 0) {
       const bpmRes = detectBpmFromPcm16(musicPcm, 22050);
-      if (bpmRes.detected && bpmRes.bpm) {
+      if (bpmRes.detected && typeof bpmRes.bpm === 'number'
+        && Number.isFinite(bpmRes.bpm)
+        && bpmRes.bpm >= 30 && bpmRes.bpm <= 240
+        && Number.isFinite(bpmRes.confidence)
+        && bpmRes.confidence >= 0 && bpmRes.confidence <= 1
+        && typeof bpmRes.beatIntervalSec === 'number'
+        && Number.isFinite(bpmRes.beatIntervalSec)
+        && bpmRes.beatIntervalSec > 0 && bpmRes.beatIntervalSec <= 4) {
         measuredBpm = bpmRes.bpm;
+        bpmMeasuredFromPcm = true;
         beatGridNote = `${bpmRes.bpm} BPM measured from local audio PCM (${Math.round(bpmRes.confidence * 100)}% confidence, 1 beat = ${bpmRes.beatIntervalSec}s).`;
       }
       if (!nonSpeech) {
-        nonSpeech = analyzeAudioSegmentsFromPcm16(musicPcm, 22050);
+        const musicNonSpeech = analyzeAudioSegmentsFromPcm16(musicPcm, 22050);
+        nonSpeech = musicNonSpeech.segments.length ? musicNonSpeech : null; // batch70 unmeasured
       }
     }
   }
 
   let sttUnavailableReason: string | undefined;
-  if (run.audioWavBase64 && (sttEngineUsed.startsWith('Unavailable') || sttEngineUsed.startsWith('Failed'))) {
+  if ((audioWavBase64 || run.audioWavBase64)
+    && (sttEngineUsed.startsWith('Unavailable') || sttEngineUsed.startsWith('Failed'))) {
     sttUnavailableReason = sttEngineUsed;
   }
+
+  const ratioOrNull = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
+      ? v : null;
+  const silenceRatioPct = nonSpeech ? ratioOrNull(nonSpeech.silenceRatioPct) : null;
+  const speechRatioPct = nonSpeech ? ratioOrNull(nonSpeech.speechRatioPct) : null;
+  const musicRatioPct = nonSpeech
+    ? ratioOrNull(nonSpeech.musicOrTonalRatioPct) : null;
+  const emphasisPeaksCount = nonSpeech
+    && Number.isInteger(nonSpeech.emphasisPeaksCount)
+    && nonSpeech.emphasisPeaksCount >= 0
+    ? nonSpeech.emphasisPeaksCount : null;
+  // Beat sync is claimed only with a PCM-measured BPM behind it.
+  const beatSynced = bpmMeasuredFromPcm
+    && run.musicTrack?.beatSynced === true;
 
   // 4. Traceable Evidence Score (Every score cites an observed frame, transcript line, BPM, or loudness reading)
   const traceable = computeTraceableClipScore({
     frames: visionFrames,
     transcriptLines,
     bpm: measuredBpm,
-    beatSynced: Boolean(run.musicTrack?.beatSynced),
+    beatSynced,
     loudness,
     nonSpeech,
     visionUnavailableReason,
     sttUnavailableReason,
-    audioExpected: Boolean(run.audioWavBase64),
+    audioExpected: Boolean(audioWavBase64 || run.audioWavBase64),
   });
 
   const totals = sumCostBreakdown(costs);
@@ -586,23 +719,38 @@ Return ONLY valid JSON:
     visionModelUsed,
     sttEngineUsed,
     desktopEngineStatus:
-      desktopPy?.versionOrDetail ??
-      'Desktop Python stack (faster-whisper, YuNet, numpy) unavailable in AI Studio preview — using real FFmpeg + Vision LLM + Gemini Transcribe + PCM DSP.',
+      screenedOwnerText(desktopPy?.versionOrDetail, 300,
+        'Desktop Python stack (faster-whisper, YuNet, numpy) unavailable in AI Studio preview — using real FFmpeg + Vision LLM + Gemini audio understanding (gemini-3.5-flash) + PCM DSP.') +
+      ` ${budgetNote}; ran ${Math.round((Date.now() - startMs) / 1000)}s.`, 
     frames: visionFrames,
     recommendedThumbnailFrameIndex: traceable.recommendedThumbnailFrameIndex,
     transcriptLines,
+    ...(wordMarks ? { wordMarks } : {}),
+    sttAttemptedChain,
+    voiceDelivery: computeVoiceDeliveryFeatures({
+      transcriptLines,
+      segments: nonSpeech?.segments ?? [],
+      silenceRatioPct,
+      emphasisPeaksCount,
+      modelDeliveryNotes: deliveryNotes,
+      sttEngine: sttEngineUsed,
+    }),
     measuredBpm,
-    beatSynced: Boolean(run.musicTrack?.beatSynced),
+    beatSynced,
     beatGridNote,
     loudness,
     nonSpeechSegments: nonSpeech?.segments ?? [],
-    nonSpeechSummary:
-      nonSpeech?.summary ?? 'No audio waveform available for non-speech segmentation.',
-    silenceRatioPct: nonSpeech?.silenceRatioPct ?? 100,
-    speechRatioPct: nonSpeech?.speechRatioPct ?? 0,
-    musicRatioPct: nonSpeech?.musicOrTonalRatioPct ?? 0,
-    emphasisPeaksCount: nonSpeech?.emphasisPeaksCount ?? 0,
+    nonSpeechSummary: nonSpeech
+      ? screenedOwnerText(nonSpeech.summary, 300,
+        'Non-speech summary withheld.')
+      : 'No audio waveform available for non-speech segmentation — silence/speech/music ratios unmeasured.',
+    // Batch 89: unmeasured ratios are null, never fabricated 100/0.
+    silenceRatioPct,
+    speechRatioPct,
+    musicRatioPct,
+    emphasisPeaksCount,
     traceableOverallScore: traceable.overallScore,
+    scoredDimensionCount: traceable.scoredDimensionCount,
     scoreCitations: traceable.citations,
     costBreakdown: costs,
     totalCostUsd: totals.totalCostUsd,
