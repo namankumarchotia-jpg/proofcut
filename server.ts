@@ -11,6 +11,7 @@ import { conceptFingerprint, parseInstructions, type PowerhouseInfo } from './sr
 import { createServer as createViteServer } from 'vite';
 import {
   appendAuditEvent,
+  appendTrialRecordToWorkspace,
   computeWorkspaceDaySpendUsd,
   computeWorkspaceMonthSpendUsd,
   deleteCreatorWorkspace,
@@ -33,11 +34,106 @@ import {
   startMakeReelJob,
 } from './server/makeReelJobs';
 import { apiTokenBootMessage, apiTokenEnvInput, checkApiToken, constantTimeTokenEqual } from './server/apiAuth';
-import { captionQc } from './src/lib/specialists';
 import { deliveryGate, resolveDeliveryFile } from './server/deliveryAuth';
+import { checkUploadCapacity, freeDiskBytes, sweepExpiredTempEntries } from './server/resourceGuards';
 import { buildExportManifest, finalizeExportManifest, manifestGate } from './server/exportManifest';
-import { parseIdentityConfig, authorizeIdentity, identityConfigured, workspacesFor, roleFor } from './server/workspaceIdentity';
+import { applyExportLoudnessToFloorRecord } from './src/lib/failureFloor';
+import { registerGuidedTakeRoutes, refreshGuidedTakeStaleness } from './server/guidedTake';
+import { correctRunDisclosure, voiceBlockedGateReason } from './src/lib/humanVoice';
+import { isValidSeamCoverAssetId, planSeamRenderApply } from './server/seamRenderApply';
+import { planBatch36QualityForRun } from './server/batch36QualityWiring';
+import { planBatch38QualityForRun } from './server/batch38QualityWiring';
+import { planBatch39QualityForRun } from './server/batch39QualityWiring';
+import { planBatch40QualityForRun } from './server/batch40QualityWiring';
+import { planBatch41QualityForRun } from './server/batch41QualityWiring';
+import { planBatch42QualityForRun } from './server/batch42QualityWiring';
+import { planBatch43QualityForRun } from './server/batch43QualityWiring';
+import { planBatch44QualityForRun } from './server/batch44QualityWiring';
+import { planBatch45QualityForRun } from './server/batch45QualityWiring';
+import { planBatch46QualityForRun } from './server/batch46QualityWiring';
+import { planBatch47QualityForRun } from './server/batch47QualityWiring';
+import { planBatch48QualityForRun } from './server/batch48QualityWiring';
+import { planBatch49QualityForRun } from './server/batch49QualityWiring';
+import { planBatch50QualityForRun } from './server/batch50QualityWiring';
+import { planBatch51QualityForRun } from './server/batch51QualityWiring';
+import { planBatch52QualityForRun } from './server/batch52QualityWiring';
+import { planBatch53QualityForRun } from './server/batch53QualityWiring';
+import { planBatch54QualityForRun } from './server/batch54QualityWiring';
+import { planBatch55QualityForRun } from './server/batch55QualityWiring';
+import { planBatch56QualityForRun } from './server/batch56QualityWiring';
+import { planBatch57QualityForRun } from './server/batch57QualityWiring';
+import { planBatch58QualityForRun } from './server/batch58QualityWiring';
+import { planBatch59QualityForRun } from './server/batch59QualityWiring';
+import { planBatch60QualityForRun } from './server/batch60QualityWiring';
+import { planBatch61QualityForRun } from './server/batch61QualityWiring';
+import { planBatch62QualityForRun } from './server/batch62QualityWiring';
+import { planBatch63QualityForRun } from './server/batch63QualityWiring';
+import { planBatch64QualityForRun } from './server/batch64QualityWiring';
+import { planBatch65QualityForRun } from './server/batch65QualityWiring';
+import { planBatch66QualityForRun } from './server/batch66QualityWiring';
+import { planBatch67QualityForRun } from './server/batch67QualityWiring';
+import { planBatch68QualityForRun } from './server/batch68QualityWiring';
+import { planBatch69QualityForRun } from './server/batch69QualityWiring';
+import { planBatch70QualityForRun } from './server/batch70QualityWiring';
+import { planBatch71QualityForRun } from './server/batch71QualityWiring';
+import { planBatch72QualityForRun } from './server/batch72QualityWiring';
+import { planBatch73QualityForRun } from './server/batch73QualityWiring';
+import { planBatch74QualityForRun } from './server/batch74QualityWiring';
+import { planBatch75QualityForRun } from './server/batch75QualityWiring';
+import { planBatch76QualityForRun } from './server/batch76QualityWiring';
+import { planBatch77QualityForRun } from './server/batch77QualityWiring';
+import { planBatch78QualityForRun } from './server/batch78QualityWiring';
+import { planBatch79QualityForRun } from './server/batch79QualityWiring';
+import { planBatch80QualityForRun } from './server/batch80QualityWiring';
+import { planBatch81QualityForRun } from './server/batch81QualityWiring';
+import { planBatch82QualityForRun } from './server/batch82QualityWiring';
+import { planBatch83QualityForRun } from './server/batch83QualityWiring';
+import { planBatch84QualityForRun } from './server/batch84QualityWiring';
+import { planBatch85QualityForRun } from './server/batch85QualityWiring';
+import { planBatch86QualityForRun } from './server/batch86QualityWiring';
+import { planBatch87QualityForRun } from './server/batch87QualityWiring';
+import { planBatch88QualityForRun } from './server/batch88QualityWiring';
+import { planBatch89QualityForRun } from './server/batch89QualityWiring';
+import { planBatch90QualityForRun } from './server/batch90QualityWiring';
+import { planBatch91QualityForRun } from './server/batch91QualityWiring';
+import { planBatch92QualityForRun } from './server/batch92QualityWiring';
+import { planBatch93QualityForRun } from './server/batch93QualityWiring';
+import { planBatch94QualityForRun } from './server/batch94QualityWiring';
+import { planBatch95QualityForRun } from './server/batch95QualityWiring';
+import { planBatch96QualityForRun } from './server/batch96QualityWiring';
+import { planBatch97QualityForRun } from './server/batch97QualityWiring';
+import { planBatch98QualityForRun } from './server/batch98QualityWiring';
+import { planBatch99QualityForRun } from './server/batch99QualityWiring';
+import { planBatch100QualityForRun } from './server/batch100QualityWiring';
+import { planBatch101QualityForRun } from './server/batch101QualityWiring';
+import { planBatch102QualityForRun } from './server/batch102QualityWiring';
+import { planBatch103QualityForRun } from './server/batch103QualityWiring';
+import { planBatch104QualityForRun } from './server/batch104QualityWiring';
+import { planBatch105QualityForRun } from './server/batch105QualityWiring';
+import { planBatch106QualityForRun } from './server/batch106QualityWiring';
+import { planBatch107QualityForRun } from './server/batch107QualityWiring';
+import { planBatch108QualityForRun } from './server/batch108QualityWiring';
+import { planBatch109QualityForRun } from './server/batch109QualityWiring';
+import { planBatch110QualityForRun } from './server/batch110QualityWiring';
+import { planBatch111QualityForRun } from './server/batch111QualityWiring';
+import { planBatch112QualityForRun } from './server/batch112QualityWiring';
+import { planBatch113QualityForRun } from './server/batch113QualityWiring';
+import { planBatch114QualityForRun } from './server/batch114QualityWiring';
+import { planBatch115QualityForRun } from './server/batch115QualityWiring';
+import { planBatch116QualityForRun } from './server/batch116QualityWiring';
+import { planBatch117QualityForRun } from './server/batch117QualityWiring';
+import { planBatch118QualityForRun } from './server/batch118QualityWiring';
+import { planBatch119QualityForRun } from './server/batch119QualityWiring';
+import { planBatch120QualityForRun } from './server/batch120QualityWiring';
+import { planBatch121QualityForRun } from './server/batch121QualityWiring';
+import { planBatch122QualityForRun } from './server/batch122QualityWiring';
+import { planBatch123QualityForRun } from './server/batch123QualityWiring';
+import { planBatch124QualityForRun } from './server/batch124QualityWiring';
+import { planSavedInstagramQualityForRun } from './server/savedInstagramQualityWiring';
+import { referencedAssetIdsForRun } from './src/lib/runAssetReferences';
+import { parseIdentityConfig, authorizeIdentity, identityConfigured, normalizeIdentityPath, workspacesFor, roleFor } from './server/workspaceIdentity';
 import { creatorReviewGate, invalidateClientApprovalTokens } from './server/creatorReviewGate';
+import { downloadInstagramReelClip, videoSourcingStatus } from './server/videoSourcing';
 import { findExportManifest } from './server/deliveryAuth';
 import { RateLimiter } from './server/rateLimit';
 import { apiNotFoundBody, jsonBodyError, sendPlainError } from './server/plainError';
@@ -45,7 +141,15 @@ import { providerHealth } from './server/providerHealth';
 import { healthPayload, sanitizeRequestId, staticCacheControl } from './server/opsHealth';
 import { KNOWLEDGE_BOOK_ENTRIES } from './src/data/knowledgeBook';
 import { generationPreflight, knowledgeConfidence, readinessScorecard } from './src/lib/allSpheres';
-import { checkApiRequest } from './server/apiGuard';
+import { strictCheckApiRequest, strictHealthPayload, strictRateCheck } from './server/batch36Options';
+import { strictResolveServerMode } from './server/batch52HuntOptions';
+import { strictAuthorizeIdentity, strictDeliveryGate, strictParseIdentityConfig, strictResolveDeliveryFile } from './server/batch37Options';
+import { strictApprovalContentAudit, strictCheckApiToken, strictSniffGate } from './server/batch38eOptions';
+import {
+  strictCheckAuthorization, strictDescribeGroundingProbe,
+  strictOauthConfigStatus, strictReferencedAssetIds,
+  strictScanUnverifiedClaims, strictUploadDigestRecord,
+} from './server/batch40HuntOptions';
 import { getLocalEnvironmentChecks, getStaticIntegrationChecks } from './server/setupChecks';
 // ── W4 desktop bind/auth/headers (Round 2, delimited) ──
 import {
@@ -91,9 +195,42 @@ import {
 import { renderRunToServerWebm } from './server/serverRender';
 import { describeGroundingProbe, scanUnverifiedClaims } from './src/lib/groundingPolicy';
 import { relintRun } from './src/lib/lintInputs';
+import { refreshScriptAudit, scriptGateForRun } from './src/lib/scriptAuditGate';
 import { applyTimelineOp, critiqueIssues, exportPreset, type TimelineOp } from './src/lib/timelineEditor';
 import { groundingState } from './server/groundingStore';
 import { buildTechnicalChecks, canApproveReel, runCalibrationYardstick } from './src/lib/critiqueRules';
+import {
+  batch28ApprovalBlockReason,
+  checksumGateForSession,
+  intakeGateForUpload,
+  outcomeGate,
+} from './src/lib/batch28Wiring';
+import {
+  batch29GateForRun,
+  batch29HardBlockReason,
+  strictExportQaChecks,
+} from './src/lib/batch29Wiring';
+import {
+  batch30GateForRun,
+  batch30HardBlockReason,
+} from './src/lib/batch30Wiring';
+import { sniffGateForUpload, SNIFF_HEAD_BYTES } from './src/lib/contentSniff';
+import {
+  probeStagedUpload,
+  readProbeSidecar,
+  recomputeProbeGate,
+  removeProbeSidecar,
+  type ProbeGate,
+} from './server/batch31ProbeWiring';
+import {
+  buildUploadDigestRecord,
+  digestDisclosure,
+  sanitizeChunkDigests,
+  sanitizeUploadDigestRecord,
+  sanitizeWholeFileDigest,
+  type UploadDigestRecord,
+} from './src/lib/uploadDigestRecord';
+import { isValidSha256Hex } from './src/lib/uploadChecksum';
 import { RECIPE_PRESET_IDS, type ReelRecipePresetId } from './src/lib/reelRecipe';
 import { verifyAssetRecord } from './server/stockMedia';
 import { DISTILLED_PROFILE_DATA } from './src/data/distilledProfiles';
@@ -159,6 +296,7 @@ import {
   validateUploadMedia,
   type UploadReelDecision,
 } from './src/lib/uploadReel';
+import { registerCreatorVisualMaterial } from './src/lib/creatorVisualLane';
 import {
   AGENCY_LICENCE_NOTE,
   authorizationSnapshot,
@@ -173,16 +311,25 @@ import {
 } from './src/lib/agencyClients';
 import {
   APPROVAL_CHANGED_ERROR,
+  APPROVAL_LEGACY_UNSAFE_ERROR,
+  agencyClipApprovalFingerprint,
+  agencyClipApprovalSafety,
   agencyClipResetAfterEdit,
   agencyDecisionGate,
   decideReelRunDecision,
   findAgencyClipForUploadReel,
+  legacyAgencyClipApprovalFingerprint,
+  legacyUploadReelApprovalFingerprint,
   reelContentEditBlock,
+  reelRunApprovalContent,
   reelRunApprovalFingerprint,
+  reelRunApprovalSafety,
+  uploadReelApprovalContent,
   uploadReelApprovalFingerprint,
-  verifyApprovalBinding,
+  uploadReelApprovalSafety,
+  verifyReelRunApprovalBinding,
 } from './src/lib/approvalIntegrity';
-import { approvalLicenceGateForMode, assetRightsGateForMode, resolveServerMode, PERSONAL_LABEL, type ProofCutMode } from './src/lib/personalMode';
+import { approvalLicenceGateForMode, assetRightsGateForMode, PERSONAL_LABEL, type ProofCutMode } from './src/lib/personalMode';
 import { agencyClipExportGate } from './src/lib/agencyClients';
 import { exportQaGate } from './src/lib/reviewFixRound2';
 import type {
@@ -261,7 +408,28 @@ function resetRunApprovalIfContentChanged(
   return true;
 }
 
-
+/**
+ * Batch 27: binding inputs for the creator review gate. The internal
+ * approval fingerprint is the AGENCY-clip fingerprint (which itself
+ * binds the linked upload-reel fingerprint) — comparing it directly
+ * to the upload-reel fingerprint, as before, could never match and
+ * closed every review link after internal approval. Legacy internal
+ * approvals dual-verify against the legacy agency form, gated by the
+ * safety audit so unsafe legacy content cannot silently pass.
+ */
+function creatorReviewBinding(record: any, linkedReel: any) {
+  if (!linkedReel) {
+    return { linkedReelFingerprint: null, legacyLinkedReelFingerprint: null, legacyBindingSafe: false };
+  }
+  const linkedV2 = uploadReelApprovalFingerprint(linkedReel);
+  const linkedLegacy = legacyUploadReelApprovalFingerprint(linkedReel);
+  return {
+    linkedReelFingerprint: agencyClipApprovalFingerprint(record, linkedV2),
+    legacyLinkedReelFingerprint: legacyAgencyClipApprovalFingerprint(record, linkedLegacy),
+    legacyBindingSafe:
+      agencyClipApprovalSafety(record, linkedV2).safe && uploadReelApprovalSafety(linkedReel).safe,
+  };
+}
 
 /**
  * v3 content edit (timeline / hook / critique fix): snapshot the prior
@@ -291,6 +459,8 @@ function applyDeterministicRunEdit(
     },
   ];
   mutate();
+  // Batch 23A: script audit summary follows the edited script.
+  run.scriptAudit = refreshScriptAudit(run);
   run.coherenceLint = relintRun(run, ws.materials);
   run.scenes = run.scenes.map((sc) => ({
     ...sc,
@@ -307,7 +477,13 @@ function applyDeterministicRunEdit(
   run.selectedThumbnailId = undefined;
   // A draft blocked only by lint unblocks when the re-run lint passes.
   // Critique/pacing blocks stay: those need a rework/re-review, not an edit.
-  if (run.approvalStatus === 'blocked_failed_lint' && run.coherenceLint?.allPassed) {
+  // Batch 23A: script gate must pass too — a lint-only unblock would
+  // claim pending while canApproveReel still blocks on the script.
+  if (
+    run.approvalStatus === 'blocked_failed_lint' &&
+    run.coherenceLint?.allPassed &&
+    (scriptGateForRun(run, 'agency')?.agencyPassed ?? true)
+  ) {
     run.approvalStatus = 'pending_creator_approval';
   }
   resetRunApprovalIfContentChanged(ws, run, fingerprintBefore, changeRequest.toLowerCase());
@@ -332,6 +508,123 @@ function loadRunForEdit(req: any, res: any): { ws: CreatorWorkspace; run: ReelRu
   return { ws, run };
 }
 
+/**
+ * Batch 35 seam approval surface helpers. The plan route is a
+ * read-only preview (never approved, nothing spliced, nothing
+ * saved); approval travels with the render request and is
+ * re-validated there by planSeamRenderApply (approved + exact
+ * fingerprint, dry verification) inside serverRender. Unapproved
+ * or stale (scenes changed since approval) = no instructions,
+ * advisory disclosure stands.
+ */
+function seamScenesForRun(run: ReelRun) {
+  return (run.scenes ?? []).map((sc) => ({
+    durationSec: sc.durationSec,
+    visualSourceType: sc.visualSourceType,
+    soundCue: sc.soundCue,
+    voiceoverLine: sc.voiceoverLine,
+  }));
+}
+
+function parseSeamCoverAssetIds(raw: unknown): Record<number, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<number, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>).slice(0, 64)) {
+    const seamIndex = Number(key);
+    if (!Number.isInteger(seamIndex) || seamIndex < 1 || seamIndex > 512) continue;
+    // Batch 82: cover ids are screened slugs at the caller too —
+    // a guarantee/phone/oversize id never reaches the planner.
+    if (!isValidSeamCoverAssetId(value)) continue;
+    out[seamIndex] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function parseSeamApplyBody(raw: unknown): {
+  approved?: boolean;
+  expectedFingerprint?: string;
+  coverAssetIds?: Record<number, string>;
+} | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const body = raw as Record<string, unknown>;
+  return {
+    // Only a literal true approves; anything else is unapproved and
+    // the renderer splices nothing.
+    approved: body.approved === true,
+    expectedFingerprint:
+      typeof body.expectedFingerprint === 'string' ? body.expectedFingerprint.slice(0, 128) : undefined,
+    coverAssetIds: parseSeamCoverAssetIds(body.coverAssetIds),
+  };
+}
+
+/**
+ * Format-seam render request (15 Dec 2026). Only a literal true
+ * approves applying the format; selection/plan/approval gates
+ * re-run inside serverRender before encoding. Bounded shapes
+ * only — screened plan text is withheld there, never echoed.
+ */
+function parseFormatSeamBody(raw: unknown): {
+  approved?: boolean;
+  niche?: string;
+  goal?: string;
+  userOverrideFormat?: string;
+  formatPlan?: Record<string, unknown>;
+  assetIds?: string[];
+  assetDeclarations?: Array<{ id: string; buyerOwned: boolean; licence?: string }>;
+  placement?: { mode: 'opening' | 'scene' | 'range' | 'full_reel'; sceneIndex?: number;
+    startSceneIndex?: number; endSceneIndex?: number };
+} | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const body = raw as Record<string, unknown>;
+  const plan = body.formatPlan && typeof body.formatPlan === 'object'
+    && !Array.isArray(body.formatPlan)
+    ? Object.fromEntries(
+        Object.entries(body.formatPlan as Record<string, unknown>).slice(0, 40))
+    : undefined;
+  return {
+    approved: body.approved === true,
+    niche: typeof body.niche === 'string' ? body.niche.slice(0, 200) : undefined,
+    goal: typeof body.goal === 'string' ? body.goal.slice(0, 400) : undefined,
+    userOverrideFormat: typeof body.userOverrideFormat === 'string'
+      ? body.userOverrideFormat.slice(0, 64) : undefined,
+    formatPlan: plan,
+    assetIds: Array.isArray(body.assetIds)
+      ? body.assetIds.filter((v): v is string =>
+          typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(v)).slice(0, 8)
+      : undefined,
+    // Per-asset picker declarations: bounded shape only; order,
+    // buyer-owned and licence screening re-checked in splice gate.
+    assetDeclarations: Array.isArray(body.assetDeclarations)
+      ? body.assetDeclarations.slice(0, 8).map((d) => {
+          const r = d && typeof d === 'object' && !Array.isArray(d)
+            ? d as Record<string, unknown> : {};
+          return {
+            id: typeof r.id === 'string' ? r.id.slice(0, 128) : '',
+            buyerOwned: r.buyerOwned === true,
+            licence: typeof r.licence === 'string'
+              ? r.licence.slice(0, 300) : undefined,
+          };
+        })
+      : undefined,
+    // Placement: bounded shape only; mode/index validity and the
+    // window fit are re-checked in the splice gate (never clamped).
+    placement: (() => {
+      const pl = body.placement;
+      if (!pl || typeof pl !== 'object' || Array.isArray(pl)) return undefined;
+      const r = pl as Record<string, unknown>;
+      const idx = (v: unknown) =>
+        typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 200
+          ? v : undefined;
+      return {
+        mode: (typeof r.mode === 'string' ? r.mode.slice(0, 32) : '') as 'opening',
+        sceneIndex: idx(r.sceneIndex),
+        startSceneIndex: idx(r.startSceneIndex),
+        endSceneIndex: idx(r.endSceneIndex),
+      };
+    })(),
+  };
+}
+
 /** Raw streamed uploads: file bytes go straight to disk (no base64 JSON
  * inflation), capped at 3 GB, chunked. Draft endpoints then
  * reference the staged upload by id. Legacy base64 still accepted. */
@@ -342,6 +635,66 @@ interface ResolvedMediaUpload {
   kind: 'video' | 'image';
   sourcePath?: string;
   base64Data?: string;
+  /** Batch 29: content-sniff disclosure (signature vs claimed type). */
+  sniffDisclosure?: string;
+  /** Batch 29: persisted upload digest record, when one exists. */
+  digestRecord?: UploadDigestRecord;
+  /** Batch 31: ffprobe gate recomputed from the probe sidecar. */
+  probeGate?: ProbeGate;
+}
+
+/** Read a staged file's head bytes for content sniffing. */
+function readHeadBytes(filePath: string): Uint8Array {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.alloc(SNIFF_HEAD_BYTES);
+    const read = fs.readSync(fd, buf, 0, SNIFF_HEAD_BYTES, 0);
+    return new Uint8Array(buf.subarray(0, read));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+/**
+ * Batch 39 defence in depth: owner sniff gate + strict batch38
+ * guard re-check of the same head bytes/mode (unlisted BMFF brand,
+ * ambiguous EBML, corrupt mode). The strict probe filename keeps
+ * only the extension — filename shape is already intake-gated
+ * (batch 28) and legit Indic filenames may carry ZWJ, which the
+ * guard's invisible set would otherwise block.
+ */
+function sniffGateWithStrictGuard(input: {
+  filename: string;
+  headBytes?: Uint8Array | null;
+  mode: 'personal' | 'agency';
+}) {
+  const sniff = sniffGateForUpload(input);
+  const ext = input.filename.includes('.')
+    ? input.filename.slice(input.filename.lastIndexOf('.')).toLowerCase()
+    : '';
+  const strict = strictSniffGate({
+    filename: `upload${/^[.][a-z0-9]{1,10}$/.test(ext) ? ext : '.mp4'}`,
+    headBytes: input.headBytes ?? null,
+    mode: input.mode,
+  });
+  if (strict.verdict === 'block' && sniff.allowed) {
+    return { ...sniff, allowed: false, blocks: [...sniff.blocks, ...strict.reasons] };
+  }
+  return sniff;
+}
+/**
+ * Batch41 defence in depth: a digestVerified claim must also pass
+ * the strict batch40 guard (non-empty chunk array = capped total,
+ * size/chunk consistency, client-supplied whole-file digest). The
+ * owner recomputation already enforces this; if the strict guard
+ * disagrees, the claim is downgraded and disclosure recomputed —
+ * partial/unmeasured records pass through untouched.
+ */
+function digestRecordWithStrictGuard(record: UploadDigestRecord): UploadDigestRecord {
+  if (!record.digestVerified) return record;
+  const strict = strictUploadDigestRecord(record, Date.now());
+  if (strict.verdict !== 'block') return record;
+  const downgraded = { ...record, digestVerified: false };
+  return { ...downgraded, disclosure: digestDisclosure(downgraded) };
 }
 function stagedVideosDir(creatorId: string): string {
   const dir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'videos');
@@ -352,7 +705,10 @@ function resolveMediaUpload(
   creatorId: string,
   body: Record<string, unknown> | undefined,
   fallbackName: string,
-  fallbackMime: string
+  fallbackMime: string,
+  // Batch 29: sniff unknown-signature handling is mode-aware;
+  // callers that cannot state a mode get agency (fail-closed).
+  mode: 'personal' | 'agency' = 'agency'
 ): ResolvedMediaUpload | { error: string; status: number } {
   const filename = String(body?.filename ?? fallbackName).trim() || fallbackName;
   const mimeType = String(body?.mimeType ?? fallbackMime).trim() || fallbackMime;
@@ -365,19 +721,87 @@ function resolveMediaUpload(
     const sourcePath = path.resolve(dir, found);
     const sizeBytes = fs.statSync(sourcePath).size;
     const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-    if (!validation.ok || !validation.kind) {
+    // Batch 28: strict intake audit server-side (ext+MIME agree, no
+    // double/dangerous extensions) before any generation/quota.
+    const intake = intakeGateForUpload({ filename, mimeType, sizeBytes });
+    if (!validation.ok || !validation.kind || !intake.allowed) {
       fs.rmSync(sourcePath, { force: true });
-      return { error: validation.errors.join(' '), status: 400 };
+      return { error: [...validation.errors, ...intake.blocks].join(' '), status: 400 };
     }
-    return { filename, mimeType, sizeBytes, kind: validation.kind, sourcePath };
+    // Batch 29: content sniff — extension/MIME agreement is not
+    // content proof. A recognised signature that disagrees with the
+    // claimed type blocks in every mode; an unknown signature is
+    // unmeasured (agency blocks, personal warns disclosed).
+    const sniff = sniffGateWithStrictGuard({ filename, headBytes: readHeadBytes(sourcePath), mode });
+    if (!sniff.allowed) {
+      fs.rmSync(sourcePath, { force: true });
+      return { error: sniff.blocks.join(' '), status: 400 };
+    }
+    // Batch 29: persisted digest sidecar from upload completion,
+    // sanitised on load (old uploads have none = unmeasured).
+    let digestRecord: UploadDigestRecord | undefined;
+    try {
+      const sanitized = sanitizeUploadDigestRecord(
+        JSON.parse(fs.readFileSync(path.join(dir, `${uploadId}.digests.json`), 'utf8')),
+      );
+      digestRecord = sanitized ? digestRecordWithStrictGuard(sanitized) : undefined;
+    } catch { /* no sidecar — digests unmeasured, disclosed below */ }
+    // Batch 31: ffprobe gate recomputed from the persisted probe
+    // sidecar (written at upload completion / raw intake after sniff
+    // + digest). Blocked or agency-unmeasured refuses resolve with
+    // 409 before any generation/quota; personal-unmeasured warns
+    // disclosed. Old uploads without a sidecar read unmeasured —
+    // never backfilled, never a silent pass.
+    const probeGate = recomputeProbeGate(readProbeSidecar(dir, uploadId), {
+      declaredKind: validation.kind,
+      mode,
+      sizeBytes,
+      wholeFileSha256: digestRecord?.assembledWholeFileSha256 ?? null,
+    });
+    if (!probeGate.allowed) {
+      return { error: probeGate.blocks.join(' '), status: 409 };
+    }
+    return {
+      filename, mimeType, sizeBytes, kind: validation.kind, sourcePath,
+      sniffDisclosure: [sniff.disclosure, digestRecord?.disclosure
+        ?? 'Upload digests unmeasured: no persisted digest record for this upload — not digest-verified.',
+        probeGate.disclosure, ...probeGate.warnings]
+        .filter(Boolean).join(' '),
+      digestRecord,
+      probeGate,
+    };
   }
   const base64Data = String(body?.base64Data ?? '');
   if (!base64Data) return { error: '', status: 400 };
   const cleanB64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
   const sizeBytes = Math.floor((cleanB64.length * 3) / 4);
   const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-  if (!validation.ok || !validation.kind) return { error: validation.errors.join(' '), status: 400 };
-  return { filename, mimeType, sizeBytes, kind: validation.kind, base64Data };
+  const intake = intakeGateForUpload({ filename, mimeType, sizeBytes });
+  if (!validation.ok || !validation.kind || !intake.allowed) {
+    return { error: [...validation.errors, ...intake.blocks].join(' '), status: 400 };
+  }
+  // Batch 29: sniff the decoded head of legacy base64 uploads too.
+  const headBytes = new Uint8Array(
+    Buffer.from(cleanB64.slice(0, Math.ceil(SNIFF_HEAD_BYTES / 3) * 4), 'base64'),
+  );
+  const sniff = sniffGateWithStrictGuard({ filename, headBytes, mode });
+  if (!sniff.allowed) {
+    return { error: sniff.blocks.join(' '), status: 400 };
+  }
+  // Batch 31: legacy base64 has no staged file to ffprobe and no
+  // probe sidecar — unmeasured by construction. Agency blocks (use
+  // the staged/chunked upload, which probes at completion); personal
+  // warns disclosed. Never quoted as probe-verified.
+  const probeGate = recomputeProbeGate(null, { declaredKind: validation.kind, mode, sizeBytes });
+  if (!probeGate.allowed) {
+    return { error: probeGate.blocks.join(' '), status: 409 };
+  }
+  return {
+    filename, mimeType, sizeBytes, kind: validation.kind, base64Data,
+    sniffDisclosure: [sniff.disclosure, probeGate.disclosure, ...probeGate.warnings]
+      .filter(Boolean).join(' '),
+    probeGate,
+  };
 }
 async function reframeResolvedUpload(
   creatorId: string,
@@ -410,13 +834,19 @@ const app = express();
     const cookie = String(req.headers.cookie ?? '');
     const cookieDesktop = cookie.split(';').map((c: string) => c.trim()).find((c: string) => c.startsWith('proofcut_desktop_token='))?.slice('proofcut_desktop_token='.length) ?? '';
     const presentedApi = String(req.headers['x-proofcut-api-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
-    return resolveServerMode({
+    // Batch 53: strict batch52 guard as second belt — any block
+    // (mutated caps, accessor/corrupt context) reads agency.
+    const modeCtx = {
       requestedMode: req.body?.mode, workspaceId,
       ownerWorkspaceId: process.env.PROOFCUT_OWNER_WORKSPACE_ID,
       isLoopback,
       desktopAuthenticated: constantTimeTokenEqual(presentedDesktop, desktopTok) || constantTimeTokenEqual(cookieDesktop, desktopTok),
       apiAuthenticated: constantTimeTokenEqual(presentedApi, apiTok),
-    }).mode;
+    };
+    const strictMode = strictResolveServerMode({ ctx: modeCtx });
+    return strictMode.verdict === 'block' || !strictMode.value
+      ? 'agency'
+      : strictMode.value.resolution.mode;
   };
 
   const rateLimiter = new RateLimiter();
@@ -434,6 +864,21 @@ const app = express();
     res.setHeader('Cache-Control', gate.cacheControl);
     if (!gate.ok) {
       res.status(gate.status ?? 409).json({ error: gate.error, code: gate.code });
+      return false;
+    }
+    // Batch38 defence in depth: strict batch37 guards re-check the
+    // canonical filename (NFC, trailing dots folded — the variants
+    // the source gate deliberately normalizes) and the resolved
+    // on-disk entry (symlink/escape) before anything is served.
+    const canonical = filename.normalize('NFC').replace(/[. ]+$/, '');
+    const strictGate = strictDeliveryGate(gateWs, canonical);
+    const strictFile = strictResolveDeliveryFile(path.dirname(filePath), path.basename(filePath));
+    if (strictGate.verdict === 'block' || strictFile.verdict === 'block') {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(409).json({
+        error: (strictGate.verdict === 'block' ? strictGate.reasons[0] : strictFile.reasons[0]) ?? 'Delivery guard blocked.',
+        code: 'DELIVERY_GUARD_BLOCKED',
+      });
       return false;
     }
     return true;
@@ -457,25 +902,32 @@ const app = express();
       res.setHeader(name, value);
     }
     // CSRF guard: cross-site mutations to this local API are blocked
-    // (server/apiGuard.ts). Not a substitute for auth on a public host.
-    const verdict = checkApiRequest({
+    // (server/apiGuard.ts, via the batch36 strict guard as defence in
+    // depth — batch 37 owner fix normalizes encoded/case/trailing-
+    // slash paths and untrimmed methods in the owner itself). Not a
+    // substitute for auth on a public host. The normalized path and
+    // method feed every guard below so an encoded /%61pi path cannot
+    // bypass the token/identity/rate layers either.
+    const verdict = strictCheckApiRequest({
       method: req.method,
       path: req.path,
       origin: req.headers.origin,
       host: req.headers.host,
       secFetchSite: req.headers['sec-fetch-site'],
     });
-    if (!verdict.allowed) {
-      res.status(403).json({ error: verdict.reason, code: 'CROSS_SITE_BLOCKED' });
+    if (verdict.verdict === 'block' || !verdict.value) {
+      res.status(403).json({ error: verdict.reasons[0] ?? 'Cross-site request blocked.', code: 'CROSS_SITE_BLOCKED' });
       return;
     }
+    const guardPath = verdict.value.normalizedPath;
+    const guardMethod = req.method.trim().toUpperCase();
     // Desktop mode: mutating /api needs the per-launch token the
     // Electron main process set as an HttpOnly cookie (or header).
     const tokenVerdict = checkDesktopApiToken({
       desktopMode: process.env.PROOFCUT_DESKTOP === '1',
       expectedToken: process.env.PROOFCUT_DESKTOP_TOKEN ?? '',
-      method: req.method,
-      path: req.path,
+      method: guardMethod,
+      path: guardPath,
       cookieHeader: req.headers.cookie,
       headerToken: req.headers['x-proofcut-desktop-token'] as string | undefined,
     });
@@ -487,8 +939,8 @@ const app = express();
     // above is unaffected. Token value is never logged or returned.
     const apiTokenVerdict = checkApiToken({
       ...apiTokenEnvInput(process.env, bind.host),
-      method: req.method,
-      path: req.path,
+      method: guardMethod,
+      path: guardPath,
       authorization: req.headers.authorization,
       headerToken: req.headers['x-proofcut-api-token'] as string | undefined,
     });
@@ -496,20 +948,64 @@ const app = express();
       res.status(apiTokenVerdict.status).json({ error: apiTokenVerdict.reason, code: apiTokenVerdict.code });
       return;
     }
+    // Batch 39 defence in depth: strict batch38 guard re-checks the
+    // raw request path (bare /api, encoded/case/double-slash forms)
+    // against the same token config before identity/rate layers.
+    const strictApiVerdict = strictCheckApiToken({
+      ...apiTokenEnvInput(process.env, bind.host),
+      method: req.method,
+      path: req.path,
+      authorization: req.headers.authorization,
+      headerToken: req.headers['x-proofcut-api-token'] as string | undefined,
+    });
+    if (strictApiVerdict.verdict === 'block') {
+      res.status(403).json({
+        error: strictApiVerdict.reasons[0] ?? 'API token guard blocked.',
+        code: 'API_TOKEN_GUARD_BLOCKED',
+      });
+      return;
+    }
     // PR59 workspace identity/membership: when per-user tokens are
     // configured, workspace routes require a member identity.
     {
       const cfg = parseIdentityConfig(process.env);
       if (identityConfigured(cfg)) {
-        const m = req.path.match(/^\/api\/creators\/([^/]+)/);
+        // Batch38: authorizeIdentity normalizes the raw path itself
+        // (decode/dot-segments/case), so encoded creator paths can
+        // no longer bypass membership; the workspace id comes from
+        // that same normalization, and the strict batch37 guards
+        // re-check config + authorization as defence in depth.
+        const segs = (normalizeIdentityPath(req.path) ?? '').split('/').filter(Boolean);
+        const isCreators = segs[0]?.toLowerCase() === 'api' && segs[1]?.toLowerCase() === 'creators';
+        const workspaceId = isCreators && segs[2] ? segs[2] : null;
         const presented = String(req.headers['x-proofcut-user-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')) || undefined;
-        const verdict = authorizeIdentity({ cfg, presentedToken: presented, method: req.method, path: req.path, workspaceId: m ? decodeURIComponent(m[1]) : null });
+        const verdict = authorizeIdentity({ cfg, presentedToken: presented, method: guardMethod, path: req.path, workspaceId });
         if (!verdict.allowed) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
+        const strictCfg = strictParseIdentityConfig(process.env);
+        const strictVerdict = strictAuthorizeIdentity({ cfg, presentedToken: presented, method: guardMethod, path: req.path, workspaceId });
+        if ((isCreators && strictCfg.verdict === 'block') || strictVerdict.verdict === 'block') {
+          res.status(403).json({
+            error: (strictVerdict.verdict === 'block' ? strictVerdict.reasons[0] : strictCfg.reasons[0]) ?? 'Identity guard blocked.',
+            code: 'IDENTITY_GUARD_BLOCKED',
+          });
+          return;
+        }
         (req as any).identity = { userId: verdict.userId, role: verdict.role };
       }
     }
-    // Rate-limit expensive/abusable endpoints per client.
-    const limited = rateLimiter.check(req.method, req.path, req.ip || req.socket.remoteAddress || 'unknown');
+    // Rate-limit expensive/abusable endpoints per client (strict
+    // guard over the owner limiter; trailing-slash/encoded paths are
+    // rated the same as the canonical route — batch 37).
+    const rateVerdict = strictRateCheck(
+      rateLimiter, guardMethod, guardPath,
+      req.ip || req.socket.remoteAddress || 'unknown', Date.now(),
+    );
+    const limited =
+      rateVerdict.verdict === 'block'
+        ? { bucket: 'corrupt-request', retryAfterSec: 60 }
+        : rateVerdict.value?.limited
+          ? { bucket: rateVerdict.value.bucket ?? 'rate-limited', retryAfterSec: rateVerdict.value.retryAfterSec ?? 60 }
+          : null;
     if (limited) {
       res.setHeader('Retry-After', String(limited.retryAfterSec));
       res.status(429).json({
@@ -539,6 +1035,9 @@ const app = express();
     res.status(bodyError.status).json({ error: bodyError.error, code: bodyError.code });
   });
 
+  // Batch 8 guided recording: take upload + status (server/guidedTake.ts).
+  registerGuidedTakeRoutes(app);
+
   // ── W4: desktop identity handshake (delimited) ──
   // Proves to Electron main that this process holds the per-launch
   // token, without revealing it. Desktop mode only.
@@ -557,14 +1056,17 @@ const app = express();
     res.json({ status: 'live', service: 'proofcut', checkedAt: new Date().toISOString() });
   });
   app.get('/api/health/ready', (_req, res) => {
-    const payload = healthPayload({
+    const healthInput = {
       version: process.env.npm_package_version || '0.1.0',
       uptimeSec: (Date.now() - bootAt) / 1000,
       profileCount: DISTILLED_PROFILE_DATA.length,
       knowledgeCount: KNOWLEDGE_BOOK_ENTRIES.length,
       providerConfigured: getKeySourceStatus().platform.configured,
       storageReady: true,
-    });
+    };
+    // Strict guard first; the owner payload sanitises/degrades on
+    // corrupt input instead of throwing or emitting Infinity (b37).
+    const payload = strictHealthPayload(healthInput).value ?? healthPayload(healthInput);
     res.setHeader('Cache-Control', 'no-store');
     res.status(payload.status === 'ready' ? 200 : 503).json({
       ...payload,
@@ -603,7 +1105,8 @@ const app = express();
         status: geminiKeyPresent ? 'Waiting' : 'Not connected yet',
         checkedAt,
         detail: geminiKeyPresent
-          ? describeGroundingProbe(groundingState.getProbe('platform')).detail
+          ? (strictDescribeGroundingProbe(groundingState.getProbe('platform'), Date.now()).value?.detail
+            ?? describeGroundingProbe(groundingState.getProbe('platform')).detail)
           : 'Requires GEMINI_API_KEY.',
       },
       ...getStaticIntegrationChecks(),
@@ -770,6 +1273,42 @@ const app = express();
       // Plain-language seat health + measured reliability (ideas #4/#21).
       providerHealth: providerHealth.plainSummary(),
     });
+  });
+
+  // Compact video-sourcing status (YouTube rung + Instagram pasted URL).
+  // Plain language: what is on, what is off, and why. No hub, no ledger.
+  app.get('/api/video-sourcing/status', async (req, res) => {
+    try {
+      res.json({ checkedAt: new Date().toISOString(), ...(await videoSourcingStatus()) });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Video sourcing status failed');
+    }
+  });
+
+  // Instagram pasted-URL pull: paste a reel link, get a scene clip asset
+  // (licence unknown, human approval is the control). No search API exists.
+  app.post('/api/creators/:id/video-sourcing/instagram', async (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const url = String(req.body?.url ?? '').trim();
+      const trimToSec =
+        typeof req.body?.trimToSec === 'number' && req.body.trimToSec > 0
+          ? req.body.trimToSec
+          : undefined;
+      const { asset, note } = await downloadInstagramReelClip({
+        workspace: ws,
+        url,
+        trimToSec,
+      });
+      saveCreatorWorkspace(ws);
+      res.json({ asset, note });
+    } catch (err) {
+      sendPlainError(res, 400, err, 'Instagram clip pull failed');
+    }
   });
 
   app.post('/api/providers/:providerId/test', async (req, res) => {
@@ -1624,7 +2163,7 @@ const app = express();
         recipeVersion: typeof req.body?.recipeVersion === 'string' ? req.body.recipeVersion : undefined,
         techniqueIds: Array.isArray(req.body?.techniqueIds) ? req.body.techniqueIds : undefined,
       };
-      const job = startMakeReelJob(req.params.id, async (report, signal) => {
+      const job = startMakeReelJob(req.params.id, async (report, signal, jobContext) => {
         try {
 
       const userInstructions = typeof req.body?.instructions === 'string' ? req.body.instructions.trim().slice(0, 2000) : '';
@@ -1705,6 +2244,71 @@ const app = express();
         typeof req.body?.themeId === 'string' && req.body.themeId.trim()
           ? req.body.themeId.trim().slice(0, 80)
           : undefined;
+      // Rapid Numbered List format (Studio toggle). Only a plain object is
+      // forwarded; the pipeline clamps values with disclosure.
+      const rapidList =
+        req.body?.rapidList && typeof req.body.rapidList === 'object' && !Array.isArray(req.body.rapidList)
+          ? {
+              pointCount: Number(req.body.rapidList.pointCount) || undefined,
+              perPointSec: Number(req.body.rapidList.perPointSec) || undefined,
+              typeScalePreset:
+                typeof req.body.rapidList.typeScalePreset === 'string'
+                  ? req.body.rapidList.typeScalePreset
+                  : undefined,
+              cardSource:
+                req.body.rapidList.cardSource === 'stock' || req.body.rapidList.cardSource === 'none'
+                  ? req.body.rapidList.cardSource
+                  : 'meme',
+              // Batch 6 verdict variant override; invalid values ignored,
+              // brain selection applies and is disclosed.
+              variant:
+                req.body.rapidList.variant === 'classic_terse' ||
+                req.body.rapidList.variant === 'verdict_5' ||
+                req.body.rapidList.variant === 'two_tier'
+                  ? req.body.rapidList.variant
+                  : undefined,
+              // Batch 8 verdict budget override; invalid values ignored,
+              // brain selection applies and is disclosed. (Batch 9: route
+              // forwarding was missing, so a forced A/B was not clean.)
+              verdictBudgetMode:
+                req.body.rapidList.verdictBudgetMode === 'tight_words' ||
+                req.body.rapidList.verdictBudgetMode === 'long_scenes'
+                  ? req.body.rapidList.verdictBudgetMode
+                  : undefined,
+            }
+          : undefined;
+      // Caption language mode + buyer goal for the engine brain. Invalid
+      // values are ignored; the brain defaults apply and are disclosed.
+      const captionLanguageMode =
+        req.body?.captionLanguageMode === 'devanagari_hindi' ||
+        req.body?.captionLanguageMode === 'roman_hinglish' ||
+        req.body?.captionLanguageMode === 'english'
+          ? req.body.captionLanguageMode
+          : undefined;
+      const goal =
+        typeof req.body?.goal === 'string' && req.body.goal.trim()
+          ? req.body.goal.trim().slice(0, 200)
+          : undefined;
+      // Batch 4 buyer-detail loop: buyer's own number/mistake/example,
+      // human-supplied, fed verbatim to personal anchoring. Skippable.
+      const buyerDetail =
+        typeof req.body?.buyerDetail === 'string' && req.body.buyerDetail.trim()
+          ? req.body.buyerDetail.trim().slice(0, 600)
+          : undefined;
+      // Batch 4 recorded take (headless/API): only files inside the
+      // allowlisted local dirs; arbitrary paths are ignored, not read.
+      const voiceTakeFilePath = (() => {
+        const raw = typeof req.body?.voiceTakeFilePath === 'string' ? req.body.voiceTakeFilePath.trim() : '';
+        if (!raw) return undefined;
+        const resolved = path.resolve(raw.replace(/^~/, process.env.HOME ?? '~'));
+        const allowedRoots = [
+          path.resolve(process.cwd(), 'data'),
+          path.resolve(process.env.HOME ?? '', 'workspace', 'user', 'files'),
+        ];
+        return allowedRoots.some((root) => resolved.startsWith(root + path.sep)) && fs.existsSync(resolved)
+          ? resolved
+          : undefined;
+      })();
       // Learn from Video (Round 16): a learned editing style picked in the
       // Studio. Invalid values are ignored — the reel generates without it.
       // Slim payload (9 Dec 2026): distilled styles travel by id only and
@@ -1743,6 +2347,21 @@ const app = express();
         recipePresetId,
         recipeOverrideReason,
         themeId,
+        rapidList,
+        captionLanguageMode,
+        goal,
+        buyerDetail,
+        voiceTakeFilePath,
+        visualLane: ['auto','human','screen','stock_ok'].includes(req.body?.visualLane) ? req.body.visualLane : undefined,
+        premiseClipHook: req.body?.premiseClipHook === true,
+        // Batch 33C: resolved server mode (never raw req.body.mode) so
+        // the meme-card download/probe gate warns in personal and
+        // blocks unmeasured in agency. Batch-queue caller has no
+        // stored mode and stays agency-default (disclosed owed).
+        mode: serverMode(req, ws.id),
+        // Batch 12D: pipeline budgets post-script stages against
+        // the actual job watchdog deadline.
+        jobDeadlineAtMs: jobContext.jobDeadlineAtMs,
         onProgress: report,
       });
 
@@ -2031,20 +2650,27 @@ const app = express();
       });
       run.selectedThumbnailId = undefined;
       if (run.grounding?.factsNotSearchVerified) {
-        run.unverifiedClaims = scanUnverifiedClaims([
+        const claimFields = [
           { where: 'hook', text: run.hook },
           { where: 'post caption', text: run.caption },
           ...run.scenes.flatMap((s) => [
             { where: `scene ${s.sceneNumber} voice`, text: s.voiceoverLine },
             { where: `scene ${s.sceneNumber} on-screen`, text: s.onScreenCaption },
           ]),
-        ]);
+        ];
+        // Batch41 defence-in-depth: strict scanner (Indic/Hindi
+        // figures) when fields are clean; owner scanner otherwise.
+        const strictClaims = strictScanUnverifiedClaims(claimFields);
+        run.unverifiedClaims = strictClaims.verdict !== 'block' && strictClaims.value
+          ? strictClaims.value.claims
+          : scanUnverifiedClaims(claimFields);
       }
       run.coherenceLint = relintRun(run, ws.materials);
       run.scenes = run.scenes.map((sc) => ({
         ...sc,
         coherenceLint: run.coherenceLint?.scenes.find((l) => l.sceneNumber === sc.sceneNumber),
       }));
+      run.scriptAudit = refreshScriptAudit(run);
       resetRunApprovalIfContentChanged(ws, run, fingerprintBeforeRestore, 'a version restore');
       appendAuditEvent(ws, {
         stage: 'Version Restore',
@@ -2070,8 +2696,8 @@ const app = express();
       if (!ctx) return;
       const { ws, run } = ctx;
       const op = req.body?.op as TimelineOp | undefined;
-      if (!op || !['trim', 'split', 'move', 'caption_timing', 'caption_text'].includes(op.type)) {
-        res.status(400).json({ error: 'Provide op: trim, split, move, caption_timing or caption_text.' });
+      if (!op || !['trim', 'split', 'move', 'caption_timing', 'caption_text', 'beat_recut'].includes(op.type)) {
+        res.status(400).json({ error: 'Provide op: trim, split, move, caption_timing, caption_text or beat_recut.' });
         return;
       }
       const result = applyTimelineOp(run.scenes, op);
@@ -2086,6 +2712,647 @@ const app = express();
       res.json({ run, workspace: ws, summary: result.summary });
     } catch (err) {
       sendPlainError(res, 500, err, 'Timeline edit failed');
+    }
+  });
+
+  // Batch 35: seam plan preview for the TimelineEditorPanel approval
+  // surface. Read-only: recomputed from the saved scenes, approved
+  // is never accepted here, nothing is saved or spliced. The human
+  // sees every seam, disclosure and unavailable reason, optionally
+  // picks cover assets for needs_cover seams (licence shown, never
+  // upgraded), then approves with the returned fingerprint — that
+  // approval rides the render request and is re-validated there.
+  app.post('/api/creators/:id/reels/:runId/seam-plan', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      // Same voice-track premise serverRender uses for J/L seams.
+      const hasVoiceTrack = Boolean(run.audioWavBase64 && run.audioWavBase64.length > 80);
+      const plan = planSeamRenderApply({
+        scenes: seamScenesForRun(run),
+        approved: false,
+        hasVoiceTrack,
+        coverAssetIds: parseSeamCoverAssetIds(req.body?.coverAssetIds),
+      });
+      const coverCandidates = (ws.materials ?? [])
+        .filter((m) => m.mediaUrl && (m.mediaKind === 'video' || m.mediaKind === 'image'))
+        .slice(0, 50)
+        .map((m) => ({
+          id: m.id,
+          title: m.title,
+          mediaKind: m.mediaKind,
+          licence: m.licence,
+          commercialAllowed: m.commercialAllowed,
+        }));
+      res.json({ ...plan, hasVoiceTrack, coverCandidates });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Seam plan failed');
+    }
+  });
+
+  // Batch 36: quality-plan preview wiring the batch35 options
+  // (first-3s stake echo, originality second use, creator
+  // micro-takes, sound-off ladder, voice-duck rehearsal) into the
+  // review surface. Read-only and advisory: recomputed from the
+  // saved run, nothing saved, approval untouched, no provider
+  // call, nothing published. Prior hooks come from this creator's
+  // other runs; the BGM licence is resolved verbatim from the
+  // workspace materials record (absent = unknown, never cleared).
+  // Caller may supply secondUseText / recordedTakes metadata;
+  // corrupt values block their section, never 500.
+  app.post('/api/creators/:id/reels/:runId/quality-plan', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) {
+        res.status(404).json({ error: 'Reel run not found.' });
+        return;
+      }
+      const priorHooks = ws.reelRuns
+        .filter((r) => r.id !== run.id && typeof r.hook === 'string' && r.hook.trim())
+        .slice(0, 200)
+        .map((r) => r.hook);
+      const musicAssetId = run.licensedMusicAssetId ?? run.musicTrack?.assetId;
+      const musicMaterial = musicAssetId
+        ? (ws.materials ?? []).find((m) => m.id === musicAssetId)
+        : undefined;
+      const plan = planBatch36QualityForRun(run, {
+        priorHooks,
+        secondUseText: req.body?.secondUseText,
+        recordedTakes: req.body?.recordedTakes,
+        bgmLicence: musicMaterial
+          ? { licenceNote: musicMaterial.licence, commercialAllowed: musicMaterial.commercialAllowed }
+          : run.musicTrack?.licence
+            ? { licenceNote: run.musicTrack.licence }
+            : {},
+      });
+      // Batch 38 worker D: five more dry advisory options
+      // (comment cold open, two-number tension, silent poster,
+      // dual-track captions, end-card loop-back) as an additive
+      // field — existing plan shape unchanged. Caller may supply
+      // batch38 inputs; absent/corrupt values block their section,
+      // never 500. Stake = persisted buyerDetail only, licence
+      // verbatim, approval untouched, 0 provider calls.
+      const batch38 = planBatch38QualityForRun(
+        run,
+        req.body?.batch38 && typeof req.body.batch38 === 'object' ? req.body.batch38 : {},
+      );
+      // Batch 39: the four batch38 hunt options (silent receipt
+      // zoom, objection caption first, two-hand demo loop,
+      // quiet-then-normal voice) as a further additive field —
+      // existing plan/batch38 shape unchanged. Caller may supply
+      // batch39 inputs; absent/corrupt values block their section,
+      // never 500. Stake = persisted buyerDetail only, licence
+      // verbatim, approval untouched, 0 provider calls.
+      const batch39 = planBatch39QualityForRun(
+        run,
+        req.body?.batch39 && typeof req.body.batch39 === 'object' ? req.body.batch39 : {},
+      );
+      // Batch 40: the four batch39 hunt options (receipt read
+      // aloud, hand-count checklist, one object one claim,
+      // before-you-pay pause) as a further additive field —
+      // existing plan/batch38/batch39 shape unchanged. Caller may
+      // supply batch40 inputs; absent/corrupt values block their
+      // section, never 500. Stake = persisted buyerDetail only,
+      // licence verbatim, approval untouched, 0 provider calls.
+      const batch40 = planBatch40QualityForRun(
+        run,
+        req.body?.batch40 && typeof req.body.batch40 === 'object' ? req.body.batch40 : {},
+      );
+      // Batch 41: the four batch40 hunt options (price-tag cover
+      // reveal, shelf scan three seconds, paper answer fold-open,
+      // doorstep one-step demo) as a further additive field —
+      // existing plan/batch38/batch39/batch40 shape unchanged.
+      // Caller may supply batch41 inputs; absent/corrupt values
+      // block their section, never 500. Stake = persisted
+      // buyerDetail only, licence verbatim, approval untouched,
+      // 0 provider calls.
+      const batch41 = planBatch41QualityForRun(
+        run,
+        req.body?.batch41 && typeof req.body.batch41 === 'object' ? req.body.batch41 : {},
+      );
+      // Batch 42: the four batch41 hunt options (ledger page-turn
+      // proof, queue token number call, repair bench before/after
+      // hands, menu board point-and-read) as a further additive
+      // field — existing plan/batch38-41 shape unchanged. Caller
+      // may supply batch42 inputs; absent/corrupt values block
+      // their section, never 500. Stake = persisted buyerDetail
+      // only, licence verbatim, approval untouched, 0 provider calls.
+      const batch42 = planBatch42QualityForRun(
+        run,
+        req.body?.batch42 && typeof req.body.batch42 === 'object' ? req.body.batch42 : {},
+      );
+      // Batch 43: counter-bell/key-lock/notebook/tap-water options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch43 = planBatch43QualityForRun(
+        run,
+        req.body?.batch43 && typeof req.body.batch43 === 'object' ? req.body.batch43 : {},
+      );
+      // Batch 44: scale/umbrella/chalk-board/zip-bag options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch44 = planBatch44QualityForRun(
+        run,
+        req.body?.batch44 && typeof req.body.batch44 === 'object' ? req.body.batch44 : {},
+      );
+      // Batch 45: tape/padlock/kettle/curtain options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch45 = planBatch45QualityForRun(
+        run,
+        req.body?.batch45 && typeof req.body.batch45 === 'object' ? req.body.batch45 : {},
+      );
+      // Batch 46: mirror/shoe-lace/book-page/plant-water options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch46 = planBatch46QualityForRun(
+        run,
+        req.body?.batch46 && typeof req.body.batch46 === 'object' ? req.body.batch46 : {},
+      );
+      // Batch 47: desk-lamp/notebook/mug/backpack options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch47 = planBatch47QualityForRun(
+        run,
+        req.body?.batch47 && typeof req.body.batch47 === 'object' ? req.body.batch47 : {},
+      );
+      // Batch 48: key-door/umbrella/clock/shutter options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch48 = planBatch48QualityForRun(
+        run,
+        req.body?.batch48 && typeof req.body.batch48 === 'object' ? req.body.batch48 : {},
+      );
+      // Batch 49: receipt/gate/photo-print/fridge options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch49 = planBatch49QualityForRun(
+        run,
+        req.body?.batch49 && typeof req.body.batch49 === 'object' ? req.body.batch49 : {},
+      );
+      // Batch 50: envelope/drawer/blind/toolbox options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch50 = planBatch50QualityForRun(
+        run,
+        req.body?.batch50 && typeof req.body.batch50 === 'object' ? req.body.batch50 : {},
+      );
+      // Batch 51: locket/curtain/zipper/book options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch51 = planBatch51QualityForRun(
+        run,
+        req.body?.batch51 && typeof req.body.batch51 === 'object' ? req.body.batch51 : {},
+      );
+      // Batch 52: envelope/kettle/umbrella/drawer options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch52 = planBatch52QualityForRun(
+        run,
+        req.body?.batch52 && typeof req.body.batch52 === 'object' ? req.body.batch52 : {},
+      );
+      // Batch 53: jar/blind/suitcase/cabinet options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch53 = planBatch53QualityForRun(
+        run,
+        req.body?.batch53 && typeof req.body.batch53 === 'object' ? req.body.batch53 : {},
+      );
+      // Batch 54: toolbox/curtain/lunchbox/garage options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch54 = planBatch54QualityForRun(
+        run,
+        req.body?.batch54 && typeof req.body.batch54 === 'object' ? req.body.batch54 : {},
+      );
+      // Batch 55: microwave/tent/vinyl/aquarium options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch55 = planBatch55QualityForRun(
+        run,
+        req.body?.batch55 && typeof req.body.batch55 === 'object' ? req.body.batch55 : {},
+      );
+      // Batch 56: kettle/umbrella/typewriter/greenhouse options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch56 = planBatch56QualityForRun(
+        run,
+        req.body?.batch56 && typeof req.body.batch56 === 'object' ? req.body.batch56 : {},
+      );
+      // Batch 57: toaster/bathtub/bookshelf/piano options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch57 = planBatch57QualityForRun(
+        run,
+        req.body?.batch57 && typeof req.body.batch57 === 'object' ? req.body.batch57 : {},
+      );
+      // Batch 58: fridge/shower/record-sleeve/mailbox options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch58 = planBatch58QualityForRun(
+        run,
+        req.body?.batch58 && typeof req.body.batch58 === 'object' ? req.body.batch58 : {},
+      );
+      // Batch 59: elevator/escalator/velcro/drawbridge options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch59 = planBatch59QualityForRun(
+        run,
+        req.body?.batch59 && typeof req.body.batch59 === 'object' ? req.body.batch59 : {},
+      );
+      // Batch 60: washing-machine/umbrella/toolbox/greenhouse options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch60 = planBatch60QualityForRun(
+        run,
+        req.body?.batch60 && typeof req.body.batch60 === 'object' ? req.body.batch60 : {},
+      );
+      // Batch 61: postbox/caravan/kiln/projector options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch61 = planBatch61QualityForRun(
+        run,
+        req.body?.batch61 && typeof req.body.batch61 === 'object' ? req.body.batch61 : {},
+      );
+      // Batch 62: tidepool/windmill/observatory/canal-lock options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch62 = planBatch62QualityForRun(
+        run,
+        req.body?.batch62 && typeof req.body.batch62 === 'object' ? req.body.batch62 : {},
+      );
+      // Batch 63: lighthouse/sourdough/violin/greenhouse options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch63 = planBatch63QualityForRun(
+        run,
+        req.body?.batch63 && typeof req.body.batch63 === 'object' ? req.body.batch63 : {},
+      );
+      // Batch 64: tide-chart/marionette/seed-tray/ferris-wheel options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch64 = planBatch64QualityForRun(
+        run,
+        req.body?.batch64 && typeof req.body.batch64 === 'object' ? req.body.batch64 : {},
+      );
+      // Batch 65: harbour-crane/theatre-fly-tower/apiary/glacier options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch65 = planBatch65QualityForRun(
+        run,
+        req.body?.batch65 && typeof req.body.batch65 === 'object' ? req.body.batch65 : {},
+      );
+      // Batch 66: sundial/tide-mill/balloon/waterwheel options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch66 = planBatch66QualityForRun(
+        run,
+        req.body?.batch66 && typeof req.body.batch66 === 'object' ? req.body.batch66 : {},
+      );
+      // Batch 67: lighthouse/ferris-wheel/drawbridge/tidepool options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch67 = planBatch67QualityForRun(
+        run,
+        req.body?.batch67 && typeof req.body.batch67 === 'object' ? req.body.batch67 : {},
+      );
+      // Batch 68: carousel/clock/loom/pottery options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch68 = planBatch68QualityForRun(
+        run,
+        req.body?.batch68 && typeof req.body.batch68 === 'object' ? req.body.batch68 : {},
+      );
+      // Batch 69: windmill/sourdough/tide-pool/metronome options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch69 = planBatch69QualityForRun(
+        run,
+        req.body?.batch69 && typeof req.body.batch69 === 'object' ? req.body.batch69 : {},
+      );
+      // Batch 70: cable-car/drawbridge-drop/escalator/folding-bicycle options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch70 = planBatch70QualityForRun(
+        run,
+        req.body?.batch70 && typeof req.body.batch70 === 'object' ? req.body.batch70 : {},
+      );
+      // Batch 71: revolving-door/elevator/garage-door/accordion options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch71 = planBatch71QualityForRun(
+        run,
+        req.body?.batch71 && typeof req.body.batch71 === 'object' ? req.body.batch71 : {},
+      );
+      // Batch 72: portcullis/turnstile/trapdoor/harbour-lock options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch72 = planBatch72QualityForRun(
+        run,
+        req.body?.batch72 && typeof req.body.batch72 === 'object' ? req.body.batch72 : {},
+      );
+      // Batch 73: drawbridge/funicular/aqueduct/lighthouse options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch73 = planBatch73QualityForRun(
+        run,
+        req.body?.batch73 && typeof req.body.batch73 === 'object' ? req.body.batch73 : {},
+      );
+      // Batch 74: canal-lock/observatory/tidepool/granary options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch74 = planBatch74QualityForRun(
+        run,
+        req.body?.batch74 && typeof req.body.batch74 === 'object' ? req.body.batch74 : {},
+      );
+      // Batch 75: windmill/greenhouse/iceberg/pottery options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch75 = planBatch75QualityForRun(
+        run,
+        req.body?.batch75 && typeof req.body.batch75 === 'object' ? req.body.batch75 : {},
+      );
+      // Batch 76: salt-pan/bamboo/stepwell/mangrove options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch76 = planBatch76QualityForRun(
+        run,
+        req.body?.batch76 && typeof req.body.batch76 === 'object' ? req.body.batch76 : {},
+      );
+      // Batch 77: desert/coral/bog/mycelium options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch77 = planBatch77QualityForRun(
+        run,
+        req.body?.batch77 && typeof req.body.batch77 === 'object' ? req.body.batch77 : {},
+      );
+      // Batch 78: kelp/glacier/firefly/basalt options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch78 = planBatch78QualityForRun(
+        run,
+        req.body?.batch78 && typeof req.body.batch78 === 'object' ? req.body.batch78 : {},
+      );
+      // Batch 79: monsoon/baobab/ice-cave/dune options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch79 = planBatch79QualityForRun(
+        run,
+        req.body?.batch79 && typeof req.body.batch79 === 'object' ? req.body.batch79 : {},
+      );
+      // Batch 80: kelp/salt-flat/glacier/canyon options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch80 = planBatch80QualityForRun(
+        run,
+        req.body?.batch80 && typeof req.body.batch80 === 'object' ? req.body.batch80 : {},
+      );
+      // Batch 81: otter/heron/willow/fern options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch81 = planBatch81QualityForRun(
+        run,
+        req.body?.batch81 && typeof req.body.batch81 === 'object' ? req.body.batch81 : {},
+      );
+      // Batch 82: mangrove/glacier/lichen/coral options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch82 = planBatch82QualityForRun(
+        run,
+        req.body?.batch82 && typeof req.body.batch82 === 'object' ? req.body.batch82 : {},
+      );
+      // Batch 83: seagrass/waterfall/moss/anemone options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch83 = planBatch83QualityForRun(
+        run,
+        req.body?.batch83 && typeof req.body.batch83 === 'object' ? req.body.batch83 : {},
+      );
+      // Batch 84: puffin/redwood/foxglove/snowmelt options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch84 = planBatch84QualityForRun(
+        run,
+        req.body?.batch84 && typeof req.body.batch84 === 'object' ? req.body.batch84 : {},
+      );
+      // Batch 85: badger/lynx/orchid/cave-swift options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch85 = planBatch85QualityForRun(
+        run,
+        req.body?.batch85 && typeof req.body.batch85 === 'object' ? req.body.batch85 : {},
+      );
+      // Batch 86: axolotl/quokka/narwhal/pangolin options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch86 = planBatch86QualityForRun(
+        run,
+        req.body?.batch86 && typeof req.body.batch86 === 'object' ? req.body.batch86 : {},
+      );
+      // Batch 87: firefly/monsoon/osprey/birch options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch87 = planBatch87QualityForRun(
+        run,
+        req.body?.batch87 && typeof req.body.batch87 === 'object' ? req.body.batch87 : {},
+      );
+      // Batch 88: kingfisher/snowdrop/tidepool/pinecone options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch88 = planBatch88QualityForRun(
+        run,
+        req.body?.batch88 && typeof req.body.batch88 === 'object' ? req.body.batch88 : {},
+      );
+      // Batch 89: otter/baobab/hornbill/marmot options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch89 = planBatch89QualityForRun(
+        run,
+        req.body?.batch89 && typeof req.body.batch89 === 'object' ? req.body.batch89 : {},
+      );
+      // Batch 90: fennec/okapi/kakapo/saiga options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch90 = planBatch90QualityForRun(
+        run,
+        req.body?.batch90 && typeof req.body.batch90 === 'object' ? req.body.batch90 : {},
+      );
+      // Batch 91: tarsier/ocelot/kinkajou/serval options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch91 = planBatch91QualityForRun(
+        run,
+        req.body?.batch91 && typeof req.body.batch91 === 'object' ? req.body.batch91 : {},
+      );
+      // Batch 92: quokka/pangolin/narwhal/echidna options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch92 = planBatch92QualityForRun(
+        run,
+        req.body?.batch92 && typeof req.body.batch92 === 'object' ? req.body.batch92 : {},
+      );
+      // Batch 93: meerkat/caracal/binturong/aardvark options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch93 = planBatch93QualityForRun(
+        run,
+        req.body?.batch93 && typeof req.body.batch93 === 'object' ? req.body.batch93 : {},
+      );
+      // Batch 94: pangolin/okapi/fossa/echidna options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch94 = planBatch94QualityForRun(
+        run,
+        req.body?.batch94 && typeof req.body.batch94 === 'object' ? req.body.batch94 : {},
+      );
+      // Batch 95: numbat/quoll/bilby/bandicoot options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch95 = planBatch95QualityForRun(
+        run,
+        req.body?.batch95 && typeof req.body.batch95 === 'object' ? req.body.batch95 : {},
+      );
+      // Batch 96: wombat/platypus/sugar-glider/thorny-devil options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch96 = planBatch96QualityForRun(
+        run,
+        req.body?.batch96 && typeof req.body.batch96 === 'object' ? req.body.batch96 : {},
+      );
+      // Batch 97: aye-aye/manatee/pika/dugong options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch97 = planBatch97QualityForRun(
+        run,
+        req.body?.batch97 && typeof req.body.batch97 === 'object' ? req.body.batch97 : {},
+      );
+      // Batch 98: saola/vaquita/markhor/solenodon options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch98 = planBatch98QualityForRun(
+        run,
+        req.body?.batch98 && typeof req.body.batch98 === 'object' ? req.body.batch98 : {},
+      );
+      // Batch 99: indri/sifaka/takahe/hoatzin options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch99 = planBatch99QualityForRun(
+        run,
+        req.body?.batch99 && typeof req.body.batch99 === 'object' ? req.body.batch99 : {},
+      );
+      // Batch 100: jerboa/fossa/kagu/chevrotain options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch100 = planBatch100QualityForRun(
+        run,
+        req.body?.batch100 && typeof req.body.batch100 === 'object' ? req.body.batch100 : {},
+      );
+      // Batch 101: axolotl/quetzal/binturong/kiwi options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch101 = planBatch101QualityForRun(
+        run,
+        req.body?.batch101 && typeof req.body.batch101 === 'object' ? req.body.batch101 : {},
+      );
+      // Batch 102: margay/tamandua/olm/cacomixtle options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch102 = planBatch102QualityForRun(
+        run,
+        req.body?.batch102 && typeof req.body.batch102 === 'object' ? req.body.batch102 : {},
+      );
+      // Batch 103: tarsier/galago/loris/ayeaye options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch103 = planBatch103QualityForRun(
+        run,
+        req.body?.batch103 && typeof req.body.batch103 === 'object' ? req.body.batch103 : {},
+      );
+      // Batch 104: onager/pudu/serow/gerenuk options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch104 = planBatch104QualityForRun(
+        run,
+        req.body?.batch104 && typeof req.body.batch104 === 'object' ? req.body.batch104 : {},
+      );
+      // Batch 105: dikdik/klipspringer/sitatunga/springbok options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch105 = planBatch105QualityForRun(
+        run,
+        req.body?.batch105 && typeof req.body.batch105 === 'object' ? req.body.batch105 : {},
+      );
+      // Batch 106: gharial/proboscis/babirusa/anoa options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch106 = planBatch106QualityForRun(
+        run,
+        req.body?.batch106 && typeof req.body.batch106 === 'object' ? req.body.batch106 : {},
+      );
+      // Batch 107: markhor/saola/vaquita/kakapo options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch107 = planBatch107QualityForRun(
+        run,
+        req.body?.batch107 && typeof req.body.batch107 === 'object' ? req.body.batch107 : {},
+      );
+      // Batch 108: fossa/bilby/bandicoot/wombat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch108 = planBatch108QualityForRun(
+        run,
+        req.body?.batch108 && typeof req.body.batch108 === 'object' ? req.body.batch108 : {},
+      );
+      // Batch 109: tenrec/desman/hirola/dibbler options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch109 = planBatch109QualityForRun(
+        run,
+        req.body?.batch109 && typeof req.body.batch109 === 'object' ? req.body.batch109 : {},
+      );
+      // Batch 110: oncilla/kodkod/colocolo/bay cat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch110 = planBatch110QualityForRun(
+        run,
+        req.body?.batch110 && typeof req.body.batch110 === 'object' ? req.body.batch110 : {},
+      );
+      // Batch 111: jaguarundi/pampas cat/geoffroy cat/rusty-spotted cat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch111 = planBatch111QualityForRun(
+        run,
+        req.body?.batch111 && typeof req.body.batch111 === 'object' ? req.body.batch111 : {},
+      );
+      // Batch 112: fishing cat/marbled cat/flat-headed cat/andean cat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch112 = planBatch112QualityForRun(
+        run,
+        req.body?.batch112 && typeof req.body.batch112 === 'object' ? req.body.batch112 : {},
+      );
+      // Batch 113: clouded leopard/sunda clouded leopard/asian golden cat/chinese mountain cat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch113 = planBatch113QualityForRun(
+        run,
+        req.body?.batch113 && typeof req.body.batch113 === 'object' ? req.body.batch113 : {},
+      );
+      // Batch 114: snow leopard/pallas cat/sand cat/black-footed cat options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch114 = planBatch114QualityForRun(
+        run,
+        req.body?.batch114 && typeof req.body.batch114 === 'object' ? req.body.batch114 : {},
+      );
+      // Batch 115: zorilla/grison/tayra/olinguito options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch115 = planBatch115QualityForRun(
+        run,
+        req.body?.batch115 && typeof req.body.batch115 === 'object' ? req.body.batch115 : {},
+      );
+      // Batch 116: civet/genet/hyrax/viscacha options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch116 = planBatch116QualityForRun(
+        run,
+        req.body?.batch116 && typeof req.body.batch116 === 'object' ? req.body.batch116 : {},
+      );
+      // Batch 117: aardwolf/potoroo/armadillo/coati options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch117 = planBatch117QualityForRun(
+        run,
+        req.body?.batch117 && typeof req.body.batch117 === 'object' ? req.body.batch117 : {},
+      );
+      // Batch 118: quenda/malleefowl/lyrebird/honey-possum options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch118 = planBatch118QualityForRun(
+        run,
+        req.body?.batch118 && typeof req.body.batch118 === 'object' ? req.body.batch118 : {},
+      );
+      // Batch 119: numbat/quoll/sugar-glider/thorny-devil options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch119 = planBatch119QualityForRun(
+        run,
+        req.body?.batch119 && typeof req.body.batch119 === 'object' ? req.body.batch119 : {},
+      );
+      // Batch 120: dhole/indri/jerboa/lechwe options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch120 = planBatch120QualityForRun(
+        run,
+        req.body?.batch120 && typeof req.body.batch120 === 'object' ? req.body.batch120 : {},
+      );
+      // Batch 121: potto/dunnart/wallaby/bettong options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch121 = planBatch121QualityForRun(
+        run,
+        req.body?.batch121 && typeof req.body.batch121 === 'object' ? req.body.batch121 : {},
+      );
+      // Batch 122: pademelon/cuscus/antechinus/planigale options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch122 = planBatch122QualityForRun(
+        run,
+        req.body?.batch122 && typeof req.body.batch122 === 'object' ? req.body.batch122 : {},
+      );
+      // Batch 123: chevrotain/echidna/platypus/aardvark options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch123 = planBatch123QualityForRun(
+        run,
+        req.body?.batch123 && typeof req.body.batch123 === 'object' ? req.body.batch123 : {},
+      );
+      // Batch 124: tuatara/noolbenger/woylie/bettong options,
+      // additive field; absent/corrupt blocks section, never 500.
+      const batch124 = planBatch124QualityForRun(
+        run,
+        req.body?.batch124 && typeof req.body.batch124 === 'object' ? req.body.batch124 : {},
+      );
+      const savedInstagram = planSavedInstagramQualityForRun(
+        run,
+        req.body?.savedInstagram && typeof req.body.savedInstagram === 'object' ? req.body.savedInstagram : {},
+      );
+      res.json({ ...plan, savedInstagram, batch38, batch39, batch40, batch41, batch42, batch43, batch44, batch45, batch46, batch47, batch48, batch49, batch50, batch51, batch52, batch53, batch54, batch55, batch56, batch57, batch58, batch59, batch60, batch61, batch62, batch63, batch64, batch65, batch66, batch67, batch68, batch69, batch70, batch71, batch72, batch73, batch74, batch75, batch76, batch77, batch78, batch79, batch80, batch81, batch82, batch83, batch84, batch85, batch86, batch87, batch88, batch89, batch90, batch91, batch92, batch93, batch94, batch95, batch96, batch97, batch98, batch99, batch100, batch101, batch102, batch103, batch104, batch105, batch106, batch107, batch108, batch109, batch110, batch111, batch112, batch113, batch114, batch115, batch116, batch117, batch118, batch119, batch120, batch121, batch122, batch123, batch124 });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Quality plan failed');
     }
   });
 
@@ -2141,6 +3408,12 @@ const app = express();
         hook: run.hook,
         title: run.title,
         topic: typeof req.body?.topic === 'string' ? req.body.topic.slice(0, 240) : undefined,
+        // Batch 38: figures bind to the persisted creator-supplied
+        // buyerDetail (stake ledger) only — never to the generated
+        // hook/title/topic, and never invented by the provider.
+        buyerDetail: typeof run.buyerDetail === 'string' ? run.buyerDetail : undefined,
+        // Batch 9: rapid-list runs keep the <=28-char hook title cap.
+        maxTitleChars: run.rapidList ? 28 : undefined,
       });
       res.json(result);
     } catch (err) {
@@ -2219,11 +3492,57 @@ const app = express();
       }
 
       if (action === 'approve') {
+        // Batch 35: unknown/cloned voice refuses approval itself, in
+        // personal mode too — batch 34 only surfaced releaseBlocked
+        // in the export pack while this gate waved it through.
+        const voiceBlockReason = voiceBlockedGateReason(run as Parameters<typeof voiceBlockedGateReason>[0]);
+        if (voiceBlockReason) {
+          res.status(409).json({ error: voiceBlockReason, code: 'VOICE_BLOCKED' });
+          return;
+        }
         const check = canApproveReel(run);
         const personal = serverMode(req, ws.id) === 'personal';
-        const hardBlock = run.decision === 'nothing_worth_making' || run.approvalStatus === 'stopped_cost_limit';
+        // Batch 17: catastrophic failure-floor failure is a hard
+        // block even in personal mode — no silent holes approved.
+        const hardBlock =
+          run.decision === 'nothing_worth_making' ||
+          run.approvalStatus === 'stopped_cost_limit' ||
+          (run.failureFloor?.catastrophic.length ?? 0) > 0 ||
+          // Batch 28: corrupt critique scores / scene durations /
+          // persisted visual measurements block even in personal
+          // mode — integrity failure, not a taste gate.
+          batch28ApprovalBlockReason(run) !== null ||
+          // Batch 29: batch-28 audit hard blocks (timeline
+          // corruption, licence flag tamper, corrupt WAV header /
+          // filter plan / measurements) block even in personal
+          // mode; licence-status/quality blocks warn personal.
+          batch29HardBlockReason(run) !== null ||
+          // Batch 30: corrupt night-luminance samples block even in
+          // personal mode; glare/ducking quality blocks warn personal.
+          batch30HardBlockReason(run) !== null;
         if (!check.allowed && !(personal && !hardBlock)) {
           res.status(400).json({ error: check.reason });
+          return;
+        }
+        // Batch 27 safety audit: corrupt approvable content (NaN scene
+        // duration, Infinity timing, ...) must never be bound by a
+        // fresh v2 approval — even in personal mode.
+        const approvalSafety = reelRunApprovalSafety(run);
+        // Batch 39 defence in depth: strict guard re-audits the exact
+        // bound content for fingerprint-invisible properties.
+        const strictApproval = strictApprovalContentAudit(
+          reelRunApprovalContent(run, 'reel_run_v2')
+        );
+        if (strictApproval.verdict === 'block') {
+          res.status(409).json({
+            error: `Approvable content is corrupt — approval is blocked until the record is repaired. ${strictApproval.reasons[0] ?? ''}`,
+          });
+          return;
+        }
+        if (approvalSafety.corruptPaths.length > 0) {
+          res.status(409).json({
+            error: `Approvable content is corrupt at ${approvalSafety.corruptPaths.join(', ')} — approval is blocked until the record is repaired.`,
+          });
           return;
         }
         if (selectedCaptionId) {
@@ -2353,7 +3672,8 @@ const app = express();
       res.json({
         runId: run.id,
         checkedAt: new Date().toISOString(),
-        allOk: scenes.every((s) => s.ok),
+        // Batch41: an empty scene list is unmeasured, never allOk.
+        allOk: scenes.length > 0 && scenes.every((s) => s.ok),
         scenes,
       });
     } catch (err) {
@@ -2377,21 +3697,41 @@ const app = express();
         res.status(400).json({ error: 'Approve the reel first before marking it posted.' });
         return;
       }
+      // Batch 35: a legacy approval granted before the voice gate
+      // existed does not ship a blocked voice — refuse mark-posted
+      // until the voice source is identified and disclosed.
+      const postedVoiceBlock = voiceBlockedGateReason(run as Parameters<typeof voiceBlockedGateReason>[0]);
+      if (postedVoiceBlock) {
+        res.status(409).json({ error: postedVoiceBlock, code: 'VOICE_BLOCKED' });
+        return;
+      }
       // Hash-binding second line of defence: the content being marked
-      // posted must be the content that was approved. Legacy approvals
-      // (no fingerprint) bind the current content here, once.
-      const currentFingerprint = reelRunApprovalFingerprint(run);
-      const binding = verifyApprovalBinding(run.approvedContentFingerprint, currentFingerprint);
-      if (binding === 'bound_mismatch') {
+      // posted must be the content that was approved. Batch 27: a
+      // legacy fingerprint dual-verifies once and re-binds to v2, but
+      // only when the safety audit passes; legacy over content the
+      // old form collapses (NaN/undefined/-0) fails closed back to
+      // pending instead of silently passing.
+      const binding = verifyReelRunApprovalBinding(run, run.approvedContentFingerprint);
+      if (binding.state === 'bound_mismatch' || binding.state === 'legacy_unsafe') {
         run.approvalStatus = 'pending_creator_approval';
         run.approvedAt = undefined;
         run.approvedContentFingerprint = undefined;
         saveCreatorWorkspace(ws);
-        res.status(409).json({ error: APPROVAL_CHANGED_ERROR });
+        res.status(409).json({
+          error: binding.state === 'legacy_unsafe' ? APPROVAL_LEGACY_UNSAFE_ERROR : APPROVAL_CHANGED_ERROR,
+        });
         return;
       }
-      if (binding === 'unbound_legacy') {
-        run.approvedContentFingerprint = currentFingerprint;
+      if (binding.rebindFingerprint) {
+        run.approvedContentFingerprint = binding.rebindFingerprint;
+        appendAuditEvent(ws, {
+          stage: 'Creator Approval Gate',
+          action: `Approval fingerprint re-bound to v2 for "${run.title}" at posted check`,
+          why: 'Legacy approval dual-verified once against the pre-v2 fingerprint and the safety audit passed; future checks verify the v2 fingerprint only.',
+          evidence: `Binding state ${binding.state}; v2 fingerprint ${binding.rebindFingerprint}.`,
+          costUsd: 0,
+          costInr: 0,
+        });
       }
       const postedUrl = String(req.body?.postedUrl ?? '').trim();
       const postedSlotIst = (req.body?.postedSlotIst as PostOutcome['postedSlotIst']) ?? '10:30 PM IST';
@@ -2465,11 +3805,13 @@ const app = express();
         return;
       }
 
-      const sanitized = sanitizeUntrustedText(rawText);
-      const det = runDeterministicInboxTriage(sanitized, channel);
+      // Batch32: triage the RAW text (source scans full message to a disclosed
+      // 20k cap); pre-truncating to 2000 hid safety signals past that point.
+      const det = runDeterministicInboxTriage(rawText, channel);
+      const sanitized = sanitizeUntrustedText(rawText, 20000);
 
       let draftedReply: string | undefined;
-      let draftGuardWarnings: string[] = [];
+      let draftGuardWarnings: string[] = [...(det.warnings ?? [])];
       let costUsd = 0;
       let costInr = 0;
 
@@ -2557,6 +3899,10 @@ const app = express();
         }
         if (editedReply && item.draftedReply && editedReply !== item.draftedReply) {
           const guardCheck = validateSafeInboxDraft(editedReply);
+          if (guardCheck.blocked) {
+            res.status(400).json({ error: `Draft blocked by safety guard: ${guardCheck.blockReasons.join(' ')} Rewrite it yourself.` });
+            return;
+          }
           const extraWarnings = [...guardCheck.warnings];
           if (item.category === 'brand_enquiry') {
             const asciCheck = checkAsciBrandDisclosure(guardCheck.safeDraft);
@@ -2686,6 +4032,24 @@ const app = express();
         notes: req.body?.notes ? String(req.body.notes).trim().slice(0, 300) : undefined,
       };
 
+      // Batch 28: plausibility audit blocks corrupt hand-copied
+      // numbers from entering the proof ledger; warns disclosed.
+      const rawNum = (v: unknown) => (v === '' || v === null || v === undefined ? null : Number(v));
+      const outcomeAudit = outcomeGate(
+        {
+          views: rawNum(req.body?.views), reach: rawNum(req.body?.reach),
+          saves: rawNum(req.body?.saves), shares: rawNum(req.body?.shares),
+          likes: rawNum(req.body?.likes),
+          avgWatchTimeSec: rawNum(req.body?.avgWatchTimeSec),
+          skipRatePct: rawNum(req.body?.skipRatePct),
+          followerDelta: rawNum(req.body?.followerDelta),
+        },
+        { baselineFollowers: ws.baseline.followers },
+      );
+      if (!outcomeAudit.allowed) {
+        res.status(400).json({ error: `Outcome not saved — ${outcomeAudit.blocks.join(' ')}` });
+        return;
+      }
       ws.outcomes.unshift(outcome);
       appendAuditEvent(ws, {
         stage: 'Real Results',
@@ -2697,7 +4061,7 @@ const app = express();
       });
 
       saveCreatorWorkspace(ws);
-      res.status(201).json({ outcome, workspace: ws });
+      res.status(201).json({ outcome, workspace: ws, warnings: outcomeAudit.warns });
     } catch (err) {
       sendPlainError(res, 500, err, 'Failed to log outcome');
     }
@@ -2713,6 +4077,24 @@ const app = express();
       const outcome = ws.outcomes.find((o) => o.id === req.params.outcomeId);
       if (!outcome) {
         res.status(404).json({ error: 'Outcome row not found.' });
+        return;
+      }
+      // Batch 28: audit the candidate row before mutating the
+      // stored one — a corrupt edit blocks and changes nothing.
+      const rawNumPut = (v: unknown) => (v === '' || v === null || v === undefined ? null : Number(v));
+      const putAudit = outcomeGate(
+        {
+          views: rawNumPut(req.body?.views), reach: rawNumPut(req.body?.reach),
+          saves: rawNumPut(req.body?.saves), shares: rawNumPut(req.body?.shares),
+          likes: rawNumPut(req.body?.likes),
+          avgWatchTimeSec: rawNumPut(req.body?.avgWatchTimeSec),
+          skipRatePct: rawNumPut(req.body?.skipRatePct),
+          followerDelta: rawNumPut(req.body?.followerDelta),
+        },
+        { baselineFollowers: ws.baseline.followers },
+      );
+      if (!putAudit.allowed) {
+        res.status(400).json({ error: `Outcome not updated — ${putAudit.blocks.join(' ')}` });
         return;
       }
       outcome.views = parseNullableNumber(req.body?.views);
@@ -3034,6 +4416,47 @@ const app = express();
     }
   });
 
+  // Batch 27C: persist one validated first-3s trial record on the
+  // workspace. The store trial slice re-validates the payload
+  // (unvalidated counts cannot be stored), dedupes by record id,
+  // and touches neither approval state nor posting — recording
+  // results approves and posts nothing; posting stays manual.
+  app.post('/api/creators/:id/first3s-trial-records', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) {
+        res.status(404).json({ error: 'Creator workspace not found.' });
+        return;
+      }
+      let appended;
+      try {
+        appended = appendTrialRecordToWorkspace(ws, req.body?.record);
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : 'Trial record could not be validated.' });
+        return;
+      }
+      if (!appended.deduped) {
+        appendAuditEvent(ws, {
+          stage: 'First-3s Trial',
+          action: `Saved trial record ${appended.record.id} (${appended.record.results.length} recorded cell(s))`,
+          why: 'Operator-recorded platform counts persisted for later comparison. Nothing was approved or posted; posting stays manual.',
+          evidence: `Anchor ${appended.record.anchorVariantId}; ${appended.record.quotaCallsSpent} actual quota call(s) recorded.${appended.droppedOldest ? ' Oldest saved trial record dropped at the storage cap.' : ''}`,
+          costUsd: 0,
+          costInr: 0,
+        });
+        saveCreatorWorkspace(ws);
+      }
+      res.status(appended.deduped ? 200 : 201).json({
+        record: appended.record,
+        deduped: appended.deduped,
+        droppedOldest: appended.droppedOldest,
+        workspace: ws,
+      });
+    } catch (err) {
+      sendPlainError(res, 500, err, 'Failed to save trial record');
+    }
+  });
+
   app.post('/api/creators/:id/batch-queue/pause', (req, res) => {
     try {
       const ws = loadCreatorWorkspace(req.params.id);
@@ -3233,8 +4656,14 @@ const app = express();
     const filename = String(req.query.filename ?? 'upload.mp4').slice(0, 160);
     const mimeType = String(req.query.mimeType ?? req.headers['content-type'] ?? '').split(';')[0].trim();
     const detected = uploadExtensionFor(filename, mimeType);
-    if (!detected) {
-      res.status(400).json({ error: validateUploadMedia({ filename, mimeType, sizeBytes: 1 }).errors.join(' ') });
+    // Batch 28: strict intake audit before streaming to disk.
+    // Size is not known pre-stream (placeholder 1); the real size
+    // is re-audited in resolveMediaUpload before generation.
+    const rawIntake = intakeGateForUpload({ filename, mimeType, sizeBytes: 1 });
+    if (!detected || !rawIntake.allowed) {
+      res.status(400).json({
+        error: [...validateUploadMedia({ filename, mimeType, sizeBytes: 1 }).errors, ...rawIntake.blocks].join(' '),
+      });
       req.resume();
       return;
     }
@@ -3252,8 +4681,16 @@ const app = express();
     const out = fs.createWriteStream(dest);
     let received = 0;
     let rejected = false;
+    // Batch 29: hash + head-capture while streaming for the digest
+    // sidecar and content sniff (whole file never held in memory).
+    const wholeHash = createHash('sha256');
+    let headBytes = Buffer.alloc(0);
     req.on('data', (chunk: Buffer) => {
       received += chunk.length;
+      wholeHash.update(chunk);
+      if (headBytes.length < SNIFF_HEAD_BYTES) {
+        headBytes = Buffer.concat([headBytes, chunk.subarray(0, SNIFF_HEAD_BYTES - headBytes.length)]);
+      }
       if (received > MAX_UPLOAD_BYTES && !rejected) {
         rejected = true;
         out.destroy();
@@ -3265,16 +4702,68 @@ const app = express();
       }
     });
     req.pipe(out);
-    out.on('finish', () => {
+    out.on('finish', async () => {
       if (rejected) return;
       if (received === 0) {
         fs.rmSync(dest, { force: true });
         res.status(400).json({ error: `"${filename}" looks empty (0 MB). Pick the original file and try again.` });
         return;
       }
+      // Batch 29: content sniff before the staged file is usable.
+      // Mismatch blocks every mode; unknown signature is unmeasured
+      // (agency blocks, personal warns disclosed).
+      const sniff = sniffGateWithStrictGuard({
+        filename, headBytes: new Uint8Array(headBytes), mode: serverMode(req, ws.id),
+      });
+      if (!sniff.allowed) {
+        fs.rmSync(dest, { force: true });
+        res.status(400).json({ error: sniff.blocks.join(' ') });
+        return;
+      }
+      // Batch 29: persist the server-computed whole-file digest as a
+      // sidecar record. No client chunk digests exist on this path,
+      // so digestVerified stays false (unmeasured, disclosed) — the
+      // recorded hash is for later tamper checks, not client proof.
+      const assembledWholeFileSha256 = wholeHash.digest('hex');
+      const digestRecord = digestRecordWithStrictGuard(buildUploadDigestRecord({
+        uploadId, filename, sizeBytes: received,
+        totalChunks: Math.max(1, Math.ceil(received / UPLOAD_CHUNK_BYTES)),
+        chunkSize: UPLOAD_CHUNK_BYTES,
+        chunkSha256: [],
+        assembledWholeFileSha256,
+        chunksReverified: false,
+      }));
+      try {
+        fs.writeFileSync(path.join(dir, `${uploadId}.digests.json`), JSON.stringify(digestRecord));
+      } catch { /* sidecar is evidence, not a gate; absence reads unmeasured */ }
+      // Batch 31: ffprobe after sniff + digest, before the staged
+      // file is quoted as usable. Blocked (corrupt/mismatched) and
+      // agency-unmeasured reject intake 409 and delete the staged
+      // bytes; personal-unmeasured warns disclosed. The ProbeSummary
+      // sidecar binds to size + whole-file digest for resolve.
+      const probeGate = await probeStagedUpload({
+        dir, uploadId, stagedPath: dest, filename,
+        declaredKind: detected.isImage ? 'image' : 'video',
+        sniffedFamily: sniff.sniff.family,
+        sizeBytes: received,
+        wholeFileSha256: assembledWholeFileSha256,
+        mode: serverMode(req, ws.id),
+      });
+      if (!probeGate.allowed) {
+        fs.rmSync(dest, { force: true });
+        fs.rmSync(path.join(dir, `${uploadId}.digests.json`), { force: true });
+        removeProbeSidecar(dir, uploadId);
+        res.status(409).json({ error: probeGate.blocks.join(' '), probeVerdict: probeGate.verdict });
+        return;
+      }
       res.status(201).json({
         uploadId, filename, mimeType, sizeBytes: received,
         kind: detected.isImage ? 'image' : 'video',
+        sniffDisclosure: sniff.disclosure,
+        digestVerified: digestRecord.digestVerified,
+        checksumWarnings: [digestRecord.disclosure, ...probeGate.warnings],
+        probeVerdict: probeGate.verdict,
+        probeDisclosure: probeGate.disclosure,
       });
     });
     out.on('error', () => {
@@ -3291,12 +4780,31 @@ const app = express();
   interface UploadSessionMeta {
     uploadId: string; filename: string; mimeType: string;
     sizeBytes: number; totalChunks: number; createdAt: string;
+    /**
+     * Batch 29: per-chunk client digests verified at PUT and
+     * persisted here (null = client sent none for that chunk), plus
+     * the optional client whole-file digest from init. Absent on
+     * sessions created before batch 29 — digests unmeasured, never
+     * backfilled.
+     */
+    chunkSha256?: Array<string | null>;
+    expectedWholeFileSha256?: string | null;
   }
   const sessionMetaPath = (dir: string, id: string) => path.join(dir, `${id}.json`);
   const sessionPartsDir = (dir: string, id: string) => path.join(dir, `${id}.parts`);
   const readSession = (dir: string, id: string): UploadSessionMeta | null => {
     if (!/^staged-[a-z0-9-]+$/.test(id)) return null;
-    try { return JSON.parse(fs.readFileSync(sessionMetaPath(dir, id), 'utf8')); } catch { return null; }
+    try {
+      const meta = JSON.parse(fs.readFileSync(sessionMetaPath(dir, id), 'utf8')) as UploadSessionMeta;
+      // Batch 29: sanitize persisted digests on load — malformed
+      // entries degrade to null (unmeasured), never trusted.
+      meta.chunkSha256 = sanitizeChunkDigests(meta.chunkSha256, meta.totalChunks);
+      meta.expectedWholeFileSha256 = sanitizeWholeFileDigest(meta.expectedWholeFileSha256);
+      return meta;
+    } catch { return null; }
+  };
+  const writeSession = (dir: string, meta: UploadSessionMeta) => {
+    fs.writeFileSync(sessionMetaPath(dir, meta.uploadId), JSON.stringify(meta));
   };
   const receivedChunks = (dir: string, id: string): number[] => {
     const pd = sessionPartsDir(dir, id);
@@ -3306,22 +4814,11 @@ const app = express();
       .filter((x): x is string => x != null)
       .map(Number).sort((a, b) => a - b);
   };
-  const freeDiskBytes = (dir: string): number => {
-    try {
-      const st = fs.statfsSync(dir);
-      return Number(st.bavail) * Number(st.bsize);
-    } catch { return Number.POSITIVE_INFINITY; }
-  };
+  // Batch 38: staged-upload sweep/capacity run through
+  // resourceGuards (fail-closed prefixes/age, unknown disk space is
+  // unmeasured null — never Infinity-as-unlimited).
   const cleanupOldUploadSessions = (dir: string) => {
-    for (const f of fs.readdirSync(dir)) {
-      if (!f.startsWith('staged-')) continue;
-      try {
-        const fp = path.join(dir, f);
-        if (Date.now() - fs.statSync(fp).mtimeMs > 24 * 60 * 60 * 1000) {
-          fs.rmSync(fp, { recursive: true, force: true });
-        }
-      } catch { /* ignore */ }
-    }
+    sweepExpiredTempEntries(dir, { prefixes: ['staged-'] });
   };
 
   app.post('/api/creators/:id/media-upload/init', (req, res) => {
@@ -3331,19 +4828,35 @@ const app = express();
     const mimeType = String(req.body?.mimeType ?? '').trim();
     const sizeBytes = Number(req.body?.sizeBytes ?? 0);
     const validation = validateUploadMedia({ filename, mimeType, sizeBytes });
-    if (!validation.ok || !validation.kind) {
-      res.status(400).json({ error: validation.errors.join(' ') });
+    // Batch 28: strict intake audit at session init — blocked
+    // files never get an upload session.
+    const intake = intakeGateForUpload({ filename, mimeType, sizeBytes });
+    if (!validation.ok || !validation.kind || !intake.allowed) {
+      res.status(400).json({ error: [...validation.errors, ...intake.blocks].join(' ') });
+      return;
+    }
+    // Batch 29: optional client whole-file digest, persisted in the
+    // session meta and verified against the assembled bytes. A
+    // malformed digest is rejected at init, not discovered at
+    // completion.
+    const expectedWholeFileSha256 = req.body?.sha256 == null
+      ? null
+      : String(req.body.sha256).trim().toLowerCase();
+    if (expectedWholeFileSha256 !== null && !isValidSha256Hex(expectedWholeFileSha256)) {
+      res.status(400).json({ error: 'The whole-file checksum sent with this upload is malformed. Restart the upload.' });
       return;
     }
     const dir = stagedVideosDir(ws.id);
     cleanupOldUploadSessions(dir);
-    const free = freeDiskBytes(dir);
-    // Assembly briefly needs a second copy; keep 256 MB headroom for output.
-    const needed = sizeBytes + 256 * 1024 * 1024;
-    if (free < needed) {
-      res.status(507).json({
-        error: `Not enough server disk space for a ${formatUploadMb(sizeBytes)} upload (about ${formatUploadMb(Math.max(0, free))} free). Free space or upload a smaller/trimmed file.`,
-      });
+    // Assembly briefly needs a second copy; guard keeps 256 MB headroom.
+    const capacity = checkUploadCapacity({
+      sizeBytes,
+      maxBytes: MAX_UPLOAD_BYTES,
+      freeBytes: freeDiskBytes(dir),
+      formatMb: formatUploadMb,
+    });
+    if (!capacity.ok) {
+      res.status(capacity.status ?? 507).json({ error: capacity.error });
       return;
     }
     const { totalChunks } = planUploadChunks(sizeBytes);
@@ -3351,9 +4864,11 @@ const app = express();
     const meta: UploadSessionMeta = {
       uploadId, filename, mimeType, sizeBytes, totalChunks,
       createdAt: new Date().toISOString(),
+      chunkSha256: Array.from({ length: totalChunks }, () => null),
+      expectedWholeFileSha256,
     };
     fs.mkdirSync(sessionPartsDir(dir, uploadId), { recursive: true });
-    fs.writeFileSync(sessionMetaPath(dir, uploadId), JSON.stringify(meta));
+    writeSession(dir, meta);
     res.status(201).json({ uploadId, chunkSize: UPLOAD_CHUNK_BYTES, totalChunks, receivedChunks: [] });
   });
 
@@ -3379,7 +4894,14 @@ const app = express();
     }
     const expected = Math.min(UPLOAD_CHUNK_BYTES, meta.sizeBytes - index * UPLOAD_CHUNK_BYTES);
     const expectedSha256 = String(req.headers['x-chunk-sha256'] ?? '').trim().toLowerCase();
-    const chunkHash = expectedSha256 ? createHash('sha256') : null;
+    if (expectedSha256 && !isValidSha256Hex(expectedSha256)) {
+      res.status(400).json({ error: `Upload part ${index + 1} arrived with a malformed checksum and was discarded. It will be re-sent.`, index, checksumMismatch: true });
+      req.resume();
+      return;
+    }
+    // Batch 29: always hash the part so a client-supplied digest can
+    // be verified and then persisted in the session meta.
+    const chunkHash = createHash('sha256');
     const dest = path.join(sessionPartsDir(dir, meta.uploadId), `part-${index}`);
     const tmp = `${dest}.tmp-${Math.random().toString(36).slice(2, 6)}`;
     const out = fs.createWriteStream(tmp);
@@ -3387,7 +4909,7 @@ const app = express();
     let rejected = false;
     req.on('data', (chunk: Buffer) => {
       received += chunk.length;
-      chunkHash?.update(chunk);
+      chunkHash.update(chunk);
       if (received > expected && !rejected) {
         rejected = true;
         out.destroy();
@@ -3404,12 +4926,21 @@ const app = express();
         res.status(400).json({ error: `Upload part ${index + 1} arrived incomplete (${received} of ${expected} bytes). It will be retried.` });
         return;
       }
-      if (chunkHash && chunkHash.digest('hex') !== expectedSha256) {
+      const actualSha256 = chunkHash.digest('hex');
+      if (expectedSha256 && actualSha256 !== expectedSha256) {
         fs.rmSync(tmp, { force: true });
         res.status(400).json({ error: `Upload part ${index + 1} failed its checksum and was discarded. It will be re-sent.`, index, checksumMismatch: true });
         return;
       }
       fs.renameSync(tmp, dest);
+      // Batch 29: persist the verified client digest in the session
+      // meta so completion can re-verify assembly against it. No
+      // header = null (unmeasured), never the server hash dressed
+      // up as client verification.
+      const freshMeta = readSession(dir, meta.uploadId) ?? meta;
+      freshMeta.chunkSha256 = sanitizeChunkDigests(freshMeta.chunkSha256, freshMeta.totalChunks);
+      freshMeta.chunkSha256[index] = expectedSha256 || null;
+      writeSession(dir, freshMeta);
       res.json({ uploadId: meta.uploadId, index, receivedChunks: receivedChunks(dir, meta.uploadId) });
     });
     out.on('error', () => {
@@ -3426,9 +4957,23 @@ const app = express();
     const meta = readSession(dir, req.params.uploadId);
     if (!meta) { res.status(404).json({ error: 'Upload session not found or expired. Start the upload again.' }); return; }
     const received = receivedChunks(dir, meta.uploadId);
-    if (received.length !== meta.totalChunks) {
-      res.status(409).json({
-        error: `Upload is not complete yet (${received.length} of ${meta.totalChunks} parts received). Resume the upload to send the missing parts.`,
+    // Batch 28/29: checksum-manifest audit before assembly, now over
+    // the digests persisted in the session meta (sanitised on load).
+    // Old sessions without digests read unmeasured (warn, disclosed);
+    // corrupt session shape or missing parts block assembly.
+    const checksumGate = checksumGateForSession({
+      totalChunks: meta.totalChunks,
+      chunkSize: UPLOAD_CHUNK_BYTES,
+      receivedChunks: received,
+      chunkSha256: meta.chunkSha256,
+      wholeFileSha256: meta.expectedWholeFileSha256 ?? null,
+    });
+    if (!checksumGate.allowed) {
+      const incomplete = received.length !== meta.totalChunks;
+      res.status(incomplete ? 409 : 400).json({
+        error: incomplete
+          ? `Upload is not complete yet (${received.length} of ${meta.totalChunks} parts received). Resume the upload to send the missing parts.`
+          : `Upload session is corrupt — ${checksumGate.blocks.join(' ')} Restart the upload.`,
         receivedChunks: received,
       });
       return;
@@ -3438,13 +4983,23 @@ const app = express();
     const dest = path.join(dir, `${meta.uploadId}-src${detected.ext}`);
     try {
       const out = fs.createWriteStream(dest);
+      // Batch 29: hash each part and the whole file while assembling
+      // so persisted client digests are re-verified against the bytes
+      // actually on disk (a part corrupted/tampered after PUT fails
+      // here, not later inside FFmpeg).
+      const wholeHash = createHash('sha256');
+      const corruptParts: number[] = [];
       for (let i = 0; i < meta.totalChunks; i++) {
+        const partHash = createHash('sha256');
         await new Promise<void>((resolve, reject) => {
           const inp = fs.createReadStream(path.join(sessionPartsDir(dir, meta.uploadId), `part-${i}`));
+          inp.on('data', (chunk: Buffer | string) => { partHash.update(chunk); wholeHash.update(chunk); });
           inp.on('error', reject);
           inp.on('end', resolve);
           inp.pipe(out, { end: false });
         });
+        const persisted = meta.chunkSha256?.[i] ?? null;
+        if (persisted && partHash.digest('hex') !== persisted) corruptParts.push(i);
       }
       await new Promise<void>((resolve, reject) => { out.end(() => resolve()); out.on('error', reject); });
       const assembled = fs.statSync(dest).size;
@@ -3453,11 +5008,96 @@ const app = express();
         res.status(400).json({ error: 'Assembled file size did not match the upload. Restart the upload.' });
         return;
       }
+      if (corruptParts.length) {
+        // Keep the session so the client re-sends only the bad
+        // parts; drop the corrupt part files + their digests so
+        // resume actually re-sends them.
+        fs.rmSync(dest, { force: true });
+        for (const i of corruptParts) {
+          fs.rmSync(path.join(sessionPartsDir(dir, meta.uploadId), `part-${i}`), { force: true });
+          if (meta.chunkSha256) meta.chunkSha256[i] = null;
+        }
+        writeSession(dir, meta);
+        res.status(409).json({
+          error: `Upload part(s) ${corruptParts.map((i) => i + 1).join(', ')} failed checksum re-verification at assembly and were discarded. Resume the upload to re-send them.`,
+          receivedChunks: receivedChunks(dir, meta.uploadId),
+          checksumMismatch: true,
+        });
+        return;
+      }
+      const assembledWholeFileSha256 = wholeHash.digest('hex');
+      if (meta.expectedWholeFileSha256 && assembledWholeFileSha256 !== meta.expectedWholeFileSha256) {
+        fs.rmSync(dest, { force: true });
+        res.status(409).json({
+          error: 'Assembled file failed its whole-file checksum — the uploaded bytes do not match the checksum sent at init. Restart the upload.',
+          receivedChunks: received,
+          checksumMismatch: true,
+        });
+        return;
+      }
+      // Batch 29: content sniff on the assembled bytes before the
+      // staged file is usable (mismatch blocks every mode; unknown
+      // signature agency-blocks / personal-warns).
+      const sniff = sniffGateWithStrictGuard({
+        filename: meta.filename, headBytes: readHeadBytes(dest), mode: serverMode(req, ws.id),
+      });
+      if (!sniff.allowed) {
+        fs.rmSync(dest, { force: true });
+        res.status(400).json({ error: sniff.blocks.join(' ') });
+        return;
+      }
+      // Batch 29: seal the digest record beside the staged file.
+      // digestVerified is true only when every chunk digest was
+      // client-supplied and re-verified above and the whole-file
+      // digest matches; old/partial sessions stay unmeasured.
+      const digestRecord = digestRecordWithStrictGuard(buildUploadDigestRecord({
+        uploadId: meta.uploadId, filename: meta.filename, sizeBytes: assembled,
+        totalChunks: meta.totalChunks, chunkSize: UPLOAD_CHUNK_BYTES,
+        chunkSha256: meta.chunkSha256 ?? [],
+        expectedWholeFileSha256: meta.expectedWholeFileSha256 ?? null,
+        assembledWholeFileSha256,
+        chunksReverified: true,
+      }));
+      try {
+        fs.writeFileSync(path.join(dir, `${meta.uploadId}.digests.json`), JSON.stringify(digestRecord));
+      } catch { /* sidecar is evidence, not a gate; absence reads unmeasured */ }
+      // Batch 31: ffprobe the assembled file after sniff + digest
+      // re-verification, before staging is quoted as usable.
+      // Blocked / agency-unmeasured = 409; the session is kept so
+      // the client can replace parts (blocked) or retry completion
+      // once ffprobe exists (unmeasured). Personal-unmeasured warns.
+      const probeGate = await probeStagedUpload({
+        dir, uploadId: meta.uploadId, stagedPath: dest, filename: meta.filename,
+        declaredKind: detected.isImage ? 'image' : 'video',
+        sniffedFamily: sniff.sniff.family,
+        sizeBytes: assembled,
+        wholeFileSha256: assembledWholeFileSha256,
+        mode: serverMode(req, ws.id),
+      });
+      if (!probeGate.allowed) {
+        fs.rmSync(dest, { force: true });
+        fs.rmSync(path.join(dir, `${meta.uploadId}.digests.json`), { force: true });
+        removeProbeSidecar(dir, meta.uploadId);
+        res.status(409).json({
+          error: probeGate.blocks.join(' '),
+          probeVerdict: probeGate.verdict,
+          receivedChunks: receivedChunks(dir, meta.uploadId),
+        });
+        return;
+      }
       fs.rmSync(sessionPartsDir(dir, meta.uploadId), { recursive: true, force: true });
       fs.rmSync(sessionMetaPath(dir, meta.uploadId), { force: true });
       res.status(201).json({
         uploadId: meta.uploadId, filename: meta.filename, mimeType: meta.mimeType,
         sizeBytes: assembled, kind: detected.isImage ? 'image' : 'video',
+        digestVerified: digestRecord.digestVerified,
+        checksumWarnings: [
+          ...(digestRecord.digestVerified ? [] : [digestRecord.disclosure]),
+          ...probeGate.warnings,
+        ],
+        sniffDisclosure: sniff.disclosure,
+        probeVerdict: probeGate.verdict,
+        probeDisclosure: probeGate.disclosure,
       });
     } catch {
       fs.rmSync(dest, { force: true });
@@ -3473,6 +5113,8 @@ const app = express();
     if (/^staged-[a-z0-9-]+$/.test(id)) {
       fs.rmSync(sessionPartsDir(dir, id), { recursive: true, force: true });
       fs.rmSync(sessionMetaPath(dir, id), { force: true });
+      fs.rmSync(path.join(dir, `${id}.digests.json`), { force: true });
+      removeProbeSidecar(dir, id);
       for (const f of fs.readdirSync(dir)) {
         if (f.startsWith(`${id}-src`)) fs.rmSync(path.join(dir, f), { force: true });
       }
@@ -3490,7 +5132,7 @@ const app = express();
       const subjectXNorm = Number(req.body?.subjectXNorm ?? 0.5);
       const subjectYNorm = Number(req.body?.subjectYNorm ?? 0.5);
       const addToMaterials = req.body?.addToMaterials !== false;
-      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4');
+      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4', serverMode(req, ws.id));
       if ('error' in up) {
         res.status(up.status).json({ error: up.error || 'Upload a video or image file to reframe to 9:16.' });
         return;
@@ -3499,21 +5141,12 @@ const app = express();
 
       ws.reframedClips = [clip, ...(ws.reframedClips ?? [])].slice(0, 20);
 
-      if (addToMaterials && clip.mimeType === 'image/png') {
-        const mat: AssetProvenance = {
-          id: `mat-rf-${Date.now()}`,
-          title: `Reframed 9:16 — ${clip.sourceFilename}`,
-          kind: 'image_frame',
-          origin: 'creator_original',
-          source: 'Creator Upload (FFmpeg 9:16 Reframe)',
-          creatorCredit: ws.handle,
-          licence: 'Creator-Owned Original',
-          commercialAllowed: true,
-          addedAt: clip.createdAt,
-          mediaUrl: clip.mediaUrl,
-          tags: ['reframed-9x16', 'creator-original'],
-        };
-        ws.materials.unshift(mat);
+      if (addToMaterials) {
+        // Batch 7: reframed VIDEO registers too (was png-only), with a
+        // user-declared visual role for the human-presence lane.
+        // Batch 49A: this authenticated creator-upload route is the
+        // attestation/provenance for the creator-owned stamp.
+        registerCreatorVisualMaterial({ materials: ws.materials, clip, handle: ws.handle, role: req.body?.visualRole, sourceLabel: 'Creator Upload (FFmpeg 9:16 Reframe)', creatorOwnedAttested: true });
       }
 
       appendAuditEvent(ws, {
@@ -3531,6 +5164,25 @@ const app = express();
     }
   });
 
+
+// Batch 15C: upload transcript (speech) for caption derivation.
+// Accepts array of strings or {text,startSec,endSec} lines; anything
+// else is ignored (captions then stay honestly empty, never templated).
+function parseUploadTranscript(raw: unknown): Array<string | { text: string; startSec?: number; endSec?: number }> | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const lines: Array<string | { text: string; startSec?: number; endSec?: number }> = raw.slice(0, 200).flatMap((line): Array<string | { text: string; startSec?: number; endSec?: number }> => {
+    if (typeof line === 'string') return line.trim() ? [line.trim().slice(0, 500)] : [];
+    if (line && typeof line === 'object' && typeof (line as any).text === 'string' && (line as any).text.trim()) {
+      const startSec = Number((line as any).startSec); const endSec = Number((line as any).endSec);
+      return [{ text: String((line as any).text).trim().slice(0, 500),
+        ...(Number.isFinite(startSec) ? { startSec } : {}),
+        ...(Number.isFinite(endSec) ? { endSec } : {}) }];
+    }
+    return [];
+  });
+  return lines.length ? lines : undefined;
+}
+
   // Upload-to-Reel: user media -> FFmpeg 9:16 reframe (existing path) ->
   // deterministic pacing/caption draft -> human approval gate. The media
   // is not AI-analysed; the draft labels that honestly. Auto-publish off.
@@ -3542,7 +5194,7 @@ const app = express();
         res.status(404).json({ error: 'Creator workspace not found.' });
         return;
       }
-      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4');
+      const up = resolveMediaUpload(ws.id, req.body, 'clip.mp4', 'video/mp4', serverMode(req, ws.id));
       if ('error' in up) {
         res.status(up.status).json({ error: up.error || 'Upload a video or image file to build a reel from.' });
         return;
@@ -3583,6 +5235,7 @@ const app = express();
         topic: String(req.body?.topic ?? ''),
         styleLabel,
         avgShotLengthSec,
+        transcript: parseUploadTranscript(req.body?.transcript),
       };
       let draft = buildUploadReelDraft(draftInput);
       // Provider copy + critique when a text provider is configured;
@@ -3637,6 +5290,8 @@ const app = express();
         licenceNote: draft.licenceNote,
         musicNote: draft.musicNote,
         honestyNotes: draft.honestyNotes,
+        transcriptTexts: draft.transcriptTexts,
+        transcriptProvenance: draft.transcriptProvenance,
         copySource,
         copyProviderNote,
         aiCritique,
@@ -3644,6 +5299,7 @@ const app = express();
         autoPublishEnabled: false,
         createdAt: new Date().toISOString(),
       };
+      registerCreatorVisualMaterial({ materials: ws.materials, clip, handle: ws.handle, role: req.body?.visualRole, creatorOwnedAttested: true }); // batch49A upload-route attestation
       ws.uploadReels = [record, ...(ws.uploadReels ?? [])].slice(0, 20);
       appendAuditEvent(ws, {
         stage: 'Upload to Reel',
@@ -3719,6 +5375,11 @@ const app = express();
         scenes: record.scenes,
         postCaption: record.postCaption,
         checks: record.checks,
+        // Batch 17: recorded transcript provenance — subtitle scenes
+        // relint as subtitles; legacy records (no provenance) keep
+        // the full authored-caption guard.
+        transcriptTexts: record.transcriptTexts,
+        transcriptProvenance: record.transcriptProvenance,
       });
       record.lintPassed = relint.lintPassed;
       record.blockingIssues = relint.blockingIssues;
@@ -3790,13 +5451,45 @@ const app = express();
       // never bypass agency authorization/client approval.
       const mode = serverMode(req, ws.id);
       let attestationNote = '';
+      let licenceWarnings: string[] = [];
+      let attestationRecorded = false;
       if (action === 'approve') {
-        const licenceGate = approvalLicenceGateForMode(mode, record.licenceNote, String(req.body?.licenceAck ?? ''));
+        // Batch 40: the ack must arrive as the exact typed phrase
+        // string. Never String()-coerce: a forged array [phrase],
+        // boolean or object is not an acknowledgement.
+        const licenceAck = typeof req.body?.licenceAck === 'string' ? req.body.licenceAck : undefined;
+        const licenceGate = approvalLicenceGateForMode(mode, record.licenceNote, licenceAck);
         if (!licenceGate.ok) { res.status(409).json({ error: licenceGate.blockedReasons[0], warnings: licenceGate.warnings }); return; }
+        licenceWarnings = licenceGate.warnings;
+        attestationRecorded = licenceGate.attestationRecorded;
         if (licenceGate.attestationRecorded) {
           attestationNote = mode === 'personal'
-            ? ` ${PERSONAL_LABEL}; owner attestation recorded.`
-            : ' Licence-risk acknowledgement recorded.';
+            ? ` ${PERSONAL_LABEL}; owner attestation recorded. Rights are not cleared by this attestation.`
+            : ' Licence-risk acknowledgement recorded. Rights are not cleared by this acknowledgement.';
+        } else if (licenceWarnings.length) {
+          attestationNote = ` ${licenceWarnings.join(' ')}`;
+        }
+        if (licenceGate.attestationRecorded && licenceWarnings.length) {
+          attestationNote += ` ${licenceWarnings.join(' ')}`;
+        }
+      }
+      // Batch 27 safety audit: never bind corrupt approvable content.
+      if (action === 'approve') {
+        const uploadSafety = uploadReelApprovalSafety(record);
+        const strictUploadApproval = strictApprovalContentAudit(
+          uploadReelApprovalContent(record, 'upload_reel_v2')
+        );
+        if (strictUploadApproval.verdict === 'block') {
+          res.status(409).json({
+            error: `Approvable content is corrupt — approval is blocked until the record is repaired. ${strictUploadApproval.reasons[0] ?? ''}`,
+          });
+          return;
+        }
+        if (uploadSafety.corruptPaths.length > 0) {
+          res.status(409).json({
+            error: `Approvable content is corrupt at ${uploadSafety.corruptPaths.join(', ')} — approval is blocked until the record is repaired.`,
+          });
+          return;
         }
       }
       record.status = result.status;
@@ -3813,7 +5506,7 @@ const app = express();
         costInr: 0,
       });
       saveCreatorWorkspace(ws);
-      res.json({ uploadReel: record, workspace: ws });
+      res.json({ uploadReel: record, workspace: ws, licenceWarnings, attestationRecorded });
     } catch (err) {
       sendPlainError(res, 500, err, 'Decision failed');
     }
@@ -3844,7 +5537,7 @@ const app = express();
         res.status(404).json({ error: 'Creator workspace not found.' });
         return;
       }
-      res.json({ oauth: oauthConfigStatus(process.env) });
+      res.json({ oauth: strictOauthConfigStatus(process.env).value?.platforms ?? oauthConfigStatus(process.env) });
     } catch (err) {
       sendPlainError(res, 500, err, 'OAuth status failed');
     }
@@ -3965,7 +5658,7 @@ const app = express();
         res.status(400).json({ error: 'Duration must be a positive number of seconds.' });
         return;
       }
-      const oauth = oauthConfigStatus(process.env).find((p) => p.platform === platform);
+      const oauth = (strictOauthConfigStatus(process.env).value?.platforms ?? oauthConfigStatus(process.env)).find((p) => p.platform === platform);
       const item: AgencyLibraryItemRecord = {
         id: `agency-lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         clientId: client.id,
@@ -4023,6 +5716,13 @@ const app = express();
         res.status(409).json({ error: verdict.error, authorizationState: verdict.state });
         return;
       }
+      // Batch41 defence-in-depth: strict guard re-checks attestation
+      // freshness / expiry horizon / handle identity.
+      const strictVerdict = strictCheckAuthorization(client, item.platform, Date.now());
+      if (strictVerdict.verdict === 'block') {
+        res.status(409).json({ error: strictVerdict.reasons[0], authorizationState: 'invalid' });
+        return;
+      }
       const segment = validateClipSegment(
         req.body?.segmentStartSec,
         req.body?.segmentEndSec,
@@ -4059,7 +5759,7 @@ const app = express();
       ];
 
       if (footage.ok && fileSupplied) {
-        const up = resolveMediaUpload(ws.id, req.body, 'client-clip.mp4', 'video/mp4');
+        const up = resolveMediaUpload(ws.id, req.body, 'client-clip.mp4', 'video/mp4', serverMode(req, ws.id));
         if ('error' in up) {
           res.status(up.status).json({ error: up.error || 'Upload the client file to build this clip.' });
           return;
@@ -4087,6 +5787,7 @@ const app = express();
           topic,
           styleLabel,
           avgShotLengthSec,
+          transcript: parseUploadTranscript(req.body?.transcript),
         });
         pacingLabel = draft.pacingLabel;
         await finalizeDraftBurn(ws.id, clip, draft);
@@ -4119,14 +5820,16 @@ const app = express();
           licenceNote: AGENCY_LICENCE_NOTE,
           musicNote: draft.musicNote,
           honestyNotes: [...honestyNotes, ...draft.honestyNotes],
+          transcriptTexts: draft.transcriptTexts,
+          transcriptProvenance: draft.transcriptProvenance,
           status: 'pending_approval',
           autoPublishEnabled: false,
           createdAt: now,
         };
         ws.uploadReels = [uploadReel, ...(ws.uploadReels ?? [])].slice(0, 20);
-        item.importStatus = nextImportStatus(item.importStatus, 'draft_built');
+        item.importStatus = nextImportStatus(item.importStatus, 'draft_built', { fileSupplied: true });
         honestyNotes.push(
-          `Segment ${segment.startSec}s–${segment.endSec}s was trimmed from the supplied file and reframed to 9:16; captions are deterministic templates, media was not AI-analysed.`
+          `Segment ${segment.startSec}s–${segment.endSec}s was trimmed from the supplied file and reframed to 9:16; captions derive from supplied transcript speech or stay honestly empty (no template captions), media was not AI-analysed.`
         );
       } else {
         honestyNotes.push(
@@ -4250,7 +5953,7 @@ const app = express();
       if (actor === 'client' && record.approvalTokenRecord) {
         const presented = String(req.body?.approvalToken ?? '');
         const linkedForGate = record.uploadReelId ? ((ws.uploadReels ?? []).find((r) => r.id === record.uploadReelId) ?? null) : null;
-        const verdict = creatorReviewGate({ ws, record, presentedToken: presented, linkedReelFingerprint: linkedForGate ? uploadReelApprovalFingerprint(linkedForGate) : null });
+        const verdict = creatorReviewGate({ ws, record, presentedToken: presented, ...creatorReviewBinding(record, linkedForGate) });
         if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
       }
       // Hard gates on top of the two-stage state machine: current
@@ -4265,6 +5968,9 @@ const app = express();
         client,
         linkedReel,
         linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null,
+        legacyLinkedReelFingerprint: linkedReel
+          ? legacyUploadReelApprovalFingerprint(linkedReel)
+          : null,
         actor,
         action,
       });
@@ -4288,6 +5994,19 @@ const app = express();
       if (actor === 'client' && record.approvalTokenRecord) record.approvalTokenRecord.usedAt = record.decidedAt;
       if (action === 'approve' && actor === 'internal') {
         record.internalApprovedFingerprint = result.fingerprint;
+      }
+      // Batch 27: legacy internal approval dual-verified at the client
+      // stage re-binds to v2 here, so it is never legacy-verified twice.
+      if (result.rebindInternalFingerprint) {
+        record.internalApprovedFingerprint = result.rebindInternalFingerprint;
+        appendAuditEvent(ws, {
+          stage: 'Agency Clients',
+          action: `Internal approval fingerprint re-bound to v2 for ${record.clientName}`,
+          why: 'Legacy internal approval dual-verified once and the safety audit passed; future checks verify the v2 fingerprint only.',
+          evidence: `Binding state ${result.bindingState}; v2 fingerprint ${result.rebindInternalFingerprint}.`,
+          costUsd: 0,
+          costInr: 0,
+        });
       }
       if (result.status === 'approved') {
         record.approvedContentFingerprint = result.fingerprint;
@@ -4334,7 +6053,7 @@ const app = express();
     const ws = loadCreatorWorkspace(req.params.creatorId);
     const record = (ws?.agencyClipDrafts ?? []).find((c: any) => c.id === req.params.clipId);
     const linkedReel = record?.uploadReelId ? (ws?.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
-    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null });
+    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), ...creatorReviewBinding(record, linkedReel) });
     if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
     const previewUrl = linkedReel?.clip?.outputFilename ? `/api/review/${req.params.creatorId}/${record!.id}/preview` : null;
     res.json({ clipId: record!.id, clientName: record!.clientName, sourceTitle: record!.sourceTitle, status: record!.status, expiresAt: record!.approvalTokenRecord!.expiresAt, autoPublish: false, previewUrl });
@@ -4346,7 +6065,7 @@ const app = express();
     const ws = loadCreatorWorkspace(req.params.creatorId);
     const record = (ws?.agencyClipDrafts ?? []).find((c: any) => c.id === req.params.clipId);
     const linkedReel = record?.uploadReelId ? (ws?.uploadReels ?? []).find((r: any) => r.id === record.uploadReelId) : null;
-    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), linkedReelFingerprint: linkedReel ? uploadReelApprovalFingerprint(linkedReel) : null });
+    const verdict = creatorReviewGate({ ws, record, presentedToken: String(req.headers['x-proofcut-review-token'] ?? ''), ...creatorReviewBinding(record, linkedReel) });
     if (!verdict.ok) { res.status(verdict.status).json({ error: verdict.reason, code: verdict.code }); return; }
     const filename = linkedReel?.clip?.outputFilename;
     if (!filename || !/^[a-zA-Z0-9._-]+$/.test(filename)) { res.status(404).json({ error: 'No preview file for this clip yet.' }); return; }
@@ -4426,18 +6145,98 @@ for(const action of ['approve','rework','reject']){
           ? (req.body.transitionOverride as SceneTransitionType)
           : undefined;
 
-      const preset = exportPreset(typeof req.body?.exportPresetId === 'string' ? req.body.exportPresetId : undefined);
+      // Batch 68: a supplied unknown preset id refuses (400, value
+      // withheld) instead of silently rendering the default frame;
+      // an omitted id keeps the explicit vertical default.
+      const requestedPresetId = typeof req.body?.exportPresetId === 'string'
+        ? req.body.exportPresetId : undefined;
+      const preset = requestedPresetId === undefined
+        ? exportPreset('vertical_9_16') : exportPreset(requestedPresetId);
+      if (!preset) {
+        res.status(400).json({
+          error: 'Unknown export preset (value withheld) — choose a listed frame size; nothing was rendered.',
+          code: 'EXPORT_PRESET_UNKNOWN',
+        });
+        return;
+      }
       // PR59 authoritative manifest, sealed BEFORE rendering from the
       // assets this run actually references. Agency rights/identity
       // failures block before any encoding work or file exists.
       const renderMode = serverMode(req, ws.id);
       const registryEntries = buildAssetRegistry((ws.materials ?? []) as any).entries as any;
-      const referencedAssetIds = [...new Set([
-        ...(run.usedCreatorMaterialIds ?? []),
-        ...(run.scenes ?? []).map((sc: any) => sc.visualAssetId).filter(Boolean),
-      ])] as string[];
-      const pendingManifest = buildExportManifest({ mode: renderMode, entries: registryEntries, referencedAssetIds, qaChecks: [] });
-      const preVerdict = manifestGate(pendingManifest, registryEntries);
+      const referencedAssetIds = referencedAssetIdsForRun(run, ws.materials ?? []);
+      // Batch41 defence-in-depth: duplicate/corrupt material ids or
+      // corrupt asset references block export before encoding — a
+      // creator claim must never select a stock twin.
+      const strictRefs = strictReferencedAssetIds(run, ws.materials ?? []);
+      if (strictRefs.verdict === 'block') {
+        res.status(409).json({
+          error: `Asset references are ambiguous/corrupt — export is blocked until the material records are repaired. ${strictRefs.reasons[0] ?? ''}`,
+          code: 'ASSET_REFERENCES_AMBIGUOUS',
+        });
+        return;
+      }
+      // Batch 8: seal the voice-source disclosure with the export and
+      // gate a stale guided take (script changed after recording):
+      // agency blocks, personal renders with a warning.
+      const guidedTake = refreshGuidedTakeStaleness(run);
+      if (guidedTake?.status === 'stale' && renderMode === 'agency') {
+        res.status(409).json({ error: 'Guided voice take is stale: the script changed after recording, so voice and script no longer match. Re-record to the current script before agency export.', code: 'GUIDED_TAKE_STALE' });
+        return;
+      }
+      const voiceDisclosure = correctRunDisclosure(run as Parameters<typeof correctRunDisclosure>[0]);
+      // Batch 35: export itself refuses a blocked (unknown/cloned)
+      // voice before any encoding work, in personal mode too —
+      // previously only the pack/manifest surfaced it and personal
+      // renders shipped with a warning.
+      if (voiceDisclosure.blocked) {
+        res.status(409).json({
+          error: voiceBlockedGateReason(run as Parameters<typeof voiceBlockedGateReason>[0])
+            ?? 'Voice source is unverified — export is blocked until the voice is identified and disclosed.',
+          code: 'VOICE_BLOCKED',
+        });
+        return;
+      }
+      // Batch 29: batch-28 audits recomputed from the run record
+      // BEFORE encoding spend — timeline/licence/filter-plan/
+      // beat-sound/visual-evidence/WAV-header. Agency blocks here;
+      // personal renders with the warnings disclosed. The summary is
+      // sealed into the export manifest for delivery recheck.
+      const batch29Gate = batch29GateForRun(run, {
+        mode: renderMode, transitionOverride, requireScenes: true, skipExportQa: true,
+      });
+      if (batch29Gate.blockedReasons.length) {
+        res.status(409).json({
+          error: `Batch-28 audit gate blocked this render before encoding: ${batch29Gate.blockedReasons.join(' ')}`,
+          code: 'BATCH29_AUDIT_BLOCKED',
+          batch29Warnings: batch29Gate.warnings,
+        });
+        return;
+      }
+      // Batch 30: strict night luminance + persisted ducking
+      // envelope recomputed before encoding spend. Agency blocks
+      // on measured glare / ducking-depth fail; corrupt night
+      // samples block both modes; unmeasured warns disclosed.
+      const batch30Gate = batch30GateForRun(run, { mode: renderMode });
+      if (batch30Gate.blockedReasons.length) {
+        res.status(409).json({
+          error: `Batch-30 audit gate blocked this render before encoding: ${batch30Gate.blockedReasons.join(' ')}`,
+          code: 'BATCH30_AUDIT_BLOCKED',
+          batch30Warnings: batch30Gate.warnings,
+        });
+        return;
+      }
+      const pendingManifest = buildExportManifest({
+        mode: renderMode, entries: registryEntries, referencedAssetIds, qaChecks: [],
+        voiceDisclosure: { ...voiceDisclosure.voiceDisclosure, disclosureText: voiceDisclosure.aiDisclosure.disclosureText },
+        batch29Audit: {
+          verdict: batch29Gate.warnings.length ? 'warn' : 'pass',
+          blockedReasons: batch29Gate.blockedReasons,
+          warnings: batch29Gate.warnings,
+          disclosure: batch29Gate.disclosure,
+        },
+      });
+      const preVerdict = manifestGate(pendingManifest, registryEntries, { allowPending: true, allowNoAssets: referencedAssetIds.length === 0, currentVoiceDisclosure: voiceDisclosure.voiceDisclosure });
       if (renderMode === 'agency' && !preVerdict.ok) {
         res.status(409).json({ error: `Rights/identity gate blocked commercial export before rendering: ${preVerdict.blockedReasons.join(' ')}`, code: 'RIGHTS_GATE_BLOCKED', exportManifest: pendingManifest });
         return;
@@ -4445,6 +6244,10 @@ for(const action of ['approve','rework','reject']){
       (run as any).pendingExportManifest = pendingManifest;
       saveCreatorWorkspace(ws);
 
+      // Batch 32: caption/beat/LUT pre-render gate runs inside the
+      // render before encoding (corrupt blocks both modes,
+      // unmeasured captions block agency / warn personal); the
+      // buyer's chosen look rides in from the request when supplied.
       const rendered = await renderRunToServerWebm({
         workspace: ws,
         run,
@@ -4454,15 +6257,56 @@ for(const action of ['approve','rework','reject']){
         transitionOverride,
         width: preset.width,
         height: preset.height,
+        lutPresetId: typeof req.body?.lutPresetId === 'string' ? req.body.lutPresetId : null,
+        cubePath: typeof req.body?.cubePath === 'string' ? req.body.cubePath : null,
+        preRenderMode: renderMode,
+        // Batch 35: human-approved seam plan from the timeline
+        // panel. Absent = advisory only as before; supplied =
+        // re-validated in serverRender (approved + fingerprint +
+        // dry verification) — unapproved/stale splices nothing and
+        // the result (with disclosures) returns in the response.
+        seamApply: parseSeamApplyBody(req.body?.seamApply),
+        // Format-seam splice: approved format treatment over its
+        // placement window; gates re-run in serverRender (409 on
+        // unapproved/plan-fail), result returns in the response.
+        formatSeam: parseFormatSeamBody(req.body?.formatSeam),
       });
 
-      const captionCues = (() => { let t = 0; return (run.scenes ?? []).map((sc: any) => { const cue = { startSec: t, endSec: t + (sc.durationSec || 0), text: sc.onScreenCaption ?? '' }; t += sc.durationSec || 0; return cue; }); })();
-      const captionVerdict = captionQc(captionCues);
       const qaChecks = [
-        { id: 'caption-qc', label: 'Caption QC', status: captionVerdict.passed ? 'pass' : 'fail', measuredValue: captionVerdict.label },
+        { id: 'caption-qc', label: 'Caption QC (pre-render gate)', status: rendered.batch32PreRender.plan.guards.caption.verdict === 'pass' ? 'pass' : rendered.batch32PreRender.verdict === 'warn' ? 'not_measured' : 'fail', measuredValue: rendered.batch32PreRender.captionLabel },
+        { id: 'pre-render-gate', label: 'Caption/beat/LUT pre-render gate', status: rendered.batch32PreRender.verdict === 'pass' ? 'pass' : rendered.batch32PreRender.verdict === 'warn' ? 'not_measured' : 'fail', measuredValue: rendered.batch32PreRender.disclosure },
+        // Batch 32: rendered-composite night read sealed into
+        // export QA — pass only when every scene measured from
+        // rendered pixels and glare-free; unmeasured is
+        // not_measured in personal (warns disclosed) and fail in
+        // agency (export QA gate blocks), partial/glare fails.
+        { id: 'composite-night', label: 'Rendered-composite night luminance', status: rendered.batch32CompositeNight.record.verdict === 'pass' ? 'pass' : rendered.batch32CompositeNight.record.verdict === 'unmeasured' && renderMode !== 'agency' ? 'not_measured' : 'fail', measuredValue: rendered.batch32CompositeNight.disclosure },
         { id: 'dimensions', label: 'Frame size', status: rendered.qa.width > 0 && rendered.qa.height > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.qa.width}x${rendered.qa.height}` },
         { id: 'size', label: 'File size', status: rendered.sizeBytes > 0 ? 'pass' : 'not_measured', measuredValue: `${rendered.sizeBytes} bytes` },
         { id: 'qa', label: 'Render QA', status: rendered.qa.passed ? 'pass' : 'fail', measuredValue: rendered.qa.notes.join(' ') || 'QA did not pass' },
+        // Batch 18A: export-measured loudness + plan stamp as
+        // first-class QA checks (measured values only; unmeasured
+        // stays not_measured, never estimated into a pass).
+        { id: 'loudness', label: 'Measured loudness', status: rendered.qa.measuredLufs == null ? 'not_measured' : rendered.qa.loudnessWithinTolerance ? 'pass' : 'fail', measuredValue: rendered.qa.measuredLufs == null ? 'No loudness measurement (no audio or unmeasurable)' : `${rendered.qa.measuredLufs} LUFS, true peak ${rendered.qa.measuredTruePeakDb ?? 'unmeasured'} dBTP` },
+        { id: 'plan-stamp', label: 'Render plan stamp', status: rendered.qa.planStampVerified ? 'pass' : 'fail', measuredValue: rendered.qa.stampedPlanFingerprint ? `Stamped ${rendered.qa.stampedPlanFingerprint}` : 'No plan fingerprint stamp in file metadata' },
+        // Batch 29: strict export QA (batch28Options) over the
+        // rendered file — corrupt measurements fail (never pass),
+        // true peak checked against the disclosed ceiling,
+        // unmeasured stays not_measured. Sealed in the manifest;
+        // exportQaGate blocks agency on fail, personal warns.
+        ...strictExportQaChecks({
+          presetWidth: preset.width,
+          presetHeight: preset.height,
+          measuredWidth: rendered.qa.width,
+          measuredHeight: rendered.qa.height,
+          measuredDurationSec: rendered.qa.durationSec,
+          sceneTotalSec: (run.scenes ?? []).reduce((a, s) => a + (s.durationSec || 0), 0),
+          sceneCount: (run.scenes ?? []).length,
+          measuredLufs: rendered.qa.measuredLufs,
+          measuredTruePeakDb: rendered.qa.measuredTruePeakDb,
+          hasAudio: rendered.qa.hasAudio,
+          sizeBytes: rendered.sizeBytes,
+        }).checks,
       ] as any;
       const qaGate = exportQaGate(qaChecks);
       if (renderMode === 'agency' && (!qaGate.ok || rendered.sizeBytes <= 0)) {
@@ -4475,13 +6319,57 @@ for(const action of ['approve','rework','reject']){
         const fp = path.resolve(process.cwd(), 'data', 'creators', ws.id, sub, rendered.filename);
         if (fs.existsSync(fp)) { outputSha256 = createHash('sha256').update(fs.readFileSync(fp)).digest('hex'); break; }
       }
-      const exportManifest = finalizeExportManifest(pendingManifest, { outputFilename: rendered.filename, outputSha256, qaChecks });
-      const manifestVerdict = manifestGate(exportManifest, registryEntries, { fileSha256: outputSha256 || undefined });
+      let exportManifest;
+      try {
+        exportManifest = finalizeExportManifest(pendingManifest, {
+        outputFilename: rendered.filename,
+        outputSha256,
+        qaChecks,
+        // Batch 18A: seal the render-plan fingerprint stamped into
+        // the file + the loudness measured on the rendered file.
+        planFingerprint: rendered.planFingerprint,
+        measuredLoudness: {
+          measuredLufs: rendered.qa.measuredLufs,
+          measuredTruePeakDb: rendered.qa.measuredTruePeakDb,
+          source: rendered.qa.measuredLufs == null ? 'export_unmeasured' : 'export_measured',
+        },
+        });
+      } catch (finErr) {
+        res.status(422).json({ error: `Export manifest could not be sealed: ${finErr instanceof Error ? finErr.message : 'invalid manifest'}`, code: 'MANIFEST_SEAL_INVALID' });
+        return;
+      }
+      // Batch 76: supply the recorded approval proof when the run
+      // is approved (validated at the gate); rendering a preview
+      // before approval stays a rights/QA check, and delivery
+      // unlock (deliveryAuth) requires the proof.
+      const manifestVerdict = manifestGate(exportManifest, registryEntries, {
+        allowNoAssets: referencedAssetIds.length === 0,
+        currentVoiceDisclosure: voiceDisclosure.voiceDisclosure,
+        fileSha256: outputSha256 || undefined,
+        expectedPlanFingerprint: rendered.planFingerprint,
+        stampedPlanFingerprint: rendered.qa.stampedPlanFingerprint,
+        ...((run.approvalStatus === 'approved_ready_to_post'
+          || run.approvalStatus === 'posted_manually')
+          ? {
+            approvalProof: {
+              status: run.approvalStatus, approver: 'creator',
+              approvedAt: run.approvedAt ?? '',
+              fingerprint: run.approvedContentFingerprint ?? '',
+            },
+          }
+          : {}),
+      });
       if (renderMode === 'agency' && !manifestVerdict.ok) {
         res.status(409).json({ error: `Export manifest gate blocked delivery: ${manifestVerdict.blockedReasons.join(' ')}`, code: 'MANIFEST_GATE_BLOCKED', exportManifest });
         return;
       }
-      const gateWarnings = [...(renderMode === 'personal' ? qaGate.blockedReasons : []), ...preVerdict.warnings, ...manifestVerdict.warnings];
+      const gateWarnings = [...new Set([
+        ...(renderMode === 'personal' ? qaGate.blockedReasons : []),
+        ...batch29Gate.warnings,
+        ...preVerdict.warnings,
+        ...manifestVerdict.warnings,
+        ...(guidedTake?.status === 'stale' ? ['Guided voice take is stale: the script changed after recording. Re-record to the current script.'] : []),
+      ])];
       run.serverRenderedWebmUrl = rendered.mediaUrl;
       run.serverRenderedAt = new Date().toISOString();
       run.lastExport = {
@@ -4494,8 +6382,40 @@ for(const action of ['approve','rework','reject']){
         hasAudio: rendered.qa.hasAudio,
         sizeBytes: rendered.sizeBytes,
         renderedAt: run.serverRenderedAt,
+        planFingerprint: rendered.planFingerprint,
         manifest: exportManifest,
+        // Batch 32: rendered-composite night provenance + raw
+        // samples, bound to the exact output bytes by SHA-256.
+        // Sanitize-on-load (server/store.ts) recomputes the
+        // verdict from samples; absence = composite unmeasured.
+        compositeNight: {
+          ...rendered.batch32CompositeNight.record,
+          renderedFile: {
+            ...rendered.batch32CompositeNight.record.renderedFile,
+            sha256: outputSha256 || null,
+          },
+        },
+        preRenderGate: {
+          version: rendered.batch32PreRender.version,
+          verdict: rendered.batch32PreRender.verdict,
+          mode: rendered.batch32PreRender.mode,
+          lutPresetId: rendered.batch32PreRender.lutPresetId,
+          lutApplied: Boolean(rendered.batch32PreRender.lutFilterToApply),
+          unmeasured: rendered.batch32PreRender.unmeasured,
+          warnings: rendered.batch32PreRender.warnings,
+          disclosure: rendered.batch32PreRender.disclosure,
+        },
       } as any;
+      (run as any).compositeNight = (run.lastExport as any).compositeNight;
+      // Batch 18A: feed export-measured LUFS/TP back into the
+      // failure-floor record, replacing the generation-time honest
+      // unmeasured loudness verdict with the measured one.
+      const updatedFloor = applyExportLoudnessToFloorRecord(run.failureFloor, {
+        measuredLufs: rendered.qa.measuredLufs,
+        measuredTruePeakDb: rendered.qa.measuredTruePeakDb,
+        renderedAt: run.serverRenderedAt,
+      });
+      if (updatedFloor) run.failureFloor = updatedFloor;
       (run as any).pendingExportManifest = undefined;
       appendAuditEvent(ws, {
         stage: 'Server FFmpeg Render',
@@ -4792,21 +6712,32 @@ for(const action of ['approve','rework','reject']){
         });
         return;
       }
-      const scheduleFingerprint = reelRunApprovalFingerprint(run);
-      const scheduleBinding = verifyApprovalBinding(
-        run.approvedContentFingerprint,
-        scheduleFingerprint
-      );
-      if (scheduleBinding === 'bound_mismatch') {
+      // Batch 27: legacy dual-verify once + re-bind to v2, safety-gated;
+      // legacy-unsafe fails closed back to pending (see posted check).
+      const scheduleBinding = verifyReelRunApprovalBinding(run, run.approvedContentFingerprint);
+      if (scheduleBinding.state === 'bound_mismatch' || scheduleBinding.state === 'legacy_unsafe') {
         run.approvalStatus = 'pending_creator_approval';
         run.approvedAt = undefined;
         run.approvedContentFingerprint = undefined;
         saveCreatorWorkspace(ws);
-        res.status(409).json({ error: APPROVAL_CHANGED_ERROR });
+        res.status(409).json({
+          error:
+            scheduleBinding.state === 'legacy_unsafe'
+              ? APPROVAL_LEGACY_UNSAFE_ERROR
+              : APPROVAL_CHANGED_ERROR,
+        });
         return;
       }
-      if (scheduleBinding === 'unbound_legacy') {
-        run.approvedContentFingerprint = scheduleFingerprint;
+      if (scheduleBinding.rebindFingerprint) {
+        run.approvedContentFingerprint = scheduleBinding.rebindFingerprint;
+        appendAuditEvent(ws, {
+          stage: 'Creator Approval Gate',
+          action: `Approval fingerprint re-bound to v2 for "${run.title}" at schedule check`,
+          why: 'Legacy approval dual-verified once against the pre-v2 fingerprint and the safety audit passed; future checks verify the v2 fingerprint only.',
+          evidence: `Binding state ${scheduleBinding.state}; v2 fingerprint ${scheduleBinding.rebindFingerprint}.`,
+          costUsd: 0,
+          costInr: 0,
+        });
       }
       if (caption && caption !== run.caption.trim()) {
         res.status(409).json({
