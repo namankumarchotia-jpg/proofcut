@@ -3,7 +3,8 @@ import { describe, test } from 'node:test';
 import type { ReelScene } from '../types/studio';
 import {
   applyTimelineOp, captionWindowSec, critiqueIssues, exportPreset, exportQa,
-  hookVariants, recipeRail, sceneStartsSec, totalDurationSec,
+  hookVariants, MAX_CAPTION_CHARS, recipeRail, sceneStartsSec, splitTextAtFraction,
+  totalDurationSec,
 } from './timelineEditor';
 
 const scene = (n: number, durationSec: number, extra: Partial<ReelScene> = {}): ReelScene => ({
@@ -67,6 +68,77 @@ describe('timeline ops', () => {
     applyTimelineOp(scenes, { type: 'trim', sceneIndex: 0, durationSec: 2 });
     assert.equal(scenes[0].durationSec, 4);
   });
+  test('corrupt durations fail closed in totals, starts and every op', () => {
+    const corrupt = [scene(1, Infinity), scene(2, -5)];
+    // Batch 68 flip: corrupt totals/starts read unmeasured
+    // (NaN / []) instead of throwing — fail closed, no echo.
+    assert.ok(Number.isNaN(totalDurationSec(corrupt)));
+    assert.deepEqual(sceneStartsSec(corrupt), []);
+    assert.ok(Number.isNaN(totalDurationSec([scene(1, NaN)])));
+    assert.deepEqual(sceneStartsSec([scene(1, 0)]), []);
+    assert.equal(totalDurationSec([]), 0);
+    assert.deepEqual(sceneStartsSec([]), []);
+    for (const op of [
+      { type: 'trim', sceneIndex: 0, durationSec: 2 },
+      { type: 'split', sceneIndex: 0, atSec: 1 },
+      { type: 'move', sceneIndex: 0, toIndex: 1 },
+      { type: 'caption_timing', sceneIndex: 0, offsetSec: 0, durationSec: 1 },
+      { type: 'caption_text', sceneIndex: 0, text: 'hi' },
+    ] as const) {
+      const r = applyTimelineOp(corrupt, op);
+      assert.equal(r.ok, false, op.type);
+      assert.match(String(r.error), /corrupt duration/);
+    }
+  });
+  test('trim refuses corrupt stored caption timing instead of storing NaN', () => {
+    const scenes = [scene(1, 6, { captionOffsetSec: NaN, captionDurationSec: NaN })];
+    const r = applyTimelineOp(scenes, { type: 'trim', sceneIndex: 0, durationSec: 3 });
+    assert.equal(r.ok, false);
+    assert.match(String(r.error), /caption .* corrupt/);
+  });
+  test('caption window reads 0s unmeasured on corrupt timing (batch 68 no-throw)', () => {
+    assert.deepEqual(
+      captionWindowSec(scene(1, 5, { captionOffsetSec: NaN, captionDurationSec: NaN })),
+      { offsetSec: 0, durationSec: 0, explicit: false },
+    );
+    assert.equal(captionWindowSec(scene(1, NaN)).durationSec, 0);
+    assert.equal(
+      captionWindowSec(scene(1, 5, { captionOffsetSec: 4, captionDurationSec: 2 })).durationSec,
+      0,
+    );
+    assert.deepEqual(
+      captionWindowSec(scene(1, 5, { captionOffsetSec: 1, captionDurationSec: 2 })),
+      { offsetSec: 1, durationSec: 2, explicit: true }
+    );
+    assert.deepEqual(captionWindowSec(scene(1, 5)), { offsetSec: 0, durationSec: 5, explicit: false });
+  });
+  test('split fraction must be a real interior fraction', () => {
+    // Batch 68 flip: corrupt fraction withholds both halves.
+    assert.deepEqual(splitTextAtFraction('one two three four', NaN), ['', '']);
+    assert.deepEqual(splitTextAtFraction('one two three four', 0), ['', '']);
+    assert.deepEqual(splitTextAtFraction('one two three four', 1), ['', '']);
+    assert.deepEqual(splitTextAtFraction('one two three four', 0.5), ['one two', 'three four']);
+  });
+  test('split clears caption timing that described the unsplit scene', () => {
+    const scenes = [scene(1, 6, { captionOffsetSec: 5, captionDurationSec: 1 })];
+    const r = applyTimelineOp(scenes, { type: 'split', sceneIndex: 0, atSec: 3 });
+    assert.equal(r.ok, true);
+    assert.equal(r.scenes[0].captionOffsetSec, undefined);
+    assert.equal(r.scenes[1].captionOffsetSec, undefined);
+    // Both halves have measurable windows inside their own lengths.
+    assert.equal(captionWindowSec(r.scenes[0]).durationSec, 3);
+  });
+  test('caption text over the cap fails instead of silently truncating', () => {
+    const long = 'x'.repeat(MAX_CAPTION_CHARS + 1);
+    const r = applyTimelineOp(base(), { type: 'caption_text', sceneIndex: 0, text: long });
+    assert.equal(r.ok, false);
+    assert.match(String(r.error), /over the .* cap/);
+    const atCap = applyTimelineOp(base(), {
+      type: 'caption_text', sceneIndex: 0, text: 'x'.repeat(MAX_CAPTION_CHARS),
+    });
+    assert.equal(atCap.ok, true);
+    assert.equal(atCap.scenes[0].onScreenCaption.length, MAX_CAPTION_CHARS);
+  });
 });
 
 describe('hook variants', () => {
@@ -105,17 +177,30 @@ describe('critique repair', () => {
     const issues = critiqueIssues({ hook: 'short hook', scenes: base() });
     assert.deepEqual(issues, []);
   });
+  test('corrupt scene/caption timing surfaces as an issue, not a crash or NaN check', () => {
+    const issues = critiqueIssues({
+      hook: 'short hook',
+      scenes: [
+        scene(1, NaN),
+        scene(2, 5, { captionOffsetSec: NaN, captionDurationSec: 1 }),
+      ],
+    });
+    assert.equal(issues.some((i) => i.id === 'corrupt-duration-0' && !i.fix), true);
+    assert.equal(issues.some((i) => i.id === 'corrupt-caption-timing-1' && !i.fix), true);
+  });
 });
 
 describe('export presets + QA', () => {
-  test('default preset is 1080x1920; unknown falls back to it', () => {
-    assert.equal(exportPreset(undefined).width, 1080); assert.equal(exportPreset(undefined).height, 1920);
-    assert.equal(exportPreset('nope').id, 'vertical_9_16');
-    assert.equal(exportPreset('square_1_1').height, 1080);
-    assert.equal(exportPreset('landscape_16_9').width, 1920);
+  test('known presets resolve; unknown/missing refuses (batch 68, no silent default)', () => {
+    assert.equal(exportPreset(undefined), null);
+    assert.equal(exportPreset('nope'), null);
+    assert.equal(exportPreset('vertical_9_16')?.width, 1080);
+    assert.equal(exportPreset('vertical_9_16')?.height, 1920);
+    assert.equal(exportPreset('square_1_1')?.height, 1080);
+    assert.equal(exportPreset('landscape_16_9')?.width, 1920);
   });
   test('unmeasured fields stay not_measured', () => {
-    const qa = exportQa({ preset: exportPreset(undefined), sceneTotalSec: 12, sceneCount: 3 });
+    const qa = exportQa({ preset: exportPreset('vertical_9_16'), sceneTotalSec: 12, sceneCount: 3 });
     assert.equal(qa.every((c) => c.status === 'not_measured'), true);
   });
   test('measured fields pass/fail on real values', () => {
@@ -126,6 +211,60 @@ describe('export presets + QA', () => {
     });
     assert.equal(qa.find((c) => c.id === 'dimensions')?.status, 'fail');
     assert.equal(qa.find((c) => c.id === 'loudness')?.status, 'pass');
+  });
+  test('true peak above -1 dBTP fails even when LUFS is on target', () => {
+    const qa = exportQa({
+      preset: exportPreset('vertical_9_16'), measuredWidth: 1080, measuredHeight: 1920,
+      measuredDurationSec: 10, sceneTotalSec: 10, sceneCount: 2,
+      measuredLufs: -14, measuredTruePeakDb: 5, sizeBytes: 204800,
+    });
+    assert.equal(qa.find((c) => c.id === 'loudness')?.status, 'fail');
+    assert.match(String(qa.find((c) => c.id === 'loudness')?.measuredValue), /above the -1 dBTP ceiling/);
+    // Ceiling itself and below pass; unmeasured true peak does not fail.
+    for (const tp of [-1, -1.5, null]) {
+      const ok = exportQa({
+        preset: exportPreset('vertical_9_16'), sceneTotalSec: 10, sceneCount: 2,
+        measuredLufs: -14, measuredTruePeakDb: tp,
+      });
+      assert.equal(ok.find((c) => c.id === 'loudness')?.status, 'pass', `tp=${tp}`);
+    }
+    // Measured clipping fails even without a LUFS measurement.
+    const noLufs = exportQa({
+      preset: exportPreset('vertical_9_16'), sceneTotalSec: 10, sceneCount: 2, measuredTruePeakDb: 0.5,
+    });
+    assert.equal(noLufs.find((c) => c.id === 'loudness')?.status, 'fail');
+  });
+  test('corrupt size/dimensions/duration/loudness fail; unmeasured stays unmeasured', () => {
+    const baseQa = { preset: exportPreset('vertical_9_16'), sceneTotalSec: 10, sceneCount: 2 };
+    for (const sizeBytes of [-1024, Infinity, NaN, 0]) {
+      const qa = exportQa({ ...baseQa, sizeBytes });
+      assert.equal(qa.find((c) => c.id === 'size')?.status, 'fail', `size=${sizeBytes}`);
+    }
+    assert.equal(exportQa(baseQa).find((c) => c.id === 'size')?.status, 'not_measured');
+    assert.equal(
+      exportQa({ ...baseQa, measuredWidth: NaN, measuredHeight: 1920 })
+        .find((c) => c.id === 'dimensions')?.status,
+      'fail'
+    );
+    assert.equal(
+      exportQa({ ...baseQa, measuredDurationSec: Infinity })
+        .find((c) => c.id === 'duration')?.status,
+      'fail'
+    );
+    assert.equal(
+      exportQa({ preset: exportPreset('vertical_9_16'), sceneTotalSec: NaN, sceneCount: 2 })
+        .find((c) => c.id === 'duration')?.status,
+      'fail'
+    );
+    assert.equal(
+      exportQa({ ...baseQa, measuredLufs: NaN }).find((c) => c.id === 'loudness')?.status,
+      'fail'
+    );
+    assert.equal(
+      exportQa({ ...baseQa, measuredTruePeakDb: Infinity })
+        .find((c) => c.id === 'loudness')?.status,
+      'fail'
+    );
   });
 });
 

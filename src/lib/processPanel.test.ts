@@ -135,7 +135,12 @@ describe('plain summary layer above technical detail', () => {
     assert.ok(!/Orchestrator|Council/.test(out), 'no technical labels in the plain layer');
   });
   it('done/error/cancelled state the gate and the saved/not-saved truth', () => {
-    assert.match(plainProcessSummary([], 'done'), /ready and waiting for your approval — nothing has been posted/);
+    // Batch66 flip: 'done' with zero events is not draft evidence —
+    // the summary now reads unmeasured instead of claiming ready.
+    assert.match(plainProcessSummary([], 'done'), /no draft-ready step was recorded — draft state is unmeasured/);
+    assert.match(
+      plainProcessSummary([ev({ kind: 'done', stageId: 'draft', stageLabel: 'Done' })], 'done'),
+      /ready and waiting for your approval — nothing has been posted/);
     const err = plainProcessSummary(
       [ev({ kind: 'error', stageLabel: 'Visuals', narration: 'boom' })], 'error');
     assert.match(err, /stopped at the Visuals step and no draft was saved/);
@@ -143,11 +148,13 @@ describe('plain summary layer above technical detail', () => {
   });
   it('fallback and repairs are mentioned only when events record them', () => {
     const withFallback = plainProcessSummary(
-      [ev({ kind: 'provider', fallback: true }), ev({ kind: 'repair', narration: 'Hook trimmed.' })],
+      [ev({ kind: 'provider', fallback: true }), ev({ kind: 'repair', narration: 'Hook trimmed.' }),
+        ev({ kind: 'done', stageId: 'draft', stageLabel: 'Done' })],
       'done');
     assert.match(withFallback, /backup provider finished one step/);
     assert.match(withFallback, /One fix was applied/);
-    const plain = plainProcessSummary([ev({})], 'done');
+    const plain = plainProcessSummary(
+      [ev({ kind: 'done', stageId: 'draft', stageLabel: 'Done' })], 'done');
     assert.ok(!/backup provider|fix was/.test(plain));
   });
 });

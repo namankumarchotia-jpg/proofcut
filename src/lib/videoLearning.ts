@@ -14,6 +14,51 @@
  * Storage key: 'proofcut.learned-styles' (JSON array of LearnedEditingStyle).
  */
 import { CAPTION_ANIMATION_IDS } from './editingEffects';
+import { captionHasSensitivePattern, stripCaptionInvisible } from './captionRules';
+
+// Batch 68 owner fix (batch67 hunt #3): a phone source label was
+// quoted into the analysis prompt, forged learned styles threw in
+// the prompt block and guarantee pattern text would quote,
+// LEARNED_PATTERN_KEYS was mutable, and parse was unbounded. Text
+// is screened on an NFKC / invisible-stripped / separator-
+// normalised fold and withheld with no echo; forged styles fail
+// closed. Source licence stays unknown, never cleared.
+const INVISIBLE_B68 = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const CLAIM_B68 = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted|commercial use allowed)\b|\bcc by (nc|nd)\b|\bnon commercial\b|\bpersonal use only\b/i;
+const INJECTION_B68 = /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool call)\s*>/i;
+const isRecB68 = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+function foldedB68(v: string): string {
+  const folded = stripCaptionInvisible(v.normalize('NFKC')).replace(/[-_/]+/g, ' ');
+  return folded.replace(/\b(?:[a-z] )+[a-z]\b/gi, (m) => m.replace(/ /g, ''));
+}
+function unsafeTextB68(v: unknown, max: number): boolean {
+  if (typeof v !== 'string' || v.length > max
+    || INVISIBLE_B68.test(v.replace(/[\t\n\r]/g, ''))) return true;
+  const folded = foldedB68(v);
+  return captionHasSensitivePattern(v) || CLAIM_B68.test(folded)
+    || INJECTION_B68.test(folded)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\d[\d .-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+const cleanTextB68 = (v: unknown, max: number): string =>
+  typeof v === 'string' && v.trim() && !unsafeTextB68(v, max) ? v.trim() : '';
+function safeSourceUrlB68(v: unknown): string | undefined {
+  if (typeof v !== 'string' || !v.trim() || v.length > 500
+    || INVISIBLE_B68.test(v)) return undefined;
+  try {
+    const url = new URL(v.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+    if (url.username || url.password) return undefined;
+    for (const key of url.searchParams.keys()) {
+      if (/token|key|secret|password|auth|session/i.test(key)) return undefined;
+    }
+    if (unsafeTextB68(`${url.hostname}${url.pathname}`, 500)) return undefined;
+    return v.trim();
+  } catch { return undefined; }
+}
+const ISO_B68 = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 import type { ReelRecipe } from './reelRecipe';
 import type {
   CaptionAnimationStyleId,
@@ -24,7 +69,7 @@ import type {
 export const LEARNED_STYLES_STORAGE_KEY = 'proofcut.learned-styles';
 
 /** Closed allow-list for effects a recipe may carry (see reelRecipe.ts). */
-const RECIPE_EFFECT_ALLOW_LIST = ['ken_burns', 'zoom_punch_in', 'caption_animation', 'beat_snap'] as const;
+const RECIPE_EFFECT_ALLOW_LIST = Object.freeze(['ken_burns', 'zoom_punch_in', 'caption_animation', 'beat_snap'] as const);
 type RecipeEffect = (typeof RECIPE_EFFECT_ALLOW_LIST)[number];
 
 /**
@@ -72,7 +117,7 @@ export interface LearnedEditingStyle {
 }
 
 /** The 13 pattern fields, in the order the analysis prompt asks for them. */
-export const LEARNED_PATTERN_KEYS: ReadonlyArray<keyof LearnedEditingPatterns> = [
+export const LEARNED_PATTERN_KEYS: ReadonlyArray<keyof LearnedEditingPatterns> = Object.freeze([
   'avgShotLengthSec',
   'cutsPerMinute',
   'pacing',
@@ -86,7 +131,7 @@ export const LEARNED_PATTERN_KEYS: ReadonlyArray<keyof LearnedEditingPatterns> =
   'structure',
   'strengths',
   'replicate',
-];
+]);
 
 /**
  * Prompt sent to Gemini with the reference video. Asks for concrete,
@@ -96,7 +141,9 @@ export const LEARNED_PATTERN_KEYS: ReadonlyArray<keyof LearnedEditingPatterns> =
  * text is the instruction and the schema is the guarantee.
  */
 export function buildVideoAnalysisPrompt(sourceLabel: string): string {
-  const label = (sourceLabel || 'Reference video').trim();
+  // Sensitive/claim/injection label withheld behind the generic
+  // name — never quoted into the prompt.
+  const label = cleanTextB68(sourceLabel, 200) || 'Reference video';
   return `You are a video-editing analyst. Watch the reference video "${label}" carefully, all the way through, and measure how it is edited. Do NOT describe the topic, the people, or whether the video is good. Measure only the editing craft.
 
 Return ONLY a JSON object (no markdown, no code fences, no extra text) with exactly these fields:
@@ -128,6 +175,10 @@ Rules:
  * craft — pacing, transitions, caption style — not its topic or words.
  */
 export function buildLearnedStylePromptBlock(style: LearnedEditingStyle): string {
+  if (!isLearnedEditingStyle(style)) {
+    return 'LEARNED STYLE withheld — the supplied style is corrupt or carries sensitive/claim text; '
+      + 'no pattern text is quoted. Source licence unknown, never cleared; approval gate stays on.';
+  }
   const p = style.patterns;
   const lines = [
     `LEARNED STYLE (from reference video "${style.sourceLabel}" — copy its EDITING, not its topic or words):`,
@@ -140,40 +191,47 @@ export function buildLearnedStylePromptBlock(style: LearnedEditingStyle): string
   return lines.join('\n');
 }
 
-/** Field-level problems found in a patterns object; empty means valid. */
+/** Field-level problems found in a patterns object; empty means
+ *  valid. Exact key set, bounded numbers/lists/strings, and every
+ *  pattern string screened — guarantee/sensitive pattern text is a
+ *  problem named by field only, never echoed. */
 function findPatternProblems(value: unknown): string[] {
+  if (!isRecB68(value)) return ['patterns must be an object'];
+  const p = value;
   const problems: string[] = [];
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return ['patterns must be an object'];
+  const keys = Object.keys(p);
+  if (keys.length !== LEARNED_PATTERN_KEYS.length
+    || keys.some((k) => !(LEARNED_PATTERN_KEYS as readonly string[]).includes(k))) {
+    problems.push('patterns must carry exactly the 13 measured fields');
   }
-  const p = value as Record<string, unknown>;
-  const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
-  const isStringArray = (v: unknown): v is string[] =>
-    Array.isArray(v) && v.every((x) => typeof x === 'string');
-  if (typeof p.avgShotLengthSec !== 'number' || !Number.isFinite(p.avgShotLengthSec) || p.avgShotLengthSec <= 0) {
-    problems.push('avgShotLengthSec must be a number above 0');
+  const textOk = (v: unknown): boolean =>
+    typeof v === 'string' && !unsafeTextB68(v, 500);
+  const listOk = (v: unknown): boolean =>
+    Array.isArray(v) && v.length <= 50 && v.every((x) => textOk(x));
+  if (typeof p.avgShotLengthSec !== 'number' || !Number.isFinite(p.avgShotLengthSec)
+    || p.avgShotLengthSec < 0.01 || p.avgShotLengthSec > 3600) {
+    problems.push('avgShotLengthSec must be a bounded number above 0');
   }
-  if (typeof p.cutsPerMinute !== 'number' || !Number.isFinite(p.cutsPerMinute) || p.cutsPerMinute < 0) {
-    problems.push('cutsPerMinute must be a number of 0 or above');
+  if (typeof p.cutsPerMinute !== 'number' || !Number.isFinite(p.cutsPerMinute)
+    || p.cutsPerMinute < 0 || p.cutsPerMinute > 10000) {
+    problems.push('cutsPerMinute must be a bounded number of 0 or above');
   }
   if (p.pacing !== 'slow' && p.pacing !== 'medium' && p.pacing !== 'fast') {
     problems.push('pacing must be "slow", "medium" or "fast"');
   }
-  if (!isStringArray(p.transitions)) problems.push('transitions must be a list of strings');
-  // The analysis prompt tells Gemini to use an empty string when a value
-  // cannot be seen (e.g. a caption-less video), so empty caption text is a
-  // valid measurement, not an invalid style.
-  if (typeof p.captionStyle !== 'string') problems.push('captionStyle must be a string');
-  if (typeof p.captionAnimation !== 'string') problems.push('captionAnimation must be a string');
-  if (!isStringArray(p.effects)) problems.push('effects must be a list of strings');
+  if (!listOk(p.transitions)) problems.push('transitions must be a bounded list of screened strings');
+  // Empty caption text is a valid measurement (caption-less video).
+  if (!textOk(p.captionStyle)) problems.push('captionStyle must be a screened string');
+  if (!textOk(p.captionAnimation)) problems.push('captionAnimation must be a screened string');
+  if (!listOk(p.effects)) problems.push('effects must be a bounded list of screened strings');
   if (p.musicSync !== 'on-beat' && p.musicSync !== 'off-beat') {
     problems.push('musicSync must be "on-beat" or "off-beat"');
   }
-  if (typeof p.colorLook !== 'string') problems.push('colorLook must be a string');
-  if (typeof p.hookStyle !== 'string') problems.push('hookStyle must be a string');
-  if (!isStringArray(p.structure)) problems.push('structure must be a list of strings');
-  if (!isStringArray(p.strengths)) problems.push('strengths must be a list of strings');
-  if (!isStringArray(p.replicate)) problems.push('replicate must be a list of strings');
+  if (!textOk(p.colorLook)) problems.push('colorLook must be a screened string');
+  if (!textOk(p.hookStyle)) problems.push('hookStyle must be a screened string');
+  if (!listOk(p.structure)) problems.push('structure must be a bounded list of screened strings');
+  if (!listOk(p.strengths)) problems.push('strengths must be a bounded list of screened strings');
+  if (!listOk(p.replicate)) problems.push('replicate must be a bounded list of screened strings');
   return problems;
 }
 
@@ -181,17 +239,40 @@ function isValidPatterns(value: unknown): value is LearnedEditingPatterns {
   return findPatternProblems(value).length === 0;
 }
 
-/** Runtime check for a complete LearnedEditingStyle (used by the server and the store). */
+const STYLE_KEYS_B68 = ['id', 'sourceLabel', 'sourceUrl', 'analyzedAt', 'model', 'patterns'];
+
+/** Runtime check for a complete LearnedEditingStyle (used by the
+ *  server and the store). Exact shape, screened/bounded text, safe
+ *  source URL — forged or claim-carrying styles are not styles. */
 export function isLearnedEditingStyle(value: unknown): value is LearnedEditingStyle {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const s = value as Record<string, unknown>;
-  const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
-  if (!isNonEmptyString(s.id)) return false;
-  if (!isNonEmptyString(s.sourceLabel)) return false;
-  if (!isNonEmptyString(s.analyzedAt)) return false;
-  if (!isNonEmptyString(s.model)) return false;
-  if (s.sourceUrl !== undefined && typeof s.sourceUrl !== 'string') return false;
+  if (!isRecB68(value)) return false;
+  const s = value;
+  if (Object.keys(s).some((k) => !STYLE_KEYS_B68.includes(k))) return false;
+  if (typeof s.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(s.id)) return false;
+  if (!cleanTextB68(s.sourceLabel, 200)) return false;
+  if (typeof s.analyzedAt !== 'string' || !ISO_B68.test(s.analyzedAt)
+    || !Number.isFinite(Date.parse(s.analyzedAt))) return false;
+  if (!cleanTextB68(s.model, 120)) return false;
+  if (s.sourceUrl !== undefined && safeSourceUrlB68(s.sourceUrl) === undefined) return false;
   return isValidPatterns(s.patterns);
+}
+
+function copyPatternsB68(p: LearnedEditingPatterns): LearnedEditingPatterns {
+  return {
+    avgShotLengthSec: p.avgShotLengthSec,
+    cutsPerMinute: p.cutsPerMinute,
+    pacing: p.pacing,
+    transitions: [...p.transitions],
+    captionStyle: p.captionStyle,
+    captionAnimation: p.captionAnimation,
+    effects: [...p.effects],
+    musicSync: p.musicSync,
+    colorLook: p.colorLook,
+    hookStyle: p.hookStyle,
+    structure: [...p.structure],
+    strengths: [...p.strengths],
+    replicate: [...p.replicate],
+  };
 }
 
 function makeStyleId(): string {
@@ -213,6 +294,9 @@ export function parseVideoAnalysis(
 ): LearnedEditingStyle {
   if (typeof text !== 'string' || !text.trim()) {
     throw new Error('Video analysis returned an empty response.');
+  }
+  if (text.length > 50_000 || INVISIBLE_B68.test(text.replace(/[\t\n\r]/g, ''))) {
+    throw new Error('Video analysis response is oversize or withheld; no style was minted.');
   }
   let cleaned = text.trim();
   // Defensive: strip markdown code fences if the model added them anyway.
@@ -236,22 +320,32 @@ export function parseVideoAnalysis(
       throw new Error(`Video analysis is missing or has invalid pattern fields: ${problems.join('; ')}.`);
     }
     if (!isLearnedEditingStyle(obj)) {
-      throw new Error('Video analysis style is missing id, sourceLabel, analyzedAt or model.');
+      throw new Error('Video analysis style is missing or has withheld id, sourceLabel, analyzedAt or model.');
     }
-    return obj as unknown as LearnedEditingStyle;
+    // Sanitised copy: known fields only, lists copied.
+    return {
+      id: obj.id,
+      sourceLabel: obj.sourceLabel,
+      sourceUrl: safeSourceUrlB68(obj.sourceUrl),
+      analyzedAt: obj.analyzedAt,
+      model: obj.model,
+      patterns: copyPatternsB68(obj.patterns),
+    };
   }
   // Patterns-only object: validate, then wrap into a style.
   const problems = findPatternProblems(obj);
   if (problems.length > 0) {
     throw new Error(`Video analysis is missing or has invalid pattern fields: ${problems.join('; ')}.`);
   }
+  const safeMeta = isRecB68(meta) ? meta : {};
   return {
     id: makeStyleId(),
-    sourceLabel: meta?.sourceLabel?.trim() || 'Reference video',
-    sourceUrl: meta?.sourceUrl?.trim() || undefined,
+    // Withheld meta falls back to generic names, never echoed.
+    sourceLabel: cleanTextB68(safeMeta.sourceLabel, 200) || 'Reference video',
+    sourceUrl: safeSourceUrlB68(safeMeta.sourceUrl),
     analyzedAt: new Date().toISOString(),
-    model: meta?.model?.trim() || 'gemini',
-    patterns: obj as unknown as LearnedEditingPatterns,
+    model: cleanTextB68(safeMeta.model, 120) || 'gemini',
+    patterns: copyPatternsB68(obj as unknown as LearnedEditingPatterns),
   };
 }
 
@@ -262,8 +356,20 @@ export function parseVideoAnalysis(
  * re-exports it.
  */
 export function isYouTubeUrl(value: string): boolean {
+  if (typeof value !== 'string' || value.length > 500
+    || INVISIBLE_B68.test(value)) return false;
   const url = value.trim();
-  return /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?|shorts\/|embed\/|live\/)|youtu\.be\/)/i.test(url);
+  if (!/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?|shorts\/|embed\/|live\/)|youtu\.be\/)/i.test(url)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+    if (parsed.username || parsed.password) return false;
+    for (const key of parsed.searchParams.keys()) {
+      if (/token|key|secret|password|auth|session/i.test(key)) return false;
+    }
+    return true;
+  } catch { return false; }
 }
 
 // ── Browser store (localStorage) ────────────────────────────────────────────
@@ -272,7 +378,7 @@ function readRawStyles(): unknown {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
     const raw = window.localStorage.getItem(LEARNED_STYLES_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw || raw.length > 1_000_000) return [];
     return JSON.parse(raw);
   } catch {
     // Corrupted storage: never crash the Studio, just start empty.
@@ -284,7 +390,12 @@ function readRawStyles(): unknown {
 export function listLearnedStyles(): LearnedEditingStyle[] {
   const raw = readRawStyles();
   if (!Array.isArray(raw)) return [];
-  return raw.filter((x): x is LearnedEditingStyle => isLearnedEditingStyle(x));
+  const seen = new Set<string>();
+  return raw.slice(0, 200).filter((x): x is LearnedEditingStyle => {
+    if (!isLearnedEditingStyle(x) || seen.has(x.id)) return false;
+    seen.add(x.id);
+    return true;
+  });
 }
 
 /** Saves (or replaces, by id) a learned style. Returns false when storage is unavailable or the style is invalid. */
@@ -293,7 +404,12 @@ export function saveLearnedStyle(style: LearnedEditingStyle): boolean {
   if (!isLearnedEditingStyle(style)) return false;
   try {
     const next = listLearnedStyles().filter((s) => s.id !== style.id);
-    next.unshift(style);
+    next.unshift({
+      ...style,
+      sourceUrl: safeSourceUrlB68(style.sourceUrl),
+      patterns: copyPatternsB68(style.patterns),
+    });
+    next.splice(200);
     window.localStorage.setItem(LEARNED_STYLES_STORAGE_KEY, JSON.stringify(next));
     return true;
   } catch {
@@ -303,11 +419,13 @@ export function saveLearnedStyle(style: LearnedEditingStyle): boolean {
 
 /** One saved style by id, or null. */
 export function getLearnedStyle(id: string): LearnedEditingStyle | null {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(id)) return null;
   return listLearnedStyles().find((s) => s.id === id) ?? null;
 }
 
 /** Deletes a saved style. Returns true when something was removed. */
 export function deleteLearnedStyle(id: string): boolean {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(id)) return false;
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     const before = listLearnedStyles();
@@ -382,6 +500,10 @@ function mapEffectName(name: string): RecipeEffect | null {
  * values are dropped (the recipe keeps its own value for that slot).
  */
 export function applyLearnedStyleToRecipe(recipe: ReelRecipe, style: LearnedEditingStyle): ReelRecipe {
+  // Forged style or recipe: recipe returned unchanged, no throw.
+  if (!isRecB68(recipe) || !isRecB68(recipe.caption)
+    || !isRecB68(recipe.edit) || !isRecB68(recipe.effects)
+    || !isLearnedEditingStyle(style)) return recipe;
   const p = style.patterns;
   const mappedTransitions = [...new Set(p.transitions.map(mapTransitionName).filter((t): t is SceneTransitionType => t !== null))];
   const mappedCaptionAnimation = mapCaptionAnimation(p.captionAnimation);

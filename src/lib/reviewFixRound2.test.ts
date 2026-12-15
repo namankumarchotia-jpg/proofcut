@@ -18,13 +18,13 @@ describe('profile count reconciliation', () => {
 
 describe('export QA hard gate', () => {
   it('measured correct export passes', () => {
-    const qa = exportQa({ preset: exportPreset(undefined), measuredWidth: 1080, measuredHeight: 1920, measuredDurationSec: 25, sceneTotalSec: 25, sceneCount: 9, measuredLufs: -14.1, sizeBytes: 5_000_000 });
+    const qa = exportQa({ preset: exportPreset('vertical_9_16'), measuredWidth: 1080, measuredHeight: 1920, measuredDurationSec: 25, sceneTotalSec: 25, sceneCount: 9, measuredLufs: -14.1, sizeBytes: 5_000_000 });
     assert.equal(exportQaGate(qa).ok, true);
   });
   it('wrong dimensions and unmeasured render block', () => {
-    const wrong = exportQa({ preset: exportPreset(undefined), measuredWidth: 720, measuredHeight: 1280, sceneTotalSec: 25, sceneCount: 9, sizeBytes: 1000 });
+    const wrong = exportQa({ preset: exportPreset('vertical_9_16'), measuredWidth: 720, measuredHeight: 1280, sceneTotalSec: 25, sceneCount: 9, sizeBytes: 1000 });
     assert.equal(exportQaGate(wrong).ok, false);
-    const unmeasured = exportQa({ preset: exportPreset(undefined), sceneTotalSec: 25, sceneCount: 9 });
+    const unmeasured = exportQa({ preset: exportPreset('vertical_9_16'), sceneTotalSec: 25, sceneCount: 9 });
     const v = exportQaGate(unmeasured);
     assert.equal(v.ok, false);
     assert.ok(v.blockedReasons.some((r) => r.includes('not measured')));
@@ -51,9 +51,11 @@ describe('asset rights enforcement', () => {
 
 describe('agency token expiry/revocation', () => {
   it('expired token rejected; fresh token accepted once', () => {
-    const past = new Date(Date.now() - 8 * 24 * 3600_000);
-    const { token, record } = issueApprovalToken({ clientId: 'c1', clipId: 'k1', now: past });
-    assert.equal(verifyApprovalToken(record, token, { clientId: 'c1', clipId: 'k1' }).ok, false);
+    // Batch76 flip: issue clock must be near real time; expiry is
+    // simulated by backdating the stored record, not the clock.
+    const { token, record } = issueApprovalToken({ clientId: 'c1', clipId: 'k1' });
+    const expired = { ...record, expiresAt: new Date(Date.now() - 3600_000).toISOString() };
+    assert.equal(verifyApprovalToken(expired, token, { clientId: 'c1', clipId: 'k1' }).ok, false);
     const fresh = issueApprovalToken({ clientId: 'c1', clipId: 'k1' });
     assert.equal(verifyApprovalToken(fresh.record, fresh.token, { clientId: 'c1', clipId: 'k1' }).ok, true);
     assert.equal(verifyApprovalToken({ ...fresh.record, usedAt: new Date().toISOString() }, fresh.token, { clientId: 'c1', clipId: 'k1' }).ok, false);
