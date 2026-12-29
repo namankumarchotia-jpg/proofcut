@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { applyVoiceTempoToWavBase64, planVoiceTempo } from './voiceChain';
+import { applyVoiceTempoToWavBase64, auditMeasuredVoicePace, planVoiceTempo } from './voiceChain';
 import { normalizeWavBase64 } from '../src/lib/audioProcessing';
 
 /** Synthetic 16-bit PCM WAV (sine tone) — test media only. */
@@ -76,5 +76,26 @@ describe('applyVoiceTempoToWavBase64', () => {
   it('tempo 1 is a no-op', () => {
     const wav = syntheticWavBase64(1);
     assert.equal(applyVoiceTempoToWavBase64(wav, 1), wav);
+  });
+});
+
+describe('auditMeasuredVoicePace (19 Dec: voice scored deaf, pace unchecked)', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'money').join(' ');
+  it('in band / rushed / dragging by measured duration', () => {
+    assert.equal(auditMeasuredVoicePace({ text: words(30), durationSec: 12 }).verdict, 'in_band'); // 150wpm
+    const rushed = auditMeasuredVoicePace({ text: words(40), durationSec: 10 });
+    assert.equal(rushed.verdict, 'rushed'); assert.equal(rushed.wordsPerMinute, 240);
+    assert.match(rushed.note, /not re-rendered or squeezed/);
+    assert.equal(auditMeasuredVoicePace({ text: words(20), durationSec: 15 }).verdict, 'dragging'); // 80wpm
+  });
+  it('corrupt input is unmeasured, never invented', () => {
+    for (const bad of [{ text: '', durationSec: 10 }, { text: words(5), durationSec: NaN },
+      { text: null, durationSec: 10 }, { text: words(5), durationSec: 0 }]) {
+      const a = auditMeasuredVoicePace(bad as never);
+      assert.equal(a.verdict, 'unmeasured'); assert.equal(a.wordsPerMinute, null);
+    }
+  });
+  it('punctuation-only tokens do not inflate word count', () => {
+    assert.equal(auditMeasuredVoicePace({ text: 'one … two — three.', durationSec: 1.2 }).words, 3);
   });
 });

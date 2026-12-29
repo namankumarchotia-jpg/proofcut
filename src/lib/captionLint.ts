@@ -28,6 +28,7 @@ import {
 import {
   CAPTION_GRAMMAR_PROMPT_BLOCK,
   captionAlignment,
+  captionTruncatesSpokenMeaning,
   detectObjectLabelCaption,
   isPlaceholderCaption,
   truncatedCaptionWord,
@@ -295,15 +296,145 @@ function normCaptionWords(text: string): string[] {
   return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
 }
-function captionDigits(text: string): string[] {
+export interface CaptionFigure {
+  /** Normalised numeric value (word/digit/scale forms unified). */
+  value: number;
+  /** 'percent' | 'inr' | 'usd' | 'plain' — plain matches any unit
+   *  (a dropped unit is compression, a swapped unit is corruption). */
+  unit: string;
+  raw: string;
+}
+
+const CAPTION_WORD_VALUES: Record<string, number> = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
+  seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
+  forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const CAPTION_WORD_SCALES: Record<string, number> = {
+  hundred: 100, thousand: 1e3, lakh: 1e5, lakhs: 1e5, lac: 1e5,
+  lacs: 1e5, crore: 1e7, crores: 1e7, million: 1e6, billion: 1e9,
+};
+
+/**
+ * Every figure in a caption/spoken line, normalised by VALUE across
+ * digit and word forms (21 Dec 2026 panel: caption "two of thirty
+ * fail" vs spoken "Twenty two of thirty fail" — the old digit-only
+ * read saw no figures on either side and passed a corrupted count).
+ * "two" is 2 and never 22; "thirty" is 30; "40k" / "40,000" /
+ * "forty thousand" are all 40000; "2 lakh" is 200000. A leading
+ * list index ("1. …") is structural numbering, not a figure claim.
+ * Ordinals (first/second) are not figures.
+ */
+export function captionFigureValues(text: string): CaptionFigure[] {
+  if (typeof text !== 'string' || !text.trim()) return [];
   // Fold Devanagari/Arabic-Indic/fullwidth digits to ASCII so a
   // figure is compared by value, not by script.
-  const folded = text.replace(/[\u0966-\u096f\u0660-\u0669\u06f0-\u06f9\uff10-\uff19]/g, (ch) => {
-    const cp = ch.codePointAt(0) ?? 48;
-    const base = cp >= 0xff10 ? 0xff10 : cp >= 0x0966 && cp <= 0x096f ? 0x0966 : cp >= 0x06f0 ? 0x06f0 : 0x0660;
-    return String(cp - base);
-  });
-  return [...folded.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => m[0].replace(/,/g, ''));
+  const folded = text
+    .replace(/[\u0966-\u096f\u0660-\u0669\u06f0-\u06f9\uff10-\uff19]/g, (ch) => {
+      const cp = ch.codePointAt(0) ?? 48;
+      const base = cp >= 0xff10 ? 0xff10 : cp >= 0x0966 && cp <= 0x096f ? 0x0966 : cp >= 0x06f0 ? 0x06f0 : 0x0660;
+      return String(cp - base);
+    })
+    .replace(/^\s*\d+[.)]\s+/, ' ');
+  const out: CaptionFigure[] = [];
+  const digitSpans: Array<[number, number]> = [];
+  const digitRe =
+    /(₹|\$|€|£|\bRs\.?|\bINR\b|\bUSD\b)?\s?(\d[\d,]*(?:\.\d+)?)(\s?(?:thousand|lakh|lakhs|lac|lacs|crore|crores|million|billion)\b|(?:cr|k)\b)?(\s?%|\s?percent\b)?/gi;
+  for (const m of folded.matchAll(digitRe)) {
+    const base = Number(m[2].replace(/,/g, ''));
+    if (!Number.isFinite(base)) continue;
+    const scaleWord = m[3]?.trim().toLowerCase();
+    const scale = scaleWord
+      ? scaleWord === 'k' ? 1e3 : scaleWord === 'cr' ? 1e7
+        : CAPTION_WORD_SCALES[scaleWord] ?? 1
+      : 1;
+    const after = folded.slice(m.index + m[0].length);
+    const unitWord = /^\s(rupees?|dollars?|percent)\b/i.exec(after)?.[1]?.toLowerCase();
+    const unit = m[4] || unitWord === 'percent'
+      ? 'percent'
+      : m[1] === '₹' || /^(rs|inr)$/i.test(m[1] ?? '') || unitWord?.startsWith('rupee')
+        ? 'inr'
+        : m[1] === '$' || /^usd$/i.test(m[1] ?? '') || unitWord?.startsWith('dollar')
+          ? 'usd'
+          : 'plain';
+    digitSpans.push([m.index, m.index + m[0].length]);
+    out.push({ value: base * scale, unit, raw: m[0].trim() });
+  }
+  // Word figures, with digit spans masked so "40 thousand" is not
+  // re-read as a second figure. Unlike figure provenance, a lone
+  // small word ("two") IS a figure here: caption-vs-voice fidelity
+  // is exactly where "two" corrupting "twenty two" must be caught.
+  const masked = folded.split('');
+  for (const [a, b] of digitSpans) for (let i = a; i < b; i++) masked[i] = ' ';
+  const tokens = [...masked.join('').matchAll(/[a-z]+/gi)].map((m) => ({
+    word: m[0].toLowerCase(), index: m.index, raw: m[0],
+  }));
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    const starts = t.word in CAPTION_WORD_VALUES
+      || t.word in CAPTION_WORD_SCALES
+      || (t.word === 'a' && tokens[i + 1] && tokens[i + 1].word in CAPTION_WORD_SCALES);
+    if (!starts) { i++; continue; }
+    let j = i; let current = 0; let total = 0; let sawValue = false;
+    const words: string[] = [];
+    while (j < tokens.length) {
+      const w = tokens[j].word;
+      if (w === 'and' && words.length && tokens[j + 1]
+        && tokens[j + 1].word in CAPTION_WORD_VALUES) { words.push(w); j++; continue; }
+      if (w === 'a' && words.length === 0) { current = 1; sawValue = true; words.push(w); j++; continue; }
+      if (w in CAPTION_WORD_VALUES) { current += CAPTION_WORD_VALUES[w]; sawValue = true; words.push(w); j++; continue; }
+      if (w in CAPTION_WORD_SCALES) {
+        const s = CAPTION_WORD_SCALES[w];
+        if (s === 100) current = (current || 1) * 100;
+        else { total += (current || 1) * s; current = 0; }
+        sawValue = true; words.push(w); j++; continue;
+      }
+      break;
+    }
+    // Idiom guard: "one thing" / "no one" is prose, not a count —
+    // every other lone small word ("two of thirty") is a figure.
+    const idiomOne = words.length === 1 && words[0] === 'one'
+      && (tokens[j]?.word === 'thing'
+        || ['no', 'every', 'some', 'any'].includes(tokens[i - 1]?.word ?? ''));
+    if (sawValue && !idiomOne) {
+      const next = tokens[j]?.word ?? '';
+      const unit = next === 'percent' ? 'percent'
+        : next === 'rupee' || next === 'rupees' ? 'inr'
+        : next === 'dollar' || next === 'dollars' ? 'usd'
+        : 'plain';
+      out.push({
+        value: total + current, unit,
+        raw: words.join(' '),
+      });
+    }
+    i = Math.max(j, i + 1);
+  }
+  return out;
+}
+
+/**
+ * Caption figures that the spoken line does not say (multiset by
+ * value; a caption may DROP a spoken figure — compression — but may
+ * never add or change one). Empty = figure-faithful.
+ */
+export function captionFigureMismatches(
+  caption: string,
+  voiceoverLine: string,
+): CaptionFigure[] {
+  const voice = captionFigureValues(voiceoverLine);
+  const pool = [...voice];
+  const mismatches: CaptionFigure[] = [];
+  for (const fig of captionFigureValues(caption)) {
+    const at = pool.findIndex((v) =>
+      Math.abs(v.value - fig.value) <= 1e-9 * Math.max(1, Math.abs(v.value))
+      && (v.unit === 'plain' || fig.unit === 'plain' || v.unit === fig.unit));
+    if (at >= 0) pool.splice(at, 1);
+    else mismatches.push(fig);
+  }
+  return mismatches;
 }
 function captionScriptUnmeasured(caption: string): boolean {
   const letters = [...caption].filter((ch) => /\p{L}/u.test(ch));
@@ -317,6 +448,12 @@ export function captionIsSharp(caption: string): boolean {
   const c = typeof caption === 'string' ? caption.trim() : '';
   if (!c || c.length > CAPTION_TEXT_MAX || unsafeCaptionText(c)) return false;
   if (/[₹$]\s?[\d,]+|\d+(?:\.\d+)?\s?%|\d+\s?(lakh|crore|thousand|months?|years?|weeks?|days?|rupees?)\b/i.test(c)) return true;
+  // A figure in any form ("22 of 30 cave knees", "forty thousand
+  // idle") is the sharp element — word/digit/scale normalised. A
+  // lone small number word ("topic one") is a label, not a stake.
+  if (words(c).length >= 2 && captionFigureValues(c).some(
+    (f) => /\d/.test(f.raw) || f.value >= 11 || f.raw.includes(' '),
+  )) return true;
   if (/\p{Nd}/u.test(c) && /(रुपये|रुपया|प्रतिशत|महीने|साल|दिन|घंटे)/.test(c)) return true;
   if (HINDI_VERBISH.test(c) && words(c).length >= 2) return true;
   if (concreteAnchors(c).some((a) => a.kind === 'number' || a.kind === 'personal_event' || a.kind === 'quoted')) return true;
@@ -465,6 +602,22 @@ function lintCaptionInner(scene: CaptionSceneInput): CaptionFlag | null {
       repairDirective: 'Restore the full word or replace with a complete phrase from the spoken line; never ship a caption cut mid-word.',
     };
   }
+  // 20 Dec 2026 panel: whole-word meaning truncation — the
+  // abstract_filler repair itself produced "Stop the knee" /
+  // "Stop blaming tight", dropping cave/hips, and lint read both
+  // clean (sound-off 3). A caption dropping the completing
+  // word(s) of its spoken line is truncated, full stop.
+  const droppedMeaning = captionTruncatesSpokenMeaning(caption, scene.voiceoverLine);
+  if (droppedMeaning) {
+    return {
+      sceneNumber: scene.sceneNumber,
+      caption,
+      code: 'truncated_caption',
+      message: `Scene ${scene.sceneNumber} caption "${caption}" truncates the spoken line, dropping the completing word(s) "${droppedMeaning}".`,
+      repairCaption: sharpestPhrase(scene.voiceoverLine),
+      repairDirective: 'Carry the complete spoken phrase (or split it across cues disclosed); never drop the completing object word to fit a word budget.',
+    };
+  }
   // Batch 35: unread script = unmeasured before any fragment/filler
   // label; a Hindi verdict verb is a complete phrase even though
   // the ASCII fragment assessor cannot see the verb.
@@ -518,19 +671,24 @@ function lintCaptionInner(scene: CaptionSceneInput): CaptionFlag | null {
   }
   // Batch 35 (batch34 hunt): a sharp caption inventing a figure the
   // spoken line never said, or negating it, passed as aligned.
-  // Figures compare by value across digit scripts; a substantive
+  // 21 Dec 2026 panel: the digit-only read also passed a caption
+  // CORRUPTING a spelled figure ("two of thirty" caption vs "Twenty
+  // two of thirty" spoken — no digits on either side). Figures now
+  // compare by normalised value across word/digit/scale forms
+  // (two=2 ≠ 22, thirty=30, 40k=forty thousand); a caption may drop
+  // a spoken figure but never add or change one. A substantive
   // spoken line (>=5 words) or one carrying its own figures is the
   // attestation source. A stub line ("x") attests nothing either way.
-  const voiceDigitSet = new Set(captionDigits(scene.voiceoverLine));
-  const invented = captionDigits(caption).filter((d) => !voiceDigitSet.has(d));
-  if (invented.length && (voiceDigitSet.size > 0 || words(scene.voiceoverLine).length >= 5)) {
+  const voiceFigures = captionFigureValues(scene.voiceoverLine);
+  const invented = captionFigureMismatches(caption, scene.voiceoverLine);
+  if (invented.length && (voiceFigures.length > 0 || words(scene.voiceoverLine).length >= 5)) {
     return {
       sceneNumber: scene.sceneNumber,
       caption,
       code: 'caption_voiceover_mismatch',
-      message: `Scene ${scene.sceneNumber} caption figure ${invented.join(', ')} does not appear in the spoken line "${scene.voiceoverLine.trim()}" — an invented caption number.`,
+      message: `Scene ${scene.sceneNumber} caption figure ${invented.map((f) => `"${f.raw}" (${f.value})`).join(', ')} does not match the spoken line "${scene.voiceoverLine.trim()}" (spoken figures: ${voiceFigures.length ? voiceFigures.map((f) => f.value).join(', ') : 'none'}) — a corrupted/invented caption number.`,
       repairCaption: sharpestPhrase(scene.voiceoverLine),
-      repairDirective: 'Use only figures the spoken line actually says, or re-record the line with the figure in it; captions never invent numbers.',
+      repairDirective: 'Carry the spoken figure exactly (word or digit form of the same value), or drop it; captions never change or invent numbers. Approval blocks until caption and voice figures agree.',
     };
   }
   const capWords = normCaptionWords(caption);
@@ -622,8 +780,12 @@ export function lintCaption(scene: CaptionSceneInput): CaptionFlag | null {
  * ending, no mid-phrase cut) may be returned — the old fixed 5-word
  * slice produced fragments ("cash melts a little every") that crashed
  * sound-off readability. Returns null when no complete sharp window
- * exists (never invents, never returns a fragment). Always a proper
- * sub-phrase of the line, never the whole spoken line copied.
+ * exists (never invents, never returns a fragment). A proper
+ * sub-phrase is preferred, but a window that drops the completing
+ * object word ("Stop the knee" / cave, 20 Dec panel) is meaning-
+ * truncated and never returned: when every shorter window either
+ * fragments or truncates, the complete short spoken line itself
+ * is the repair (disclosed by the caller), never a cut phrase.
  */
 export function sharpestPhrase(line: string): string | null {
   if (typeof line === 'string' && line.length > VOICE_TEXT_MAX) return null;
@@ -653,6 +815,13 @@ export function sharpestPhrase(line: string): string | null {
       if (phrase.toLowerCase() === text.toLowerCase().replace(/[.!?]+$/, '')) continue;
       if (!assessCaptionFragment(phrase).complete) continue;
       if (!captionIsSharp(phrase)) continue;
+      // Figure fidelity: a window dropping part of a spelled
+      // figure ("Twenty two…" -> "two of thirty fail", 21 Dec
+      // panel) corrupts the count — never a repair.
+      if (captionFigureMismatches(phrase, text).length > 0) continue;
+      // 20 Dec panel root cause: size capped at ws.length - 1
+      // forced short lines to drop their final object noun.
+      if (captionTruncatesSpokenMeaning(phrase, text)) continue;
       let score = 0;
       if (numMatch && phrase.toLowerCase().includes(numMatch[0].toLowerCase().replace(/\s+/g, ' '))) score += 40;
       if (VERBISH.test(phrase)) score += 20;
@@ -666,7 +835,20 @@ export function sharpestPhrase(line: string): string | null {
       if (!best || score > best.score) best = { phrase, score };
     }
   }
-  return best?.phrase ?? null;
+  if (best) return best.phrase;
+  // No proper sub-phrase is both complete and meaning-whole. For a
+  // short spoken line the complete line is the honest repair —
+  // sound-off viewers get the whole point, disclosed upstream as
+  // a complete-spoken caption, instead of a truncated phrase or
+  // the abstract filler it replaced. Long lines still return
+  // null (block/rewrite disclosed, never a cut).
+  const whole = ws.join(' ').replace(/[,;:]+$/, '');
+  if (ws.length <= 7
+    && assessCaptionFragment(whole).complete
+    && captionIsSharp(whole)) {
+    return whole;
+  }
+  return null;
 }
 
 export interface CaptionLintResult<T extends CaptionSceneInput> {
@@ -802,13 +984,20 @@ export function lintAndRepairCaptions<T extends CaptionSceneInput>(scenes: T[]):
         ? 'Caption repair/fallback withheld (sensitive/guarantee text, never echoed); '
         : guardedRaw.disclosure,
     };
+    // 20 Dec panel: when the only meaning-whole repair is the
+    // complete short spoken line, accept it disclosed — rejecting
+    // it as a "copy" is what shipped the truncated phrase instead.
+    const completeSpokenRepair = guarded.accepted
+      && guarded.caption.toLowerCase()
+        === clean.voiceoverLine.trim().toLowerCase().replace(/[.!?]+$/, '');
     if (
       guarded.accepted &&
-      guarded.caption.toLowerCase() !== clean.voiceoverLine.trim().toLowerCase().replace(/[.!?]+$/, '') &&
       guarded.caption.toLowerCase() !== clean.onScreenCaption.trim().toLowerCase()
     ) {
       repairs.push(
-        `Scene ${clean.sceneNumber} caption ${flag.code} "${clean.onScreenCaption}" replaced with the point's sharpest complete phrase from the spoken line: "${guarded.caption}".`
+        completeSpokenRepair
+          ? `Scene ${clean.sceneNumber} caption ${flag.code} "${clean.onScreenCaption}" replaced with the complete spoken line "${guarded.caption}" — every shorter window truncates its meaning, so the whole phrase carries sound-off (disclosed complete-spoken caption, not a cut phrase).`
+          : `Scene ${clean.sceneNumber} caption ${flag.code} "${clean.onScreenCaption}" replaced with the point's sharpest complete phrase from the spoken line: "${guarded.caption}".`
       );
       return { ...clean, onScreenCaption: guarded.caption };
     }

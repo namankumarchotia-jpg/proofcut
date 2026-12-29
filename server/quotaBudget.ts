@@ -93,6 +93,35 @@ export const DEFAULT_TOTAL_DAILY = 20;
 export const DEFAULT_RESERVE = 2;
 
 /**
+ * Panel-day vision floor (18 Dec 2026): the runner sets this to the
+ * NEXT cell's premise+stock+eyes budget (3 for cell 1, 0 for
+ * cell 2). While set, vision spends protect that floor — sourcing
+ * spends (trySpend('vision'): premise/stock/hook) additionally
+ * leave 1 for this cell's eyes inspection, eyes spends
+ * (reserveAttempt('vision'), the eyes chain) leave only the floor.
+ * Absent = generic run, no panel protection. Corrupt = sourcing
+ * denied disclosed (a runner typo must not silently unprotect
+ * eyes); eyes itself still spends with floor 0 rather than going
+ * blind on a typo.
+ */
+export const PANEL_NEXT_CELL_VISION_FLOOR_ENV =
+  'PROOFCUT_PANEL_NEXT_CELL_VISION_FLOOR';
+export const PANEL_CELL_VISION_CALLS = 3;
+
+export function panelVisionFloorState(
+  env: NodeJS.ProcessEnv = process.env
+): { active: boolean; floor: number; corrupt: boolean } {
+  let raw: string | undefined;
+  try { raw = env?.[PANEL_NEXT_CELL_VISION_FLOOR_ENV]; } catch { raw = undefined; }
+  if (raw === undefined || raw === '') return { active: false, floor: 0, corrupt: false };
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > PANEL_CELL_VISION_CALLS) {
+    return { active: true, floor: 0, corrupt: true };
+  }
+  return { active: true, floor: n, corrupt: false };
+}
+
+/**
  * Default per-lane caps: 6 + 3 + 2 + 2 + 2 + 1 + 1 + 1 = 18 = 20 - 2
  * reserve. Batch 19 reallocation (same pool, no invented quota):
  * funding tts 2 (two voiceovers), setup 1 (one probe/preview call —
@@ -796,7 +825,7 @@ export function createQuotaBudget(opts?: {
     };
   };
 
-  const trySpendLocked = (lane: QuotaLane, n = 1, now: number = clock(), opts?: QuotaSpendOptions): QuotaSpendResult => {
+  const trySpendLocked = (lane: QuotaLane, n = 1, now: number = clock(), opts?: QuotaSpendOptions, visionRole: 'sourcing' | 'eyes' = 'sourcing'): QuotaSpendResult => {
     const requested = n; // validated positive integer by trySpend (batch 37)
     const day = quotaDayKey(now);
     const before = snapshot(now);
@@ -869,6 +898,33 @@ export function createQuotaBudget(opts?: {
       );
     }
 
+    // Panel-day vision floor (18 Dec): premise/stock sourcing must
+    // leave this cell's eyes slot + the next cell's whole
+    // premise+stock+eyes budget; eyes must leave the next cell's.
+    // Without this, premise's second candidate or an extra stock
+    // scene eats eyes (blind cell) or cell 1 eats cell 2.
+    if (lane === 'vision') {
+      const panelFloor = panelVisionFloorState();
+      if (panelFloor.active && panelFloor.corrupt && visionRole === 'sourcing') {
+        return deny(
+          'panel vision floor env is corrupt (unmeasured) — sourcing vision denied ' +
+          'rather than risk eating the protected eyes/next-cell slots; no provider call made'
+        );
+      }
+      const panelProtect = panelFloor.active
+        ? panelFloor.floor + (visionRole === 'sourcing' ? 1 : 0)
+        : 0;
+      if (panelProtect > 0 && laneBefore.remainingInCap - requested < panelProtect) {
+        return deny(
+          `vision lane has ${laneBefore.remainingInCap} slot(s) left in cap and ${panelProtect} is protected ` +
+          (visionRole === 'sourcing'
+            ? `for this cell's eyes inspection (1) plus the next panel cell's premise+stock+eyes (${panelFloor.floor})`
+            : `for the next panel cell's premise+stock+eyes (${panelFloor.floor})`) +
+          '; this attempt makes no provider call so the protected vision keeps its slot'
+        );
+      }
+    }
+
     const fromReserve = capOnly ? 0 : Math.max(0, requested - laneBefore.remainingInCap);
     state.usage[day] = state.usage[day] ?? {};
     state.usage[day][lane] = laneBefore.spentToday + requested;
@@ -896,11 +952,12 @@ export function createQuotaBudget(opts?: {
   // Batch 19: the whole read-modify-write runs under the ledger lock
   // so concurrent processes cannot lose each other's counts. Lock
   // timeout = denied spend (fail closed, disclosed, no call made).
-  const trySpend = (
+  const trySpendInternal = (
     lane: QuotaLane,
     n = 1,
     now: number = clock(),
-    opts?: QuotaSpendOptions
+    opts?: QuotaSpendOptions,
+    visionRole: 'sourcing' | 'eyes' = 'sourcing'
   ): QuotaSpendResult => {
     // Batch 37 owner fix: validate BEFORE lock/persist. NaN spend
     // used to be allowed and poison the ledger (spentToday NaN,
@@ -968,11 +1025,20 @@ export function createQuotaBudget(opts?: {
       };
     }
     try {
-      return trySpendLocked(lane, n, now, spendOpts);
+      return trySpendLocked(lane, n, now, spendOpts, visionRole);
     } finally {
       release();
     }
   };
+
+  // Public trySpend is the sourcing entry point (premise/stock/hook
+  // vision); the eyes chain reserves via reserveAttempt below.
+  const trySpend = (
+    lane: QuotaLane,
+    n = 1,
+    now: number = clock(),
+    opts?: QuotaSpendOptions
+  ): QuotaSpendResult => trySpendInternal(lane, n, now, opts, 'sourcing');
 
   // Batch 20B Files API sub-ledger: same ledger lock and
   // count-before-call rule as trySpend; denial is fail-closed.
@@ -1074,7 +1140,11 @@ export function createQuotaBudget(opts?: {
     trySpend,
     reserveAttempt: (lane, opts) => {
       const reserve: QuotaReserveAttempt = () => {
-        const r = trySpend(lane, 1, clock(), opts);
+        // reserveAttempt('vision') is the eyes frame-inspection
+        // chain (its only production caller); sourcing vision goes
+        // through trySpend and carries the extra eyes-slot floor.
+        const r = trySpendInternal(
+          lane, 1, clock(), opts, lane === 'vision' ? 'eyes' : 'sourcing');
         return { allowed: r.allowed, disclosure: r.disclosure, lane };
       };
       OWNER_ISSUED_RESERVATIONS.add(reserve);

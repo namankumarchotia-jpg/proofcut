@@ -587,9 +587,15 @@ function finalizeExportManifestInner(
     const voice = voiceProblems(manifest.voiceDisclosure);
     if (voice.length) throw new Error(`refusing to finalize contradictory voice disclosure: ${voice.join(' ')}`);
   }
+  // 20 Dec panel: a canonical rpf-<32 hex> fingerprint is a
+  // machine hash, not prose — its hex can contain a phone-shaped
+  // digit run by chance and must not read as unsafe prose (the
+  // finance stamp read "missing" downstream for exactly this).
   if (input.planFingerprint !== undefined
     && (typeof input.planFingerprint !== 'string' || !input.planFingerprint.trim()
-      || input.planFingerprint.length > 512 || unsafeProse(input.planFingerprint))) {
+      || input.planFingerprint.length > 512
+      || (!/^(?:rpf-)?[0-9a-f]{16,64}$/.test(input.planFingerprint)
+        && unsafeProse(input.planFingerprint)))) {
     throw new Error('refusing to finalize: planFingerprint is present but empty/corrupt');
   }
   const base: Omit<ExportManifest, 'fingerprint'> = {

@@ -120,7 +120,7 @@ describe('server render MP4 (synthetic media only)', () => {
       visualSourceType: 'text_card',
       visualDescription: 'synthetic text card',
       onScreenCaption: caption,
-      voiceoverLine: 'Synthetic voice line for loudness measurement.',
+      voiceoverLine: 'Synthetic voice line.',
       soundCue: 'none',
       safeZoneNote: 'center',
       transitionIn: 'crossfade',
@@ -239,14 +239,14 @@ describe('square + landscape export reflow (synthetic media only)', () => {
       id: 'synthetic-reflow-run',
       title: 'Synthetic reflow test',
       scenes: [{
-        sceneNumber: 1, durationSec: 2, visualSourceType: 'text_card',
+        sceneNumber: 1, durationSec: 4, visualSourceType: 'text_card',
         visualDescription: 'synthetic text card',
         onScreenCaption: 'a longer synthetic caption that must wrap inside the safe zone',
-        voiceoverLine: 'Synthetic voice line for loudness measurement.',
+        voiceoverLine: 'Synthetic voice line.',
         soundCue: 'none', safeZoneNote: 'center',
         transitionIn: 'crossfade', captionAnimation: 'word_stagger',
       }],
-      audioWavBase64: syntheticWavBase64(2),
+      audioWavBase64: syntheticWavBase64(4),
     } as never;
     const workspace = { id: creatorId, materials: [] } as never;
     try {
@@ -524,7 +524,11 @@ describe('batch 8 unified punch plan + filter (pure)', () => {
   it('one filter graph for all scene types; null when no punches', () => {
     const f = buildUnifiedPunchFilter([1.2, 3.6, 6.0], 540, 960);
     assert.ok(f);
-    assert.match(f, /scale=w='trunc\(iw\*\(1\+if\(between\(t,1\.200,1\.560\)/);
+    // Decay-end regression (21 Dec): envelope clamped at 0 and
+    // scaled dims clamped at crop size, so the t=6.360 frame
+    // cannot scale to 538x958 under crop=540:960.
+    assert.match(f, /scale=w='max\(540,trunc\(iw\*\(1\+if\(between\(t,1\.200,1\.560\),0\.1\*max\(0,1-\(t-1\.200\)\/0\.36\)/);
+    assert.match(f, /h='max\(960,trunc\(ih\*\(1\+/);
     assert.match(f, /between\(t,3\.600,3\.960\)/);
     assert.match(f, /between\(t,6\.000,6\.360\)/);
     assert.match(f, /eval=frame/);
@@ -570,9 +574,9 @@ describe('batch 8 verdict render: punch fires on video + text-card + image (synt
         'color=c=0x181818:s=540x960,drawbox=x=120:y=320:w=200:h=200:color=blue:t=fill',
         '-frames:v', '1', path.join(mediaDir, 'img.png')], { timeout: 60_000 });
       const defs = [
-        { caption: 'Savings verdict one', line: 'Your savings account quietly loses to inflation every year.', type: 'licensed_stock', asset: 'vid-1' },
-        { caption: 'Fees verdict two', line: 'Hidden fees eat the interest before you ever see it.', type: 'text_card', asset: undefined },
-        { caption: 'Cash verdict three', line: 'Cash under the mattress is a slow certain loss.', type: 'licensed_stock', asset: 'img-1' },
+        { caption: 'Savings verdict one', line: 'Your savings quietly lose to inflation.', type: 'licensed_stock', asset: 'vid-1' },
+        { caption: 'Fees verdict two', line: 'Hidden fees eat your interest first.', type: 'text_card', asset: undefined },
+        { caption: 'Cash verdict three', line: 'Cash at home is a slow certain loss.', type: 'licensed_stock', asset: 'img-1' },
       ];
       const scenes = defs.map((s, i) => ({
         sceneNumber: i + 1, durationSec: 2.4, visualSourceType: s.type, visualAssetId: s.asset,

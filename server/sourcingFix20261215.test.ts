@@ -14,6 +14,7 @@ import {
 import { fetchSearchApi } from './searchApiFetch';
 import { fetchPinnedDownload } from './pinnedDownloadFetch';
 import {
+  KEYLESS_SEARCH_USER_AGENT,
   mediaUrlTextUnsafe,
   searchWikimediaImages,
   searchOpenverseImages,
@@ -214,6 +215,53 @@ describe('Wikimedia rung', () => {
     expect(items[0].licence).toBe('CC BY-SA 4.0');
     expect(items[0].creatorCredit).toBe('Jane Doe');
     expect(items[0].mediaUrl).not.toContain('utm_');
+  });
+});
+
+describe('Wikimedia zero reasons (21 Dec smoke fix)', () => {
+  test('HTTP 200 API error (maxlag) is named, not a silent empty pool', async () => {
+    const notes: string[] = [];
+    const items = await searchWikimediaImages('inflation money', {
+      fetchImpl: jsonFetch({
+        error: { code: 'maxlag', info: 'Waiting for lagged servers' },
+      }),
+      onNote: (n) => notes.push(n),
+    });
+    expect(items).toEqual([]);
+    expect(notes.join(' ')).toContain('API error maxlag');
+  });
+
+  test('raw pages all screened out is disclosed with counts', async () => {
+    const notes: string[] = [];
+    const items = await searchWikimediaImages('money', {
+      fetchImpl: jsonFetch({
+        query: { pages: { 1: {
+          pageid: 1, title: 'File:Icon.svg',
+          imageinfo: [{ mime: 'image/svg+xml', url: 'https://upload.wikimedia.org/i.svg', extmetadata: {} }],
+        } } },
+      }),
+      onNote: (n) => notes.push(n),
+    });
+    expect(items).toEqual([]);
+    expect(notes.join(' ')).toContain('1 raw page(s)');
+    expect(notes.join(' ')).toContain('screened out');
+  });
+
+  test('descriptive keyless UA + 20-raw page on the wire', async () => {
+    const seen: Array<{ url: string; ua: string }> = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      seen.push({
+        url: String(url),
+        ua: String((init?.headers as Record<string, string>)?.['User-Agent'] ?? ''),
+      });
+      return new Response(JSON.stringify({ query: { pages: {} } }), {
+        status: 200, headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    await searchWikimediaImages('piggy bank', { fetchImpl });
+    expect(seen[0].ua).toBe(KEYLESS_SEARCH_USER_AGENT);
+    expect(seen[0].ua).toContain('ProofCut');
+    expect(seen[0].url).toContain('gsrlimit=20');
   });
 });
 

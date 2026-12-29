@@ -25,7 +25,7 @@
  */
 import type { AssetProvenance, ReelRun, ReelScene } from '../types/studio';
 import { lintRunCoherence, type CoherenceLintReport, type LintSceneInput } from './coherenceLint';
-import { getTransitionDurationSec, KEN_BURNS_PRESETS, SCENE_TRANSITIONS } from './editingEffects';
+import { getTransitionDurationSec, isWellFormedVisualAssetId, KEN_BURNS_PRESETS, SCENE_TRANSITIONS } from './editingEffects';
 import type { ReelRecipe } from './reelRecipe';
 import { isTextCardScene } from './textCardTreatment';
 import {
@@ -146,7 +146,9 @@ function recipeValid(recipe: unknown): recipe is ReelRecipe {
 function safeMaterials(materials: unknown): AssetProvenance[] {
   if (!Array.isArray(materials) || materials.length > LINT_MAX_MATERIALS) return [];
   return materials.filter((m): m is AssetProvenance => isRec(m)
-    && !!cleanText(m.id, 200)
+    // Material ids embed epoch-ms timestamps; id-shape validation,
+    // not the prose phone screen (18 Dec panel fix).
+    && isWellFormedVisualAssetId(m.id)
     && (m.tags === undefined || m.tags === null
       || (Array.isArray(m.tags) && m.tags.length <= 50
         && m.tags.every((t) => !!cleanText(t, 100))))
@@ -243,7 +245,12 @@ function buildLintInputsInner(src: LintInputSource): LintSceneInput[] {
     const sceneStartSec = cursor;
     cursor += sc.durationSec;
     const next = src.scenes[i + 1];
-    const assetId = cleanText(sc.visualAssetId, 200);
+    // Asset ids are registry keys, not prose: a sourced id's
+    // epoch-ms timestamp segment (mat-stock-<ts>-xxxx) is not a
+    // phone number. Id-shaped validation only (18 Dec panel fix);
+    // a malformed id still resolves to no asset, fail-closed.
+    const assetId = isWellFormedVisualAssetId(sc.visualAssetId)
+      ? sc.visualAssetId : undefined;
     const asset = assetId ? materials.find((m) => m.id === assetId) : undefined;
     const frame = frames.find((f) => isRec(f) && f.sceneNumber === sc.sceneNumber);
     const voiceWindowOk = finiteIn(sc.voiceLineStartSec, 0, 3600)

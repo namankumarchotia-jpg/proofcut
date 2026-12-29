@@ -89,17 +89,39 @@ export { providerHealth } from './providerHealth';
 export const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 /**
- * Text stages try Flash-Lite first: FREE_PROVIDERS.md (8 Dec 2026) found
- * full-Flash free quota is the binding constraint (~20/day observed) while
- * Flash-Lite is free-of-charge on official pricing with a reportedly much
- * higher free allowance (exact per-model limits unpublished — unverified).
- * Vision stages keep the primary model first for image quality.
+ * Flash-Lite first for text AND vision. FREE_PROVIDERS.md (8 Dec
+ * 2026) found full-Flash free quota is the binding constraint
+ * (~20/day observed) while Flash-Lite is free-of-charge on official
+ * pricing with a reportedly much higher free allowance (exact
+ * per-model limits unpublished — unverified). Vision used to keep
+ * the primary model first "for image quality"; 18 Dec 2026 that
+ * seat (gemini-4-hydrogen) 429'd on grounding and timed out on
+ * eyes while Flash-Lite answered script/STT/critique all day — and
+ * the timeout then blocked its sibling, so eyes went blind with a
+ * healthy seat uncalled. The proven seat leads; hydrogen is the
+ * fallback attempt (quota-floor permitting), never the gatekeeper.
  */
-export function geminiModelOrder(hasImages: boolean): string[] {
-  return hasImages === true
-    ? [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]
-    : [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL];
+export function geminiModelOrder(_hasImages: boolean): string[] {
+  return [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL];
 }
+
+/** Test seam shape: build the Gemini client per key (mocked, no quota). */
+export type GeminiClientFactory = (apiKey: string) => {
+  models: {
+    generateContent: (req: {
+      model: string;
+      contents: unknown;
+      config?: Record<string, unknown>;
+    }) => Promise<{
+      text?: string;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        thoughtsTokenCount?: number;
+      };
+    }>;
+  };
+};
 /**
  * Meta Model API (dev.meta.ai) — PAID provider, opt-in only.
  * The user must create their own key in the Model API dashboard and add it
@@ -179,6 +201,22 @@ function readNonEmptyEnv(name: string, minLength = 8): string | null {
     return null;
   }
   return raw;
+}
+
+/**
+ * 17 Dec panel fix: dead fallbacks (OpenRouter 503, OpenAI no-balance
+ * 429) must not chain-fail a cell. On panel days
+ * (PROOFCUT_PANEL_VERIFIED_FALLBACKS_ONLY=1) those seats run only if
+ * live-verified: recent measured success (24h) or named in
+ * PROOFCUT_VERIFIED_FALLBACKS after a real preflight probe.
+ * Otherwise skipped disclosed — never attempted, never fatal.
+ */
+export function fallbackSeatVerified(provider: 'openrouter' | 'openai'): boolean {
+  if (process.env.PROOFCUT_PANEL_VERIFIED_FALLBACKS_ONLY !== '1') return true;
+  const named = (process.env.PROOFCUT_VERIFIED_FALLBACKS ?? '')
+    .split(',').map((s) => s.trim().toLowerCase());
+  return named.includes(provider)
+    || providerHealth.recentlySuccessful(provider, 24 * 60 * 60_000);
 }
 
 export function resolveGoogleKeyPrimary(keySource: GeminiKeySource = 'platform'): string | null {
@@ -534,7 +572,7 @@ interface StepOutput {
  * Multi-LLM Fallback Chain:
  *   1. Meta Model API (muse-spark-1.3) — PAID, FIRST only when MODEL_API_KEY is set
  *      (user opted in by adding the key; avoids dead Gemini retries eating the deadline)
- *   2. Gemini (text: gemini-3.1-flash-lite -> gemini-4-hydrogen; vision: reverse;
+ *   2. Gemini (gemini-3.1-flash-lite -> gemini-4-hydrogen, text and vision;
  *      Google Key #2 if present)
  *   3. Free seats, ranked (FREE_PROVIDERS.md): Groq (openai/gpt-oss-120b -> gpt-oss-20b)
  *      -> Cloudflare Workers AI (@cf/openai/gpt-oss-20b, needs token + account id)
@@ -587,22 +625,7 @@ export async function callMultiLlmChain(params: {
   pinnedResolver?: DnsResolver;
   pinnedConnector?: PinnedConnector;
   /** Test seam: build the Gemini client per key (mocked, no quota). */
-  geminiClientFactory?: (apiKey: string) => {
-    models: {
-      generateContent: (req: {
-        model: string;
-        contents: unknown;
-        config?: Record<string, unknown>;
-      }) => Promise<{
-        text?: string;
-        usageMetadata?: {
-          promptTokenCount?: number;
-          candidatesTokenCount?: number;
-          thoughtsTokenCount?: number;
-        };
-      }>;
-    };
-  };
+  geminiClientFactory?: GeminiClientFactory;
 }): Promise<MultiLlmResult> {
   // Batch 43: exact validation BEFORE any provider call or quota
   // reservation. Corrupt params throw plainly; finite-but-out-of-
@@ -776,7 +799,7 @@ export async function callMultiLlmChain(params: {
           model,
           prompt: params.prompt,
           expectJson: params.expectJson,
-          timeoutMs: budget,
+          timeoutMs: provider === 'openrouter' ? Math.min(budget, 15_000) : budget,
           imageParts: provider === 'openai' ? params.imageParts : undefined,
           extraHeaders,
           fetchImpl: params.fetchImpl,
@@ -875,7 +898,9 @@ export async function callMultiLlmChain(params: {
     }
 
     const openRouterKey = readNonEmptyEnv('OPENROUTER_API_KEY');
-    if (openRouterKey && !hasImages) {
+    if (openRouterKey && !hasImages && !fallbackSeatVerified('openrouter')) {
+      notConfigured.push('openrouter/free: skipped (panel day — seat not live-verified by preflight/recent success; dead fallback never chain-fails a cell)');
+    } else if (openRouterKey && !hasImages) {
       for (const freeModel of OPENROUTER_FREE_MODELS) {
         addCompatible('openrouter', 'https://openrouter.ai/api/v1/chat/completions', openRouterKey, freeModel, {
           // Batch 43: referer is a validated http(s) origin only —
@@ -902,7 +927,9 @@ export async function callMultiLlmChain(params: {
     if (metaKey && !hasImages && !metaFirst) addCompatible('meta', META_MODEL_API_CHAT_URL, metaKey, META_MODEL_API_MODEL);
 
     const openaiKey = readNonEmptyEnv('OPENAI_API_KEY');
-    if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
+    if (openaiKey && !fallbackSeatVerified('openai')) {
+      notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (panel day — seat not live-verified by preflight/recent success; dead fallback never chain-fails a cell)`);
+    } else if (openaiKey) addCompatible('openai', 'https://api.openai.com/v1/chat/completions', openaiKey, OPENAI_FALLBACK_MODEL);
     else notConfigured.push(`openai/${OPENAI_FALLBACK_MODEL}: skipped (no OPENAI_API_KEY)`);
 
     const grokKey = readNonEmptyEnv('XAI_API_KEY') ?? readNonEmptyEnv('GROK_API_KEY');
@@ -925,6 +952,13 @@ export async function callMultiLlmChain(params: {
       // ears lane got in batch 17). Non-Gemini seats continue: Groq's
       // per-model free quota is a different pool.
       stopProviderOn429: (provider) => provider === 'gemini',
+      // Vision (18 Dec): a model-specific hang must not block the
+      // sibling Gemini model — eyes has no other configured vision
+      // provider on panel days, so provider-scoped timeout blocking
+      // turned one hung seat into a blind cell. The sibling attempt
+      // still reserves quota first (floor-denied = disclosed, no
+      // call), and 429 still stops the provider above.
+      timeoutScope: hasImages ? 'step' : 'provider',
       // Batch 84 seat budget: every provider attempt (Gemini and
       // non-Gemini, retries included) reserves against one bounded
       // per-chain budget before the call — 16 uncounted calls from
@@ -968,7 +1002,13 @@ export async function callMultiLlmChain(params: {
             ? `gemini:${a.step.match(/\((Google Key #\d)\)/)?.[1] ?? 'Google Key #1'}`
             : a.provider;
         if (a.status === 'ok') providerHealth.recordSuccess(healthKey, a.ms, a.model);
-        else providerHealth.remember(healthKey, a.status, a.model);
+        else providerHealth.remember(
+          healthKey,
+          // No-balance 429 is account-level: bench 30m like 402,
+          // not 60s seat cooling that re-taxes the next cell.
+          a.status === 429 && /insufficient|balance/i.test(a.detail ?? '') ? 402 : a.status,
+          a.model,
+        );
         try {
           params.onAttempt?.({
             stage: params.stage ?? 'LLM call',

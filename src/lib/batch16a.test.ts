@@ -315,7 +315,7 @@ describe('batch16a stake-hook generation', () => {
     assert.equal(unknownNiche.niche, null);
   });
 
-  it('generic hooks rejected; numbered promise fits or honestly refuses', () => {
+  it('generic hooks rejected; numbered promise dropped when generic (20 Dec)', () => {
     const numbered = generateStakeHookCandidates({
       niche: 'finance',
       buyerDetail: NICHE_FIXTURES[0][1],
@@ -323,12 +323,16 @@ describe('batch16a stake-hook generation', () => {
     });
     assert.equal(numbered.binding, 'bound');
     for (const c of numbered.candidates) {
-      assert.match(c.text, /^5 reasons /);
+      // 20 Dec gate: numbered+stake alone is generic-eliminated, so
+      // generation ships the non-numbered specific stake title and
+      // discloses the dropped numbered promise.
+      assert.doesNotMatch(c.text, /^5 reasons /);
       assert.ok(c.text.length <= 28);
       assert.ok(isSpecificStakeCandidate(c), c.text);
     }
+    assert.match(numbered.disclosure, /numbered promise dropped/);
     assert.ok(
-      numbered.rejected.some((r) => /over the 28-char cap|off-format/.test(r.reason))
+      numbered.rejected.some((r) => /generic numbered form/.test(r.reason))
     );
     // A point count that cannot fit with the stake refuses rather
     // than shipping a generic or off-format hook.
@@ -338,7 +342,9 @@ describe('batch16a stake-hook generation', () => {
       pointCount: 5,
     });
     if (impossible.binding === 'bound') {
-      for (const c of impossible.candidates) assert.match(c.text, /^5 reasons /);
+      for (const c of impossible.candidates) {
+        assert.doesNotMatch(c.text, /^5 reasons /);
+      }
     } else {
       assert.equal(impossible.candidates.length, 0);
       assert.match(impossible.disclosure, /non-binding/);

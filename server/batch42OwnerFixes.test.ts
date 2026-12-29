@@ -27,7 +27,7 @@ describe('batch42 sourcingDeadline owner', () => {
     const ok = createSourcingBudget({ budgetMs: 60_000, now: () => 1000 });
     expect(ok.exhausted()).toBe(false);
     expect(ok.capTimeoutMs(180_000)).toBe(60_000);
-    expect(createSourcingBudget({ now: () => 1000 }).budgetMs).toBe(240_000);
+    expect(createSourcingBudget({ now: () => 1000 }).budgetMs).toBe(120_000);
   });
   test('corrupt minAttemptMs never disables exhaustion; scaled-down honoured', async () => {
     let now = 1000;

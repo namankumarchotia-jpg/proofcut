@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { execFile, execFileSync } from 'child_process';
 import { promisify } from 'util';
+import { createHash } from 'crypto';
 const execFileAsync = promisify(execFile);
 import type {
   BrandKit,
@@ -61,7 +62,8 @@ function assertDims82(W: unknown, H: unknown): void {
   }
 }
 const screenedEcho82 = (v: unknown): string =>
-  typeof v === 'string' && v.length <= 128 && !groundingTextSensitive(v)
+  typeof v === 'string' && v.length <= 128
+    && (/^(?:rpf-)?[0-9a-f]{16,64}$/.test(v) || !groundingTextSensitive(v))
     ? v : '(withheld)';
 import {
   planSeamRenderApply,
@@ -451,11 +453,19 @@ export function buildUnifiedPunchFilter(
     .map((t) => {
       const start = t.toFixed(3);
       const end = (t + PUNCH_DECAY_SEC).toFixed(3);
-      return `if(between(t,${start},${end}),${PUNCH_ZOOM}*(1-(t-${start})/${PUNCH_DECAY_SEC}),0)`;
+      // max(0,...): at the decay-end frame (between() is inclusive)
+      // float rounding can make (t-start)/decay a hair over 1, so
+      // the envelope went epsilon-negative and trunc(.../2)*2
+      // dropped the scaled frame 2px under the crop size
+      // (punch at 6.0s: t=6.36 scaled 538x958, crop=540:960
+      // rejected as too big). Clamp the envelope at 0, and clamp
+      // each scaled dimension at the crop size below, so the
+      // crop input can never be smaller than the crop.
+      return `if(between(t,${start},${end}),${PUNCH_ZOOM}*max(0,1-(t-${start})/${PUNCH_DECAY_SEC}),0)`;
     })
     .join('+');
   return (
-    `scale=w='trunc(iw*(1+${envelope})/2)*2':h='trunc(ih*(1+${envelope})/2)*2':eval=frame:flags=bilinear,` +
+    `scale=w='max(${width},trunc(iw*(1+${envelope})/2)*2)':h='max(${height},trunc(ih*(1+${envelope})/2)*2)':eval=frame:flags=bilinear,` +
     `crop=${width}:${height}:(iw-ow)/2:(ih-oh)/2,setsar=1,format=yuv420p`
   );
 }
@@ -673,6 +683,46 @@ export interface ServerRenderQa {
   notes: string[];
 }
 
+/**
+ * Well-formed plan fingerprint: rpf-<32 hex> as minted by
+ * renderPlanFingerprint, or a bare 16-64 hex digest (the shape
+ * exportManifest already accepts). Anything else is forged.
+ *
+ * 20 Dec 2026 panel root cause (finance stamp "missing", fitness
+ * ok): both files carried the stamp, but the finance hex
+ * (rpf-a03a22b57ed25189661919379ac85947) contains a long digit
+ * run that trips the prose sensitive-text screen (phone-shaped),
+ * so parse withheld it to null and QA reported MISSING. A
+ * shape-validated machine fingerprint is not prose: exact-shape
+ * stamps are exempt from the sensitive screen everywhere they
+ * are read/echoed; non-shape values stay screened as before.
+ */
+export const PLAN_FINGERPRINT_SHAPE = /^(?:rpf-)?[0-9a-f]{16,64}$/;
+export function isPlanFingerprintShape(v: unknown): v is string {
+  return typeof v === 'string' && PLAN_FINGERPRINT_SHAPE.test(v);
+}
+
+/**
+ * Fold render-variant suffixes (LUT / seam / format-seam) into
+ * the fingerprint hash so the stamped value always keeps the
+ * canonical rpf-<32 hex> shape. Previously suffixes were
+ * appended verbatim (rpf-....lut-warm), which every shape check
+ * downstream (planStampVerdict, manifest audit) read as
+ * malformed/missing even though the stamp was present.
+ */
+export function canonicalPlanFingerprint(
+  base: string,
+  variantParts: readonly string[] = [],
+): string {
+  const parts = variantParts.filter((v) => typeof v === 'string' && v.length > 0);
+  if (parts.length === 0) return base;
+  const digest = createHash('sha256')
+    .update(`${base}|${parts.join('|')}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `rpf-${digest}`;
+}
+
 /** Parse ffprobe JSON (streams+format) into QA fields. Pure. */
 export function parseRenderProbeJson(raw: string): Omit<ServerRenderQa, 'measuredLufs'|'measuredTruePeakDb'|'loudnessWithinTolerance'|'planStampVerified'|'passed'|'notes'> {
   if (typeof raw !== 'string' || raw.length > 1_048_576) {
@@ -702,9 +752,15 @@ export function parseRenderProbeJson(raw: string): Omit<ServerRenderQa, 'measure
     videoCodec: codec82(video?.codec_name),
     audioCodec: codec82(audio?.codec_name),
     hasAudio: Boolean(audio),
-    // Stamp echoes only when slug-shaped and screened.
-    stampedPlanFingerprint: stamp && /^[A-Za-z0-9._-]{1,256}$/.test(stamp)
-      && !groundingTextSensitive(stamp) ? stamp : null,
+    // Stamp echoes when canonical-shaped (exempt from the prose
+    // sensitive screen — see PLAN_FINGERPRINT_SHAPE note) or
+    // slug-shaped and screened (legacy suffixed stamps still
+    // read back so the verdict can name the mismatch).
+    stampedPlanFingerprint: stamp
+      && (isPlanFingerprintShape(stamp)
+        || (/^[A-Za-z0-9._-]{1,256}$/.test(stamp)
+          && !groundingTextSensitive(stamp)))
+      ? stamp : null,
   };
 }
 
@@ -713,10 +769,6 @@ export function parseRenderProbeJson(raw: string): Omit<ServerRenderQa, 'measure
  * (stamp reported only); false on mismatch OR missing stamp when an
  * expectation exists — an unstamped artefact cannot verify.
  */
-/** Well-formed plan fingerprint: rpf-<32 hex> as minted by
- * renderPlanFingerprint, or a bare 16-64 hex digest (the shape
- * exportManifest already accepts). Anything else is forged. */
-const PLAN_FINGERPRINT_SHAPE = /^(?:rpf-)?[0-9a-f]{16,64}$/;
 export function planStampVerdict(
   stamped: string | null,
   expected: string | undefined,
@@ -732,7 +784,7 @@ export function planStampVerdict(
   if (typeof expected !== 'string' || !PLAN_FINGERPRINT_SHAPE.test(expected)) {
     return {
       verified: false,
-      note: 'Render plan fingerprint expectation is malformed (withheld) — artefact cannot be verified against its plan.',
+      note: 'Render plan fingerprint expectation is malformed (withheld) — artefact cannot be verified against its plan; approval/export blocked disclosed until re-rendered with a canonical stamp.',
     };
   }
   if (typeof stamped === 'string' && PLAN_FINGERPRINT_SHAPE.test(stamped)
@@ -742,8 +794,8 @@ export function planStampVerdict(
   return {
     verified: false,
     note: stamped
-      ? `Render plan fingerprint MISMATCH: file stamped ${screenedEcho82(stamped)}, plan is ${screenedEcho82(expected)} — this file was rendered from a different plan.`
-      : `Render plan fingerprint stamp MISSING: expected ${screenedEcho82(expected)}, file metadata carries none — artefact cannot be verified against its plan.`,
+      ? `Render plan fingerprint MISMATCH: file stamped ${screenedEcho82(stamped)}, plan is ${screenedEcho82(expected)} — this file was rendered from a different plan; approval/export blocked disclosed until re-rendered.`
+      : `Render plan fingerprint stamp MISSING: expected ${screenedEcho82(expected)}, file metadata carries none — artefact cannot be verified against its plan; approval/export blocked disclosed until re-rendered with the stamp.`,
   };
 }
 
@@ -1490,7 +1542,11 @@ export async function renderRunToServerMp4(params: {
   // stamped into the MP4 metadata below and verified by probe QA.
   // Batch 32: a spliced LUT look is part of the rendered plan, so
   // it is bound into the stamp (preset id is guard-validated).
-  const planFingerprint =
+  // Variant material (LUT/seam/format) folds into the hash via
+  // canonicalPlanFingerprint so the stamp always keeps the
+  // canonical rpf-<32 hex> shape QA verifies (20 Dec panel:
+  // verbatim suffixes read as malformed/missing downstream).
+  const planFingerprint = canonicalPlanFingerprint(
     renderPlanFingerprint({
       run,
       width: renderW,
@@ -1499,16 +1555,22 @@ export async function renderRunToServerMp4(params: {
       karaokeStyle: params.karaokeStyle,
       captionAnimationOverride: params.captionAnimationOverride,
       transitionOverride: params.transitionOverride,
-    }) + (batch32PreRender.lutFilterToApply ? `.lut-${batch32PreRender.lutPresetId}` : '')
-    + (params.seamApply?.approved
-      ? `.seam-${seamRenderFingerprint((run.scenes ?? []).map((sc) => ({
-          durationSec: sc.durationSec,
-          visualSourceType: sc.visualSourceType,
-          soundCue: sc.soundCue,
-          voiceoverLine: sc.voiceoverLine,
-        })))}`
-      : '')
-    + (formatSeamGate?.applied ? `.fmt-${formatSeamGate.format}-${formatSeamGate.fingerprint}` : '');
+    }),
+    [
+      ...(batch32PreRender.lutFilterToApply
+        ? [`lut-${batch32PreRender.lutPresetId}`] : []),
+      ...(params.seamApply?.approved
+        ? [`seam-${seamRenderFingerprint((run.scenes ?? []).map((sc) => ({
+            durationSec: sc.durationSec,
+            visualSourceType: sc.visualSourceType,
+            soundCue: sc.soundCue,
+            voiceoverLine: sc.voiceoverLine,
+          })))}`]
+        : []),
+      ...(formatSeamGate?.applied
+        ? [`fmt-${formatSeamGate.format}-${formatSeamGate.fingerprint}`] : []),
+    ],
+  );
   const editPlanExecution = planEditPlanRenderExecution(run);
   if (!run.scenes || run.scenes.length === 0) {
     throw new Error('Cannot render MP4: this run has 0 scenes.');

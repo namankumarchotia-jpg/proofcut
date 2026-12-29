@@ -46,6 +46,7 @@ import {
   fitRapidListTitle,
   rapidListLayout,
 } from './rapidListFormat';
+import { captionTruncatesSpokenMeaning } from './captionGrammar';
 
 // The end-card text fit lives in rapidListFormat so layout geometry and
 // rendering share it; re-exported here for existing importers.
@@ -439,6 +440,116 @@ export function wrapCaptionLines(text: string, maxCharsPerLine: number): string 
   return wrapCaptionLinesUnchecked(text, maxCharsPerLine);
 }
 
+/** Sound-off reading ceiling enforced in the render path itself. */
+export const CAPTION_MAX_CPS = 20;
+/** Reserve-band line budget: captions never burn past 2 lines. */
+export const CAPTION_MAX_LINES = 2;
+
+export interface PlannedCaptionCue {
+  /** Wrapped cue text (\n joins, <= CAPTION_MAX_LINES lines). */
+  text: string;
+  startOffsetSec: number;
+  endOffsetSec: number;
+  cps: number;
+}
+
+export type CaptionCuePlan =
+  | { ok: true; cues: PlannedCaptionCue[]; split: boolean; maxCps: number }
+  | { ok: false; reason: string; cps: number };
+
+/**
+ * Render-path caption enforcement (20 Dec 2026 panel: truncated
+ * fitness captions, sound-off 3; CPS/line checks existed only as
+ * pre-checks while the burner shrank type past the band and
+ * burned >2-line, >20 CPS text). Plans sequential cues inside
+ * the scene window: every cue wraps to <=2 lines at the burned
+ * chars/line inside the safe insets, every word of the complete
+ * text is carried (split across cues disclosed by the caller,
+ * never truncated), and each cue's chars/sec stays <=20 with
+ * time allocated proportional to cue length. When the complete
+ * text cannot be read at <=20 CPS inside the window the plan
+ * refuses with the measured CPS — the render blocks disclosed
+ * instead of burning unreadable or cut text.
+ */
+export function planCaptionCues(params: {
+  text: string;
+  windowSec: number;
+  maxCharsPerLine: number;
+  maxCps?: number;
+  maxLines?: number;
+}): CaptionCuePlan {
+  const text = typeof params?.text === 'string'
+    ? params.text.replace(/\s+/g, ' ').trim() : '';
+  const windowSec = params?.windowSec;
+  const maxCps = typeof params?.maxCps === 'number'
+    && Number.isFinite(params.maxCps) && params.maxCps > 0
+    ? params.maxCps : CAPTION_MAX_CPS;
+  const maxLines = Number.isInteger(params?.maxLines)
+    && (params.maxLines as number) >= 1 && (params.maxLines as number) <= 4
+    ? params.maxLines as number : CAPTION_MAX_LINES;
+  if (!text) return { ok: false, reason: 'caption text empty — nothing to burn, never a blank cue passed as captioned', cps: 0 };
+  if (typeof windowSec !== 'number' || !Number.isFinite(windowSec) || windowSec <= 0) {
+    return { ok: false, reason: 'caption window corrupt/non-positive — CPS unmeasured, render blocked disclosed', cps: 0 };
+  }
+  const cps = text.length / windowSec;
+  if (cps > maxCps) {
+    return {
+      ok: false,
+      cps: Math.round(cps * 10) / 10,
+      reason: `complete caption runs ${cps.toFixed(1)} chars/sec in its ${windowSec.toFixed(2)}s window, above the ${maxCps} CPS readable ceiling — shorten the line or hold the scene longer; the render blocks instead of burning unreadable or truncated text`,
+    };
+  }
+  // Greedy word chunks, each wrapping to <= maxLines. A single
+  // over-long word hard-wraps inside its cue (characters kept).
+  const words = text.split(' ');
+  const chunks: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (current
+      && wrapCaptionLinesUnchecked(candidate, params.maxCharsPerLine).split('\n').length > maxLines) {
+      chunks.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) chunks.push(current);
+  // A lone word wrapping past the band cannot split at a word
+  // boundary; refuse rather than shrink below the x-height floor.
+  for (const chunk of chunks) {
+    const lines = wrapCaptionLinesUnchecked(chunk, params.maxCharsPerLine).split('\n').length;
+    if (lines > maxLines) {
+      return {
+        ok: false,
+        cps: Math.round(cps * 10) / 10,
+        reason: `a single caption word wraps to ${lines} lines at ${Math.floor(params.maxCharsPerLine)} chars/line, past the ${maxLines}-line reserve band — shorten it; type is never shrunk below the readable floor to fit`,
+      };
+    }
+  }
+  const totalChars = chunks.reduce((a, c) => a + c.length, 0) || 1;
+  let cursor = 0;
+  const cues = chunks.map((chunk, i) => {
+    const dur = i === chunks.length - 1
+      ? windowSec - cursor
+      : windowSec * (chunk.length / totalChars);
+    const cue: PlannedCaptionCue = {
+      text: wrapCaptionLinesUnchecked(chunk, params.maxCharsPerLine),
+      startOffsetSec: Math.round(cursor * 1000) / 1000,
+      endOffsetSec: Math.round((cursor + dur) * 1000) / 1000,
+      cps: dur > 0 ? Math.round((chunk.length / dur) * 10) / 10 : 0,
+    };
+    cursor += dur;
+    return cue;
+  });
+  return {
+    ok: true,
+    cues,
+    split: cues.length > 1,
+    maxCps: Math.max(...cues.map((c) => c.cps)),
+  };
+}
+
 export interface RenderGeometryMeasurement {
   /** First-frame text elements for the profile-grid crop band. */
   coverBoxes: Array<{ label: string; y: number; height: number }>;
@@ -687,7 +798,7 @@ export function measureRenderGeometry(params: {
       ),
     );
   const floorPx = Math.round(layout.fontSizePx * 0.55 * 10) / 10;
-  while (longestLines() > 3 && layout.fontSizePx > floorPx) {
+  while (longestLines() > CAPTION_MAX_LINES && layout.fontSizePx > floorPx) {
     layout.fontSizePx = Math.max(floorPx, Math.round(layout.fontSizePx * 0.9 * 10) / 10);
     layout.maxCharsPerLine = Math.max(
       12,
@@ -1255,10 +1366,13 @@ function buildAssSubtitleForRunInner(params: {
         minFontPx: Math.min(RAPID_LIST_MIN_END_CARD_FONT_PX, rlLayout.endCard.ctaFontPx),
       })
     : null;
-  // Batch 14 safe-zone fit: a long caption wraps past 3 lines at the
-  // style size and grows out of the caption zone. Shrink the MainCap
-  // type (and widen chars/line to match) until the longest caption fits
-  // 3 lines, floor 55% of the style size. Rapid-list has no MainCap.
+  // Batch 14 safe-zone fit, tightened 20 Dec panel: a long caption
+  // wraps past the 2-line reserve band at the style size and grows
+  // out of the caption zone. Shrink the MainCap type (and widen
+  // chars/line to match) until the longest caption fits the
+  // 2-line band, floor 55% of the style size; a caption still past
+  // the band at the floor blocks below disclosed. Rapid-list has
+  // no MainCap.
   if (!run.rapidList) {
     const charFactor = spec.uppercase ? 0.6 : 0.55;
     const longestLines = () =>
@@ -1273,7 +1387,7 @@ function buildAssSubtitleForRunInner(params: {
         ),
       );
     const floorPx = Math.round(layout.fontSizePx * 0.55 * 10) / 10;
-    while (longestLines() > 3 && layout.fontSizePx > floorPx) {
+    while (longestLines() > CAPTION_MAX_LINES && layout.fontSizePx > floorPx) {
       layout.fontSizePx = Math.max(floorPx, Math.round(layout.fontSizePx * 0.9 * 10) / 10);
       layout.maxCharsPerLine = Math.max(
         12,
@@ -1329,6 +1443,46 @@ function buildAssSubtitleForRunInner(params: {
   const speechWindows = measuredSpeechWindows(run);
   let cursor = 0;
 
+  // 20 Dec panel render-path enforcement: the spoken subtitle is
+  // planned as sequential cues at the BURNED font's chars/line
+  // (safe insets via layout margins), each <=2 lines in the
+  // reserve band and <=20 CPS, carrying the complete spoken text
+  // split across cues disclosed in an ASS comment. A line that
+  // cannot be read in its window blocks the render disclosed —
+  // type is never shrunk past the band and text never truncated.
+  const spokenCharsPerLine = Math.max(
+    8,
+    Math.min(44, Math.floor(layout.safeWidthPx / (layout.spokenFontSizePx * 0.55))),
+  );
+  const emitSpokenSubtitle = (
+    sceneIdx: number,
+    text: string,
+    startSec: number,
+    endSec: number,
+    x: number,
+  ): void => {
+    const plan = planCaptionCues({
+      text,
+      windowSec: endSec - startSec,
+      maxCharsPerLine: spokenCharsPerLine,
+    });
+    if (!plan.ok) {
+      throw assBlockedError(
+        `buildAssSubtitleForRun: scene ${sceneIdx + 1} spoken caption blocked — ${plan.reason}.`,
+      );
+    }
+    if (plan.split) {
+      assNotes.push(
+        `scene ${sceneIdx + 1} spoken caption split across ${plan.cues.length} cues disclosed (complete text carried, each <=${CAPTION_MAX_LINES} lines in the reserve band, max ${plan.maxCps} CPS <= ${CAPTION_MAX_CPS})`,
+      );
+    }
+    for (const cue of plan.cues) {
+      events.push(
+        `Dialogue: 3,${formatAssTimestamp(startSec + cue.startOffsetSec)},${formatAssTimestamp(startSec + cue.endOffsetSec)},SpokenSub,,0,0,0,,{\\an4\\pos(${x},${layout.subtitleY})\\fad(90,90)}${escapeAssText(cue.text)}`
+      );
+    }
+  };
+
   for (let sIdx = 0; sIdx < run.scenes.length; sIdx++) {
     const sc = run.scenes[sIdx];
     const sceneStartSec = cursor;
@@ -1347,27 +1501,11 @@ function buildAssSubtitleForRunInner(params: {
         spec.showSpokenSubtitle && sc.voiceoverLine?.trim() && endSec > startSec &&
         !rlCardPlanByScene.get(sIdx)?.suppressSubtitle
       ) {
-        // Below the list/end-card zone so it never overlaps a label row
-        // (synthetic render 12 Dec 2026). layout.subtitleY is the
-        // batch-19 subtitle-zone position the backing band centres on; the
-        // reserved caption zone holds 2 spoken lines, so a longer line
-        // steps down to the 36px readable floor instead of growing up
-        // into the end card (such lines fail the format word budget).
-        const subY = layout.subtitleY;
-        const subText = wrapCaptionLines(
-          sc.voiceoverLine.trim(),
-          Math.round(layout.maxCharsPerLine * 1.5)
-        );
-        const subLines = subText ? subText.split('\n').length : 1;
-        // Shrink with line count so the block stays in its 2-line zone
-        // instead of growing into the end card / bottom safe zone.
-        const subFontTag =
-          subLines > 2
-            ? `\\fs${Math.max(Math.round(24 * (playResX / 1080)), Math.round((layout.spokenFontSizePx * 2) / subLines))}`
-            : '';
-        events.push(
-          `Dialogue: 3,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},SpokenSub,,0,0,0,,{\\an4\\pos(${marginX},${subY})\\fad(90,90)${subFontTag}}${escapeAssText(subText)}`
-        );
+        // Below the list/end-card zone so it never overlaps a label
+        // row; layout.subtitleY is the batch-19 subtitle-zone
+        // position the backing band centres on. Cue planning
+        // enforces the 2-line band + CPS ceiling (above).
+        emitSpokenSubtitle(sIdx, sc.voiceoverLine.trim(), startSec, endSec, marginX);
       }
       continue;
     }
@@ -1398,14 +1536,54 @@ function buildAssSubtitleForRunInner(params: {
       sceneIndex: sIdx,
     });
 
-    const rawText = (spec.uppercase ? sc.onScreenCaption.toUpperCase() : sc.onScreenCaption).trim();
+    let rawText = (spec.uppercase ? sc.onScreenCaption.toUpperCase() : sc.onScreenCaption).trim();
+    // 20 Dec panel: a headline truncating its spoken line
+    // ("Stop the knee" / cave) never burns as-is. The render
+    // repairs it to the complete spoken phrase, disclosed in an
+    // ASS comment — complete caption, not a cut phrase.
+    if (rawText && sc.voiceoverLine?.trim()
+      && captionTruncatesSpokenMeaning(sc.onScreenCaption, sc.voiceoverLine)) {
+      const complete = sc.voiceoverLine.trim().replace(/[.!?]+$/, '');
+      assNotes.push(
+        `scene ${sIdx + 1} headline truncated its spoken line; repaired in render to the complete spoken phrase disclosed (no cut caption burned)`,
+      );
+      rawText = spec.uppercase ? complete.toUpperCase() : complete;
+    }
     if (!rawText || endSec <= startSec) {
       // No empty/inverted MainCap dialogue (batch 14); the spoken
       // subtitle below still renders when the window is valid.
       if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim() && endSec > startSec) {
+        emitSpokenSubtitle(sIdx, sc.voiceoverLine.trim(), startSec, endSec, marginX);
+      }
+      continue;
+    }
+    // Render-path CPS/line enforcement for the headline itself:
+    // complete text at <=20 CPS inside the caption window, <=2
+    // lines in the reserve band. A headline needing more room
+    // splits across sequential MainCap cues disclosed (animation
+    // yields to readability); one that cannot be read in its
+    // window blocks the render disclosed, never truncated.
+    const headlinePlan = planCaptionCues({
+      text: rawText,
+      windowSec: captionWindowSec,
+      maxCharsPerLine: layout.maxCharsPerLine,
+    });
+    if (!headlinePlan.ok) {
+      throw assBlockedError(
+        `buildAssSubtitleForRun: scene ${sIdx + 1} headline caption blocked — ${headlinePlan.reason}.`,
+      );
+    }
+    if (headlinePlan.split) {
+      assNotes.push(
+        `scene ${sIdx + 1} headline split across ${headlinePlan.cues.length} cues disclosed (complete text carried, each <=${CAPTION_MAX_LINES} lines in the reserve band, max ${headlinePlan.maxCps} CPS <= ${CAPTION_MAX_CPS}; caption animation yields to the split)`,
+      );
+      for (const cue of headlinePlan.cues) {
         events.push(
-          `Dialogue: 3,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},SpokenSub,,0,0,0,,{\\an4\\pos(${marginX},${layout.subtitleY})\\fad(90,90)}${escapeAssText(wrapCaptionLines(sc.voiceoverLine.trim(), Math.round(layout.maxCharsPerLine * 1.5)))}`
+          `Dialogue: 2,${formatAssTimestamp(startSec + cue.startOffsetSec)},${formatAssTimestamp(startSec + cue.endOffsetSec)},MainCap,,0,0,0,,{\\an4\\pos(${marginX},${layout.captionY})}${escapeAssText(cue.text)}`
         );
+      }
+      if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim()) {
+        emitSpokenSubtitle(sIdx, sc.voiceoverLine.trim(), startSec, endSec, marginX);
       }
       continue;
     }
@@ -1638,16 +1816,8 @@ function buildAssSubtitleForRunInner(params: {
       );
     }
 
-    if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim()) {
-      const subY = layout.subtitleY;
-      const subText = wrapCaptionLines(sc.voiceoverLine.trim(), Math.round(layout.maxCharsPerLine * 1.5));
-      const subLines = subText ? subText.split('\n').length : 1;
-      const subFontTag = subLines > 2
-        ? `\\fs${Math.max(Math.round(24 * (playResX / 1080)), Math.round((layout.spokenFontSizePx * 2) / subLines))}`
-        : '';
-      events.push(
-        `Dialogue: 3,${tStart},${tEnd},SpokenSub,,0,0,0,,{\\an4\\pos(${cx},${subY})\\fad(90,90)${subFontTag}}${escapeAssText(subText)}`
-      );
+    if (spec.showSpokenSubtitle && sc.voiceoverLine?.trim() && endSec > startSec) {
+      emitSpokenSubtitle(sIdx, sc.voiceoverLine.trim(), startSec, endSec, cx);
     }
   }
 
@@ -1740,8 +1910,21 @@ function buildAssSubtitleForRunInner(params: {
         8,
         Math.floor(geo.list.w / (geo.list.labelFontPx * 0.62))
       );
+      // 20 Dec panel: a rapid label truncating its scene's spoken
+      // line ("Stop the knee" / cave) repairs in render to the
+      // complete spoken phrase, disclosed — the accumulating
+      // list never burns a cut phrase sound-off.
+      let labelText = point.label;
+      const sceneVoice = run.scenes[i]?.voiceoverLine ?? '';
+      if (sceneVoice.trim()
+        && captionTruncatesSpokenMeaning(point.label, sceneVoice)) {
+        labelText = sceneVoice.trim().replace(/[.!?]+$/, '');
+        assNotes.push(
+          `rapid-list point ${point.index} label truncated its spoken line; repaired in render to the complete spoken phrase disclosed`,
+        );
+      }
       const text = escapeAssText(
-        wrapCaptionLines(`${point.index}. ${point.label}`, labelChars)
+        wrapCaptionLines(`${point.index}. ${labelText}`, labelChars)
       );
       const lastPhase = Math.min(rl.points.length - 1, i + visibleCap - 1);
       // Merge consecutive settled phases at the same y into one segment.

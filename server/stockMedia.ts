@@ -83,6 +83,23 @@ import {
   type SourcingBudget,
 } from './sourcingDeadline';
 import { resolveYouTubeDownloadLane } from './videoSourcing';
+import {
+  resolveKeylessPacing,
+  wikimediaFallbackQueries,
+} from './keylessQueryLadder';
+
+/**
+ * Descriptive UA for the keyless providers (21 Dec 2026 smoke fix):
+ * Wikimedia's UA policy throttles/blocks generic library-style
+ * agents; name the tool and purpose. No contact address is
+ * invented. Keyed providers keep their existing UA.
+ */
+export const KEYLESS_SEARCH_USER_AGENT =
+  'ProofCut/0.1 (local creator studio; keyless stock image search; licence verbatim)';
+const KEYLESS_SEARCH_HEADERS = {
+  'User-Agent': KEYLESS_SEARCH_USER_AGENT,
+  Accept: 'application/json',
+};
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const PUBLIC_ROOT = path.resolve(process.cwd(), 'public');
@@ -915,7 +932,9 @@ export async function searchOpenverseImages(
   if (!cleanQ) return [];
   const url = new URL('https://api.openverse.org/v1/images/');
   url.searchParams.set('q', cleanQ);
-  url.searchParams.set('page_size', '12');
+  // 20 raw so screening (svg/url/screen) cannot zero a 12-hit page
+  // before MAX_STOCK_HITS usable candidates are collected.
+  url.searchParams.set('page_size', '20');
   if (opts?.commercialOnly) {
     url.searchParams.set('license_type', 'commercial');
   }
@@ -925,7 +944,7 @@ export async function searchOpenverseImages(
   try {
     resp = await fetchSearchApi(url.toString(), {
       label: 'Openverse Image',
-      headers: { 'User-Agent': 'creator-studio-local/1.0' },
+      headers: KEYLESS_SEARCH_HEADERS,
       timeoutMs: capTimeoutMs(opts?.sourcingBudget, 10_000),
       fetchImpl: opts?.fetchImpl,
       pinnedResolver: opts?.pinnedResolver,
@@ -972,6 +991,11 @@ export async function searchOpenverseImages(
     });
     if (cand) items.push(cand);
   }
+  if (items.length === 0 && results.length > 0) {
+    // 21 Dec: a raw>0 / usable=0 page read as an empty pool.
+    opts?.onNote?.(
+      `Openverse Image returned ${results.length} raw result(s) for "${cleanQ}" but 0 usable candidates (screened out: url/svg/screen); treated as no candidates, disclosed.`);
+  }
   return items;
 }
 
@@ -994,7 +1018,8 @@ export async function searchWikimediaImages(
   url.searchParams.set('generator', 'search');
   url.searchParams.set('gsrsearch', `filetype:bitmap ${cleanQ}`);
   url.searchParams.set('gsrnamespace', '6');
-  url.searchParams.set('gsrlimit', '12');
+  // 20 raw so mime/url screening cannot zero the page (21 Dec).
+  url.searchParams.set('gsrlimit', '20');
   url.searchParams.set('prop', 'imageinfo');
   url.searchParams.set('iiprop', 'url|extmetadata|mime');
   url.searchParams.set('iiurlwidth', '1080');
@@ -1004,7 +1029,7 @@ export async function searchWikimediaImages(
   try {
     resp = await fetchSearchApi(url.toString(), {
       label: 'Wikimedia Image',
-      headers: { 'User-Agent': 'creator-studio-local/1.0' },
+      headers: KEYLESS_SEARCH_HEADERS,
       timeoutMs: capTimeoutMs(opts?.sourcingBudget, 10_000),
       fetchImpl: opts?.fetchImpl,
       pinnedResolver: opts?.pinnedResolver,
@@ -1019,19 +1044,35 @@ export async function searchWikimediaImages(
     opts?.onNote?.(`Wikimedia Image search failed (HTTP ${resp.status}); treated as no candidates, disclosed.`);
     return [];
   }
-  const data = resp.json<{ query?: { pages?: unknown } }>();
+  const data = resp.json<{
+    query?: { pages?: unknown };
+    error?: { code?: unknown; info?: unknown };
+  }>();
+  // 21 Dec smoke root cause: MediaWiki returns API errors (maxlag,
+  // search parse) as HTTP 200 + {error:{...}}; ignoring the field
+  // read as a silent empty pool. Name it, screened, disclosed.
+  if (data?.error && typeof data.error === 'object') {
+    const code = screenedOwnerText(
+      typeof data.error.code === 'string' ? data.error.code : '', 60, 'unknown');
+    const info = screenedOwnerText(
+      typeof data.error.info === 'string' ? data.error.info : '', 160, '');
+    opts?.onNote?.(
+      `Wikimedia Image search failed (API error ${code}${info ? `: ${info}` : ''}); treated as no candidates, disclosed.`);
+    return [];
+  }
   const pages = data?.query?.pages && typeof data.query.pages === 'object'
     ? Object.values(data.query.pages as Record<string, unknown>).slice(0, 50)
     : [];
   const items: StockCandidate[] = [];
+  let screenedOut = 0;
   for (const rawPage of pages) {
     if (items.length >= MAX_STOCK_HITS) break;
-    if (!rawPage || typeof rawPage !== 'object') continue;
+    if (!rawPage || typeof rawPage !== 'object') { screenedOut += 1; continue; }
     const page = rawPage as Record<string, any>;
     const info = Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
-    if (!info || typeof info !== 'object') continue;
+    if (!info || typeof info !== 'object') { screenedOut += 1; continue; }
     const mime = typeof info.mime === 'string' ? info.mime : '';
-    if (!/^image\/(jpeg|png|webp)$/.test(mime)) continue;
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) { screenedOut += 1; continue; }
     let mediaUrl = typeof info.thumburl === 'string' && info.thumburl
       ? info.thumburl
       : typeof info.url === 'string' ? info.url : '';
@@ -1041,8 +1082,10 @@ export async function searchWikimediaImages(
         if (/^utm_/i.test(name)) parsed.searchParams.delete(name);
       }
       mediaUrl = parsed.toString();
-    } catch { continue; }
-    if (!remoteMediaUrlAllowed(mediaUrl) || mediaUrlTextUnsafe(mediaUrl)) continue;
+    } catch { screenedOut += 1; continue; }
+    if (!remoteMediaUrlAllowed(mediaUrl) || mediaUrlTextUnsafe(mediaUrl)) {
+      screenedOut += 1; continue;
+    }
     const title = typeof page.title === 'string'
       ? page.title.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ')
       : 'Wikimedia Image (untitled)';
@@ -1068,7 +1111,11 @@ export async function searchWikimediaImages(
       tags: screenedTags(title.split(/[^A-Za-z0-9]+/).filter((w: string) => w.length > 2)),
       thumbnailUrl: mediaUrl,
     });
-    if (cand) items.push(cand);
+    if (cand) items.push(cand); else screenedOut += 1;
+  }
+  if (items.length === 0 && pages.length > 0) {
+    opts?.onNote?.(
+      `Wikimedia Image returned ${pages.length} raw page(s) for "${cleanQ}" but 0 usable candidates (screened out: ${screenedOut} mime/url/screen); treated as no candidates, disclosed.`);
   }
   return items;
 }
@@ -1603,6 +1650,15 @@ export async function sourceRealVisualsForScenes(params: {
   /** Injectable fetch for stock search/download + YouTube rungs (tests). */
   fetchImpl?: typeof fetch;
   /**
+   * Injectable keyless-ladder pacing (tests). Absent, pacing
+   * resolves by transport (resolveKeylessPacing): real transport
+   * keeps the 350ms rung spacing, an injected/swapped mock
+   * transport runs the same ladder instantly instead of sleeping
+   * seconds against an instant mock (21 Dec test-timeout fix).
+   */
+  keylessSleepFn?: (ms: number) => Promise<void>;
+  keylessQuerySpacingMs?: number;
+  /**
    * Batch 31: injectable ffprobe runner for the stock download probe
    * gate (tests with fake media bytes must inject this, exactly as
    * they inject fetchImpl — the gate itself never fakes a verdict).
@@ -2004,6 +2060,36 @@ export async function sourceRealVisualsForScenes(params: {
           searchOrDisclose('Pexels Video', () => searchPexelsVideos(q, searchOpts)),
         ]);
 
+        // 18 Dec panel: Openverse anonymous 429 + Wikimedia AND-query
+        // zeroed keyless pool. 21 Dec: shared concrete-noun ladder
+        // (keylessQueryLadder — same as the smoke, incl. single-noun
+        // last resort), rungs spaced for rate etiquette on a real
+        // transport only (mocked transport resolves to no wait —
+        // resolveKeylessPacing), budget re-checked per rung;
+        // licences verbatim, never cleared.
+        if (ovImages.length === 0 && wmImages.length === 0) {
+          const ladder = wikimediaFallbackQueries(q).filter((x) => x !== q);
+          const pacing = resolveKeylessPacing({
+            sleepFn: params.keylessSleepFn,
+            querySpacingMs: params.keylessQuerySpacingMs,
+            fetchImpl: params.fetchImpl,
+            pinnedResolver: params.pinnedResolver,
+            pinnedConnector: params.pinnedConnector,
+          });
+          for (let rung = 0; rung < ladder.length; rung++) {
+            if (budget.exhausted()) {
+              budget.noteExhausted(`before keyless ladder rung for scene ${sceneNumber}`);
+              break;
+            }
+            if (rung > 0 && pacing.spacingMs > 0) {
+              await pacing.sleep(pacing.spacingMs);
+            }
+            const lq = ladder[rung];
+            const got = await searchOrDisclose('Wikimedia Image', () => searchWikimediaImages(lq, searchOpts));
+            visualFallbackNotes.push(`Keyless fallback: Openverse/Wikimedia 0 for "${q}"; Wikimedia ladder "${lq}" returned ${got.length}.`);
+            if (got.length) { wmImages.push(...got); break; }
+          }
+        }
         // Prefer Pixabay motion video on even/hook scenes, mix photos
         // for pacing variety; order only breaks relevance ties.
         if (i % 2 === 0) {

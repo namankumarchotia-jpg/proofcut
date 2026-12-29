@@ -328,7 +328,7 @@ describe('batch68 owner fix 6: sampledPanelScoring', () => {
       },
     };
     expect(formatAuthoredVsSampledReport(tampered as never)).toContain('withheld');
-    expect(runDryPanel().stats.average).toBe(4.4);
+    expect(runDryPanel().stats.average).toBe(4.6); // 21 Dec caption figure value-normalisation recalibration
   });
   it('forged panel specs read unmeasured, unblended', () => {
     const sampled = runSampledPanel([{ id: PHONE }] as never, [

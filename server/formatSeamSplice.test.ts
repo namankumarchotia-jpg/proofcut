@@ -107,7 +107,10 @@ describe('format seam splice end-to-end (synthetic)', () => {
       expect(rendered.formatSeam?.format).toBe('sorted_bar_reveal');
       expect(rendered.formatSeam?.selectionSource).toBe('auto');
       expect(rendered.presetsUsed).toContain('format_sorted_bar_reveal@opening');
-      expect(rendered.planFingerprint).toContain('.fmt-sorted_bar_reveal-');
+      // 20 Dec panel: format variant folds into the canonical
+      // rpf-<32 hex> stamp (verbatim suffixes read malformed).
+      expect(rendered.planFingerprint).toMatch(/^rpf-[0-9a-f]{32}$/);
+      expect(rendered.qa.planStampVerified).toBe(true);
       expect(rendered.qa.width).toBe(540);
       expect(rendered.qa.notes.join(' ')).toContain('spliced over opening');
     } finally {

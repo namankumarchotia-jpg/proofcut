@@ -551,7 +551,7 @@ export function strictDescribeGroundingProbe(
       detail: `Search Grounding: probe from ${entry.probedAt} is stale (over TTL) — re-probe before calling it Working; facts are not search-verified meanwhile.`,
     }, ['stale probe capped below Working']);
   }
-  return pass(describeGroundingProbe(entry as never));
+  return pass(describeGroundingProbe(entry as never, nowMs as number)); // 16 Dec: was real-clock, date-bombed the injected-clock test
 }
 export function strictGroundingCachedResult(
   persistedJson: unknown, topicKey: unknown, nowMs: unknown,

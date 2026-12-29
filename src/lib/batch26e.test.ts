@@ -80,8 +80,9 @@ describe('batch26e penalty-only proof', () => {
       }
     }
     // Headline vs the recorded v3 baseline (4.8 / 4.1 / 4.3).
-    assert.equal(report.stats.average, 4.4); // batch35 captionLint recalibration
-    assert.equal(report.coreExcludingNightAverage, 3.6); // batch35 captionLint recalibration
+    // 21 Dec caption figure value-normalisation: batch35 digit-only mismatch false-positived digit captions vs spelled-out voice figures of the same value (e.g. ₹40,000/forty thousand, 22 of 30/twenty two of thirty); true corruption still flags (two != 22). SoundOff-driven recalibration, not reel change; hook/originality unchanged weakest.
+    assert.equal(report.stats.average, 4.6);
+    assert.equal(report.coreExcludingNightAverage, 3.9);
     assert.equal(report.stats.worstQuartile.average, 4.1);
     assert.ok(report.stats.average! <= 4.8);
   });
@@ -89,7 +90,7 @@ describe('batch26e penalty-only proof', () => {
   it('finance anchor: overall and every dimension at/below live (n=1)', () => {
     const finance = runDryPanel().cells[0];
     assert.equal(finance.cellId, 'finance-verdict');
-    assert.equal(finance.score.overall, 4.9); // batch35 caption mismatch flags // batch29: caption Unicode/signed-figure alignment honestly improved finance caption read; still <= live 6.2
+    assert.equal(finance.score.overall, 5.4); // 21 Dec: digit caption figures now match spelled-out voice figures by value (batch35 false positives removed); every dimension still <= live anchor below
     assert.ok(finance.score.overall! <= CALIBRATION_ANCHORS_B26.financeLiveOverall);
     for (const dim of PANEL_DIMENSIONS) {
       assert.ok(

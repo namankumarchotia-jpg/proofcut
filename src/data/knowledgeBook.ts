@@ -5,6 +5,20 @@ import { TECHNIQUE_KNOWLEDGE_BOOK_20261215 } from './techniqueKnowledgeBook20261
 import { ML_CROSS_NICHE_KNOWLEDGE_BOOK_ENTRIES } from './mlCrossNicheKnowledgeBook';
 import { SAVED_INSTAGRAM_KNOWLEDGE_BOOK_20261215 } from './savedInstagramKnowledgeBook20261215';
 import { DEFERRED_KNOWLEDGE_BOOK_20261215 } from './deferredKnowledgeBook20261215';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261216 } from './techniqueKnowledgeBook20261216';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261217 } from './techniqueKnowledgeBook20261217';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261218 } from './techniqueKnowledgeBook20261218';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261219 } from './techniqueKnowledgeBook20261219';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261220 } from './techniqueKnowledgeBook20261220';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261221 } from './techniqueKnowledgeBook20261221';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261222 } from './techniqueKnowledgeBook20261222';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261223 } from './techniqueKnowledgeBook20261223';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261224 } from './techniqueKnowledgeBook20261224';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261225 } from './techniqueKnowledgeBook20261225';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261226 } from './techniqueKnowledgeBook20261226';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261227 } from './techniqueKnowledgeBook20261227';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261228 } from './techniqueKnowledgeBook20261228';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261229 } from './techniqueKnowledgeBook20261229';
 
 export type KnowledgeEntryType =
   | 'editing_method'
@@ -1733,6 +1747,48 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
   // Integration cycle 3 deferred techniques (n=1; gates in
   // src/lib/deferredTechniques20261215). TRIBE v2 excluded.
   ...DEFERRED_KNOWLEDGE_BOOK_20261215,
+  // 16 Dec 2026 technique sweep (n=1; gates/prompt in
+  // src/lib/techniqueSweep20261216, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261216,
+  // 17 Dec 2026 technique sweep (n=1; gates/prompt in
+  // src/lib/techniqueSweep20261217, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261217,
+  // 18 Dec 2026 technique sweep (n=1; audits/prompt in
+  // src/lib/techniqueSweep20261218, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261218,
+  // 19 Dec 2026 technique sweep (n=1; audits/prompt in
+  // src/lib/techniqueSweep20261219, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261219,
+  // 20 Dec 2026 technique sweep (n=1; audits/prompt in
+  // src/lib/techniqueSweep20261220, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261220,
+  // 21 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261221, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261221,
+  // 22 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261222, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261222,
+  // 23 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261223, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261223,
+  // 24 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261224, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261224,
+  // 25 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261225, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261225,
+  // 26 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261226, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261226,
+  // 27 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261227, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261227,
+  // 28 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261228, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261228,
+  // 29 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261229, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261229,
 ];
 
 function normalizeMatchText(raw: string): string {

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   auditMonotone,
+  auditVoiceProsody,
   buildVoiceDirection,
   buildVoiceLaneStatus,
   selectEmphasisWords,
+  VOICE_PACE_MAX_WPM,
 } from './voiceDirection';
 
 const RAPID_LINES = [
@@ -291,5 +293,37 @@ describe('batch 6 direction variants', () => {
     });
     assert.equal(human.selectedSource, 'human');
     assert.equal(human.showRecordedTakeRecommendation, false);
+  });
+});
+
+describe('prosody pace band + breath (19 Dec voice fix)', () => {
+  it('urgent rapid hook pace clamps to the band cap, never 185', () => {
+    const plan = buildVoiceDirection({
+      lines: RAPID_LINES, styleId: 'urgent_direct', beatDirection: true,
+      plan: { suggestedFormat: 'rapid_list', cadenceProfile: 'rapid', cta: { type: 'save', placement: 'final' } },
+    });
+    assert.ok(plan.lines.every((l) => l.paceWpm <= VOICE_PACE_MAX_WPM), JSON.stringify(plan.lines.map((l) => l.paceWpm)));
+  });
+
+  it('long line with no punctuation gains one breath comma, words unchanged', () => {
+    const line = 'Your money sits idle while prices keep rising and every single month the same salary quietly buys less and less for your family';
+    const plan = buildVoiceDirection({ lines: ['Short hook here', line, 'Fix it today'] });
+    const directed = plan.lines[1].directedLine;
+    assert.match(directed, /, (and|while|when) /);
+    assert.equal(directed.replace(/,/g, '').replace(/\.$/, ''), line);
+  });
+
+  it('auditVoiceProsody: clean rapid plan in band; corrupt plan unmeasured', () => {
+    const plan = buildVoiceDirection({
+      lines: RAPID_LINES, beatDirection: true,
+      plan: { suggestedFormat: 'rapid_list', cadenceProfile: 'rapid', cta: { type: 'save', placement: 'final' } },
+    });
+    const audit = auditVoiceProsody(plan);
+    assert.ok(audit.estimatedOverallWpm !== null && audit.estimatedOverallWpm >= 115 && audit.estimatedOverallWpm <= 175,
+      `overall ${audit.estimatedOverallWpm}`);
+    assert.ok(!audit.issues.some((i) => i.code === 'pace_out_of_band' || i.code === 'overall_pace_out_of_band'));
+    const bad = auditVoiceProsody({ ...plan, lines: plan.lines.map((l, i) => i === 1 ? { ...l, paceWpm: 220 } : l) });
+    assert.ok(bad.issues.some((i) => i.code === 'pace_out_of_band'));
+    assert.equal(auditVoiceProsody(null as never).estimatedOverallWpm, null);
   });
 });

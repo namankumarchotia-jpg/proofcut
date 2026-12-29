@@ -542,6 +542,220 @@ export function isTakeStaleForScript(
   return boundHash !== scriptHashForLines(currentLines);
 }
 
+// ── Per-cell take/TTS script binding (20 Dec panel fix) ──────────────
+//
+// Root cause: the 20 Dec fitness panel cell heard the finance human
+// take under a squat script. The headless voiceTakeFilePath lane
+// accepted a bare audio file with no declaration of which script it
+// reads, segment-aligned it to whatever scenes were generated, and
+// labelled it human_take — so one fixture take could serve every
+// cell and nothing compared audio to script. The guided-take lane
+// already hash-binds; this extends the same binding to every voice
+// source: audio carries the hash of the normalized lines it reads,
+// the run stores the binding, and a mismatch (or unbound human
+// audio) blocks approval/render fail-closed, disclosed. Matching
+// passes. TTS generated from the run narration is bound by
+// construction; a refused take falls to disclosed TTS/text-led,
+// never to a fabricated "human" label.
+
+export const VOICE_SCRIPT_BINDING_VERSION = 'voice-script-binding-v1-2026-12-20' as const;
+
+export interface VoiceScriptBindingRecord {
+  version: typeof VOICE_SCRIPT_BINDING_VERSION;
+  source: 'human_take' | 'tts' | 'none';
+  scriptHash: string;
+  runScriptHash: string;
+  status: 'matched' | 'mismatched' | 'unbound' | 'no_audio';
+  disclosure: string;
+  rejectedTake?: { boundScriptHash: string | null; reason: string };
+}
+
+const SCRIPT_HASH_SHAPE = /^script-[0-9a-f]{16}$/;
+
+/**
+ * Resolve the script hash a supplied human take declares it reads,
+ * from declared lines and/or a declared hash. Both supplied and
+ * disagreeing, a malformed hash, or lines that canonicalise to
+ * nothing all read as unbound (null) — fail closed, never guessed.
+ */
+export function declaredTakeScriptHash(input: {
+  scriptLines?: readonly string[] | null;
+  scriptHash?: string | null;
+}): string | null {
+  const linesHash =
+    input.scriptLines && canonicalScriptLines(input.scriptLines).length > 0
+      ? scriptHashForLines(input.scriptLines)
+      : null;
+  const hash =
+    typeof input.scriptHash === 'string' && SCRIPT_HASH_SHAPE.test(input.scriptHash.trim())
+      ? input.scriptHash.trim()
+      : null;
+  if (linesHash && hash && linesHash !== hash) return null;
+  return linesHash ?? hash;
+}
+
+export interface TakeBindingAssessment {
+  /** True only when the take's declared hash equals the run script hash. */
+  matched: boolean;
+  boundScriptHash: string | null;
+  runScriptHash: string;
+  reason: string;
+}
+
+/** Compare a take's declared script binding against the run script. */
+export function assessTakeScriptBinding(input: {
+  boundScriptHash: string | null;
+  runLines: readonly string[] | undefined | null;
+}): TakeBindingAssessment {
+  const runScriptHash = scriptHashForLines(input.runLines);
+  if (!input.boundScriptHash) {
+    return {
+      matched: false,
+      boundScriptHash: null,
+      runScriptHash,
+      reason:
+        'Human take is unbound: it declares no script hash/lines, so which script the audio reads is unverified. ' +
+        'Refused fail-closed — declare the exact lines the take was recorded to (voiceTakeScriptLines/voiceTakeScriptHash), ' +
+        'record a guided take to this script, or use the disclosed TTS path. No human voice is fabricated.',
+    };
+  }
+  if (input.boundScriptHash !== runScriptHash) {
+    return {
+      matched: false,
+      boundScriptHash: input.boundScriptHash,
+      runScriptHash,
+      reason:
+        `Human take script mismatch: take is bound to ${input.boundScriptHash} but this run's script hashes to ` +
+        `${runScriptHash}. The audio reads a different script than these scenes claim, so it is refused for this ` +
+        'run/cell — supply a take recorded to this exact script, or use the disclosed TTS path.',
+    };
+  }
+  return {
+    matched: true,
+    boundScriptHash: input.boundScriptHash,
+    runScriptHash,
+    reason: `Human take bound to this run's script (${runScriptHash}); script hash matches.`,
+  };
+}
+
+/** Binding record for audio that is on the run (or text-led none). */
+export function buildVoiceScriptBinding(input: {
+  source: 'human_take' | 'tts' | 'none';
+  /** Hash of the lines the audio reads; defaults to the run hash for TTS. */
+  boundScriptHash?: string | null;
+  runLines: readonly string[] | undefined | null;
+  rejectedTake?: { boundScriptHash: string | null; reason: string };
+}): VoiceScriptBindingRecord {
+  const runScriptHash = scriptHashForLines(input.runLines);
+  if (input.source === 'none') {
+    return {
+      version: VOICE_SCRIPT_BINDING_VERSION,
+      source: 'none',
+      scriptHash: runScriptHash,
+      runScriptHash,
+      status: 'no_audio',
+      disclosure: input.rejectedTake
+        ? `Text-led (no voice audio). ${input.rejectedTake.reason}`
+        : 'Text-led (no voice audio); nothing to bind.',
+      ...(input.rejectedTake ? { rejectedTake: input.rejectedTake } : {}),
+    };
+  }
+  const scriptHash = input.boundScriptHash ?? runScriptHash;
+  const matched = scriptHash === runScriptHash;
+  return {
+    version: VOICE_SCRIPT_BINDING_VERSION,
+    source: input.source,
+    scriptHash,
+    runScriptHash,
+    status: matched ? 'matched' : 'mismatched',
+    disclosure:
+      (input.source === 'tts'
+        ? `Disclosed synthetic TTS generated from this run's narration, bound to script ${scriptHash}. ` +
+          'Disclosed-TTS ceiling: synthetic voice, never a human take — it cannot earn human-voice ' +
+          'authenticity, and voice/originality stay capped by the disclosed TTS (and by missing ' +
+          'creator material) until a script-bound human take replaces it.'
+        : matched
+          ? `Human take bound to this run's script (${scriptHash}); script hash matches.`
+          : `Human take bound to ${scriptHash} does not match this run's script ${runScriptHash}.`) +
+      (input.rejectedTake ? ` ${input.rejectedTake.reason}` : ''),
+    ...(input.rejectedTake ? { rejectedTake: input.rejectedTake } : {}),
+  };
+}
+
+export interface VoiceBindingRunLike {
+  scenes?: ReadonlyArray<{ voiceoverLine?: string | null }> | null;
+  audioWavBase64?: string | null;
+  audioVoicePath?: string | null;
+  voiceScriptBinding?: Partial<VoiceScriptBindingRecord> | null;
+  guidedTake?: { scriptHash?: string | null; status?: string | null } | null;
+}
+
+/**
+ * The approval/render gate: recomputed from the run record, never
+ * trusting a stored status flag. Returns the refusal reason, or null
+ * when the voice may ship. Blocks, fail-closed and disclosed:
+ *  - a stored binding whose scriptHash != current scenes hash
+ *    (audio reads a different script, or script edited after voicing);
+ *  - a stored binding with status mismatched/unbound on voiced audio;
+ *  - human_take audio with no binding and no current guided take
+ *    (legacy/unbound external audio — which script it reads is
+ *    unverified, the exact 20 Dec fitness shape);
+ *  - a guided take whose hash no longer matches the scenes.
+ * Legacy TTS/text-led runs without a binding pass: TTS is generated
+ * from the narration in-pipeline, and new runs always store a
+ * binding. No audio passes (text-led is disclosed elsewhere).
+ */
+export function voiceScriptBindingBlockReason(run: VoiceBindingRunLike): string | null {
+  if (!run || typeof run !== 'object') {
+    return 'Run record corrupt — voice script binding unmeasured; approval/render blocked until the record is repaired.';
+  }
+  const lines = Array.isArray(run.scenes)
+    ? run.scenes.map((s) => (typeof s?.voiceoverLine === 'string' ? s.voiceoverLine : ''))
+    : [];
+  const runScriptHash = scriptHashForLines(lines);
+  const binding = run.voiceScriptBinding;
+  const hasAudio = typeof run.audioWavBase64 === 'string' && run.audioWavBase64.length > 0;
+  if (binding && typeof binding === 'object') {
+    if (binding.status === 'no_audio' && !hasAudio) return null;
+    if (
+      typeof binding.scriptHash !== 'string' ||
+      !SCRIPT_HASH_SHAPE.test(binding.scriptHash) ||
+      binding.scriptHash !== runScriptHash ||
+      binding.status !== 'matched'
+    ) {
+      return (
+        'Voice script binding mismatch — approval and render are blocked fail-closed. ' +
+        `Audio is bound to ${typeof binding.scriptHash === 'string' && SCRIPT_HASH_SHAPE.test(binding.scriptHash) ? binding.scriptHash : 'an unrecorded/corrupt script hash'} ` +
+        `but this run's scenes hash to ${runScriptHash}: the voice does not read the script these scenes claim ` +
+        '(wrong take for this cell/run, or the script changed after voicing). Supply a take recorded to this ' +
+        'exact script or regenerate with the disclosed TTS path; no approval/render can waive this.'
+      );
+    }
+    return null;
+  }
+  const guidedHash =
+    run.guidedTake && typeof run.guidedTake.scriptHash === 'string'
+      ? run.guidedTake.scriptHash
+      : null;
+  if (guidedHash) {
+    return guidedHash === runScriptHash
+      ? null
+      : 'Guided human take script mismatch — approval and render are blocked fail-closed. ' +
+          `Take is bound to ${guidedHash} but this run's scenes hash to ${runScriptHash}; ` +
+          're-record to the current script or regenerate with the disclosed TTS path.';
+  }
+  if (run.audioVoicePath === 'human_take' && hasAudio) {
+    return (
+      'Unbound human voice audio — approval and render are blocked fail-closed. This run carries a human ' +
+      'take with no script-hash binding, so which script the audio reads is unverified (a take recorded for ' +
+      'another script/cell must not ship under this one). Rebind by recording a guided take to this script, ' +
+      'supply the take with its declared script lines/hash matching this run, or regenerate with the ' +
+      'disclosed TTS path.'
+    );
+  }
+  return null;
+}
+
 // ── Batch 8: voice disclosure (the synthetic-labelling bug) ─────────
 //
 // Root cause: the pipeline set `usesAiVoice = Boolean(audioWavBase64)`,
@@ -742,6 +956,107 @@ export function resolveVoiceDisclosure(input: VoiceDisclosureInput): VoiceDisclo
   );
 }
 
+/**
+ * 21 Dec panel fix (voice 2/10, originality 2/10 on both cells,
+ * creator material 0/8): disclosed TTS was labelled synthetic, but
+ * nothing on the run or critique said WHY the scores were capped or
+ * what lifts the cap — so a TTS run read like a failed human run.
+ * This is the one ceiling label every surface (run disclosure,
+ * critique, Studio) derives from the voice source. It never claims
+ * human for synthetic/mixed/unknown/none, never invents a numeric
+ * cap (2/10 was the observed panel read, not a rule), and names
+ * creator-material coverage only when scene evidence is supplied.
+ */
+export interface VoiceCeiling {
+  kind: VoiceDisclosureKind;
+  /** True when disclosed TTS / no human take caps voice+originality. */
+  ceilingApplies: boolean;
+  /** True only for an evidenced human-recorded voice. */
+  humanClaimAllowed: boolean;
+  /** Creator-material scenes / total, when scene evidence supplied. */
+  creatorMaterialScenes: number | null;
+  totalScenes: number | null;
+  label: string;
+  /** The concrete step that lifts the ceiling. */
+  nextStep: string;
+}
+
+export function resolveVoiceCeiling(input: VoiceDisclosureInput & {
+  scenes?: ReadonlyArray<{ fallbackRung?: string | null }> | null;
+  creatorMaterialScenes?: number | null;
+  totalScenes?: number | null;
+}): VoiceCeiling {
+  const voice = resolveVoiceDisclosure(input ?? ({} as VoiceDisclosureInput));
+  const scenes = Array.isArray(input?.scenes) ? input.scenes : null;
+  const totalScenes = scenes
+    ? scenes.length
+    : Number.isInteger(input?.totalScenes) && (input.totalScenes as number) >= 0
+      ? (input.totalScenes as number) : null;
+  const creatorMaterialScenes = scenes
+    ? scenes.filter((s) => s?.fallbackRung === 'creator').length
+    : Number.isInteger(input?.creatorMaterialScenes)
+      && (input.creatorMaterialScenes as number) >= 0
+      && totalScenes !== null
+      && (input.creatorMaterialScenes as number) <= totalScenes
+      ? (input.creatorMaterialScenes as number) : null;
+  const creatorBit = creatorMaterialScenes !== null && totalScenes !== null
+    ? ` Creator material covers ${creatorMaterialScenes}/${totalScenes} scene(s)` +
+      (creatorMaterialScenes === 0
+        ? ' — no creator footage/proof on the reel, which also caps originality.'
+        : '.')
+    : '';
+  const intakeStep =
+    'Record or upload a human take per scene (each bound to that scene line + the whole-script hash), ' +
+    'or one guided take to the full script; add creator footage/proof for originality.';
+  switch (voice.kind) {
+    case 'human_recorded':
+      return {
+        kind: voice.kind, ceilingApplies: false, humanClaimAllowed: true,
+        creatorMaterialScenes, totalScenes,
+        label: `Human-recorded voice — no disclosed-TTS ceiling.${creatorBit}`,
+        nextStep: creatorMaterialScenes === 0
+          ? 'Add creator footage/proof scenes to lift the originality cap.'
+          : 'No voice step needed; keep the take bound to the current script.',
+      };
+    case 'synthetic_tts':
+      return {
+        kind: voice.kind, ceilingApplies: true, humanClaimAllowed: false,
+        creatorMaterialScenes, totalScenes,
+        label:
+          'Disclosed-TTS ceiling: this voice is synthetic TTS, never a human take. It cannot earn ' +
+          'human-voice authenticity, and voice/originality stay capped by the disclosed TTS until a ' +
+          `script-bound human take replaces it.${creatorBit}`,
+        nextStep: intakeStep,
+      };
+    case 'mixed':
+      return {
+        kind: voice.kind, ceilingApplies: true, humanClaimAllowed: false,
+        creatorMaterialScenes, totalScenes,
+        label:
+          'Mixed-voice ceiling: part human-recorded, part disclosed synthetic TTS — never label the ' +
+          `whole voice human. Voice/originality stay capped by the synthetic scenes.${creatorBit}`,
+        nextStep: intakeStep,
+      };
+    case 'none':
+      return {
+        kind: voice.kind, ceilingApplies: true, humanClaimAllowed: false,
+        creatorMaterialScenes, totalScenes,
+        label:
+          `Text-led ceiling: no voice audio, so no human-voice authenticity can be earned.${creatorBit}`,
+        nextStep: intakeStep,
+      };
+    default:
+      return {
+        kind: voice.kind, ceilingApplies: true, humanClaimAllowed: false,
+        creatorMaterialScenes, totalScenes,
+        label:
+          'Voice source unverified — BLOCKED. Never label this voice human or synthetic until the ' +
+          `source is identified and disclosed.${creatorBit}`,
+        nextStep: intakeStep,
+      };
+  }
+}
+
 export interface RunDisclosureFields {
   aiDisclosure: {
     usesAiVisuals: boolean;
@@ -757,6 +1072,8 @@ export interface RunDisclosureFields {
     disclosureReason: string;
   };
   voiceDisclosure: VoiceDisclosure;
+  /** Disclosed-TTS ceiling label derived from the voice source (21 Dec). */
+  voiceCeiling: VoiceCeiling;
   /** True when the voice source is unverified — must not ship. */
   blocked: boolean;
   /** True when the stored fields contradicted the voice source. */
@@ -764,6 +1081,7 @@ export interface RunDisclosureFields {
 }
 
 interface DisclosureRunLike {
+  scenes?: ReadonlyArray<{ fallbackRung?: string | null }> | null;
   audioVoicePath?: string | null;
   audioWavBase64?: string | null;
   audioVoiceName?: string | null;
@@ -903,6 +1221,7 @@ const blockedRunDisclosure = (reason: string): RunDisclosureFields => ({
     platformFlags: ['BLOCKED: voice source unverified — do not publish unlabelled'],
   },
   voiceDisclosure: unknownBlocked(reason),
+  voiceCeiling: resolveVoiceCeiling({}),
   blocked: true,
   corrected: true,
 });
@@ -912,7 +1231,7 @@ const blockedRunDisclosure = (reason: string): RunDisclosureFields => ({
 function snapshotDisclosureRun(run: DisclosureRunLike): DisclosureRunLike | null {
   const top = snapshotFields(run, [
     'audioVoicePath', 'audioWavBase64', 'audioVoiceName',
-    'aiDisclosure', 'youtubeHandover', 'guidedTake',
+    'aiDisclosure', 'youtubeHandover', 'guidedTake', 'scenes',
   ]);
   if (!top) return null;
   const nested = (
@@ -940,8 +1259,20 @@ function snapshotDisclosureRun(run: DisclosureRunLike): DisclosureRunLike | null
     if (gt && Array.isArray(gt.scriptLines)) {
       gt.scriptLines = [...(gt.scriptLines as unknown[])];
     }
+    // Scene fallback rungs only (creator-material coverage); a
+    // throwing scene getter withholds the whole record above.
+    if (Array.isArray(top.scenes)) {
+      top.scenes = (top.scenes as unknown[]).slice(0, 100).map((sc) => ({
+        fallbackRung: sc && typeof sc === 'object'
+          && typeof (sc as { fallbackRung?: unknown }).fallbackRung === 'string'
+          ? (sc as { fallbackRung: string }).fallbackRung : null,
+      }));
+    } else if (top.scenes != null) {
+      top.scenes = null;
+    }
   } catch { return null; }
   return {
+    scenes: top.scenes as DisclosureRunLike['scenes'],
     audioVoicePath: top.audioVoicePath as DisclosureRunLike['audioVoicePath'],
     audioWavBase64: top.audioWavBase64 as DisclosureRunLike['audioWavBase64'],
     audioVoiceName: top.audioVoiceName as DisclosureRunLike['audioVoiceName'],
@@ -971,6 +1302,13 @@ export function correctRunDisclosure(run: DisclosureRunLike): RunDisclosureField
     hasAudio: run.audioWavBase64 ? true : undefined,
     voiceName: run.audioVoiceName,
   });
+  const voiceCeiling = resolveVoiceCeiling({
+    audioVoicePath: run.audioVoicePath,
+    hasHumanTake: isEvidencedGuidedTake(run.guidedTake),
+    hasAudio: run.audioWavBase64 ? true : undefined,
+    voiceName: run.audioVoiceName,
+    scenes: run.scenes,
+  });
   const stored = run.aiDisclosure;
   const storedText = typeof stored?.disclosureText === 'string'
     ? stored.disclosureText : '';
@@ -989,7 +1327,12 @@ export function correctRunDisclosure(run: DisclosureRunLike): RunDisclosureField
       (voice.kind === 'synthetic_tts' && claimsHumanVoice && !claimsSyntheticVoice) ||
       ((voice.kind === 'unknown' || voice.kind === 'mixed') &&
         claimsHumanVoice &&
-        !claimsSyntheticVoice));
+        !claimsSyntheticVoice) ||
+      // 21 Dec: a synthetic/mixed run whose stored text never
+      // labels the disclosed-TTS ceiling is incomplete — repair
+      // it so legacy TTS runs carry the ceiling, never human.
+      ((voice.kind === 'synthetic_tts' || voice.kind === 'mixed') &&
+        !/ceiling/i.test(storedText)));
 
   if (!contradicts && stored) {
     return {
@@ -1005,6 +1348,7 @@ export function correctRunDisclosure(run: DisclosureRunLike): RunDisclosureField
         && typeof run.youtubeHandover.description === 'string'
         ? run.youtubeHandover : undefined,
       voiceDisclosure: voice,
+      voiceCeiling,
       blocked: voice.blocked,
       corrected: false,
     };
@@ -1019,7 +1363,11 @@ export function correctRunDisclosure(run: DisclosureRunLike): RunDisclosureField
     : bits.length > 0
       ? voice.kind === 'human_recorded' && !usesAiVisuals
         ? 'Voice disclosure: human-recorded voice (recorded by the creator, not synthetic, never cloned). No synthetic voice used.'
-        : `AI Disclosure: Uses ${bits.join(' and ')}. Keep platform AI disclosure enabled when uploading.`
+        : `AI Disclosure: Uses ${bits.join(' and ')}. Keep platform AI disclosure enabled when uploading.` +
+          (voiceCeiling.ceilingApplies &&
+            (voice.kind === 'synthetic_tts' || voice.kind === 'mixed')
+            ? ` ${voiceCeiling.label} Next step: ${voiceCeiling.nextStep}`
+            : '')
       : 'Human creator material & text only — no synthetic visuals or voice used.';
   const altered: RunDisclosureFields['youtubeHandover'] = run.youtubeHandover
     ? {
@@ -1055,6 +1403,7 @@ export function correctRunDisclosure(run: DisclosureRunLike): RunDisclosureField
     },
     youtubeHandover: altered,
     voiceDisclosure: voice,
+    voiceCeiling,
     blocked: voice.blocked,
     corrected: true,
   };

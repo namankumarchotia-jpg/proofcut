@@ -19,11 +19,12 @@ import { approvalAuditBlockReason } from './batch25Wiring';
 import { batch28ApprovalBlockReason } from './batch28Wiring';
 import { batch29ApprovalBlockReason } from './batch29Wiring';
 import { batch30ApprovalBlockReason } from './batch30Wiring';
-import { voiceBlockedGateReason } from './humanVoice';
+import { voiceBlockedGateReason, voiceScriptBindingBlockReason } from './humanVoice';
 import { hasUnsafeClaimText, CLEARANCE_CLAIM_SOURCE } from './proofCard';
 import {
   ownerClaimLabelUnsafe, ownerDigitPhoneHit,
 } from './ownerTextFold';
+import { isWellFormedVisualAssetId } from './editingEffects';
 
 /** Taste rubric for critique prompts (specificity/rhythm/no-hype).
  * Advisory craft judgement inside existing scores — thresholds unchanged. */
@@ -45,6 +46,8 @@ export interface RawStrangerScores {
   suggestedFix: string;
   reviewerModel: string;
   singleProviderNotice: string;
+  /** 21 Dec disclosed-TTS ceiling label (humanVoice.resolveVoiceCeiling). */
+  voiceCeilingLabel?: string;
 }
 
 /**
@@ -181,7 +184,7 @@ export function evaluateStrangerCritique(input: RawStrangerScores): StrangerCrit
     'hook2SecScore', 'soundOffReadabilityScore', 'voiceAuthenticityScore',
     'originalityVsSlopScore', 'audioMatchScore', 'nightComfortScore',
     'strangerSummary', 'pictureReview', 'soundReview', 'suggestedFix',
-    'reviewerModel', 'singleProviderNotice',
+    'reviewerModel', 'singleProviderNotice', 'voiceCeilingLabel',
   ]) as unknown as RawStrangerScores;
   const exact = {
     hook2SecScore: exactScore(raw.hook2SecScore),
@@ -279,6 +282,9 @@ export function evaluateStrangerCritique(input: RawStrangerScores): StrangerCrit
     suggestedFix: safeCritiqueText(raw.suggestedFix, 'No suggested fix returned.'),
     reviewerModel: safeCritiqueText(raw.reviewerModel, 'unknown reviewer'),
     singleProviderNotice: safeCritiqueText(raw.singleProviderNotice, 'Single-provider notice unavailable.'),
+    ...(typeof raw.voiceCeilingLabel === 'string' && raw.voiceCeilingLabel.trim()
+      ? { voiceCeilingLabel: safeCritiqueText(raw.voiceCeilingLabel, '') }
+      : {}),
   };
 }
 
@@ -469,7 +475,7 @@ export function deriveApprovalStatus(params: {
 
 export function canApproveReel(
   run: Pick<ReelRun, 'decision' | 'critique' | 'approvalStatus' | 'hookScore' | 'selectedThumbnailId' | 'coherenceLint' | 'pacingAcceptance' | 'rapidList' | 'failureFloor'> &
-    Partial<Pick<ReelRun, 'hook' | 'scenes' | 'buyerDetail' | 'brain' | 'scriptAudit' | 'audioHookEvidence' | 'audioWavBase64' | 'stockLicencePicks' | 'visualEvidence' | 'musicTrack' | 'licensedMusicAssetId' | 'beatTimestampsSec' | 'lastExport' | 'duckingEnvelope' | 'nightLuminanceSamples' | 'audioVoicePath' | 'audioVoiceName' | 'guidedTake'>>
+    Partial<Pick<ReelRun, 'hook' | 'scenes' | 'buyerDetail' | 'brain' | 'scriptAudit' | 'audioHookEvidence' | 'audioWavBase64' | 'stockLicencePicks' | 'visualEvidence' | 'musicTrack' | 'licensedMusicAssetId' | 'beatTimestampsSec' | 'lastExport' | 'duckingEnvelope' | 'nightLuminanceSamples' | 'audioVoicePath' | 'audioVoiceName' | 'guidedTake' | 'voiceScriptBinding'>>
 ): {
   allowed: boolean;
   reason?: string;
@@ -540,6 +546,13 @@ export function canApproveReel(
     audioVoiceName: run.audioVoiceName,
     guidedTake: run.guidedTake,
   });
+  // 20 Dec panel fix: voice audio bound to a different script than
+  // the scenes claim (finance take under a fitness script), or
+  // unbound human audio, blocks approval fail-closed — recomputed
+  // from scenes + binding, named in every earlier block reason, and
+  // a hard block at the server decision (personal cannot waive a
+  // voice reading the wrong script).
+  const bindingBlock = voiceScriptBindingBlockReason(run);
   const alsoStance =
     `${stanceBlock ? ` Also: ${stanceBlock}` : ''}` +
     `${floorBlock ? ` Also: ${floorBlock}` : ''}` +
@@ -548,7 +561,8 @@ export function canApproveReel(
     `${integrityBlock ? ` Also: ${integrityBlock}` : ''}` +
     `${batch29Block ? ` Also: ${batch29Block}` : ''}` +
     `${batch30Block ? ` Also: ${batch30Block}` : ''}` +
-    `${voiceBlock ? ` Also: ${voiceBlock}` : ''}`;
+    `${voiceBlock ? ` Also: ${voiceBlock}` : ''}` +
+    `${bindingBlock ? ` Also: ${bindingBlock}` : ''}`;
   if (!run.critique) {
     return { allowed: false, reason: 'Stranger Critique has not completed yet.' };
   }
@@ -678,6 +692,9 @@ export function canApproveReel(
   if (voiceBlock) {
     return { allowed: false, reason: voiceBlock };
   }
+  if (bindingBlock) {
+    return { allowed: false, reason: bindingBlock };
+  }
   if (!run.hookScore) {
     return {
       allowed: false,
@@ -794,6 +811,13 @@ export function buildTechnicalChecks(params: {
     typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   const optionalSafeText = (v: unknown, max: number): boolean =>
     v === undefined || v === '' || safeBoundedText(v, max);
+  // visualAssetId is a registry key, not prose: sourced ids embed
+  // an epoch-ms timestamp (mat-stock-<ts>-xxxx) whose digit run the
+  // prose phone screen misreads, flagging every sourced scene
+  // corrupt. Validate the id shape instead (18 Dec panel fix);
+  // malformed/whole-phone/claim ids still fail integrity.
+  const optionalSafeAssetId = (v: unknown): boolean =>
+    v === undefined || v === '' || isWellFormedVisualAssetId(v);
   sceneList.forEach((scene, i) => {
     if (!isRecord(scene) ||
         !finiteIn(scene.durationSec, 0.01, 600) ||
@@ -802,7 +826,7 @@ export function buildTechnicalChecks(params: {
         !optionalSafeText(scene.soundCue, 500) ||
         !optionalSafeText(scene.visualDescription, 1000) ||
         !optionalSafeText(scene.safeZoneNote, 500) ||
-        !optionalSafeText(scene.visualAssetId, 200) ||
+        !optionalSafeAssetId(scene.visualAssetId) ||
         (scene.sceneNumber !== undefined &&
           !(Number.isInteger(scene.sceneNumber) &&
             (scene.sceneNumber as number) >= 1 &&
@@ -889,7 +913,7 @@ export function buildTechnicalChecks(params: {
       ])
     : m).forEach((material, i) => {
     if (!isRecord(material) ||
-        !optionalSafeText(material.id, 200) ||
+        !optionalSafeAssetId(material.id) ||
         !optionalSafeText(material.title, 500) ||
         !optionalSafeText(material.source, 500) ||
         !optionalSafeText(material.creatorCredit, 200) ||

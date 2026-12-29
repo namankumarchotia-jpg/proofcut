@@ -143,9 +143,10 @@ function frames(grids: Array<PixelGrid | null>): SceneFrameInput[] {
 }
 
 describe('batch23c sampled scoring through dry machinery', () => {
-  it('authored panel: avg 4.4 over 8 authored cells (batch35 captionLint recalibration)', () => {
+  it('authored panel: avg 4.6 over 8 authored cells (21 Dec caption figure recalibration)', () => {
     const authored = runDryPanel();
-    assert.equal(authored.stats.average, 4.4);
+    // 21 Dec caption figure value-normalisation: batch35 digit-only mismatch false-positived digit captions vs spelled-out voice figures of the same value (e.g. ₹40,000/forty thousand, 22 of 30/twenty two of thirty); true corruption still flags (two != 22). SoundOff-driven recalibration, not reel change; hook/originality unchanged weakest.
+    assert.equal(authored.stats.average, 4.6);
     assert.equal(authored.stats.completeCells, 8);
   });
 
@@ -245,7 +246,7 @@ describe('batch23c sampled scoring through dry machinery', () => {
 });
 
 describe('batch23c authored vs sampled reporting', () => {
-  it('no eligible runs: sampled empty, cells named, average null, authored still 4.4', () => {
+  it('no eligible runs: sampled empty, cells named, average null, authored still 4.6', () => {
     const specs = AVERAGE_PANEL_CELLS.map((c) => ({
       cellId: c.id,
       niche: c.niche,
@@ -256,7 +257,7 @@ describe('batch23c authored vs sampled reporting', () => {
       [run({ buyerDetail: undefined })],
       specs
     );
-    assert.equal(report.authored.stats.average, 4.4);
+    assert.equal(report.authored.stats.average, 4.6); // 21 Dec caption figure recalibration (see above)
     assert.equal(report.authored.stats.completeCells, 8);
     assert.equal(report.sampled.cells.length, 0);
     assert.equal(report.sampled.stats.average, null);
@@ -270,7 +271,7 @@ describe('batch23c authored vs sampled reporting', () => {
     // No blended average exists on the report shape.
     assert.ok(!('blended' in report) && !('combinedAverage' in report));
     const text = formatAuthoredVsSampledReport(report);
-    assert.match(text, /AUTHORED dry panel.*average 4\.4 \/ 10 over 8\/8/);
+    assert.match(text, /AUTHORED dry panel.*average 4\.6 \/ 10 over 8\/8/);
     assert.match(text, /SAMPLED dry panel: average n\/a/);
     assert.match(text, /empty cells.*finance-verdict/);
     assert.match(text, /buyerDetail: \d+/);

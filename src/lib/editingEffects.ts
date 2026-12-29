@@ -39,6 +39,29 @@ function unsafeTextB69(v: unknown, max: number): boolean {
 }
 const cleanLineB69 = (v: unknown, max = 2000): string =>
   typeof v === 'string' && !unsafeTextB69(v, max) ? v : '';
+// 18 Dec panel defect: visualAssetId is an opaque registry key, not
+// screen text, but it was run through the prose screen above. Every
+// sourced asset id embeds a 13-digit epoch-ms timestamp
+// (mat-stock-<ts>-xxxx, asset-<ts>-xxxx, mat-creator-<ts>-xxxx),
+// whose digit run reads as a phone number to unsafeTextB69 — so
+// craft assignment silently stripped the id from every sourced
+// scene while keeping visualSourceType 'licensed_stock'. The run
+// then recorded licence unknown (no asset to join) and render
+// refused 422 (no verified file bound), although the download had
+// persisted and verified. Ids are therefore validated as ids: the
+// same slug shape providerOutputRepair requires of a claimed id,
+// plus claim/injection words and a whole-id phone shape (an id that
+// IS a mobile number is still withheld, matching stockLicenceRecord
+// cleanAssetId). A timestamp segment inside a slug is not a phone.
+const ASSET_ID_SHAPE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
+const WHOLE_ID_PHONE = /^(?:[6-9]\d{9}|91[6-9]\d{9})$/;
+export function isWellFormedVisualAssetId(v: unknown): v is string {
+  if (typeof v !== 'string' || !ASSET_ID_SHAPE.test(v)
+    || WHOLE_ID_PHONE.test(v)) return false;
+  const folded = stripCaptionInvisible(v.normalize('NFKC'))
+    .replace(/[-_/]+/g, ' ');
+  return !CLAIM_B69.test(folded) && !INJECTION_B69.test(folded);
+}
 /** Finite progress clamped to 0..1; NaN/corrupt degrades to 0. */
 const clampProgress = (v: unknown): number =>
   fin(v) ? Math.max(0, Math.min(1, v)) : 0;
@@ -717,9 +740,32 @@ export function assignEditingCraftToScenes(params: {
         ? { concreteNouns: sc.concreteNouns.slice(0, 50)
             .filter((n) => typeof n === 'string' && !unsafeTextB69(n, 120)) }
         : {}),
-      ...(typeof sc.visualAssetId === 'string'
-        && unsafeTextB69(sc.visualAssetId, 200)
-        ? { visualAssetId: undefined } : {}),
+      // A malformed asset id is withheld (never echoed), and a
+      // file-backed scene that loses its only asset binding demotes
+      // to a labelled text card in the same step — it must never
+      // keep claiming licensed_stock/creator footage it cannot
+      // render (that shape is what 422'd both 18 Dec panel cells).
+      // Text/proof/hook cards carry no file by design: only the
+      // stale id is dropped, the card plan stands.
+      ...(sc.visualAssetId !== undefined
+        && !isWellFormedVisualAssetId(sc.visualAssetId)
+        ? {
+            visualAssetId: undefined,
+            ...(sc.visualSourceType !== 'text_card'
+              && (sc.visualSourceType as string) !== 'proof_card'
+              && sc.fallbackRung !== 'text_card'
+              && sc.fallbackRung !== 'proof_card'
+              && sc.fallbackRung !== 'hook_card'
+              && !sc.proofCard?.lines?.length
+              && !(sc as { hookCard?: unknown }).hookCard
+              ? {
+                  visualSourceType: 'text_card' as const,
+                  visualIntent: 'textCard' as const,
+                  fallbackRung: 'text_card' as const,
+                }
+              : {}),
+          }
+        : {}),
       captionAnimation,
       transitionIn,
       kenBurnsPreset,

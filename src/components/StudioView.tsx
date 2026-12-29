@@ -19,6 +19,7 @@ import { apiFetchJson, formatApiErrorForUi, makeReelAndWait, type MakeReelJobSta
 import { BehindTheScenesPanel } from './BehindTheScenesPanel';
 import { LatestDraftEntry, selectLatestDraft, type LatestDraft } from './LatestDraftEntry';
 import { CreatorShotListPanel } from './CreatorShotListPanel';
+import { PerSceneTakeIntakePanel } from './PerSceneTakeIntakePanel';
 import { extractMicroTakesFromQualityPlan, type MicroTakeFeedItem } from '../lib/microTakesFeed';
 import { canApproveReel } from '../lib/critiqueRules';
 import { scriptGateForRun } from '../lib/scriptAuditGate';
@@ -108,6 +109,7 @@ import {
   loadHumanVoiceTake,
   selectVoiceoverSource,
   voiceAvailabilityFromProviderStatus,
+  resolveVoiceCeiling,
   voiceBlockedGateReason,
 } from '../lib/humanVoice';
 import {
@@ -1320,6 +1322,7 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
             <span className="text-[11px] font-mono text-[#4E5570]">Read-only quality plan; no provider call, approval unchanged, nothing published.</span>
           </div>
           {microTakesReason ? <p role="status" className="text-[11px] font-mono text-[#454B66]">{microTakesReason}</p> : null}
+          <PerSceneTakeIntakePanel creatorId={workspace.id} run={selectedRun} onWorkspaceUpdated={onWorkspaceUpdated} />
         </div>
       ) : null}
       <BehindTheScenesPanel
@@ -2786,6 +2789,15 @@ export function StudioView({ workspace, initialRunId, initialTopic, onTopicChang
                   <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2">Sound Match: {selectedRun.critique.audioMatchScore}/10</div>
                   <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2">Night Comfort: {selectedRun.critique.nightComfortScore}/10</div>
                 </div>
+
+                <p className="text-xs font-mono text-[#454B66] bg-[#E7EAF6] border border-[#C6CCE4] p-2">
+                  {selectedRun.critique.voiceCeilingLabel ?? resolveVoiceCeiling({
+                    audioVoicePath: selectedRun.audioVoicePath,
+                    hasAudio: Boolean(selectedRun.audioWavBase64),
+                    voiceName: selectedRun.audioVoiceName,
+                    scenes: selectedRun.scenes,
+                  }).label}
+                </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2.5">

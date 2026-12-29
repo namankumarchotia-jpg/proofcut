@@ -269,8 +269,11 @@ describe('batch 9b text-card render (synthetic)', () => {
       // Batch 19 panel at 540x960: x 68..436, y 248..616.
       const [pr, pg, pb] = early.px(430, 600);
       assert.ok(pr > mr + 6, `panel ${pr},${pg},${pb} should sit lighter than matte ${mr},${mg},${mb}`);
-      // Rule visibly grows across the scene.
-      assert.ok(late.brass > early.brass * 2, `brass early=${early.brass} late=${late.brass}`);
+      // Rule visibly grows across the scene. (20 Dec panel: the
+      // spoken subtitle now wraps at the burned font's chars/line,
+      // matching the sound-off check, so early-frame brass pixels
+      // from caption text are higher; growth is still ~88%.)
+      assert.ok(late.brass > early.brass * 1.75, `brass early=${early.brass} late=${late.brass}`);
       // Beat hairline 2 at panel frac 0.42 (y~403 at 960 tall,
       // batch-19 panel, above the caption backing band) appears
       // only after beat 2 (1.437s into the card).

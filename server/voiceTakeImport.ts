@@ -33,6 +33,7 @@ import { measureWavBase64Loudness, normalizeWavBase64 } from '../src/lib/audioPr
 import { applyVoiceTempoToWavBase64, planVoiceTempo } from './voiceChain';
 import { groundingTextSensitive } from '../src/lib/groundingPolicy';
 import { isSafeLocalStagedPath } from './ffprobeVerify';
+import { VOICE_OVERALL_WPM_BAND } from '../src/lib/voiceDirection';
 
 /** Batch 82 disclosed caps (were unbounded: 20k silence spans /
  * 2000 segments returned whole, DP alignment quadratic in them). */
@@ -95,6 +96,15 @@ export interface SceneAlignment {
   extendedSec?: number;
   slotDurationSec?: number;
   status: 'aligned' | 'padded' | 'tempo_corrected' | 'trimmed_overflow' | 'unmatched_silence';
+  /** Script words / speech span for this scene; null when unmatched
+   * or no script line — pace is never invented from silence. */
+  wordsPerMinute: number | null;
+  /** Caption window on the aligned track: speech occupies the head
+   * of the slot, so the caption ends when speech ends, not after
+   * pad silence. Scene-slot estimate, NOT word sync (see limits).
+   * Null when unmatched (no speech to caption). */
+  captionStartSec: number | null;
+  captionEndSec: number | null;
   warnings: string[];
 }
 
@@ -380,6 +390,60 @@ export function alignSegmentsToScenes(
   };
 }
 
+/** Script words in a voiceover line (0 for missing/corrupt). */
+export function voiceTakeLineWords(line: unknown): number {
+  return typeof line === 'string'
+    ? line.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0;
+}
+
+/**
+ * Human-take pace/loudness/trim audit (19 Dec panel: same fixture
+ * take drove both cells, voice 4/4 deaf — nothing named pace, pad
+ * share, clipping or excess trim). Pure over the alignment report
+ * facts; returns disclosure warnings only, never edits audio.
+ * Loudness target is the voice target (-19 dBFS RMS / -1.5 peak);
+ * the aligned track includes pad silence, so RMS is judged with a
+ * wide 4dB tolerance and clipping/peak judged exactly.
+ */
+export function auditVoiceTakeQuality(input: {
+  scenes: Array<Pick<SceneAlignment, 'sceneNumber' | 'wordsPerMinute' | 'padSec' | 'slotDurationSec' | 'targetDurationSec' | 'status'>>;
+  loudness: { rmsDb: number; peakDb: number; clippedSamples: number };
+  headTrimSec: number;
+  tailTrimSec: number;
+}): string[] {
+  const out: string[] = [];
+  const scenes = Array.isArray(input?.scenes) ? input.scenes : [];
+  const { min, max } = VOICE_OVERALL_WPM_BAND;
+  for (const sc of scenes) {
+    const wpm = sc?.wordsPerMinute;
+    if (typeof wpm === 'number' && Number.isFinite(wpm) && (wpm > max || wpm < min)) {
+      out.push(`Scene ${sc.sceneNumber} read at ~${wpm}wpm (${wpm > max ? 'rushed' : 'dragging'} vs the ${min}-${max}wpm band) — re-record that line at a steadier pace or accept it disclosed.`);
+    }
+  }
+  const slotTotal = scenes.reduce((a, sc) => a + (sc.slotDurationSec ?? sc.targetDurationSec ?? 0), 0);
+  const padTotal = scenes.reduce((a, sc) => a + (sc.padSec ?? 0), 0);
+  if (slotTotal > 0 && padTotal / slotTotal > 0.25) {
+    out.push(`${Math.round((padTotal / slotTotal) * 100)}% of the aligned voice track is pad silence (${padTotal.toFixed(1)}s of ${slotTotal.toFixed(1)}s) — the take is much shorter than the scene list; captions/voice will feel sparse.`);
+  }
+  const loud = input?.loudness;
+  if (loud && Number.isFinite(loud.clippedSamples) && loud.clippedSamples > 0) {
+    out.push(`Aligned take still has ${loud.clippedSamples} clipped sample(s) after normalisation — the recording was too hot; re-record further from the mic.`);
+  }
+  if (loud && Number.isFinite(loud.peakDb) && loud.peakDb > -1.0) {
+    out.push(`Aligned take peak ${loud.peakDb}dBFS is above the -1.5dBFS voice ceiling — disclosed, not hidden by the RMS figure.`);
+  }
+  if (loud && Number.isFinite(loud.rmsDb) && Math.abs(loud.rmsDb - VOICE_TAKE_TARGET_RMS_DB) > 4) {
+    out.push(`Aligned take loudness ${loud.rmsDb}dBFS RMS is far from the ${VOICE_TAKE_TARGET_RMS_DB}dBFS voice target (pad silence included) — check the take level before approval.`);
+  }
+  if (Number.isFinite(input?.headTrimSec) && input.headTrimSec > 2) {
+    out.push(`${input.headTrimSec.toFixed(1)}s of head silence was trimmed — if that was a false start, check the first line is complete.`);
+  }
+  if (Number.isFinite(input?.tailTrimSec) && input.tailTrimSec > 2) {
+    out.push(`${input.tailTrimSec.toFixed(1)}s of tail silence was trimmed — check the last line was not cut short.`);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // ffmpeg plumbing (never throws to caller; errors become reasons)
 // ---------------------------------------------------------------------------
@@ -617,6 +681,7 @@ function importVoiceTakeInner(
     // 6. Build per-scene audio: extract group, capped tempo, pad/trim.
     const sceneReports: SceneAlignment[] = [];
     const sceneWavPaths: string[] = [];
+    let slotCursorSec = 0;
     validScenes.forEach((scene, sceneIndex) => {
       const target = round2(scene.durationSec);
       const segIdx = assignment.sceneSegments[sceneIndex];
@@ -647,8 +712,12 @@ function importVoiceTakeInner(
           padSec: target,
           trimmedSec: 0,
           status: 'unmatched_silence',
+          wordsPerMinute: null,
+          captionStartSec: null,
+          captionEndSec: null,
           warnings: sceneWarnings,
         });
+        slotCursorSec = round2(slotCursorSec + target);
         return;
       }
 
@@ -737,8 +806,15 @@ function importVoiceTakeInner(
               : padSec > 0.15
                 ? 'padded'
                 : 'aligned',
+        wordsPerMinute: (() => {
+          const words = voiceTakeLineWords(scene.voiceoverLine);
+          return words > 0 && span > 0 ? Math.round((words / span) * 60) : null;
+        })(),
+        captionStartSec: round2(slotCursorSec),
+        captionEndSec: round2(slotCursorSec + Math.min(afterTempoSec, slotDurationSec)),
         warnings: sceneWarnings,
       });
+      slotCursorSec = round2(slotCursorSec + slotDurationSec);
     });
 
     // 7. Concatenate scene slots into the aligned track.
@@ -784,9 +860,15 @@ function importVoiceTakeInner(
           peakDb: loudness.peakDb,
           clippedSamples: loudness.clippedSamples,
         },
-        warnings: [...warnings, ...sceneReports.flatMap((s) => s.warnings)],
+        warnings: [...warnings, ...sceneReports.flatMap((s) => s.warnings),
+          ...auditVoiceTakeQuality({
+            scenes: sceneReports, loudness,
+            headTrimSec: round2(trimStart),
+            tailTrimSec: round2(probe.durationSec - trimEnd),
+          })],
         limits: [
           'Segment-level alignment only: no word-level timing (STT lane is currently failing), so captions cannot be word-synced to this take yet.',
+          'Caption windows (captionStartSec/captionEndSec) are scene-slot estimates ending at measured speech end, not word sync; pad silence after a line is not captioned.',
           'Segments are matched to scenes by order and duration fit, not by transcript — a take read in a different order than the scene list will misalign.',
           `Tempo correction is capped at x${maxTempo} (pitch-preserved); longer overflows extend the scene slot and are disclosed — speech is not cut or rushed.`,
         ],

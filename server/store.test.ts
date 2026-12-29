@@ -137,7 +137,7 @@ describe('normalizeWorkspace disclosure repair (batch 8)', () => {
     assert.match(run.aiDisclosure.disclosureText, /human-recorded voice/);
   });
 
-  it('leaves a correctly disclosed TTS run alone', () => {
+  it('legacy correctly disclosed TTS run gains the disclosed-TTS ceiling label once (21 Dec)', () => {
     const text =
       'AI Disclosure: Uses prebuilt synthetic voice (Charon, never cloned). Keep platform AI disclosure enabled when uploading.';
     const ws = normalizeWorkspace(
@@ -154,8 +154,16 @@ describe('normalizeWorkspace disclosure repair (batch 8)', () => {
         },
       })
     );
-    assert.equal(ws.reelRuns[0].aiDisclosure.disclosureText, text);
+    // 21 Dec: stored text never labelled the disclosed-TTS ceiling,
+    // so repair appends it (synthetic, never human; creator 0/2).
+    const repaired = ws.reelRuns[0].aiDisclosure.disclosureText;
+    assert.ok(repaired.startsWith(text));
+    assert.match(repaired, /Disclosed-TTS ceiling: this voice is synthetic TTS, never a human take/);
+    assert.match(repaired, /Creator material covers 0\/2 scene\(s\)/);
     assert.equal(ws.reelRuns[0].aiDisclosure.usesAiVoice, true);
+    // Idempotent: ceiling present => second normalize leaves it alone.
+    const ws2 = normalizeWorkspace(ws);
+    assert.equal(ws2.reelRuns[0].aiDisclosure.disclosureText, repaired);
   });
 
   it('marks guided take stale when the script no longer matches its hash', () => {

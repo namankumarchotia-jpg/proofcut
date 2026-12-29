@@ -1057,3 +1057,42 @@ describe('rapid-list preview layers (batch 8 parity)', () => {
     assert.equal(at(0.1).captionBand.visible, false);
   });
 });
+
+describe('hook title consistency (21 Dec 2026 panel)', () => {
+  it('prompts no longer demand the generic numbered template', () => {
+    for (const block of [
+      rapidListPromptBlock(RAPID_LIST_DEFAULT_CONFIG, { handle: '@creator' }),
+      rapidListVariantPromptBlock(rapidListVariantConfig('verdict_5'), { handle: '@creator' }),
+    ]) {
+      assert.doesNotMatch(block, /numbered promise in mistakes\/reasons framing/);
+      assert.doesNotMatch(block, /number in the hook MUST be/);
+      assert.match(block, /numbered-list title .* is GENERIC and eliminated unless/);
+      assert.match(block, /non-numbered specific hook/);
+      assert.match(block, /Never invent a mechanism or figure/);
+    }
+  });
+
+  it('lint: specific figure title makes no count promise; mismatched list promise still fails', () => {
+    const base = {
+      config: RAPID_LIST_DEFAULT_CONFIG,
+      payoffLastDeclared: true,
+      points: goodPoints(),
+    };
+    for (const titleHook of [
+      '22 of 30 cave knees',
+      '40,000 in savings account',
+      'Stop calling savings safe',
+      '7 reasons you are stuck',
+    ]) {
+      const lint = lintRapidList({ ...base, titleHook });
+      assert.equal(
+        lint.issues.some((i) => i.kind === 'hook_numbered_promise'),
+        false, titleHook,
+      );
+    }
+    const mismatch = lintRapidList({ ...base, titleHook: '5 ways 40k savings trap you' });
+    assert.ok(mismatch.issues.some(
+      (i) => i.kind === 'hook_numbered_promise' && i.severity === 'fail',
+    ));
+  });
+});

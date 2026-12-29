@@ -71,6 +71,11 @@ import { checkFigureProvenance } from './batch24cGuards';
 import { hasUnsafeClaimText, redactUnsafeClaimText } from './proofCard';
 import { ownerClaimLabelUnsafe } from './ownerTextFold';
 import { isCorroboratedTextCardScene } from './textCardTreatment';
+import {
+  assessHookOriginality,
+  assessMaterialFirstHook,
+} from './hookOriginalityGate';
+import { captionFigureMismatches, captionFigureValues } from './captionLint';
 import type { ScriptStructure } from './brainRules';
 import type { ReelScene } from '../types/studio';
 
@@ -86,6 +91,7 @@ export interface ScriptGateScene {
   visualIntent?: string;
   visualSourceType?: string;
   fallbackRung?: string;
+  visualAssetId?: string;
   proofCard?: { sourceText?: string } | null;
   hookCard?: unknown;
   creatorPlaceholder?: unknown;
@@ -218,6 +224,7 @@ function snapshotGateInput(raw: unknown): {
         visualIntent: sf('visualIntent') as string | undefined,
         visualSourceType: sf('visualSourceType') as string | undefined,
         fallbackRung: sf('fallbackRung') as string | undefined,
+        visualAssetId: sf('visualAssetId') as string | undefined,
         proofCard: proofCardRaw && typeof proofCardRaw === 'object'
           ? { sourceText: proofSource.value as string | undefined }
           : (proofCardRaw as ScriptGateScene['proofCard']),
@@ -686,7 +693,52 @@ function auditScriptGateInner(
         : 'Payoff delivery: no payoff beat distinct from the hook (final scene reads as a CTA) — a CTA is not a payoff. Add a payoff scene before the CTA.',
     );
   }
+  // 19 Dec panel gates, recomputed from scenes/hook/buyerDetail at
+  // approval like the rest of this gate: (1) generic list hook with
+  // no stance/buyer figure/mechanism blocks agency; (2) material-
+  // first hook — scene 1 text card while sourced material exists
+  // later blocks agency, no material anywhere is a disclosed
+  // fallback warning. Personal mode warns via qualityGateForMode.
+  const genericHook = assessHookOriginality({
+    hook: input.hook,
+    spoken: input.scenes[0]?.voiceoverLine,
+    buyerDetail: unsafeText(input.buyerDetail) ? null : input.buyerDetail,
+  });
+  if (genericHook.generic && !scriptUnsafe) {
+    agencyBlocks.push(
+      `Generic hook: ${genericHook.evidence} ${genericHook.repair}`,
+    );
+  }
+  const materialFirst = assessMaterialFirstHook(input.scenes);
+  if (materialFirst.blockAgency) {
+    agencyBlocks.push(`Material-first hook: ${materialFirst.evidence}`);
+  }
+  // 21 Dec 2026 panel: caption figure corruption — scene 1 caption
+  // "two of thirty fail" while the voice/hook said 22 of 30. Figure
+  // provenance traced both numbers to the buyer detail, so nothing
+  // blocked; caption-vs-voice fidelity is a separate read. Figures
+  // compare by normalised value across word/digit/scale forms
+  // (two=2 ≠ 22, thirty=30, 40k=forty thousand). A caption may drop
+  // a spoken figure (compression) but never add or change one.
+  // Agency blocks (canApproveReel recomputes this gate); personal
+  // warns via qualityGateForMode, like the generic-hook block.
+  if (!scriptUnsafe) {
+    input.scenes.forEach((sc, i) => {
+      const caption = typeof sc.onScreenCaption === 'string' ? sc.onScreenCaption : '';
+      const voice = typeof sc.voiceoverLine === 'string' ? sc.voiceoverLine : '';
+      if (!caption.trim() || !voice.trim()) return;
+      const mismatches = captionFigureMismatches(caption, voice);
+      if (mismatches.length === 0) return;
+      const spoken = captionFigureValues(voice).map((f) => f.value);
+      agencyBlocks.push(
+        `Caption figure mismatch: scene ${i + 1} caption "${clip(caption, 120)}" carries figure(s) ${mismatches.map((f) => `${f.value}`).join(', ')} that the spoken line "${clip(voice, 120)}" does not say (spoken figures: ${spoken.length ? spoken.join(', ') : 'none'}) — caption and voice figures must agree by value in word or digit form; approval is blocked until the caption carries the spoken figure exactly or drops it.`,
+      );
+    });
+  }
   const warnings: string[] = [
+    ...(materialFirst.warning
+      ? [`Material-first hook: ${materialFirst.warning}`]
+      : []),
     ...(figures.verdict === 'warn' ? [`Figure provenance (warning): ${figures.traces.filter((t) => t.status === 'weak').map((t) => `"${t.figure.raw}" ${t.note}`).join('; ')}`] : []),
     ...payoff.issues
     .filter((i) => i.severity === 'warn')

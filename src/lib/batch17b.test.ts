@@ -465,7 +465,7 @@ describe('batch17b ASS caption anchoring', () => {
     run.scenes[0].durationSec = 2.4;
     run.scenes[0].onScreenCaption = 'Move finally earn';
     (run.eyesAndEars as never as { transcriptLines: unknown[] }).transcriptLines = [
-      seg(SCRIPT[2], 0, 1.45),
+      seg(SCRIPT[2], 0, 2.0), // window obeys the 20 CPS render ceiling
     ];
     const ass = buildAssSubtitleForRun({
       run,

@@ -55,9 +55,9 @@
  * fallback (hook card / text card) with approval still gated.
  */
 
-export const SOURCING_TOTAL_BUDGET_MS = 240_000;
-export const SOURCING_PREMISE_BUDGET_MS = 90_000;
-export const SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS = 60_000;
+export const SOURCING_TOTAL_BUDGET_MS = 120_000;
+export const SOURCING_PREMISE_BUDGET_MS = 75_000;
+export const SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS = 45_000;
 /** Do not start a network/spawn call with less than this left. */
 export const SOURCING_MIN_ATTEMPT_MS = 1_000;
 /** Absolute ceiling for any sourcing budget (the 600s job watchdog):

@@ -9328,3 +9328,289 @@ creator/niche.
 - Pixabay batch32/33 hermetic via PROOFCUT_PIXABAY_CACHE_FILE temp injection; clean-cache proof.
 - CI workflow .github/workflows/ci.yml added (typecheck, check:claims, test, build; pixabay cache under runner.temp). Push may need workflow permission.
 - CC-BY attribution recorded in manifest; auto export-caption credit not yet wired (follow-up).
+
+## Live panel rerun 16 Dec 2026 — quota-first, INCOMPLETE (timeout)
+
+Panel before sweep/ML (both deferred, finished before either).
+Preflight zero-Gemini: tsc clean, check:claims ok, ledger fresh
+UTC day 0/18 reserve untouched, panel-day caps gen6/crit2/vision7/
+stt3/sweep0 (+tts/setup/video_learning 0, sum 18 + reserve 2),
+sourcing smoke Openverse 12 / Wikimedia 11 / ytsearch 5,
+proxy_unpinned disclosed. Changed sourcing vs 15 Dec disclosed;
+15 Dec finance 5.7 NOT pooled. Creator material 0/8 ceiling.
+
+Finance-verdict: reserve check PASS, then JOB_TIMEOUT 600s in
+2B scene visual sourcing — premise YouTube download pulled a
+54 MB partial (f616, fragment 38) and never finished; no run
+saved, no critique, NO SCORE (incomplete, never zero, no dry
+proxy). Grounding provider 429 RESOURCE_EXHAUSTED despite fresh
+ledger (ledger-vs-provider gap). Script x2 + first-second repair
+burned generation 4/6; stance 4/5, originality retry allocator-
+denied disclosed, hook "5 reasons 40,000 rupees rose", BGM failed
+disclosed, vision/stt/critique 0 spent, shares unmeasured,
+creator 0/5. Partial download deleted after recording.
+Fitness-list NOT started: reserve check FAIL (generation
+remaining 2 < 3), stop rule 2. Panel average not reported
+(n=0/8 completed this rerun); live latest 6.0 / best 6.2
+unchanged, no movement claimed. Nothing published.
+Next: bound premise download (format/size/time or section)
+before next quota day — engine change restarts day 1 cleanly;
+revisit generation retry/reserve arithmetic for a 2-cell day.
+Report: ~/workspace/proofcut-panel-2026-12-16/REPORT.md
+
+## Premise download cap + panel reserve fix — 16 Dec 2026
+Root cause panel timeout: 1080p merge format (max-filesize does
+not bound fragmented unknown-size formats) pulled 54MB partial;
+SIGKILL to yt-dlp left grandchildren holding pipes so spawn
+close never fired. Fix: <=720p format, section-only download
+(premise start offset + scene duration+1, cap 15s), socket
+timeout 15s, retries/fragment-retries 1, --no-part, 60s hard
+cap per clip raced + abort, 25MB partial-size watchdog abort,
+partial cleanup on timeout/failure/oversize, process-group kill
++ pipe destroy + grace resolve in defaultSpawn. Sourcing total
+240->120s, premise 90->75s, per-scene YouTube 60->45s: a cell
+can never block >120s sourcing; fallback stock/proof/text
+disclosed, licence unknown, agency YouTube lane still OFF
+default (panel personal opt-in disclosed).
+Reserve arithmetic: cell generation burn is 4 (grounding +
+script x2 + repair), not 3. Panel caps gen6/vision7 -> gen8/
+vision5 (sum 18 + reserve 2 = 20), panelReserveCheck +
+PROOFCUT_PANEL_NEXT_CELL_GENERATION_FLOOR=4 on cell 1 protects
+cell 2 (server/panelQuota.ts, wired grounding/script/repairs).
+Proof: section 2-5.5s real clip 258KB, 3.503s, 38.4s elapsed,
+no partials (~/workspace/proofcut-premise-cap-proof-2026-12-16/);
+timeout/oversize/grandchild-pipe tests in
+server/panelPremiseCap.test.ts. Quota 16 Dec: generation 4 spent
+under old cap 6, remaining 2 < 4 required — NO live cell today.
+Rerun Thu 17 Dec quota-first (rollover 05:30 IST), panel before
+sweep/ML, caps gen8/crit2/vision5/stt3, floor 4 on finance,
+0 on fitness, reserve check before each cell.
+Verification 16 Dec: tsc clean, check:claims ok, vite build
+passed; full suite 6259 pass / 1 load-timeout fail (ensureYtDlp,
+targeted rerun pass) = 6260 total, 543 files. Zip refreshed
+1366 files 6.7MB, panelQuota/panelPremiseCap inside.
+
+## Technique sweep 2026-12-16
+27 new backlog entries (222 total; IG food/fitness/travel 9, YouTube retention 9 description-level, readings platform/psychology 9). High-priority subset built local-only in `src/lib/techniqueSweep20261216.ts` (advisory audits + niche/goal prompt block wired in `server/geminiPipeline.ts`) with 12 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261216.ts` (n=1 labelled, licence unknown where creator-sourced): benefit-named series/hands-and-pans, viral-claim verdict, promise-strip honesty, route-ledger + budget-headline gate, supporting/pre-payoff/boundary rehooks, CTA placement by goal, prediction pause, dual-rate objective, Shorts three-stage, peak-end, info-gap, trending-audio fit/window. Medium entries remain `new` in backlog. Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## Live panel rerun 17 Dec 2026 — quota-first, INCOMPLETE (script chain 429)
+
+Panel before sweep/ML (both deferred, panel ended ~06:41 IST).
+Preflight zero-Gemini: tsc clean, check:claims ok, ledger fresh
+UTC day 0/18 reserve untouched, panel-day caps gen8/crit2/vision5/
+stt3/sweep0 (+tts/setup/video_learning 0, sum 18 + reserve 2 = 20),
+panelReserveCheck(2 cells) PASS, sourcing smoke Openverse 12 /
+Wikimedia 11 / ytsearch 5, proxy_unpinned disclosed. Finance
+floor=4, personal mode + explicit premise opt-in disclosed
+(generic YouTube off); 15 Dec 5.7 NOT pooled. Creator 0/8 ceiling.
+
+Finance-verdict: grounding gemini-4-hydrogen 429 RESOURCE_EXHAUSTED
+again on fresh ledger (ledger-vs-provider gap, trends skipped);
+script 1 OK (gemini-3.1-flash-lite, stance 2/5, hook title 42>28
+chars), cadence/stance retry chain failed — openrouter/free 503
+timeout + openai/gpt-4o-mini 429 insufficient balance, no Gemini
+seat in retry (grounding 429 marks Gemini seats dead). Job
+PROVIDER_CHAIN_FAILED_429 stage 2, no run saved, no critique,
+NO SCORE (incomplete, never zero, no dry proxy). Generation 2/8,
+critique/vision/stt 0, reserve untouched, shares unmeasured.
+Fitness-list NOT started: runbook stop rule 1 (protected-lane
+429 stops the day; same cell reruns next quota day). Panel average
+not reported (n=0/8); live latest 6.0 / best 6.2 unchanged.
+Next: isolate/skip grounding on panel days or drop dead fallbacks
+before next quota day — engine change restarts day 1 cleanly.
+Report: ~/workspace/proofcut-panel-2026-12-17/REPORT.md
+
+## Panel 429 fix — 17 Dec 2026
+Root cause retry death: reserve floor 7 (next cell 4 + stance cap 2
++ first-second 1) > generation remaining 6 after grounding+script,
+so Gemini retry denied and chain fell to dead OpenRouter 503 +
+OpenAI no-balance 429. Fixes: grounding isolated on setup lane
+(panel caps gen8/crit2/vision4/stt3/setup1 = 18 + reserve 2;
+PROOFCUT_SKIP_GROUNDING=1 skips disclosed; grounding 429 spends
+setup only, script seats untouched); repair reserve holds 1/repair
+(floor 6 fits); logical Stage-2 counting (attempts no longer
+inflate floor); failed cadence/quality retry falls back to first
+usable script disclosed (lint/critique/approval judge it, no
+fabricated run/score; no-script failure keeps job evidence);
+panel-day OpenRouter/OpenAI only if live-verified (recent success
+24h or PROOFCUT_VERIFIED_FALLBACKS after real preflight) else
+skipped disclosed, OpenRouter attempt cap 15s, no-balance 429
+benches account 30m. Runbook stop rule revised: fitness may run
+labelled if reserve funds it after lane-specific finance failure.
+Dry 429-chain simulation server/panel429Resilience.test.ts (4 tests).
+Quota 17 Dec ledger: generation 2 spent, reserve untouched; no
+live spend in fix. Rerun Fri 18 Dec quota-first ~06:30 IST, panel
+before sweep/ML, floor 4 finance / 0 fitness.
+
+## Technique sweep 2026-12-17
+29 new backlog entries (251 total; IG tech/beauty/local-business/meme 10, YouTube meme/color/rhythm/title 10, readings comment/remix/attention 9). High-priority subset built local-only in `src/lib/techniqueSweep20261217.ts` (16 advisory audits/plans + niche/goal prompt block wired in `server/geminiPipeline.ts`) with 13 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261217.ts` (n=1 labelled, licence unknown where creator-sourced): layering sequence tags, hardest-case claim casting, listing spec-consistency + completeness/withheld-price modes, landmark offer stack, meme insert taxonomy (flash capped 3/sec) + audio-meme palette, reference-shot matching, HDR/HLG ingest gate, eye-trace, breathe-after-peak, platform title rules, remix opening-ownership picker, model-reply seeding, transportation arc, realistic-AI label gate, dialogue-to-bed ratio. Medium entries remain `new` in backlog (incl. cursor-telemetry auto-zoom L, UI-card popout, protocol grid, diegetic text launch, 3-variant test pack). Verification: tsc clean, vite build passed, targeted 13/13; full suite 6281 pass / 3 fail of 6284 (546 files) — delivery-routes + API-token-HTTP passed on targeted rerun (load timeout), panel429Resilience 1 fail is quota-ledger-state dependent (generation lane 8/6 used today), unrelated to this sweep. Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## Live panel day 1 rerun — 18 Dec 2026 (quota-first)
+Both cells completed, partial n=2/8, panel average NOT reported.
+Finance-verdict 4.7 (hook 3, voice 7, originality 3, sound 6,
+sound-off 4, night 5; run run-1797555963833), fitness-list 3.5
+(hook 2, voice 4, originality 2, sound 4, sound-off 3, night 6;
+run run-1797556199299); partial mean 4.1, core 3.8, vs live
+latest 6.0 / best 6.2. 17 Dec 429 fix proved: grounding 429
+isolated on setup lane, script+retry answered on Gemini, failed
+second retry fell back to first usable script disclosed, dead
+fallbacks never attempted; fitness grounding skipped disclosed.
+Shares both cells creator 0 premise 0 stock 1 text 3 proof 1 of 5
+(stock licence unknown fail-closed, no asset id); eyes unavailable
+both cells, ears heard finance (6 lines) / NOT HEARD fitness;
+both renders 422 (stock scene missing verified visual file), no
+MP4; approval blocked both, nothing published/pushed. Quota final
+gen8 crit2 vision5 stt3 setup1 = 19/20, reserve untouched;
+finance vision burn 3 starved fitness under runbook caps
+(vision4+setup1), fitness ran under task-body caps vision5/setup0
+disclosed. Preflight phantom: panel429Resilience mock chain calls
+spent generation 2 into real ledger (zero provider calls),
+corrected disclosed with backup — test non-hermetic, fix before
+next preflight. Next: stock asset-id/verified-file + eyes-vision
+lane arithmetic; any engine fix restarts panel day 1, no pooling.
+Report: ~/workspace/proofcut-panel-2026-12-18/REPORT.md
+
+## Panel defects fix — 18 Dec 2026
+Stock 422 root cause: assignEditingCraftToScenes prose phone screen
+stripped timestamp visualAssetIds (mat-stock-<epoch>-xxxx read as
+phone), orphaning licensed_stock scenes; licences joined to nothing
+(unknown fail-closed), render refused 422. Fix isWellFormedVisualAssetId
+in editingEffects + lintInputs + critiqueRules; malformed id demotes
+file-backed scene to labelled text card. Panel fixtures carry CC0 /
+CC BY-SA 2.0 verbatim; unknown never cleared. Dry renders both
+fixtures h264/aac 540x960 6.4s ffprobe, no 422
+(~/workspace/proofcut-panel-defects-proof-2026-12-18/).
+Eyes: flash-lite first, timeoutScope step, 14s/seat, frames deduped/
+attached disclosed, sub-8s no-spend. Vision cap 6=3/cell (premise+
+stock+eyes), setup0 grounding skipped both cells, reserve1, caps
+19+1=20; PROOFCUT_PANEL_NEXT_CELL_VISION_FLOOR 3 cell1 / 0 cell2.
+panel429Resilience hermetic in-memory reserveAttempt; ledger hash
+unchanged through CI. Mock eyes proof only, quota spent 0.
+Openverse 0 = anonymous HTTP429 throttling; Wikimedia fallback ladder
+(shortened queries) in openverseFallback + stockMedia pool + smoke
+script with notes; live smoke Openverse0 throttled -> Wikimedia2 CC0.
+Sound-off caption check wired pre-Stage4 (presence/CPS<=20/2-line
+reserve/safe insets/x-height floor), disclosure in generationRepairs
++ label in critique prompt; panel finance scenes2-3 22.1CPS + scene4
+3-line wrap, fitness scene1 empty caption — disclosed fails.
+Engine change restarts panel day1; rerun Sat 19 Dec quota-first
+~06:30 IST panel before sweep/ML, caps gen8/crit2/vision6/stt3/
+setup0/reserve1, gen floor4/0 + vision floor3/0, do not pool 18 Dec.
+Verification: npm run ci exit0 (tsc/check:claims/tests/build);
+suite rerun 6306 pass/2 known HTTP load fails, targeted rerun
+routes.delivery+apiAuth 15/15 = 6308 total, 550 files. Ledger
+sha unchanged. Quota spent 0. Zip refreshed.
+
+## Technique sweep 2026-12-18
+High-priority subset built local-only in `src/lib/techniqueSweep20261218.ts` (15 advisory audits + niche/goal prompt block wired in `server/geminiPipeline.ts` after sweep20261217) with 15 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261218.ts` (n=1 labelled, licence unknown where creator-sourced, secondary-source caveats on compliance items, no legal claims): blueprint floorplan spec card (user data only), audience-choice risk hook + layer labels, tool-in-frame proof shot, shadowing repeat gap, one-word variants relay, sports text-reversal + identity-tag CTA, Dopamine Ladder + head-fake, LIFE wheel + 3 Whys, ranking authorship layers, trending-audio lifecycle (attach in-app, never baked), commercial audio rights_scope gate, India ASCI three-bucket gate (effective date ambiguous in source), never-empty synthetic-media disclosure, 30-day originality budget (threshold unknown, never invented), narration-density QA (n=10 documentary scoped). Advisory only: providerCalls 0, screened text withheld generically, figures only from caller/buyerDetail. Verification: targeted 16/16, tsc clean, vite build passed; full suite 6322 pass / 2 fail of 6324 (551 files) — both known HTTP load fails (delivery routes hook timeout, API token gate HTTP), both passed on targeted rerun (routes.delivery 9/9, apiAuth 6/6), unrelated to this sweep. Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## STT/voice/hook fix — 19 Dec 2026
+Panel 19 Dec finance 5.0 fitness 4.8 partial mean 4.9, eyes OK,
+render QA pass, sound-off 8/8, hook 3/3 orig 3/2 voice 4/4,
+ears NOT HEARD both (STT gemini-3.5-flash 45s timeout = whole
+lane cap, fallback never ran; payload not binding).
+STT (server/sttEars.ts): flash-lite primary / 3.5-flash fallback,
+<=12s chunks max4, 18s/15s per-chunk deadlines inside 45s lane,
+partial ears kept with unheard ranges disclosed, quota reserved
+per chunk, 429 stops lane, no local whisper on box (optional
+caller-wired localFallback seam, absence disclosed). Mock ears-
+heard proof 40/40 targeted; quota spent 0 (ledger 18/19).
+Voice: pace clamp 105-175 / band 115-175 wpm, prosody lint wired
+to disclosure, long-line breath comma, measured TTS pace audit on
+all providers (disclosure only), human-take per-scene wpm +
+caption windows + take-quality warnings. Caption windows not yet
+consumed by render timing (shared seam, next).
+Hook/originality (src/lib/hookOriginalityGate.ts): generic list
+hooks agency-blocked + tournament-eliminated unless stance/named
+mechanism/buyer-traced figure in title; panel hooks fail fixtures
+18/18; material-first scene1, text-card-while-material-exists
+blocks agency, no-material text card disclosed fallback.
+Verification: npm run ci exit0, suite 6363 pass/0 fail 552 files,
+tsc clean, check:claims ok, vite build pass. Dry render proof
+~/workspace/proofcut-stt-voice-hook-proof-2026-12-19/ h264/aac
+540x960 6.4s. Engine change restarts panel day1; rerun Sun 20 Dec
+quota-first ~06:30 IST, caps gen8/crit2/vision6/stt3/setup0/
+reserve1 (stt: finance2+fitness1=cap, retry denial=partial
+disclosed), do not pool 19 Dec. Nothing pushed/published.
+
+## Technique sweep 2026-12-19
+High-priority subset built local-only in `src/lib/techniqueSweep20261219.ts` (16 advisory audits + niche/goal prompt block wired in `server/geminiPipeline.ts` after sweep20261218) with 17 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261219.ts` (n=1 labelled except dual-frame share peer-reviewed multi-study with transfer hypothesis; licence unknown where creator-sourced): character registry + ID cards, inverted contrast, pointer-synced allocation table (rows sum 100), face-screen-face demo (paywall never hidden), breadcrumb + same-frame split proof, settings scope/overclaim guard, Game of the Scene (description-level), payoff positioning (~80%, end on punchline), expected-vs-actual gap chart (caller-sourced only), evidence in frame, comment mining + Q/OBJ/P2/STEAL taxonomy (two KB entries, one audit), dual-frame share, design for the send, localisation router (dub vs separate version), dub duration fit (0.85-1.15, vendor outer 0.7-1.2), translation fact sheet (fluent check, auto-dub manual-publish only). Advisory only: providerCalls 0, screened text withheld generically, figures only from caller/buyerDetail. Verification: targeted 17/17, tsc clean, vite build passed; full suite 6380 pass / 0 fail (553 files). Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## Panel defects fix — 20 Dec 2026
+Panel 20 Dec finance 4.8 fitness 2.8 partial mean 3.8, ears heard,
+shared finance take under fitness script, generic numbered hooks
+survived, premise 0/10, creator 0/8, fitness caption truncation
+sound-off 3, finance render stamp QA missing.
+1. Take/TTS binding: script hash (normalized voiceover lines) bound
+to audio in run metadata; mismatch/unbound human audio blocks
+approval/render/post 409 disclosed; refused take falls to disclosed
+TTS/text-led, never fabricated human. Panel validator: shared take
+across cells only if script hashes match.
+2. Hook gate: generic numbered-list eliminated/blocked even with
+stance words, figure or mechanism alone; only narrow conjunctive
+exception (specific mechanism + buyer-traced stake, both in title).
+Panel hooks fail fixtures; injection drops numbered promise disclosed.
+3. Captions: truncation detector + render-path cue planner (complete
+text split disclosed, <=2 lines reserve band, CPS<=20, safe insets;
+infeasible blocks disclosed). Stored truncated caption blocks approval.
+4. Render stamp: finance stamp existed but phone-shaped hex run was
+screened to null in probe parse; canonical rpf-<32hex> exempt,
+variants folded into hash, missing/mismatch blocks approval/export.
+Quota split 21 Dec: caps gen8/crit2/vision4/stt3/tts2/setup0/
+reserve1=20; premise vision dropped (0/10, licence-unknown lane off
+panel), funds disclosed TTS 1/cell both cells (no exact-script human
+take exists; creator 0/8 ceiling disclosed). Vision floor 2/0.
+Verification: full suite 6401 pass/3 quota-fixture fails, fixtures
+updated to new caps, targeted rerun 19/19 = 6404 accounted, 555
+files; tsc clean, check:claims ok, vite build pass; dry renders
+finance/fitness stamp-verified QA pass (worker proof, dirs cleaned);
+harness dry-run both cells voice preflight pass, quota spent 0.
+Engine+fixture changed: restart day1 Mon 21 Dec quota-first ~06:30
+IST, do not pool 20 Dec 3.8. Nothing pushed/published.
+
+## Technique sweep 2026-12-20
+High-priority subset built local-only in `src/lib/techniqueSweep20261220.ts` (16 advisory audits + niche/goal prompt block wired in `server/geminiPipeline.ts` after sweep20261219) with 16 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261220.ts` (n=1 labelled except cliffhanger + caption-occlusion peer-reviewed via secondary summaries with transfer hypothesis; Shorts retro-link re-verify platform docs; licence unknown where creator-sourced): shape-name geometry + contact dots, prior-poll inset verdict, wrong-pattern checklist, diegetic ASMR, missing-equipment hook, A/B demo-then-derive, tension-shift overlay, silent setup micro-pairs, joint-angle grammar, recipe compression, self-dialogue mnemonic chart, cover-first-frame promise pair + 2x2 diagnostic, cliffhanger pull-vs-payoff, Shorts retro-link chain (checklist only), caption-occlusion priority, per-face skin-tone range grade. Advisory only: providerCalls 0, publishes false, screened text withheld generically, figures only from caller/buyerDetail. Verification: targeted 17/17, tsc clean, vite build passed; full suite 6414 pass / 2 fail (556 files) — both fails server-boot timeouts in server/routes.delivery.test.ts, isolated rerun 9/9 pass. Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## 21 Dec panel defects fix (local, quota 0)
+Panel 21 Dec finance4.3 fitness3.3 partial mean3.8. Fixes: hook
+generation path cannot emit generic numbered list (injection stake
+count, exact-scale shortening, tournament-failure fallback, prompt/
+lint consistency); caption figure fidelity word/digit/scale blocks
+agency mismatch ("two of thirty" vs 22); sourcing smoke concrete-
+noun ladder + MediaWiki API-error disclosure + live pacing/backoff
+(smoke Wikimedia 12, licences verbatim, dry relevance 5/5);
+disclosed-TTS ceiling labelled, per-scene human-take intake ready,
+originality stance+mechanism in script body; punch filter float
+clamp (538x958 crop regression). Dry panel 4.4->4.6 honest
+recalibration (caption figure false positives removed).
+Verification: full suite 6455 pass/1 fail, isolated serverRender
+27/27 after punch fix = 6456 accounted, 557 files; tsc clean,
+check:claims ok, vite build pass; dry render h264/aac 540x960 7.2s.
+Rerun Tue 22 Dec quota-first day1, do not pool 21 Dec. Nothing pushed.
+
+## Technique sweep 2026-12-21
+37 new backlog entries (342 -> 379; IG hooks/sound/CTA/comedy/tech, YouTube sound/finance/tech, readings psychology/sound). High-priority 16 built local-only in `src/lib/techniqueSweep20261221.ts` (16 advisory audits + niche/goal prompt block wired in `server/geminiPipeline.ts` after sweep20261220) with 16 Knowledge Book entries in `src/data/techniqueKnowledgeBook20261221.ts` (creator n=1; readings peak-pause/knowability/BGM-congruence/interrupt-habituation peer-reviewed in other contexts, transfer hypothesis; licence unknown where creator-sourced): SFX timeline breakdown, incentive-named CTA, BGM intent router, gossip-relay analogy, SFX A/B sandwich, audio-demo chapter trigger, taxonomy montage PiP, elimination list, progressive table, claim-proof 5s window, price-anchor + limitation beat, frequency-band SFX, peak-pause coupling, knowability hook, BGM mood congruence, interrupt rotation. Advisory only: providerCalls 0, publishes false, figures only from caller/buyerDetail. Verification: targeted 17/17, tsc clean, vite build passed; full suite 6471 pass / 2 fail (558 files) — both costLedger UTC-bucket tests (batch35/batch36c), unrelated to this sweep and still failing isolated (batch35Options 22/23), not weakened. Auto-publish OFF, human approval unchanged, nothing pushed.
+
+## Technique sweep 2026-12-22
+33 new backlog entries (412 total): 12 Instagram (fitness/food/education/local-business), 12 YouTube (captions/colour/rhythm/story, Gemini-watched), 9 readings. Integrated 18 high-priority as advisory audits + prompt block in src/lib/techniqueSweep20261222.ts (wired server/geminiPipeline), 18 KB entries src/data/techniqueKnowledgeBook20261222.ts. Creator n=1, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 13/13 pass; full bun test 6493 pass / 9 fail / 1 error (6502 tests, 561 files; fails in delivery-routes timeout, API token gate, batch35/36 costLedger — pre-existing, reproduced in isolation, untouched by this sweep); tsc clean; vite build ok. Remaining 15 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-23 (local only — not pushed)
+33 new backlog entries (445 total): 12 Instagram (wedding/auto/interiors/pets), 12 YouTube (sound/podcast/green-screen/meme, Gemini-watched), 9 readings (music/humour/curiosity/platform). Integrated 15 high-priority as 14 advisory audits + prompt block in src/lib/techniqueSweep20261223.ts (wired server/geminiPipeline), 14 KB entries src/data/techniqueKnowledgeBook20261223.ts (interiors pair merged). Creator n=1, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 12/12 pass; full bun test 6505 pass / 9 fail / 1 error (6514 tests, 562 files; fails delivery-routes timeout, API token gate, batch35/36 costLedger — same pre-existing set as 22 Dec, untouched by this sweep); tsc clean; vite build ok. Remaining 18 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-24 (local only — not pushed)
+34 new backlog entries (479 total): 12 Instagram (study/DIY/photo/fashion; instagram-cli 429 mid-lane, social.search fallbacks for remaining reads), 12 YouTube (typography/colour/B-roll/speed-ramp, Gemini-watched; 3.5 Flash 503/429, flash-lite fallback), 10 readings (caption legibility/attention/narrative/comment). Integrated 16 high-priority as advisory audits + prompt block in src/lib/techniqueSweep20261224.ts (wired server/geminiPipeline), 16 KB entries src/data/techniqueKnowledgeBook20261224.ts. Creator n=1, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 9/9 pass; full bun test src server desktop 6494 pass / 8 fail (6502 tests, 561 files; fails delivery-routes timeout, API token gate, batch35/36 costLedger — same pre-existing set as 23 Dec, untouched by this sweep); tsc clean; vite build ok. Remaining 18 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-25 (local only — not pushed)
+35 new backlog entries (514 total): 12 Instagram (gaming/dance/street-food/cleaning), 12 YouTube (ASMR/unboxing/documentary/animation, title/description/chapter-based, not watched), 11 readings (intelligibility/accessibility/memory/credibility). Integrated 19 high-priority as 18 advisory audits (review proof-first + problem→solution merged) + prompt block in src/lib/techniqueSweep20261225.ts (wired server/geminiPipeline after sweep20261224), 18 KB entries src/data/techniqueKnowledgeBook20261225.ts. Creator n=1, YouTube not-watched labelled, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 10/10 pass; full bun test src server desktop 6504 pass / 8 fail (6512 tests, 562 files; fails delivery-routes timeout, API token gate, batch35/36 costLedger — same pre-existing set as 24 Dec, untouched by this sweep); tsc clean; vite build ok. Remaining 16 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-26 (local only — not pushed)
+35 new backlog entries (549 total): 12 Instagram (craft/factory/local-service, instagram-cli clean, no 429), 12 YouTube (UGC-ads/screen-demo/talking-head, title/description/chapter-based, not watched — Gemini helper has no fileData/YouTube-URL input), 11 readings (social-proof/pricing/authenticity). Integrated 20 high-priority + 1 merged medium (weigh-raw) = 21 entries as 18 advisory audits (finished-first+weigh-raw merged; left-digit+rule-of-100+partitioned-price merged) + prompt block in src/lib/techniqueSweep20261226.ts (wired server/geminiPipeline after sweep20261225), 18 KB entries src/data/techniqueKnowledgeBook20261226.ts. Creator n=1, YouTube not-watched labelled, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 10/10 pass; full bun test src server desktop 6514 pass / 8 fail (6522 tests, 563 files; fails delivery-routes timeout, API token gate, batch35/36 costLedger — same pre-existing set as 25 Dec, untouched by this sweep); tsc clean; vite build ok. Remaining 14 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-27 (local only — not pushed)
+35 new backlog entries (584 total): 12 Instagram (gardening/baking/tattoo/live-music, instagram-cli clean, no 429), 12 YouTube (vlog/podcast-clip/review/livestream, title/description/chapter-based, not watched — Gemini helper has no fileData/YouTube-URL input), 11 readings (persuasion/choice/saliency/curiosity). Integrated 24 high-priority as 21 advisory audits (buy-or-skip+money-ledger merged; markers+transcript-hybrid merged; pledge+advice merged) + prompt block in src/lib/techniqueSweep20261227.ts (wired server/geminiPipeline after sweep20261226), 21 KB entries src/data/techniqueKnowledgeBook20261227.ts. Creator n=1, YouTube not-watched labelled, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 11/11 pass; full bun test src server desktop 6532 pass / 6 fail (6538 tests, 564 files; fails batch35/36c costLedger — pre-existing set, untouched by this sweep; delivery/API-token fails from 26 Dec did not recur); tsc clean; vite build ok. Remaining 11 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-28 (local only — not pushed)
+35 new backlog entries (619 total): 12 Instagram (barber/sneaker-restoration/jewellery/dental, instagram-cli clean, no 429), 12 YouTube (finance/science/history-map/language explainers, title/description/chapter-based, not watched — Gemini helper has no fileData/YouTube-URL input), 11 readings (awe/progress/co-creation/fresh-start/identity/construal/mere-exposure). Integrated 24 high-priority as 20 advisory audits (customers-make+IKEA merged; snowball-race+times-25 merged; stair-border+shoelace-transplant merged; goal-gradient+endowed-progress merged) + prompt block in src/lib/techniqueSweep20261228.ts (wired server/geminiPipeline after sweep20261227), 20 KB entries src/data/techniqueKnowledgeBook20261228.ts. Creator n=1, YouTube not-watched labelled, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 12/12 pass; full bun test src server desktop 6544 pass / 6 fail (6550 tests, 565 files; fails batch35/36c costLedger — pre-existing set, untouched by this sweep); tsc clean; vite build ok. Remaining 11 entries status new in backlog. Nothing pushed.
+
+## Technique sweep 2026-12-29 (local only — not pushed)
+37 new backlog entries (656 total): 12 Instagram (sound/caption/Indian finance-fitness-food/meme, instagram-cli clean, no 429), 12 YouTube (rhythm/B-roll/story/list, title/description/chapter-based, not watched — Gemini helper has no fileData/YouTube-URL input), 13 readings (platform/caption/colour/sound). Integrated 20 high-priority as 20 advisory audits + prompt block in src/lib/techniqueSweep20261229.ts (wired server/geminiPipeline after sweep20261228), 20 KB entries src/data/techniqueKnowledgeBook20261229.ts. Creator n=1, YouTube not-watched labelled, readings transfer hypothesis, auto-publish off, approval unchanged, licence unknown recorded. Tests: new file 10/10 pass; full bun test src server desktop 6554 pass / 6 fail (6560 tests, 566 files; fails batch35/36c costLedger — pre-existing set, untouched by this sweep); tsc clean; vite build ok. Remaining 17 entries status new in backlog. Nothing pushed.

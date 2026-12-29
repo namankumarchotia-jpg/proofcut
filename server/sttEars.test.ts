@@ -22,8 +22,9 @@ const mockClient = (
 });
 
 describe('STT ears lane (batch 5)', () => {
-  it('primary lane is gemini-3.5-flash audio understanding, not the transcribe endpoint', () => {
-    assert.equal(STT_EARS_MODELS[0], 'gemini-3.5-flash');
+  it('primary lane is fast flash-lite (19 Dec: 3.5-flash hung 45s both panel cells), not the transcribe endpoint', () => {
+    assert.equal(STT_EARS_MODELS[0], 'gemini-3.1-flash-lite');
+    assert.equal(STT_EARS_MODELS[1], 'gemini-3.5-flash');
     assert.ok(!STT_EARS_MODELS.some((m) => m.includes('transcribe')));
     assert.ok(!STT_EARS_MODELS.some((m) => m.startsWith('gemini-2.5')));
   });
@@ -44,26 +45,26 @@ describe('STT ears lane (batch 5)', () => {
       })),
     });
     assert.equal(res.lines.length, 2);
-    assert.equal(res.sttEngine, 'gemini/gemini-3.5-flash');
+    assert.equal(res.sttEngine, 'gemini/gemini-3.1-flash-lite');
     assert.match(res.deliveryNotes ?? '', /quicker and louder/);
     assert.match(res.attemptedChain.join(' '), /OK \(2 line\(s\) heard\)/);
   });
 
-  it('404 on primary falls through to flash-lite with the error NAMED in the chain', async () => {
+  it('404 on primary falls through to 3.5-flash fallback with the error NAMED in the chain', async () => {
     const res = await transcribeWavWithEarsLane({
       wavBase64: 'UklGRg==',
       keySource: 'platform',
       totalDurationSec: 4,
       retryBackoffMs: 0,
       clientFactory: mockClient(async (model) => {
-        if (model === 'gemini-3.5-flash') {
+        if (model === 'gemini-3.1-flash-lite') {
           throw Object.assign(new Error('404 NOT_FOUND model not found'), { status: 404 });
         }
         return { text: '{"lines":[{"startSec":0,"endSec":2,"text":"heard on fallback"}]}' };
       }),
     });
     assert.equal(res.lines.length, 1);
-    assert.equal(res.sttEngine, 'gemini/gemini-3.1-flash-lite');
+    assert.equal(res.sttEngine, 'gemini/gemini-3.5-flash');
     assert.match(res.attemptedChain.join(' '), /HTTP 404 NOT_FOUND/); // chain[0] is batch-9 input-prep note
   });
 
@@ -77,7 +78,11 @@ describe('STT ears lane (batch 5)', () => {
     });
     assert.equal(res.lines.length, 0);
     assert.match(res.sttEngine, /^Failed \(/);
-    assert.match(res.sttEngine, /empty transcript/);
+    // 19 Dec: explicit no-speech is heard-empty (no retry burned),
+    // but zero lines still fails the ear — never a silent success.
+    assert.match(res.attemptedChain.join(' '), /no speech heard in this range/);
+    assert.match(res.attemptedChain.join(' '), /judge must treat voice as NOT HEARD/);
+    assert.equal(res.providerAttempts, 1);
   });
 
   it('all models failing names every error (429 quota is not collapsed to "error")', async () => {
@@ -195,7 +200,7 @@ describe('STT ears reliability (batch 9, mocked transport only)', () => {
       thinkingLevel: ThinkingLevel.LOW,
     });
     assert.equal((seen as { config: Record<string, unknown> }).config.temperature, 0);
-    assert.equal((seen as { config: Record<string, unknown> }).config.maxOutputTokens, 2048);
+    assert.equal((seen as { config: Record<string, unknown> }).config.maxOutputTokens, 1024);
     assert.ok(
       (seen as { config: Record<string, unknown> }).config.abortSignal instanceof AbortSignal
     );
@@ -255,8 +260,8 @@ describe('STT ears reliability (batch 9, mocked transport only)', () => {
         }),
       });
       assert.deepEqual(seenKeys, [
-        'test-primary-key:gemini-3.5-flash',
-        'test-secondary-key:gemini-3.5-flash',
+        'test-primary-key:gemini-3.1-flash-lite',
+        'test-secondary-key:gemini-3.1-flash-lite',
       ]);
       assert.equal(res.lines.length, 1);
     } finally {
@@ -267,9 +272,196 @@ describe('STT ears reliability (batch 9, mocked transport only)', () => {
     }
   });
 
-  it('per-model deadlines: primary gets more than the old flat 30s both models missed', () => {
-    assert.ok(STT_PRIMARY_TIMEOUT_MS > 30_000);
-    assert.equal(STT_FALLBACK_TIMEOUT_MS, 30_000);
+  it('per-chunk deadlines leave room for the fallback inside the 45s lane cap (19 Dec)', () => {
+    assert.ok(STT_PRIMARY_TIMEOUT_MS + STT_FALLBACK_TIMEOUT_MS < 45_000,
+      'primary hang can no longer eat the whole lane budget');
     assert.equal(STT_MAX_ATTEMPTS, 2);
+  });
+});
+
+import {
+  STT_CHUNK_SEC,
+  localWhisperStatus,
+  splitSttWavChunks,
+} from './sttEars';
+
+describe('STT ears chunking (19 Dec panel deaf-cell fix, mocked only)', () => {
+  it('splits 17.4s mono-16k into 12s + 5.4s chunks; 10.1s stays one chunk', () => {
+    const finance = splitSttWavChunks(wavFixture(16000, 1, 17.4), 17.4);
+    assert.equal(finance.chunks.length, 2);
+    assert.equal(finance.chunks[0].durationSec, STT_CHUNK_SEC);
+    assert.equal(finance.chunks[1].startSec, 12);
+    assert.ok(Math.abs(finance.chunks[1].durationSec - 5.4) < 0.01);
+    const fitness = splitSttWavChunks(wavFixture(16000, 1, 10.1), 10.1);
+    assert.equal(fitness.chunks.length, 1);
+    // Each chunk payload is a valid standalone WAV header.
+    const c0 = Buffer.from(finance.chunks[0].wavBase64, 'base64');
+    assert.equal(c0.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(c0.readUInt32LE(24), 16000);
+    assert.equal(c0.length, 44 + 12 * 16000 * 2);
+  });
+
+  it('ears HEARD across chunks: lines offset into whole-clip time, quota reserved per chunk', async () => {
+    let calls = 0;
+    const reserved: number[] = [];
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(24000, 1, 17.4), // panel finance shape
+      keySource: 'platform',
+      totalDurationSec: 17.4,
+      retryBackoffMs: 0,
+      totalBudgetMs: 45_000, // eyesAndEars lane cap
+      reserveAttempt: (n) => { reserved.push(n); return { allowed: true, disclosure: 'counted (fake)' }; },
+      clientFactory: () => ({
+        models: {
+          generateContent: async (req) => {
+            calls += 1;
+            assert.equal(req.model, 'gemini-3.1-flash-lite', 'fast model first');
+            return {
+              text: JSON.stringify({
+                lines: [{ startSec: 0.5, endSec: 2, text: `heard chunk ${calls}` }],
+                deliveryNotes: 'steady pace',
+              }),
+            };
+          },
+        },
+      }),
+    });
+    assert.equal(calls, 2, 'one call per chunk, no retry needed');
+    assert.deepEqual(reserved, [1, 2], 'quota reserved before each chunk call');
+    assert.equal(res.lines.length, 2);
+    assert.equal(res.lines[0].startSec, 0.5);
+    assert.equal(res.lines[1].startSec, 12.5, 'second chunk offset by 12s');
+    assert.equal(res.sttEngine, 'gemini/gemini-3.1-flash-lite');
+    assert.match(res.attemptedChain.join(' '), /chunking: 2 chunk\(s\)/);
+    assert.match(res.attemptedChain.join(' '), /ears coverage: heard chunk\(s\) \[1,2\] of 2; full audio heard/);
+  });
+
+  it('partial coverage kept + disclosed when chunk 2 fails on both models', async () => {
+    let calls = 0;
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(16000, 1, 17.4),
+      keySource: 'platform',
+      totalDurationSec: 17.4,
+      retryBackoffMs: 0,
+      clientFactory: () => ({
+        models: {
+          generateContent: async () => {
+            calls += 1;
+            if (calls === 1) {
+              return { text: '{"lines":[{"startSec":0,"endSec":2,"text":"first half heard"}]}' };
+            }
+            throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+          },
+        },
+      }),
+    });
+    assert.equal(res.lines.length, 1, 'heard chunk not thrown away');
+    assert.equal(res.providerAttempts, 3, 'chunk1 once + chunk2 primary/fallback');
+    assert.match(res.attemptedChain.join(' '), /NOT HEARD range\(s\): 12\.0-17\.4s/);
+  });
+
+  it('quota denial on chunk 2 keeps chunk 1, makes no denied call', async () => {
+    let calls = 0;
+    let reservations = 0;
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(16000, 1, 17.4),
+      keySource: 'platform',
+      totalDurationSec: 17.4,
+      retryBackoffMs: 0,
+      reserveAttempt: () => {
+        reservations += 1;
+        return reservations === 1
+          ? { allowed: true, disclosure: 'counted (fake)' }
+          : { allowed: false, disclosure: 'stt cap reached (fake)' };
+      },
+      clientFactory: () => ({
+        models: {
+          generateContent: async () => {
+            calls += 1;
+            return { text: '{"lines":[{"startSec":0,"endSec":2,"text":"heard before cap"}]}' };
+          },
+        },
+      }),
+    });
+    assert.equal(calls, 1, 'denied chunk made no provider call');
+    assert.equal(res.lines.length, 1);
+    assert.equal(res.quotaDenied, true);
+    assert.match(res.attemptedChain.join(' '), /ears quota DENIED for chunk 2\/2/);
+  });
+
+  it('hung primary no longer eats the lane: fallback hears inside budget', async () => {
+    const seen: string[] = [];
+    const t0 = Date.now();
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(16000, 1, 10.1), // panel fitness shape
+      keySource: 'platform',
+      totalDurationSec: 10.1,
+      timeoutMs: 60,
+      retryBackoffMs: 0,
+      totalBudgetMs: 5_000,
+      clientFactory: () => ({
+        models: {
+          generateContent: async (req) => {
+            seen.push(req.model);
+            if (req.model === 'gemini-3.1-flash-lite') {
+              return new Promise<never>(() => undefined); // hang
+            }
+            return { text: '{"lines":[{"startSec":0,"endSec":2,"text":"fallback heard it"}]}' };
+          },
+        },
+      }),
+    });
+    assert.deepEqual(seen, ['gemini-3.1-flash-lite', 'gemini-3.5-flash']);
+    assert.equal(res.lines.length, 1);
+    assert.ok(Date.now() - t0 < 2_000);
+  });
+
+  it('no-speech chunk is heard-empty, no retry quota burned', async () => {
+    let calls = 0;
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(16000, 1, 17.4),
+      keySource: 'platform',
+      totalDurationSec: 17.4,
+      retryBackoffMs: 0,
+      clientFactory: () => ({
+        models: {
+          generateContent: async () => {
+            calls += 1;
+            return calls === 1
+              ? { text: '{"lines":[{"startSec":0,"endSec":2,"text":"speech here"}]}' }
+              : { text: '{"lines":[],"deliveryNotes":"no speech heard"}' };
+          },
+        },
+      }),
+    });
+    assert.equal(calls, 2, 'silent chunk accepted, not retried');
+    assert.equal(res.lines.length, 1);
+    assert.match(res.attemptedChain.join(' '), /no speech heard in this range/);
+  });
+
+  it('local fallback hears when Gemini fails all, disclosed; absent whisper named', async () => {
+    const res = await transcribeWavWithEarsLane({
+      wavBase64: wavFixture(16000, 1, 6),
+      keySource: 'platform',
+      totalDurationSec: 6,
+      retryBackoffMs: 0,
+      clientFactory: () => ({
+        models: {
+          generateContent: async () => {
+            throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
+          },
+        },
+      }),
+      localFallback: async () => ({
+        lines: [{ startSec: 0, endSec: 2, text: 'locally heard words' }],
+        engineLabel: 'whisper.cpp-test',
+      }),
+    });
+    assert.equal(res.lines.length, 1);
+    assert.equal(res.sttEngine, 'local/whisper.cpp-test');
+    assert.match(res.attemptedChain.join(' '), /ears fallback: Gemini heard nothing; local transcriber/);
+    const status = localWhisperStatus();
+    assert.equal(typeof status.available, 'boolean');
+    assert.match(status.note, /local whisper/);
   });
 });

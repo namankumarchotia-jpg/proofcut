@@ -71,6 +71,11 @@ import {
 } from './sourcingDeadline';
 
 export const MAX_VIDEO_DOWNLOAD_BYTES = 25 * 1024 * 1024; // ~25 MB cap per clip
+/** 16 Dec 2026 panel failure: premise download pulled 54MB partial and
+ * hung past its cap (grandchildren held pipes). Hard bounds now: */
+export const CLIP_DOWNLOAD_MAX_MS = 60_000;
+export const CLIP_DOWNLOAD_MAX_HEIGHT = 720;
+export const CLIP_SECTION_MAX_SEC = 15;
 /**
  * Batch 83 owner fix (batch82 hunt #2) disclosed bounds: search
  * maxResults 1..10, rank candidates <=50, premise/query text
@@ -116,7 +121,7 @@ const BIN_DIR = path.resolve(process.cwd(), 'data', 'bin');
 export type SpawnImpl = (
   command: string,
   args: string[],
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ) => Promise<{
   code: number;
   stdout: string;
@@ -130,33 +135,54 @@ export type SpawnImpl = (
   timedOut?: boolean;
 }>;
 
-/** Default spawn: argument array, no shell, hard timeout. */
+/** Default spawn: argument array, no shell, hard timeout.
+ * 16 Dec: SIGKILL to yt-dlp alone left ffmpeg/downloader grandchildren
+ * holding stdout/stderr pipes, so 'close' never fired and the 600s job
+ * watchdog killed the panel cell. Spawn in its own process group
+ * (POSIX), kill the GROUP on timeout/abort, destroy pipes, and resolve
+ * on a short grace timer even if close never arrives. */
 export const defaultSpawn: SpawnImpl = (command, args, options) =>
   new Promise((resolve) => {
-    const child = spawn(command, args, { shell: false });
+    const child = spawn(command, args, {
+      shell: false,
+      detached: process.platform !== 'win32',
+    });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, options?.timeoutMs ?? 120_000);
-    // Batch 83: bounded capture — a chatty/hostile subprocess
-    // cannot grow memory unbounded.
+    let settled = false;
+    const finish = (code: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { options?.signal?.removeEventListener('abort', onAbort); } catch { /* noop */ }
+      resolve({ code, stdout, stderr, timedOut });
+    };
+    const killTree = () => {
+      try {
+        if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
+        else child.kill('SIGKILL');
+      } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } }
+      try { child.stdout?.destroy(); } catch { /* noop */ }
+      try { child.stderr?.destroy(); } catch { /* noop */ }
+      // Never wait on close: grandchildren may hold pipes open.
+      setTimeout(() => finish(-1), 250).unref?.();
+    };
+    const onAbort = () => { timedOut = true; killTree(); };
+    const timer = setTimeout(() => { timedOut = true; killTree(); },
+      Math.max(1, options?.timeoutMs ?? 120_000));
+    if (options?.signal) {
+      if (options.signal.aborted) onAbort();
+      else { try { options.signal.addEventListener('abort', onAbort, { once: true }); } catch { /* noop */ } }
+    }
     child.stdout.on('data', (d) => {
       if (stdout.length < 262_144) stdout += String(d).slice(0, 262_144);
     });
     child.stderr.on('data', (d) => {
       if (stderr.length < 262_144) stderr += String(d).slice(0, 262_144);
     });
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      resolve({ code: -1, stdout, stderr: `${stderr}${errNote83(err)}`, timedOut });
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({ code: code ?? -1, stdout, stderr, timedOut });
-    });
+    child.on('error', (err) => { stderr += errNote83(err); finish(-1); });
+    child.on('close', (code) => finish(code ?? -1));
   });
 
 // ---------------------------------------------------------------------------
@@ -1253,9 +1279,12 @@ function ytDlpTlsArgs(
 }
 
 /**
- * yt-dlp arguments for one clip: smallest suitable mp4, 720p+ preferred,
- * capped at 1080p and ~25 MB. Pure function so tests can pin the arg array
- * (no shell anywhere near user-supplied URLs).
+ * yt-dlp arguments for one clip: <=720p mp4, ~25 MB, section-only when
+ * the caller knows the needed seconds (16 Dec panel failure: a 1080p
+ * merge format pulled a 54MB partial; --max-filesize does not bound
+ * fragmented formats with unknown size, so format+section+socket
+ * timeout+retries are all bounded here and size is watchdogged by
+ * the caller). Pure function so tests can pin the arg array.
  */
 export function buildYtDlpDownloadArgs(params: {
   url: string;
@@ -1263,8 +1292,11 @@ export function buildYtDlpDownloadArgs(params: {
   maxBytes?: number;
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
+  /** Download only [sectionStartSec, +sectionDurationSec) seconds. */
+  sectionStartSec?: number;
+  sectionDurationSec?: number;
 }): string[] {
-  const snap = pick83(params, ['url', 'outputTemplate', 'maxBytes', 'platform', 'env']);
+  const snap = pick83(params, ['url', 'outputTemplate', 'maxBytes', 'platform', 'env', 'sectionStartSec', 'sectionDurationSec']);
   if (!snap) throw new Error('yt-dlp download params are corrupt (withheld); refused');
   params = snap;
   // Batch 83: option injection closed — url must be a validated
@@ -1291,14 +1323,32 @@ export function buildYtDlpDownloadArgs(params: {
   const cappedBytes = Math.min(
     params.maxBytes ?? MAX_VIDEO_DOWNLOAD_BYTES, MAX_VIDEO_DOWNLOAD_BYTES);
   const maxMb = Math.max(1, Math.round(cappedBytes / (1024 * 1024)));
+  const secStart = params.sectionStartSec;
+  const secDur = params.sectionDurationSec;
+  const sectionOk = typeof secStart === 'number' && Number.isFinite(secStart)
+    && secStart >= 0 && secStart <= VIDEO_MAX_START_SEC
+    && typeof secDur === 'number' && Number.isFinite(secDur)
+    && secDur > 0 && secDur <= CLIP_SECTION_MAX_SEC;
+  if ((secStart !== undefined || secDur !== undefined) && !sectionOk) {
+    throw new Error('yt-dlp section is corrupt (withheld); refused');
+  }
+  const fmt = (v: number) => v.toFixed(3).replace(/\.?0+$/, '');
   return [
     '--no-playlist',
     '--no-warnings',
+    '--no-part',
+    '--socket-timeout', '15',
+    '--retries', '1',
+    '--fragment-retries', '1',
+    '--concurrent-fragments', '1',
     ...ytDlpTlsArgs(params.platform ?? process.platform, params.env ?? process.env),
     '--max-filesize',
     `${maxMb}M`,
+    ...(sectionOk
+      ? ['--download-sections', `*${fmt(secStart!)}-${fmt(secStart! + secDur!)}`]
+      : []),
     '-f',
-    'bv*[height>=720][height<=1080][ext=mp4]+ba[ext=m4a]/b[height>=720][height<=1080][ext=mp4]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b',
+    'b[height<=720][ext=mp4]/bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/bv*[height<=720]+ba/b',
     '--merge-output-format',
     'mp4',
     '-o',
@@ -1775,13 +1825,17 @@ function verifyDownloadedVideo(filePath: string): { ok: boolean; bytes: number; 
   }
 }
 
-async function downloadClipWithYtDlp(params: {
+export async function downloadClipWithYtDlp(params: {
   ytDlpPath: string;
   url: string;
   destPath: string;
   spawnImpl?: SpawnImpl;
   /** Batch 12A: deadline budget + circuit breaker for this download. */
   sourcingBudget?: SourcingBudget;
+  sectionStartSec?: number;
+  sectionDurationSec?: number;
+  /** Test seam: shrink the 60s hard cap. Production callers omit. */
+  maxDownloadMs?: number;
 }): Promise<{
   ok: boolean;
   note: string;
@@ -1790,7 +1844,7 @@ async function downloadClipWithYtDlp(params: {
   /** Batch 14E: a file already existed at the destination before download. */
   reusedExistingFile?: boolean;
 }> {
-  const snap = pick83(params, ['ytDlpPath', 'url', 'destPath', 'spawnImpl', 'sourcingBudget']);
+  const snap = pick83(params, ['ytDlpPath', 'url', 'destPath', 'spawnImpl', 'sourcingBudget', 'sectionStartSec', 'sectionDurationSec', 'maxDownloadMs']);
   if (!snap
     || typeof snap.ytDlpPath !== 'string'
     || !(snap.ytDlpPath === 'yt-dlp' || isSafeLocalStagedPath(snap.ytDlpPath))
@@ -1822,21 +1876,93 @@ async function downloadClipWithYtDlp(params: {
   // shortcode), so a file from an earlier run can already sit here.
   // It must never be silently accepted as this run's download.
   const existedBefore = fs.existsSync(params.destPath);
-  const args = buildYtDlpDownloadArgs({
-    url: params.url,
-    outputTemplate: params.destPath.replace(/\.mp4$/, '.%(ext)s'),
-  });
-  // Batch 12A: per-download timeout = min(existing 180s cap,
-  // remaining sourcing budget). A hung googlevideo host (14 Dec
-  // live defect) now costs at most the remaining premise/per-scene
-  // budget, never the whole 600s job.
-  const timeoutMs = capTimeoutMs(budget, 180_000);
+  let args: string[];
+  try {
+    args = buildYtDlpDownloadArgs({
+      url: params.url,
+      outputTemplate: params.destPath.replace(/\.mp4$/, '.%(ext)s'),
+      sectionStartSec: params.sectionStartSec,
+      sectionDurationSec: params.sectionDurationSec,
+    });
+  } catch {
+    return { ok: false, note: 'Download refused — section is corrupt (withheld).' };
+  }
+  // 16 Dec: hard cap 60s/clip (was 180s), further capped by budget.
+  const hardCap = typeof params.maxDownloadMs === 'number'
+    && Number.isFinite(params.maxDownloadMs) && params.maxDownloadMs > 0
+    ? Math.min(params.maxDownloadMs, CLIP_DOWNLOAD_MAX_MS) : CLIP_DOWNLOAD_MAX_MS;
+  const timeoutMs = Math.max(1, capTimeoutMs(budget, hardCap));
   const startedAt = Date.now();
+  const stem = path.basename(params.destPath).replace(/\.mp4$/, '');
+  const dir = path.dirname(params.destPath);
+  const partialBytes = (): number => {
+    let total = 0;
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        if (f.startsWith(stem)) {
+          try { total += fs.statSync(path.join(dir, f)).size; } catch { /* racing */ }
+        }
+      }
+    } catch { /* dir gone */ }
+    return total;
+  };
+  const cleanupPartials = () => {
+    // Remove this download's partial/oversize artefacts; a file that
+    // existed before is kept only when it was not overwritten class
+    // (.part/.ytdl/fragment files are always this run's debris).
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.startsWith(stem)) continue;
+        const isDebris = /\.(part|ytdl)$/i.test(f) || /\.f\d+\./.test(f);
+        if (isDebris || !existedBefore) {
+          try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* best effort */ }
+        }
+      }
+    } catch { /* best effort */ }
+  };
+  const controller = new AbortController();
+  let oversize = false;
+  const sizeWatch = setInterval(() => {
+    if (!existedBefore && partialBytes() > MAX_VIDEO_DOWNLOAD_BYTES) {
+      oversize = true;
+      controller.abort();
+    }
+  }, 500);
+  sizeWatch.unref?.();
   let result: Awaited<ReturnType<SpawnImpl>>;
   try {
-    result = await spawnImpl(params.ytDlpPath, args, { timeoutMs });
+    // Race the spawn itself: even a spawn that ignores its timeout
+    // (grandchildren holding pipes, 16 Dec) cannot block past cap.
+    result = await Promise.race([
+      spawnImpl(params.ytDlpPath, args, { timeoutMs, signal: controller.signal }),
+      new Promise<never>((_, reject) => {
+        const t = setTimeout(() => {
+          controller.abort();
+          reject(Object.assign(new Error('clip download hard timeout'), { code: 'CLIP_TIMEOUT' }));
+        }, timeoutMs);
+        t.unref?.();
+      }),
+    ]);
   } catch (err) {
+    clearInterval(sizeWatch);
+    cleanupPartials();
+    if (oversize) {
+      return { ok: false, note: 'Download aborted — partial exceeded the 25 MB cap; partial cleaned up, falling back disclosed.' };
+    }
+    if ((err as { code?: string })?.code === 'CLIP_TIMEOUT') {
+      budget?.trip(HOST_CLASS_YOUTUBE_DOWNLOAD,
+        `clip download did not finish within ${Math.round(timeoutMs / 1000)}s (hard cap)`);
+      return {
+        ok: false, timedOut: true,
+        note: `Download timed out after ${Math.round(timeoutMs / 1000)}s (hard cap); partial cleaned up, circuit breaker tripped, falling back disclosed.`,
+      };
+    }
     return { ok: false, note: `Download failed (${errNote83(err)}).` };
+  }
+  clearInterval(sizeWatch);
+  if (oversize) {
+    cleanupPartials();
+    return { ok: false, note: 'Download aborted — partial exceeded the 25 MB cap; partial cleaned up, falling back disclosed.' };
   }
   if (!result || typeof result.code !== 'number') {
     return { ok: false, note: 'Download failed (detail withheld).' };
@@ -1854,10 +1980,11 @@ async function downloadClipWithYtDlp(params: {
       HOST_CLASS_YOUTUBE_DOWNLOAD,
       `clip download did not finish within ${Math.round(timeoutMs / 1000)}s (hung host, e.g. googlevideo egress)`
     );
+    cleanupPartials();
     return {
       ok: false,
       timedOut: true,
-      note: `Download timed out after ${Math.round(timeoutMs / 1000)}s (hang, not an ordinary failure); circuit breaker tripped for youtube-download this run.`,
+      note: `Download timed out after ${Math.round(timeoutMs / 1000)}s (hang, not an ordinary failure); partial cleaned up, circuit breaker tripped for youtube-download this run.`,
     };
   }
   // Batch 14E: a non-zero yt-dlp exit is a failed download even when
@@ -1868,10 +1995,11 @@ async function downloadClipWithYtDlp(params: {
       typeof result.stderr === 'string'
         ? result.stderr.trim().split('\n').slice(-2).join(' ') : '',
       200, '');
+    cleanupPartials();
     return {
       ok: false,
       note:
-        `Download failed (yt-dlp exit ${result.code})${tail ? `: ${tail}` : ''}.` +
+        `Download failed (yt-dlp exit ${result.code})${tail ? `: ${tail}` : ''}; partial cleaned up.` +
         (existedBefore
           ? ' A pre-existing file at the destination was NOT reused as this download.'
           : ''),
@@ -1895,10 +2023,12 @@ async function downloadClipWithYtDlp(params: {
   }
   const verification = verifyDownloadedVideo(params.destPath);
   if (!verification.ok) {
-    return { ok: false, note: `Downloaded file failed verification (${verification.reason}).` };
+    cleanupPartials();
+    return { ok: false, note: `Downloaded file failed verification (${verification.reason}); partial cleaned up.` };
   }
   if (verification.bytes > MAX_VIDEO_DOWNLOAD_BYTES) {
-    return { ok: false, note: 'Downloaded clip exceeds the ~25 MB cap.' };
+    cleanupPartials();
+    return { ok: false, note: 'Downloaded clip exceeds the 25 MB cap; removed, falling back disclosed.' };
   }
   return {
     ok: true,
@@ -2269,12 +2399,15 @@ export async function sourceYouTubeClipForScene(params: {
       candidatesTried += 1;
       const fileName = `youtube-scene${params.sceneNumber}-${candidate.videoId}.mp4`;
       const destPath = path.join(mediaDir, fileName);
+      const sectionStartSec = params.premiseText ? (params.premiseStartSec ?? 2) : 0;
       const download = await downloadClipWithYtDlp({
         ytDlpPath: ytDlp.path,
         url: candidate.url,
         destPath,
         spawnImpl: deps.spawnImpl,
         sourcingBudget: budget,
+        sectionStartSec,
+        sectionDurationSec: Math.min(CLIP_SECTION_MAX_SEC, params.durationSec + 1),
       });
       if (download.reusedExistingFile) {
         reusedExistingNote = ` ${download.note}`;
@@ -2291,7 +2424,7 @@ export async function sourceYouTubeClipForScene(params: {
         inputPath: destPath,
         outputPath: trimmedPath,
         durationSec: params.durationSec,
-        startSec: params.premiseText ? (params.premiseStartSec ?? 2) : 0,
+        startSec: 0, // section download already starts at premise offset
         spawnImpl: deps.spawnImpl,
         sourcingBudget: budget,
       });
@@ -2779,6 +2912,9 @@ export async function downloadInstagramReelClip(params: {
     destPath,
     spawnImpl: deps.spawnImpl,
     sourcingBudget: deps.sourcingBudget,
+    ...(params.trimToSec && params.trimToSec > 0
+      ? { sectionStartSec: 0, sectionDurationSec: Math.min(CLIP_SECTION_MAX_SEC, params.trimToSec + 1) }
+      : {}),
   });
   if (!download.ok) {
     throw new Error(`Instagram clip could not be downloaded. ${download.note}`);

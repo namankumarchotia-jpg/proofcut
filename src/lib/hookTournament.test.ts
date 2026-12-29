@@ -61,7 +61,12 @@ describe('hookTournament — ranking', () => {
   it('greeting and hype hooks finish last with named failures', () => {
     const t = runHookTournament(CANDIDATES);
     const ids = t.ranked.map((r) => r.candidate.id);
-    assert.deepEqual(ids.slice(2).sort(), ['greet', 'hype']);
+    // 19 Dec gate: the generic number hook is eliminated before
+    // ranking and finishes behind every eligible candidate.
+    assert.deepEqual(ids.slice(1, 3).sort(), ['greet', 'hype']);
+    assert.equal(ids[3], 'num');
+    assert.equal(t.ranked[3].eligibility.eligible, false);
+    assert.equal(t.ranked[3].genericHook.generic, true);
     const greet = t.losers.find((l) => l.scored.candidate.id === 'greet')!;
     assert.match(greet.whyLost, /Four-mistake failures:.*delay/);
     const hype = t.losers.find((l) => l.scored.candidate.id === 'hype')!;
@@ -121,7 +126,7 @@ describe('hookTournament — field size honesty', () => {
   it('warns when fewer than 3 candidates compete', () => {
     const t = runHookTournament(CANDIDATES.slice(0, 2));
     assert.match(t.warning ?? '', /3\+/);
-    const single = runHookTournament(CANDIDATES.slice(0, 1));
+    const single = runHookTournament(CANDIDATES.slice(1, 2));
     assert.match(single.reasoning, /no tournament ran/);
     assert.equal(single.losers.length, 0);
   });
@@ -314,7 +319,7 @@ describe('hookTournament — batch 7 freshness by construction', () => {
     assert.equal(t.winner.candidate.id, 'fresh');
     assert.equal(t.ranked[0].candidate.id, 'fresh');
     assert.equal(t.ranked[1].eligibility.eligible, false);
-    assert.match(t.reasoning, /disqualified 1 candidate\(s\) before ranking/);
+    assert.match(t.reasoning, /Eliminated before ranking/);
     assert.match(t.losers[0].whyLost, /Disqualified before ranking/);
   });
 

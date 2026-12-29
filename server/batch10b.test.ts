@@ -217,7 +217,7 @@ describe('batch 10b proof-card render (filter, ASS, synthetic pixels)', () => {
       const plan = planProofCard(DETAIL)!;
       const scene = (n: number, dur: number, extra: Record<string, unknown>) => ({
         sceneNumber: n, durationSec: dur, visualDescription: 'synthetic',
-        onScreenCaption: `caption ${n}`, voiceoverLine: 'Synthetic spoken line here.',
+        onScreenCaption: `caption ${n}`, voiceoverLine: 'Synthetic spoken line.',
         soundCue: 'none', safeZoneNote: 'center', transitionIn: 'crossfade',
         captionAnimation: 'word_stagger', kenBurnsPreset: 'zoom_in_center', ...extra,
       });

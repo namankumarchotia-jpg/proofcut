@@ -126,9 +126,10 @@ async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Pro
 }
 
 describe('batch32 stockMedia export surface (restored file)', () => {
-  test('exports are exactly the pre-incident set', () => {
+  test('exports are exactly the pre-incident set plus intentional additions', () => {
     expect(Object.keys(stockMedia).sort()).toEqual([
       'INSTAGRAM_PULL_FRESH_MS',
+      'KEYLESS_SEARCH_USER_AGENT', // 21 Dec 2026 sourcing fix: descriptive UA for keyless providers (Wikimedia UA policy)
       'MAX_STOCK_HITS', // batch89 bounds
       'MAX_STOCK_TAGS',
       'buildVerifiedSceneRecord',

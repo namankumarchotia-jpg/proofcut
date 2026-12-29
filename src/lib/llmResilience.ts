@@ -608,6 +608,16 @@ export interface RunChainOptions<T> {
    * like Groq keep their existing per-model group behaviour).
    */
   stopProviderOn429?: (provider: string) => boolean;
+  /**
+   * Timeout blocking scope. Default 'provider': a hung seat blocks
+   * its sibling models so the next provider gets the remaining
+   * budget. 'step' (vision chains, 18 Dec 2026): the sibling model
+   * still gets its attempt — a model-specific hang (gemini-4-
+   * hydrogen eyes timeout while Flash-Lite was healthy) must not
+   * blind a stage whose only provider is Gemini. Quota reservation
+   * and the stage deadline still bound the sibling attempt.
+   */
+  timeoutScope?: 'provider' | 'step';
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   rng?: () => number;
@@ -683,6 +693,9 @@ export async function runStageWithFallbackChain<T>(
     stopProviderOn429: stopProviderSnap.corrupt
       ? () => true
       : stopProviderSnap.value as RunChainOptions<T>['stopProviderOn429'],
+    // Corrupt scope reads as the default provider blocking, never
+    // as an accidental sibling-retry licence.
+    timeoutScope: snapOpt('timeoutScope') === 'step' ? 'step' : 'provider',
     now: snapOpt('now') as RunChainOptions<T>['now'],
     sleep: snapOpt('sleep') as RunChainOptions<T>['sleep'],
     rng: snapOpt('rng') as RunChainOptions<T>['rng'],
@@ -932,10 +945,12 @@ export async function runStageWithFallbackChain<T>(
           continue;
         }
         notifyAttempt(a);
-        if (cls === 'timeout') {
+        if (cls === 'timeout' && o.timeoutScope !== 'step') {
           // A hung seat likely means the provider is stalled; trying
           // its sibling models burns the whole stage deadline and
           // starves the next provider (chaos test, review-fix round).
+          // Vision chains opt out (timeoutScope 'step'): there the
+          // sibling model is the only remaining seat that can see.
           blockedProviders.set(
             step.provider,
             'timed out on an earlier model of the same provider; skipped so the next provider gets the remaining budget'

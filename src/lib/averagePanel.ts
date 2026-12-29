@@ -85,6 +85,7 @@ import {
 import { auditScriptGate } from './scriptAuditGate';
 import { approvalAudits } from './batch25Wiring';
 import { panelNicheStakeRead } from './nicheGenerality';
+import { scriptHashForLines } from './humanVoice';
 import type { ReelScene } from '../types/studio';
 
 import { CLEARANCE_CLAIM_SOURCE } from './proofCard';
@@ -678,6 +679,101 @@ export function validatePanelCells(
     });
   }
   return issues;
+}
+
+// ---------------------------------------------------------------------------
+// Per-cell voice fixture binding (20 Dec panel fix).
+//
+// The 20 Dec fitness cell heard the finance human take under a squat
+// script: one fixture take served every cell and nothing bound audio
+// to script. Each cell's fixture script now carries its script hash
+// (normalized voiceover lines), and a take assignment is valid only
+// when the take's declared bound hash equals that cell's hash. The
+// same takeId across two cells is valid ONLY when their script
+// hashes match. A human_take cell with no matching take must run
+// the disclosed TTS fixture path or block with a clear reason --
+// a human voice is never fabricated from another cell's audio.
+// ---------------------------------------------------------------------------
+
+export interface PanelCellVoiceFixture {
+  cellId: string;
+  voiceMode: PanelVoiceMode;
+  /** Hash of the cell fixture's normalized voiceover lines. */
+  scriptHash: string;
+  lineCount: number;
+}
+
+export function panelCellVoiceFixture(cell: PanelCell): PanelCellVoiceFixture {
+  const lines = (cell?.currentTypical?.scenes ?? []).map((sc) => sc.voiceoverLine);
+  return {
+    cellId: cell?.id ?? 'withheld-cell',
+    voiceMode: cell?.currentTypical?.voiceMode === 'tts' ? 'tts' : 'human_take',
+    scriptHash: scriptHashForLines(lines),
+    lineCount: lines.length,
+  };
+}
+
+export interface PanelVoiceAssignment {
+  /** 'tts' = disclosed synthetic fixture path for this cell. */
+  voiceMode: PanelVoiceMode;
+  /** Identity of the human take file/record assigned to the cell. */
+  takeId?: string;
+  /** Script hash the take declares it was recorded to. */
+  boundScriptHash?: string;
+}
+
+/**
+ * Validate per-cell voice assignments against fixture script
+ * hashes. Returns disclosed problems; empty = every cell's audio
+ * is bound to its own script (human take matched, or TTS fixture).
+ */
+export function panelVoiceFixtureProblems(
+  assignments: Readonly<Record<string, PanelVoiceAssignment>>,
+  cells: readonly PanelCell[] = AVERAGE_PANEL_CELLS
+): string[] {
+  const problems: string[] = [];
+  const takeOwner = new Map<string, { cellId: string; scriptHash: string }>();
+  for (const cell of cells) {
+    const fixture = panelCellVoiceFixture(cell);
+    const a = assignments?.[cell.id];
+    if (!a) {
+      problems.push(
+        `${cell.id}: no voice assignment -- cell blocks until a take bound to ${fixture.scriptHash} ` +
+          'is supplied or the disclosed TTS fixture path is chosen.'
+      );
+      continue;
+    }
+    if (a.voiceMode === 'tts') continue; // disclosed synthetic, bound by construction
+    if (a.voiceMode !== 'human_take') {
+      problems.push(`${cell.id}: voice assignment mode corrupt -- cell blocks fail-closed.`);
+      continue;
+    }
+    if (!a.takeId || !a.boundScriptHash) {
+      problems.push(
+        `${cell.id}: human_take assignment declares no takeId/script hash -- unbound audio blocks ` +
+          'fail-closed; supply a take recorded to this cell script or use the disclosed TTS fixture path.'
+      );
+      continue;
+    }
+    if (a.boundScriptHash !== fixture.scriptHash) {
+      problems.push(
+        `${cell.id}: take ${a.takeId} is bound to ${a.boundScriptHash} but this cell script hashes to ` +
+          `${fixture.scriptHash} -- mismatched take blocks this cell; use a take recorded to this ` +
+          'script or the disclosed TTS fixture path. Do not reuse another cell take.'
+      );
+    }
+    const prior = takeOwner.get(a.takeId);
+    if (prior && prior.scriptHash !== fixture.scriptHash) {
+      problems.push(
+        `${cell.id}: take ${a.takeId} is already assigned to ${prior.cellId} under a different script ` +
+          `hash (${prior.scriptHash} vs ${fixture.scriptHash}) -- one take must not serve two cells ` +
+          'unless their script hashes match.'
+      );
+    } else if (!prior) {
+      takeOwner.set(a.takeId, { cellId: cell.id, scriptHash: fixture.scriptHash });
+    }
+  }
+  return problems;
 }
 
 // ---------------------------------------------------------------------------

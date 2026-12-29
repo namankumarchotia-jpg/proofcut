@@ -112,18 +112,33 @@ capped lanes (vision, stt, sweep_ml) never may.
 Panel-day caps (env only, defaults unchanged), sized for 2 cells:
 
 ```
-PROOFCUT_QUOTA_GENERATION_CAP=6
+PROOFCUT_QUOTA_GENERATION_CAP=8
 PROOFCUT_QUOTA_CRITIQUE_CAP=2
-PROOFCUT_QUOTA_VISION_CAP=7
+PROOFCUT_QUOTA_VISION_CAP=4
+PROOFCUT_QUOTA_SETUP_CAP=1
+PROOFCUT_PANEL_VERIFIED_FALLBACKS_ONLY=1
 PROOFCUT_QUOTA_STT_CAP=3
 PROOFCUT_QUOTA_SWEEP_ML_CAP=0
 PROOFCUT_QUOTA_RESERVE=2
 PROOFCUT_QUOTA_TOTAL_DAILY=20
 ```
 
-Caps sum 18 + reserve 2 = 20. Generation 6 = 2 base + up to 4
-shared repair grants; vision 7 = premise 2x2 + hook/stock 3; stt
-3 = 2 clean ears + 1 retry. An invalid combination falls back to
+Caps sum 18 + reserve 2 = 20. REVISED 16 Dec 2026 after finance
+burned generation 4 (grounding 1 + script x2 + first-second 1)
+and fitness failed reserve (remaining 2 < 3): planned cell burn
+is generation 4, so generation 8 = 2 cells x 4, funded from
+vision 7 -> 5 (premise 1 + stock/hook 1 per cell + 1 spare;
+premise second candidate uses the spare, denied disclosed);
+stt 3 = 2 clean ears + 1 retry. Cell 1 runs with
+PROOFCUT_PANEL_NEXT_CELL_GENERATION_FLOOR=4 (cell 2: 0) so cell-1
+extras deny disclosed instead of starving cell 2. Reserve check
+is panelReserveCheck (server/panelQuota.ts): generation >=
+4 x cells remaining today, critique >= cells, vision >= 2 x
+cells, stt >= cells, reserve untouched unless critique funded.
+Premise download bounded 16 Dec: <=720p, <=25MB watchdogged,
+section-only needed seconds, 60s hard cap/clip, partial cleanup,
+sourcing total <=120s (premise <=75s, per-scene YouTube <=45s),
+fallback stock/proof/text disclosed. An invalid combination falls back to
 the defaults whole, silently — so verify the effective caps from
 the first run's quota snapshot disclosure before starting cell 2,
 and record the env used. Past live runs reallocated the same way
@@ -271,8 +286,14 @@ One record per cell, filled before the next cell starts:
 Stop the panel day (remaining cells move to the next quota day)
 when any of these holds:
 
-1. Protected-lane 429 (script or critique), or critique
-   unavailable for any reason.
+1. Protected-lane 429 (script or critique) AFTER disclosed
+   fallbacks are exhausted (first-script fallback, verified seats),
+   or critique unavailable for any reason. REVISED 17 Dec: a retry
+   chain failure with a usable first script no longer stops the
+   cell/day — it falls back disclosed and lint/critique judge it.
+   If finance still ends incomplete but reserve check funds
+   fitness and the failure was lane/provider-specific, fitness MAY
+   run labelled; finance reruns next quota day, never pooled.
 2. Reserve check fails before a cell, or the reserve has been
    drawn and critique for the next cell is not yet funded.
 3. Two chain calls in a row fail with 503/overload.
@@ -311,7 +332,7 @@ Exact order Wed 16 Dec 2026:
    sourcing smoke WITHOUT Gemini spend: one Openverse +
    Wikimedia search and one ytsearch must return candidates
    (proxy_unpinned disclosure expected on this machine).
-3. Reserve check per cell (generation >=3, critique >=1,
+3. Reserve check per cell via panelReserveCheck (generation >=4/cell remaining, critique >=1,
    vision >=3, stt >=2, reserve untouched). Finance-verdict
    reruns first (changed sourcing = changed input vs 15 Dec,
    disclose; do not pool 15 Dec 5.7 into the new panel),
@@ -319,3 +340,78 @@ Exact order Wed 16 Dec 2026:
 4. Record per-cell evidence (above) incl. material shares
    (creator/premise/stock/text/proof), transport disclosures,
    repair grants. Stop rules unchanged.
+
+
+## 17 Dec 2026 429 fix — rerun Fri 18 Dec quota-first
+
+Finance died: grounding 429 (fresh ledger), script OK, cadence
+retry denied Gemini by reserve floor 7 > remaining 6, fell to
+OpenRouter 503 timeout + OpenAI no-balance 429. Fixes local:
+grounding isolated on setup lane (cap 1/day, vision 5->4 funds it;
+PROOFCUT_SKIP_GROUNDING=1 skips disclosed), retry reserve holds
+1/repair (floor 6, fits), logical Stage-2 counting, failed retry
+falls back to first usable script disclosed, panel-day
+OpenRouter/OpenAI only if live-verified (recent success or
+PROOFCUT_VERIFIED_FALLBACKS after real preflight) else skipped
+disclosed, no-balance 429 benches account 30m, OpenRouter attempt
+cap 15s. Dry 429-chain simulation tests:
+server/panel429Resilience.test.ts. Rerun Fri 18 Dec ~06:30 IST
+quota-first, panel before sweep/ML, caps gen8/crit2/vision4/stt3/
+setup1, floor 4 finance / 0 fitness, reserve check per cell.
+Engine change restarts panel day 1 cleanly; 15 Dec 5.7 not pooled.
+
+## 18 Dec defects fix — rerun Sat 19 Dec quota-first
+Engine changed: restart panel day 1, do not pool 18 Dec 4.7/3.5.
+Caps gen8/crit2/vision6/stt3/setup0/reserve1 (19+1=20); grounding
+skipped disclosed both cells. Floors cell1 gen4+vision3, cell2 0/0.
+Vision 3/cell = premise+stock+eyes; eyes flash-lite first.
+Preflight: sourcing smoke scripts/sourcing-smoke.ts (Openverse 429
+anonymous throttling expected; Wikimedia fallback must return),
+sound-off caption check in generationRepairs, stock asset-id +
+licence verbatim in scenes before render. Panel before sweep/ML.
+
+## 19 Dec STT/voice/hook fix — rerun Sun 20 Dec quota-first
+Engine changed: restart panel day 1, do not pool 19 Dec 5.0/4.8.
+STT: flash-lite primary, <=12s chunks, 18s/15s per-chunk deadlines
+inside 45s lane, partial ears disclosed; >12s clip = 2 stt spends,
+so finance(2)+fitness(1)=stt cap 3 exactly — any retry denial =
+partial ears disclosed, never fabricated. No local whisper on box;
+optional localFallback seam only if caller wires a vetted binary.
+Voice: pace band 115-175 wpm, prosody lint, measured TTS pace and
+human-take quality/caption windows disclosed (planned vs measured
+labelled). Hook: generic list hooks eliminated in tournament and
+agency-blocked unless stance/mechanism/buyer-traced figure in title;
+scene-1 text card while sourced material exists later blocks agency.
+Caps gen8/crit2/vision6/stt3/setup0/reserve1, floors gen4+vision3
+cell1, 0/0 cell2, grounding skipped disclosed, panel before sweep.
+
+## 20 Dec defects fix — rerun Mon 21 Dec quota-first
+Engine+fixture changed: restart day 1, do not pool 20 Dec 4.8/2.8.
+Caps gen8/crit2/vision4/stt3/tts2/setup0/reserve1 (19+1=20);
+grounding skipped disclosed, premise lane OFF panel (0/10,
+licence unknown; vision funds stock+eyes 2/cell, floor 2/0).
+Voice: disclosed TTS fixture BOTH cells bound by script hash
+(no exact-script human take; shared take blocks fail-closed);
+creator material 0/8 ceiling disclosed, voice scores are TTS scores.
+Hook: generic numbered-list blocked even with stance/figure/
+mechanism alone. Captions: truncation blocks approval, render
+cue planner CPS<=20/2-line. Stamp: canonical rpf- verified or
+approval/export blocked. Harness ~/workspace/proofcut-panel-2026-12-21/
+run_panel.py, panel before sweep, floors gen4+vision2 cell1, 0/0 cell2.
+
+## 21 Dec defects fix — rerun Tue 22 Dec quota-first
+Engine changed: restart day 1, do not pool 21 Dec 4.3/3.3 mean3.8.
+Hook: generation/injection/tournament/lint consistent; generic
+numbered-list never emitted (replaced non-generic or disclosed
+placeholder), prompts state gate rule. Caption figures: word/digit/
+scale normalised, mismatch vs script blocks agency approval.
+Sourcing smoke: concrete-noun ladder first, API-error zero named,
+spacing+backoff retry live only; smoke must return >0 or disclosed
+throttle reason before cells. Voice: disclosed-TTS ceiling labelled
+never human; per-scene human-take intake ready (script-hash bound,
+caption windows consumed by render); originality stance+mechanism
+required in script body. Creator material 0/8 ceiling unchanged.
+Caps gen8/crit2/vision4/stt3/tts2/setup0/reserve1, floors gen4+
+vision2 cell1, 0/0 cell2, grounding skipped disclosed, panel
+before sweep. Dry panel recalibrated 4.6 (caption figure false
+positives removed; hook2.3/originality1.5 still weakest).

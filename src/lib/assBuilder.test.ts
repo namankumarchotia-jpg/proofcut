@@ -22,7 +22,10 @@ const runWith = (caption: string) =>
     scenes: [
       {
         sceneNumber: 1,
-        durationSec: 3,
+        // 5s: the fixture line must itself obey the render-path
+        // 20 CPS ceiling (20 Dec panel enforcement), geometry
+        // assertions below are duration-independent.
+        durationSec: 5,
         onScreenCaption: caption,
         voiceoverLine: 'A spoken line that is long enough to need wrapping on smaller frames too.',
         captionAnimation: 'word_stagger',
@@ -106,7 +109,9 @@ describe('ASS generation reflows per frame', () => {
     assert.match(ass, /PlayResX: 1080\nPlayResY: 1080/);
     const style = ass.split('\n').find((l) => l.startsWith('Style: MainCap')) ?? '';
     const fontSize = Number(style.split(',')[2]);
-    assert.ok(fontSize < 72 && fontSize > 48, `MainCap font ${fontSize}`);
+    // 20 Dec panel: MainCap shrinks to the 2-line reserve band
+    // (was 3 lines), still above the readable floor at this frame.
+    assert.ok(fontSize < 72 && fontSize > 40, `MainCap font ${fontSize}`);
     assert.ok(ass.includes('\\N'), 'long caption wraps with ASS line breaks');
   });
 

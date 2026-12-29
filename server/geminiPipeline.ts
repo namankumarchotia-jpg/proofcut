@@ -151,7 +151,14 @@ import {
   type RapidListRunRecord,
 } from '../src/lib/rapidListFormat';
 import { memeCardStatus, sourceMemeCardsForPoints } from './memeCard';
-import { resolveVoiceDisclosure } from '../src/lib/humanVoice';
+import {
+  assessTakeScriptBinding,
+  buildVoiceScriptBinding,
+  resolveVoiceCeiling,
+  declaredTakeScriptHash,
+  resolveVoiceDisclosure,
+  type VoiceScriptBindingRecord,
+} from '../src/lib/humanVoice';
 import {
   auditBrain,
   brainPromptBlock,
@@ -171,6 +178,20 @@ import { lookupNichePrior, nichePriorPromptBlock } from '../src/data/nichePriors
 import { techniquePromptBlock } from '../src/lib/techniqueIntegration20261215';
 import { savedInstagramPromptBlock } from '../src/lib/savedInstagramIntegration20261215';
 import { deferredPromptBlock } from '../src/lib/deferredTechniques20261215';
+import { sweep20261216PromptBlock } from '../src/lib/techniqueSweep20261216';
+import { sweep20261217PromptBlock } from '../src/lib/techniqueSweep20261217';
+import { sweep20261218PromptBlock } from '../src/lib/techniqueSweep20261218';
+import { sweep20261219PromptBlock } from '../src/lib/techniqueSweep20261219';
+import { sweep20261220PromptBlock } from '../src/lib/techniqueSweep20261220';
+import { sweep20261221PromptBlock } from '../src/lib/techniqueSweep20261221';
+import { sweep20261222PromptBlock } from '../src/lib/techniqueSweep20261222';
+import { sweep20261223PromptBlock } from '../src/lib/techniqueSweep20261223';
+import { sweep20261224PromptBlock } from '../src/lib/techniqueSweep20261224';
+import { sweep20261225PromptBlock } from '../src/lib/techniqueSweep20261225';
+import { sweep20261226PromptBlock } from '../src/lib/techniqueSweep20261226';
+import { sweep20261227PromptBlock } from '../src/lib/techniqueSweep20261227';
+import { sweep20261228PromptBlock } from '../src/lib/techniqueSweep20261228';
+import { sweep20261229PromptBlock } from '../src/lib/techniqueSweep20261229';
 import {
   fundamentalsGate,
   fundamentalsJudgePromptBlock,
@@ -190,10 +211,12 @@ import {
   SOURCING_TOTAL_BUDGET_MS,
 } from './sourcingDeadline';
 import { anchorBuyerDetail, buyerDetailUsed, lintOriginality, originalityPromptBlock, originalityRepairPromptBlock } from '../src/lib/originalityLint';
-import { applyStakeTitleCapShortening, ensureSpecificStakeHookCandidates, hookTournamentPromptBlock, runHookTournament } from '../src/lib/hookTournament';
+import { applyStakeTitleCapShortening, ensureSpecificStakeHookCandidates, hookTournamentPromptBlock, resolveEmittedHook, runHookTournament } from '../src/lib/hookTournament';
 import { CAPTION_AUTHORING_PROMPT_BLOCK, isNounLabelCaption, lintAndRepairCaptions } from '../src/lib/captionLint';
+import { checkSoundOffCaptions } from './soundOffCaptionCheck';
 import { auditAntiMonotone, auditMonotone, auditVoiceAuthenticityProxy, buildTtsLaneGuidance, buildVoiceDirection, buildVoiceLaneStatus, composeTtsStyleDirection, voiceProviderRenderings } from '../src/lib/voiceDirection';
 import { createQuotaBudget, getSharedQuotaBudget, isOwnerIssuedReserveAttempt } from './quotaBudget';
+import { nextCellGenerationFloor } from './panelQuota';
 import {
   applyHookCardToScene,
   buildHookCardPlan,
@@ -1459,6 +1482,12 @@ export async function generateFullReelRun(params: {
   /** Batch 3: recorded human voice take file (m4a/mp3/wav) that drives
    * the reel instead of TTS. Segment-aligned to scenes; no cloning. */
   voiceTakeFilePath?: string;
+  /** Exact lines the supplied human take was recorded to (20 Dec
+   * panel fix: declared script binding; hash must match the run
+   * script or the take is refused fail-closed, disclosed). */
+  voiceTakeScriptLines?: string[];
+  /** Hash of those lines (script-<16 hex>, scriptHashForLines). */
+  voiceTakeScriptHash?: string;
   /** Batch 3: licence-honest BGM sourcing (Openverse Audio). Default ON. */
   bgmSourcing?: boolean;
   /**
@@ -1715,6 +1744,9 @@ Return ONLY valid JSON:
       reason: trendFreshnessNote,
       callsMade: 0,
     });
+  } else if (process.env.PROOFCUT_SKIP_GROUNDING === '1') {
+    trendFreshnessNote = 'Search Grounding skipped by operator setting — proceeded from creator-owned material without inventing web trends.';
+    groundingRecord = buildGroundingRunRecord({ status: 'skipped', reason: trendFreshnessNote, callsMade: 0 });
   } else if (!groundingDecision.useGrounding) {
     trendFreshnessNote = groundingDecision.reason;
     groundingRecord = buildGroundingRunRecord({
@@ -1747,7 +1779,9 @@ Return ONLY valid JSON:
         // discipline) — the old per-minute retry burned a second
         // generation call against the lane that just refused.
         reserveAttempt: () => {
-          const r = quota.trySpend('generation');
+          // 17 Dec panel fix: grounding isolated on setup lane —
+          // its 429/denial can never eat script generation seats.
+          const r = quota.trySpend('setup', 1);
           if (r.allowed) groundingCallsMade += 1;
           return r;
         },
@@ -2067,7 +2101,7 @@ INSTRUCTIONS:
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
 4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${rapidListConfig ? rapidListVariantWordBudget(rapidListConfig.variant ?? 'classic_terse', rapidListConfig.perPointSec).maxWords : pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook ${rapidListConfig ? 'obeys the rapid-list title length rule below' : 'is at most 9 words'}, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. ${rapidListConfig ? 'Ending is the rapid-list follow CTA point (see format rules below) — NEVER "follow for more".' : 'Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".'}
-${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListVariantPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}${techniquePromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${savedInstagramPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${deferredPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${originalityPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', suppliedDetails: params.buyerDetail?.trim() ? [params.buyerDetail!.trim().slice(0, 600)] : undefined }) + '\n'}${CAPTION_AUTHORING_PROMPT_BLOCK + '\n'}${hookTournamentPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', count: 5, families: Array.from(new Set([brainPlan.hookFamily, 'premise_clip', 'mistake', 'curiosity', 'pain_point'])), buyerDetail: params.buyerDetail?.trim() || undefined, ...(rapidListConfig ? { maxTitleChars: HOOK_TITLE_MAX_CHARS, pointCount: rapidListConfig.pointCount } : {}) }) + '\n'}${nichePrior ? nichePriorPromptBlock(nichePrior) + '\n' : ''}${(() => { const nid = resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`); return nid ? nichePromptBlock(nid) + '\n' : ''; })()}${rapidListConfig ? stanceDensityPromptBlock({ niche: resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`) ?? workspace.niche, pointCount: rapidListConfig.pointCount, spokenWords: (() => { const b = rapidListConfigWordBudget(rapidListConfig); return { min: b.minWords, max: b.maxWords }; })(), surface: rapidListVariantSpec(rapidListConfig.variant).stanceSurface }) + '\n' : ''}${scriptWritingPromptBlock() + '\n'}${scriptToVideoPromptBlock() + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListVariantPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}${techniquePromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${savedInstagramPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${deferredPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261216PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261217PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261218PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261219PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261220PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261221PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261222PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261223PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261224PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261225PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261226PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261227PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261228PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261229PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${originalityPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', suppliedDetails: params.buyerDetail?.trim() ? [params.buyerDetail!.trim().slice(0, 600)] : undefined }) + '\n'}${CAPTION_AUTHORING_PROMPT_BLOCK + '\n'}${hookTournamentPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', count: 5, families: Array.from(new Set([brainPlan.hookFamily, 'premise_clip', 'mistake', 'curiosity', 'pain_point'])), buyerDetail: params.buyerDetail?.trim() || undefined, ...(rapidListConfig ? { maxTitleChars: HOOK_TITLE_MAX_CHARS, pointCount: rapidListConfig.pointCount } : {}) }) + '\n'}${nichePrior ? nichePriorPromptBlock(nichePrior) + '\n' : ''}${(() => { const nid = resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`); return nid ? nichePromptBlock(nid) + '\n' : ''; })()}${rapidListConfig ? stanceDensityPromptBlock({ niche: resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`) ?? workspace.niche, pointCount: rapidListConfig.pointCount, spokenWords: (() => { const b = rapidListConfigWordBudget(rapidListConfig); return { min: b.minWords, max: b.maxWords }; })(), surface: rapidListVariantSpec(rapidListConfig.variant).stanceSurface }) + '\n' : ''}${scriptWritingPromptBlock() + '\n'}${scriptToVideoPromptBlock() + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -2234,14 +2268,15 @@ Return structured JSON matching the exact schema.`;
   const protectedRepairReserveFor = (
     kind: 'stance' | 'first_second' | 'originality'
   ): number => {
+    const nextCell = nextCellGenerationFloor();
     const held = (k: 'stance' | 'first_second') =>
       repairReleased.has(k)
         ? 0
-        : Math.max(0, REPAIR_CAPS[k] - repairAllocator.spent(k));
+        : Math.min(1, Math.max(0, REPAIR_CAPS[k] - repairAllocator.spent(k))); // planned burn holds 1/repair, not cap 2
     if (kind === 'originality')
-      return (repairStanceGate ? held('stance') : 0) + held('first_second');
-    if (kind === 'stance') return held('first_second');
-    return 0;
+      return nextCell + (repairStanceGate ? held('stance') : 0) + held('first_second');
+    if (kind === 'stance') return nextCell + held('first_second');
+    return nextCell;
   };
   const reserveRepairAttempt = (
     kind: 'stance' | 'first_second' | 'originality'
@@ -2277,6 +2312,7 @@ Return structured JSON matching the exact schema.`;
     s2Cost: StageCostBreakdown;
     stage2Repairs: string[];
   }> {
+    const isFirstStage2Logical = stage2AttemptsSeen++ === 0;
     const stage2Multi = await callMultiLlmChain({
       prompt: groundingRecord.factsNotSearchVerified ? `${promptText}\n\n${buildUngroundedPromptNote()}` : promptText,
       stage: 'Script',
@@ -2297,8 +2333,8 @@ Return structured JSON matching the exact schema.`;
         ? reserveRepairAttempt('originality')
         : quota.reserveAttempt('generation', {
             protectRemaining: () =>
-              stage2AttemptsSeen++ === 0
-                ? 0
+              isFirstStage2Logical
+                ? nextCellGenerationFloor()
                 : protectedRepairReserveFor('originality'),
             protectLabel:
               'stance floor repair + first-second stake repair',
@@ -2458,6 +2494,8 @@ Return structured JSON matching the exact schema.`;
   // Batch 13: enforced first-second hook card carried to sourcing.
   let firstSecondHookCardPlan: HookCardPlan | null = null;
 
+  let lastGoodStage2: Awaited<ReturnType<typeof runStage2Once>> | null = null;
+  let stage2RetryFallbackUsed = false;
   for (;;) {
     const hookKeywordList = topicKeywords(reelTopic);
     const promptText = stage2RetryNote
@@ -2466,7 +2504,29 @@ Return structured JSON matching the exact schema.`;
           ? ` The hook MUST contain at least one of these topic keywords verbatim: ${hookKeywordList.join(', ')}.`
           : '')
       : stage2Prompt;
-    const attempt = await runStage2Once(promptText);
+    let attempt: Awaited<ReturnType<typeof runStage2Once>>;
+    try {
+      attempt = await runStage2Once(promptText);
+    } catch (retryErr) {
+      // 17 Dec cell resilience: a failed cadence/quality retry must
+      // not kill a cell that already has a usable script. Fall back
+      // to the first script, disclosed; lint/critique/approval judge
+      // it honestly. No script yet = error stands (partial evidence
+      // in job record, never a fabricated run/score).
+      if (!lastGoodStage2 || stage2RetryFallbackUsed) throw retryErr;
+      stage2RetryFallbackUsed = true;
+      attempt = lastGoodStage2;
+      rapidScriptRetries = Math.max(rapidScriptRetries, 1);
+      hookGuardRetries = Math.max(hookGuardRetries, 1);
+      originalityRetries = Math.max(originalityRetries, 1);
+      generationRepairs.push(
+        'Stage 2 retry chain failed; fell back to the first usable script (disclosed) instead of failing the cell. Format lint, critique and approval gate judge it as-is.'
+      );
+      logStage(runId, '2. Orchestrator, Council & Script', 'FALLBACK', {
+        reason: 'retry chain failed; first usable script retained',
+      });
+    }
+    if (!stage2RetryFallbackUsed) lastGoodStage2 = attempt;
     stage2CapOnly = false;
     stage2Data = attempt.stage2Data;
     stage2Multi = attempt.stage2Multi;
@@ -2619,14 +2679,21 @@ Return structured JSON matching the exact schema.`;
       // are sent back even when the aggregate lint score clears 3 — the
       // judge scored those scripts originality 1–2 while lint said 3–6.
       const topicListScript = originalityResult.flags.some((f) => f.code === 'topic_not_verdict');
-      if ((originalityResult.score < 3 || topicListScript) && originalityRetries < 1 && deadlineMs - Date.now() > 75_000) {
+      // 19 Dec panel: generic list hook (no stance/buyer figure/
+      // mechanism) gets the same one repair retry as topic lists.
+      const genericHookScript = originalityResult.flags.some((f) => f.code === 'generic_hook');
+      // 21 Dec: stance/mechanism only in title/hook, generic body —
+      // same one repair retry; directives name the body requirement.
+      const bodyGateScript = originalityResult.bodyGate.applicable
+        && !originalityResult.bodyGate.passed;
+      if ((originalityResult.score < 3 || topicListScript || genericHookScript || bodyGateScript) && originalityRetries < 1 && deadlineMs - Date.now() > 75_000) {
         // Batch 13 allocation: originality spends only above the
         // protected stance (gate) + first-second (hook ceiling)
         // reserves; denied skips disclosed in generationRepairs.
         const alloc = repairAllocator.trySpend('originality');
         if (alloc.allowed) {
           logStage(runId, '2. Orchestrator, Council & Script', 'RETRY', {
-            reason: topicListScript ? 'topic-list script (points are topics, not verdicts)' : 'originality lint below threshold',
+            reason: bodyGateScript ? 'stance/mechanism missing from script body (title/hook only does not pass)' : genericHookScript ? 'generic hook (no stance/buyer figure/mechanism)' : topicListScript ? 'topic-list script (points are topics, not verdicts)' : 'originality lint below threshold',
             score: originalityResult.score,
             verdictLines: originalityResult.counts.verdictLines,
             claimLines: originalityResult.counts.claimLines,
@@ -2645,6 +2712,7 @@ Return structured JSON matching the exact schema.`;
       // Batch 3 hook tournament: provider candidates + the script hook,
       // judged as first-second units. Freshness/quality eligibility is applied
       // during scoring, so the winner passes by construction; reasoning disclosed.
+      let hookField: ReturnType<typeof ensureSpecificStakeHookCandidates>['candidates'] = [];
       try {
         const providerCandidates = [
           ...(stage2Data.hookCandidates ?? []),
@@ -2665,6 +2733,8 @@ Return structured JSON matching the exact schema.`;
           buyerDetail: params.buyerDetail?.trim() || undefined,
           maxTitleChars: HOOK_TITLE_MAX_CHARS,
           pointCount: rapidListConfig?.pointCount,
+          niche: workspace.niche,
+          topic: reelTopic,
         });
         // Batch 13A: over-cap specific-stake candidates get a
         // deterministic shorten-with-stake rewrite BEFORE eligibility
@@ -2676,10 +2746,12 @@ Return structured JSON matching the exact schema.`;
             })
           : { candidates: ensuredStake.candidates, note: '' };
         const candidates = stakeShortened.candidates;
+        hookField = candidates;
         if (stakeShortened.note) generationRepairs.push(stakeShortened.note);
         if (ensuredStake.injected.length > 0) generationRepairs.push(ensuredStake.note);
         if (candidates.length >= 2) {
           const tourney = runHookTournament(candidates, {
+            buyerDetail: params.buyerDetail?.trim() || undefined,
             eligibility: (candidate) => {
               try {
                 assertHookIsFresh(candidate.text, hookExemplars, reelTopic);
@@ -2716,9 +2788,37 @@ Return structured JSON matching the exact schema.`;
             }
             generationRepairs.push(`Hook tournament winner "${winner.text}" (${winner.family}) replaced script hook "${prevHook}" (freshness-eligible by construction).`);
           }
+        } else {
+          const emitted = resolveEmittedHook({
+            scriptHook: stage2Data.hook ?? '', candidates: hookField,
+            buyerDetail: params.buyerDetail?.trim() || undefined,
+            maxTitleChars: HOOK_TITLE_MAX_CHARS,
+          });
+          if (emitted.replaced) {
+            const prevHook = stage2Data.hook;
+            stage2Data.hook = emitted.hook;
+            if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+              stage2Data.scenes[0].onScreenCaption = emitted.hook;
+            }
+            generationRepairs.push(`Hook tournament: fewer than 2 candidates returned; ${emitted.note}`);
+          }
         }
       } catch (tourneyErr) {
-        generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); script hook kept.`);
+        // 21 Dec 2026: a tournament with no eligible candidate must
+        // not reinstate the generic script hook it eliminated.
+        const emitted = resolveEmittedHook({
+          scriptHook: stage2Data.hook ?? '', candidates: hookField,
+          buyerDetail: params.buyerDetail?.trim() || undefined,
+          maxTitleChars: HOOK_TITLE_MAX_CHARS,
+        });
+        if (emitted.replaced) {
+          const prevHook = stage2Data.hook;
+          stage2Data.hook = emitted.hook;
+          if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+            stage2Data.scenes[0].onScreenCaption = emitted.hook;
+          }
+        }
+        generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); ${emitted.replaced ? emitted.note : 'script hook kept (non-generic).'}`);
       }
       break;
     } catch (guardErr) {
@@ -2914,6 +3014,7 @@ Return structured JSON matching the exact schema.`;
     );
   }
   if (!hookTournamentRan) {
+    let hookField: ReturnType<typeof ensureSpecificStakeHookCandidates>['candidates'] = [];
     try {
       const providerCandidates = [
         ...(stage2Data.hookCandidates ?? []),
@@ -2931,6 +3032,8 @@ Return structured JSON matching the exact schema.`;
         buyerDetail: params.buyerDetail?.trim() || undefined,
         maxTitleChars: HOOK_TITLE_MAX_CHARS,
         pointCount: rapidListConfig?.pointCount,
+        niche: workspace.niche,
+        topic: reelTopic,
       });
       // Batch 13A: same shorten-with-stake before eligibility as the
       // in-loop site (cap unchanged).
@@ -2941,10 +3044,12 @@ Return structured JSON matching the exact schema.`;
           })
         : { candidates: ensuredStake.candidates, note: '' };
       const candidates = stakeShortened.candidates;
+      hookField = candidates;
       if (stakeShortened.note) generationRepairs.push(stakeShortened.note);
       if (ensuredStake.injected.length > 0) generationRepairs.push(ensuredStake.note);
       if (candidates.length >= 2) {
         const tourney = runHookTournament(candidates, {
+          buyerDetail: params.buyerDetail?.trim() || undefined,
           eligibility: (candidate) => {
             try {
               assertHookIsFresh(candidate.text, hookExemplars, reelTopic);
@@ -2973,10 +3078,36 @@ Return structured JSON matching the exact schema.`;
           generationRepairs.push(`Hook tournament winner "${winner.text}" (${winner.family}) replaced script hook "${prevHook}" (freshness-eligible by construction).`);
         }
       } else {
-        generationRepairs.push('Hook tournament: fewer than 2 candidates returned; script hook is a default, not a pick.');
+        const emitted = resolveEmittedHook({
+          scriptHook: stage2Data.hook ?? '', candidates: hookField,
+          buyerDetail: params.buyerDetail?.trim() || undefined,
+          maxTitleChars: HOOK_TITLE_MAX_CHARS,
+        });
+        if (emitted.replaced) {
+          const prevHook = stage2Data.hook;
+          stage2Data.hook = emitted.hook;
+          if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+            stage2Data.scenes[0].onScreenCaption = emitted.hook;
+          }
+          generationRepairs.push(`Hook tournament: fewer than 2 candidates returned; ${emitted.note}`);
+        } else {
+          generationRepairs.push('Hook tournament: fewer than 2 candidates returned; script hook is a default, not a pick.');
+        }
       }
     } catch (tourneyErr) {
-      generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); script hook kept.`);
+      const emitted = resolveEmittedHook({
+        scriptHook: stage2Data.hook ?? '', candidates: hookField,
+        buyerDetail: params.buyerDetail?.trim() || undefined,
+        maxTitleChars: HOOK_TITLE_MAX_CHARS,
+      });
+      if (emitted.replaced) {
+        const prevHook = stage2Data.hook;
+        stage2Data.hook = emitted.hook;
+        if (stage2Data.scenes?.[0] && stage2Data.scenes[0].onScreenCaption?.trim() === prevHook?.trim()) {
+          stage2Data.scenes[0].onScreenCaption = emitted.hook;
+        }
+      }
+      generationRepairs.push(`Hook tournament skipped (${tourneyErr instanceof Error ? tourneyErr.message : 'error'}); ${emitted.replaced ? emitted.note : 'script hook kept (non-generic).'}`);
     }
   }
 
@@ -3311,11 +3442,26 @@ Return structured JSON matching the exact schema.`;
     const repaired = lintAndRepairCaptions(captionVoiceRepair.scenes);
     const scenes = repaired.scenes.map((sc, i) => {
       const original = captionVoiceRepair.scenes[i];
+      // 21 Dec 2026 panel: a caption corrupting the spoken figure
+      // ("two of thirty" vs "Twenty two of thirty") is not a noun
+      // label, so the noun-label-only acceptance below discarded
+      // its repair and shipped the corrupted figure. A figure-
+      // mismatch repair (extracted from the spoken line, so
+      // figure-faithful by construction — including the disclosed
+      // complete-spoken caption when no shorter phrase is whole)
+      // is always accepted; the script audit gate blocks approval
+      // if a mismatch somehow persists.
+      const figureMismatch = repaired.flags.some(
+        (f) => f.sceneNumber === original.sceneNumber
+          && f.code === 'caption_voiceover_mismatch'
+          && /figure/.test(f.message),
+      );
+      if (figureMismatch && sc.onScreenCaption !== original.onScreenCaption) return sc;
       if (!isNounLabelCaption(original.onScreenCaption)) return original;
       if (!isNounLabelCaption(sc.onScreenCaption) && sc.onScreenCaption.trim().toLowerCase() !== sc.voiceoverLine.trim().toLowerCase()) return sc;
       return original;
     });
-    const notes = repaired.repairs.filter((r) => /noun|filler|fragment/i.test(r));
+    const notes = repaired.repairs.filter((r) => /noun|filler|fragment|caption_voiceover_mismatch/i.test(r));
     return { scenes, repairs: notes };
   })();
   generationRepairs.push(...captionLint.repairs);
@@ -3650,14 +3796,44 @@ Return structured JSON matching the exact schema.`;
   );
   const voiceLane = buildVoiceLaneStatus({
     // Batch 40: evidenced file, not a fabricated take object.
-    humanTakeEvidenced: Boolean(params.voiceTakeFilePath),
+    // 20 Dec: only a script-bound take counts as evidenced; a
+    // mismatched/unbound file is refused below, not evidence.
+    humanTakeEvidenced: Boolean(params.voiceTakeFilePath) && assessTakeScriptBinding({
+      boundScriptHash: declaredTakeScriptHash({
+        scriptLines: params.voiceTakeScriptLines,
+        scriptHash: params.voiceTakeScriptHash,
+      }),
+      runLines: normalizedScenes.map((sc) => sc.voiceoverLine),
+    }).matched,
     elevenLabs: 'unknown',
     geminiTtsAvailable: Boolean(resolveServerApiKey(keySource)),
   });
   generationRepairs.push(`Voice lane: ${voiceLane.summary}`);
 
   let voiceTakeReport: VoiceTakeAlignmentReport | null = null;
-  if (includeVoiceover && params.voiceTakeFilePath) {
+  // 20 Dec panel fix: per-cell take/TTS script binding. A supplied
+  // human take is imported ONLY when its declared script hash
+  // matches this run's script hash; mismatch/unbound refuses the
+  // take (disclosed in generationRepairs + binding.rejectedTake)
+  // and falls through to disclosed TTS/text-led below.
+  let rejectedTake: { boundScriptHash: string | null; reason: string } | undefined;
+  const takeBinding = params.voiceTakeFilePath
+    ? assessTakeScriptBinding({
+        boundScriptHash: declaredTakeScriptHash({
+          scriptLines: params.voiceTakeScriptLines,
+          scriptHash: params.voiceTakeScriptHash,
+        }),
+        runLines: normalizedScenes.map((sc) => sc.voiceoverLine),
+      })
+    : null;
+  if (includeVoiceover && params.voiceTakeFilePath && takeBinding && !takeBinding.matched) {
+    rejectedTake = { boundScriptHash: takeBinding.boundScriptHash, reason: takeBinding.reason };
+    generationRepairs.push(
+      `Human voice take refused (script binding): ${takeBinding.reason} ` +
+        'Falling back to the disclosed TTS chain; the refused audio is not on this run.'
+    );
+  }
+  if (includeVoiceover && params.voiceTakeFilePath && takeBinding?.matched) {
     // Recorded human take drives the reel (segment-aligned, no cloning).
     // Batch 12D: import ffmpeg calls share the voice-stage budget
     // against the job deadline; failure falls back to TTS disclosed.
@@ -3796,6 +3972,24 @@ Return structured JSON matching the exact schema.`;
     audioVoicePathDetail = `Text-led fallback (no voiceover generated): ${reason}. Disclosed, not a design choice.`;
     generationRepairs.push(`Voice fallback disclosed: ${audioVoicePathDetail}`);
   }
+
+  // Binding record for whatever audio actually landed on the run:
+  // matched human take, disclosed TTS bound by construction, or
+  // text-led none -- with any refused take disclosed on the record.
+  const voiceScriptBinding: VoiceScriptBindingRecord = buildVoiceScriptBinding({
+    source: !audioWavBase64
+      ? 'none'
+      : audioVoicePath === 'human_take'
+        ? 'human_take'
+        : 'tts',
+    boundScriptHash:
+      audioVoicePath === 'human_take' && takeBinding?.matched
+        ? takeBinding.boundScriptHash
+        : undefined,
+    runLines: normalizedScenes.map((sc) => sc.voiceoverLine),
+    rejectedTake,
+  });
+  generationRepairs.push(`Voice script binding: ${voiceScriptBinding.disclosure}`);
 
   // ── Re-time scenes to the voice (Round 12 §2.3) ─
   // Scene durations come from the spoken lines' measured timing, never from the
@@ -3992,6 +4186,7 @@ Return structured JSON matching the exact schema.`;
     audioVoiceName,
     audioVoicePath,
     audioVoicePathDetail,
+    voiceScriptBinding,
     audioLoudness,
     audioTrackNote: technicalChecks.musicNote,
     licensedMusicAssetId: musicAsset?.id,
@@ -4864,6 +5059,8 @@ Return structured JSON matching the exact schema.`;
     },
   });
   generationRepairs.push(...qualityAdvisory.lines);
+  const soundOffCaptionCheck = checkSoundOffCaptions(normalizedScenes, { rapidList: !!rapidListRecord });
+  generationRepairs.push(soundOffCaptionCheck.disclosure);
 
   onProgress?.({ stage: PIPELINE_STAGE_LABELS.formatAudits, progress: 78, repairs: [...generationRepairs] });
   onProgress?.({ stage: PIPELINE_STAGE_LABELS.critique, progress: 82 });
@@ -4886,6 +5083,7 @@ Return structured JSON matching the exact schema.`;
 - Originality lint (deterministic, verify against scenes): ${originalityResult ? `${originalityResult.score}/10, needs buyer input: ${originalityResult.needsBuyerInput.length}` : 'not run'}
 - Script audit (deterministic dry rubric, verify against scenes — not your score, do not copy it): rubric ${scriptGate.record.rubric.total}/10 (hook ${scriptGate.record.rubric.components.hook.score}, retention ${scriptGate.record.rubric.components.retention.score}, payoff ${scriptGate.record.rubric.components.payoff.score}, voice ${scriptGate.record.rubric.components.voice.score}); payoff ${scriptGate.record.payoff.verdict}; script-visual coherence ${scriptGate.record.coherence.passed ? 'passed' : `flagged ${scriptGate.record.coherence.flagged.length} line(s)`}
 - Creator-owned assets used: ${usedMaterials.filter((m) => m.origin === 'creator_original').length}
+- Sound-off caption check: ${soundOffCaptionCheck.label}
 - Technical checks summary: ${technicalChecks.checks.map((c) => `${c.label}=${c.status} (${c.measuredValue})`).join('; ')}
 - Real Eyes & Ears evidence: ${eyesSummaryForCritique}
 ${voiceEvidenceBlock}
@@ -5093,6 +5291,15 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
   }
 
   // Hashes the fixed instructions and schema, not the reel under review.
+  // 21 Dec: label the disclosed-TTS ceiling on the critique itself
+  // (voice/originality capped by synthetic voice + missing creator
+  // material; never human) so a 2/10 read is explained, not hidden.
+  critique.voiceCeilingLabel = resolveVoiceCeiling({
+    audioVoicePath,
+    hasAudio: Boolean(audioWavBase64),
+    voiceName: audioVoiceName,
+    scenes: normalizedScenes,
+  }).label;
   critique.judgePromptHash = createHash('sha256')
     .update(JUDGE_PREAMBLE + JUDGE_RUBRIC + JSON.stringify(stage4Schema))
     .digest('hex')
@@ -5114,9 +5321,15 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
   if (usesAiVoice) disclosureBits.push(voiceDisclosure.disclosureBit);
   if (usesAiVisuals) disclosureBits.push('AI-generated reference backdrops');
 
+  const voiceCeiling = resolveVoiceCeiling({
+    audioVoicePath, hasAudio: Boolean(audioWavBase64),
+    voiceName: audioVoiceName, scenes: normalizedScenes,
+  });
   const disclosureText =
     disclosureBits.length > 0
-      ? `AI Disclosure: Uses ${disclosureBits.join(' and ')}.${voiceDisclosure.kind === 'human_recorded' ? ' Voice is human-recorded, not synthetic.' : ''} Keep platform AI disclosure enabled when uploading.`
+      ? `AI Disclosure: Uses ${disclosureBits.join(' and ')}.${voiceDisclosure.kind === 'human_recorded' ? ' Voice is human-recorded, not synthetic.' : ''} Keep platform AI disclosure enabled when uploading.` +
+        (voiceCeiling.ceilingApplies && voiceDisclosure.kind !== 'none'
+          ? ` ${voiceCeiling.label} Next step: ${voiceCeiling.nextStep}` : '')
       : voiceDisclosure.kind === 'human_recorded'
         ? 'Human-recorded voice (recorded by the creator, not synthetic, never cloned) — no synthetic visuals or voice used.'
         : 'Human creator material & text only — no synthetic visuals or voice used.';
@@ -5228,6 +5441,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     audioVoiceName,
     audioVoicePath,
     audioVoicePathDetail,
+    voiceScriptBinding,
     audioLoudness,
     audioTrackNote: technicalChecks.musicNote,
     licensedMusicAssetId: musicAsset?.id,

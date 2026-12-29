@@ -450,7 +450,7 @@ function rapidListPromptBlockInner(rawConfig: RapidListConfig, opts: { handle?: 
   return [
     `RAPID NUMBERED LIST FORMAT (chosen format — this overrides the generic structure choice AND any generic word cap above):`,
     `- Exactly ${config.pointCount} scenes = ${config.pointCount} numbered points, one point per scene, ~${config.perPointSec}s each. Scene 1 is point 1; there is no separate intro scene.`,
-    `- The hook/title is a numbered promise in mistakes/reasons framing: "${config.pointCount} reasons you're stuck" shape, adapted to this niche. The number in the hook MUST be ${config.pointCount} (digits on screen are fine). It stays on screen the whole reel, so it must fit ${RAPID_LIST_TITLE_MAX_LINES} big lines: at most ${RAPID_LIST_TITLE_MAX_CHARS} characters including the number and spaces — count them. Shorter is better; cut adjectives before cutting the specific stake.`,
+    `- The hook/title stays on screen the whole reel, so it must fit ${RAPID_LIST_TITLE_MAX_LINES} big lines: at most ${RAPID_LIST_TITLE_MAX_CHARS} characters including spaces — count them. Shorter is better; cut adjectives before cutting the specific stake. A numbered-list title ("${config.pointCount} reasons/ways …") is GENERIC and eliminated unless the title itself carries BOTH a specific mechanism (named process + causal verb — not a topic label or harm verb like "rot"/"trap") AND the buyer-traced stake (their figure + its unit/object) inside the cap; a figure, stance, or mechanism word alone does not rescue it. If both halves cannot fit honestly, write a non-numbered specific hook instead (buyer's own figure/object, first-person position, or contrast verdict) — the numbered point labels still accumulate on screen. Never invent a mechanism or figure to save the list shape.`,
     `- Points 1–${contentPoints} are mistakes/reasons/tips in this niche. Each voiceoverLine is ONE short spoken line: ${budget.minWords}–${budget.maxWords} words, hard maximum ${budget.maxWords} words (count every word; ${config.pointCount} lines × ${budget.maxWords} = at most ${config.pointCount * budget.maxWords} spoken words total), simple everyday words, no jargon, no digits in the voiceover (spell numbers out). A ${budget.maxWords + 1}-word line will not fit its ${config.perPointSec}s cut and the script will be sent back.`,
     `- Each onScreenCaption is the point's numbered-label VERDICT/SHARP PHRASE: 2–5 words with a verb, judgement, or number+unit — never a noun label naming the picture — NOT a copy of the spoken line, and do NOT write the number yourself — the layout adds "1." "2." etc. and the list accumulates on the left.`,
     `- Order for retention: strongest point LAST among points 1–${contentPoints}. Do not give the payoff early; earlier points build, the last content point is the one worth waiting for.`,
@@ -740,7 +740,7 @@ export function rapidListScriptViolations(params: {
   const displayTitle = shortenRapidListTitleForDisplay(hook);
   if (displayTitle.length > RAPID_LIST_TITLE_MAX_CHARS) {
     violations.push(
-      `Hook title "${screenedRapidText(hook, 200, 'title withheld')}" is ${displayTitle.length} characters on screen — maximum is ${RAPID_LIST_TITLE_MAX_CHARS} so it fits ${RAPID_LIST_TITLE_MAX_LINES} big lines. Rewrite it shorter, keeping the number ${config.pointCount} and the specific stake.`
+      `Hook title "${screenedRapidText(hook, 200, 'title withheld')}" is ${displayTitle.length} characters on screen — maximum is ${RAPID_LIST_TITLE_MAX_CHARS} so it fits ${RAPID_LIST_TITLE_MAX_LINES} big lines. Rewrite it shorter, keeping the specific stake; a numbered-list shape only survives with a specific mechanism + buyer-traced stake in the title, otherwise use a non-numbered specific hook.`
     );
   }
   return violations;
@@ -1429,14 +1429,25 @@ function lintRapidListInner(params: {
     );
   }
 
-  const hookDigit = titleHook.match(/\d+/)?.[0];
-  const hookWord = Object.keys(NUMBER_WORDS).find((w) =>
-    new RegExp(`\\b${w}\\b`, 'i').test(titleHook)
+  // 21 Dec 2026 consistency: only a LEADING numbered-list promise
+  // ("5 reasons/ways …") makes a count promise the list must match.
+  // The old read took the first digit anywhere, so a specific
+  // figure hook ("22 of 30 cave knees", "40,000 in savings
+  // account") failed as a broken promise, while the generic
+  // template the hook gate eliminates was the only shape that
+  // passed. A non-numbered specific title makes no count promise
+  // (the numbered point labels still accumulate); generic-form
+  // elimination is the hook originality gate's job, recomputed at
+  // approval — this lint only checks a promise actually made.
+  const promiseMatch = titleHook.match(
+    /^\s*(?:top\s+)?(\d+|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:ways?|reasons?|tips?|mistakes?|things?|habits?|signs?|secrets?|steps?|rules?|hacks?|errors?|fixes|lessons?|myths?|lies|questions?|techniques?|strategies|checks?|moves?)\b/i,
   );
-  const hookNumber = hookDigit ? Number(hookDigit) : hookWord ? NUMBER_WORDS[hookWord] : null;
-  if (hookNumber == null) {
-    fail('hook_numbered_promise', 'Hook makes no numbered promise — the format title must name the count.');
-  } else if (hookNumber !== points.length) {
+  const hookNumber = promiseMatch
+    ? /^\d+$/.test(promiseMatch[1])
+      ? Number(promiseMatch[1])
+      : NUMBER_WORDS[promiseMatch[1].toLowerCase()] ?? null
+    : null;
+  if (hookNumber !== null && hookNumber !== points.length) {
     fail(
       'hook_numbered_promise',
       hookNumber >= 1 && hookNumber <= 24
@@ -2221,7 +2232,7 @@ export function rapidListVariantPromptBlock(
   const handle = screenedHandle(opts?.handle) || 'the creator';
   const contentPoints = config.pointCount - 1;
   const shared = [
-    `- The hook/title is a numbered promise in mistakes/reasons framing: "${config.pointCount} reasons you're stuck" shape, adapted to this niche. The number in the hook MUST be ${config.pointCount}. It stays on screen the whole reel: at most ${RAPID_LIST_TITLE_MAX_CHARS} characters including the number and spaces — count them.`,
+    `- The hook/title stays on screen the whole reel: at most ${RAPID_LIST_TITLE_MAX_CHARS} characters including spaces — count them. A numbered-list title ("${config.pointCount} reasons/ways …") is GENERIC and eliminated unless the title itself carries BOTH a specific mechanism (named process + causal verb — not a topic label or harm verb like "rot"/"trap") AND the buyer-traced stake (their figure + its unit/object) inside the cap; a figure, stance, or mechanism word alone does not rescue it. If both halves cannot fit honestly, write a non-numbered specific hook instead (buyer's own figure/object, first-person position, or contrast verdict) — the numbered point labels still accumulate on screen. Never invent a mechanism or figure to save the list shape.`,
     `- Order for retention: strongest point LAST among points 1–${contentPoints}. Do not give the payoff early.`,
     `- Every point needs a pattern interrupt: visualDescription must name one concrete reaction image idea for the upper-right card, different every point. concreteNouns: 1–3 nouns for that card.`,
     `- Point ${config.pointCount} (final scene) is the follow CTA written as the biggest numbered verdict — the position that not following ${handle} is the costliest mistake. It must say "follow". NEVER write "follow for more". The profile card shows on this point.`,
@@ -2333,7 +2344,7 @@ export function rapidListVariantScriptViolations(params: {
   const displayTitle = shortenRapidListTitleForDisplay(params.hook);
   if (displayTitle.length > RAPID_LIST_TITLE_MAX_CHARS) {
     violations.push(
-      `Hook title "${screenedRapidText(params.hook, 200, 'title withheld')}" is ${displayTitle.length} characters on screen — maximum is ${RAPID_LIST_TITLE_MAX_CHARS} so it fits ${RAPID_LIST_TITLE_MAX_LINES} big lines. Rewrite it shorter, keeping the number ${params.config.pointCount} and the specific stake.`
+      `Hook title "${screenedRapidText(params.hook, 200, 'title withheld')}" is ${displayTitle.length} characters on screen — maximum is ${RAPID_LIST_TITLE_MAX_CHARS} so it fits ${RAPID_LIST_TITLE_MAX_LINES} big lines. Rewrite it shorter, keeping the specific stake; a numbered-list shape only survives with a specific mechanism + buyer-traced stake in the title, otherwise use a non-numbered specific hook.`
     );
   }
   if (variant === 'two_tier' && !params.captions) {

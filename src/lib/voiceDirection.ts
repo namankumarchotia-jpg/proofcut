@@ -152,6 +152,15 @@ export interface StyleDirectionTruncation {
 /** Provider style-string cap this module bounds to (batch 3). */
 export const STYLE_DIRECTION_CAP_CHARS = 1800;
 
+/** Directed pace band (words/min). Above ~175 a reel read is rushed
+ * even for a hook; below ~105 it drags. Style/beat offsets clamp
+ * into this band — previously the cap was 185, so urgent+rapid
+ * hooks were directed at a pace no listener can follow. */
+export const VOICE_PACE_MIN_WPM = 105;
+export const VOICE_PACE_MAX_WPM = 175;
+/** Overall (pauses included) planned/measured pace target band. */
+export const VOICE_OVERALL_WPM_BAND = { min: 115, max: 175 } as const;
+
 // Batch 56 (batch55 hunt #1, WORST): a phone+guarantee line was
 // directed into TTS verbatim. Screen fail-closed on a normalised
 // copy (NFKC + format-strip, so invisible-split payloads read
@@ -607,6 +616,29 @@ function applyInlineBreath(spokenLine: string, role: VoiceLineRole): string {
   return `${match[1]} … ${match[2]}${match[3]}`;
 }
 
+/**
+ * In-line breath for long lines: a >16-word line with no internal
+ * punctuation gives TTS (and a human reader) nowhere to breathe, so
+ * it rushes or gasps at the end. Insert ONE comma before the
+ * conjunction nearest the middle — punctuation only, words unchanged.
+ * Lines that already carry ,;:—… keep their own phrasing.
+ */
+function applyLongLineBreath(spokenLine: string): string {
+  const words = spokenLine.split(/\s+/).filter(Boolean);
+  if (words.length <= 16 || /[,;:—…]/.test(spokenLine)) return spokenLine;
+  const mid = words.length / 2;
+  let best = -1;
+  words.forEach((w, i) => {
+    if (i < 4 || i > words.length - 4) return;
+    if (/^(and|but|because|so|while|when|which)$/i.test(cleanWord(w))) {
+      if (best < 0 || Math.abs(i - mid) < Math.abs(best - mid)) best = i;
+    }
+  });
+  if (best < 0) return spokenLine;
+  words[best - 1] = `${words[best - 1]},`;
+  return words.join(' ');
+}
+
 function ensureTerminalPunctuation(line: string): string {
   const trimmed = line.trim();
   if (!trimmed) return trimmed;
@@ -696,7 +728,7 @@ function buildVoiceDirectionInner(input: VoiceDirectionInput): VoiceDirectionPla
       role,
       sourceLine,
       spokenLine,
-      directedLine: applyInlineBreath(spokenLine, role),
+      directedLine: applyLongLineBreath(applyInlineBreath(spokenLine, role)),
       emotion,
       energy: ROLE_ENERGY[role],
       paceWpm,
@@ -1326,7 +1358,7 @@ function applyVoiceDirectionStyleInner(
   const lines: DirectedVoiceLine[] = plan.lines.map((line) => {
     const spread =
       line.role === 'hook' ? style.paceSpreadWpm : line.role === 'payoff' ? -style.paceSpreadWpm : 0;
-    const paceWpm = Math.round(clamp(line.paceWpm + style.paceOffsetWpm + spread, 105, 185));
+    const paceWpm = Math.round(clamp(line.paceWpm + style.paceOffsetWpm + spread, VOICE_PACE_MIN_WPM, VOICE_PACE_MAX_WPM));
     const energy = Math.round(clamp(line.energy + style.energyOffset + (line.role === 'payoff' ? 0 : 0), 1, 5));
     const pauseBeforeSec = Math.round(clamp(line.pauseBeforeSec * style.pauseScale, 0, 0.9) * 100) / 100;
     const pauseAfterSec = Math.round(clamp(line.pauseAfterSec * style.pauseScale, 0, 0.9) * 100) / 100;
@@ -1688,7 +1720,7 @@ function applyVoiceBeatDirectionInner(
       paceWpm = line.paceWpm + 2;
     }
 
-    paceWpm = Math.round(clamp(paceWpm, 105, 185));
+    paceWpm = Math.round(clamp(paceWpm, VOICE_PACE_MIN_WPM, VOICE_PACE_MAX_WPM));
     energy = Math.round(clamp(energy, 1, 5));
     pauseBeforeSec = Math.round(clamp(pauseBeforeSec, 0, 0.9) * 100) / 100;
     pauseAfterSec = Math.round(clamp(i === count - 1 ? 0 : pauseAfterSec, 0, 0.9) * 100) / 100;
@@ -1711,7 +1743,7 @@ function applyVoiceBeatDirectionInner(
       beat,
       directedLine:
         kind === 'punchline' || kind === 'verdict_emphasis'
-          ? applyInlineBreath(line.spokenLine, 'payoff')
+          ? applyLongLineBreath(applyInlineBreath(line.spokenLine, 'payoff'))
           : line.directedLine,
       styleClause: `line ${i + 1} (${line.role}, ${kind.replace(/_/g, ' ')}): ${line.emotion}, about ${paceWpm} words per minute${emphasisClause}${pauseClause}`,
     };
@@ -1834,8 +1866,90 @@ function auditVoiceAuthenticityProxyInner(plan: VoiceDirectionPlan): VoiceAuthen
       `energy range ${energyRange}/5; emphasis coverage ${Math.round(emphasisCoverage * 100)}%; ` +
       `hook pause ${hookPauseSec}s, payoff pause ${payoffPauseSec}s; beats ${beatKinds.join('/') || 'none'})` +
       (issues.length ? ` — issues: ${issues.join('; ')}` : '') +
+      (() => { const pr = auditVoiceProsodyInner(plan);
+        return pr.issues.length
+          ? ` Prosody lint: ${pr.issues.map((i) => i.message).join(' ')}`
+          : ` Prosody lint clean (planned overall ~${pr.estimatedOverallWpm}wpm incl. pauses).`; })() +
       `. ${label} Voice is synthetic TTS (prebuilt voice, no cloning); a recorded human take remains the authenticity upgrade.`,
   };
+}
+
+export interface VoiceProsodyIssue {
+  code: 'pace_out_of_band' | 'pace_rushed_non_hook' | 'pace_dragging_non_payoff'
+    | 'pause_not_realised' | 'pause_excessive' | 'long_line_no_breath'
+    | 'overall_pace_out_of_band' | 'unmeasured';
+  lineIndex?: number;
+  message: string;
+}
+export interface VoiceProsodyAudit {
+  /** Planned (not measured) overall pace incl. pauses; null = unmeasured. */
+  estimatedOverallWpm: number | null;
+  estimatedDurationSec: number | null;
+  totalWords: number;
+  issues: VoiceProsodyIssue[];
+  label: string;
+}
+
+/**
+ * Deterministic prosody lint on the directed plan BEFORE any TTS
+ * spend: per-line pace inside the band, planned pauses actually
+ * realised as punctuation in directedText (a >=0.35s beat that
+ * renders as a plain space is a pause the provider never hears),
+ * long lines carrying a breath mark, and the planned overall pace
+ * (words / (speech+pauses)) inside the target band. This audits
+ * the plan, not rendered audio — measured pace is audited after
+ * synthesis in server/voiceChain.ts (auditMeasuredVoicePace).
+ */
+function auditVoiceProsodyInner(plan: VoiceDirectionPlan): VoiceProsodyAudit {
+  const label = 'Planned prosody lint (directed pace/pauses/breath marks), not a measure of rendered audio.';
+  if (planTextBlocked(plan) || !plan.lines.length) {
+    return { estimatedOverallWpm: null, estimatedDurationSec: null, totalWords: 0,
+      issues: [{ code: 'unmeasured', message: 'Prosody unmeasured — plan missing/corrupt or no directed lines.' }], label };
+  }
+  const issues: VoiceProsodyIssue[] = [];
+  let totalWords = 0; let speechSec = 0;
+  plan.lines.forEach((line, i) => {
+    const words = line.spokenLine.split(/\s+/).filter(Boolean).length;
+    totalWords += words;
+    if (!Number.isFinite(line.paceWpm) || line.paceWpm < VOICE_PACE_MIN_WPM || line.paceWpm > VOICE_PACE_MAX_WPM) {
+      issues.push({ code: 'pace_out_of_band', lineIndex: i,
+        message: `Line ${i + 1} directed pace is outside ${VOICE_PACE_MIN_WPM}-${VOICE_PACE_MAX_WPM}wpm.` });
+    } else {
+      speechSec += (words / line.paceWpm) * 60;
+      if (line.paceWpm > 165 && line.role !== 'hook') {
+        issues.push({ code: 'pace_rushed_non_hook', lineIndex: i,
+          message: `Line ${i + 1} (${line.role}) directed at ${line.paceWpm}wpm — only the hook may run that hot.` });
+      }
+      if (line.paceWpm < 115 && line.role !== 'payoff') {
+        issues.push({ code: 'pace_dragging_non_payoff', lineIndex: i,
+          message: `Line ${i + 1} (${line.role}) directed at ${line.paceWpm}wpm — only the payoff may sit that slow.` });
+      }
+    }
+    if (words > 16 && !/[,;:—…]/.test(line.directedLine)) {
+      issues.push({ code: 'long_line_no_breath', lineIndex: i,
+        message: `Line ${i + 1} is ${words} words with no breath punctuation — split it or add a clause comma.` });
+    }
+    if (i > 0) {
+      const pause = Math.max(line.pauseBeforeSec, plan.lines[i - 1].pauseAfterSec);
+      if (!Number.isFinite(pause) || pause > 0.9) {
+        issues.push({ code: 'pause_excessive', lineIndex: i,
+          message: `Planned pause before line ${i + 1} exceeds 0.9s — dead air in a reel.` });
+      } else if (pause >= 0.35 && !plan.directedText.includes('…') && !plan.directedText.includes('—')) {
+        issues.push({ code: 'pause_not_realised', lineIndex: i,
+          message: `Planned ${pause}s beat before line ${i + 1} is not realised as punctuation in the spoken text.` });
+      }
+    }
+  });
+  const estimatedDurationSec = speechSec > 0
+    ? Math.round((speechSec + plan.totalPauseSec) * 100) / 100 : null;
+  const estimatedOverallWpm = estimatedDurationSec && totalWords > 0
+    ? Math.round((totalWords / estimatedDurationSec) * 60) : null;
+  if (estimatedOverallWpm !== null
+    && (estimatedOverallWpm < VOICE_OVERALL_WPM_BAND.min || estimatedOverallWpm > VOICE_OVERALL_WPM_BAND.max)) {
+    issues.push({ code: 'overall_pace_out_of_band',
+      message: `Planned overall pace ~${estimatedOverallWpm}wpm incl. pauses is outside the ${VOICE_OVERALL_WPM_BAND.min}-${VOICE_OVERALL_WPM_BAND.max}wpm band.` });
+  }
+  return { estimatedOverallWpm, estimatedDurationSec, totalWords, issues, label };
 }
 
 export interface VoiceProviderRenderings {
@@ -2088,4 +2202,13 @@ export function buildTtsLaneGuidance(
 ): TtsLaneGuidance {
   try { return buildTtsLaneGuidanceInner(input); }
   catch { return buildTtsLaneGuidanceInner({}); }
+}
+
+export function auditVoiceProsody(plan: VoiceDirectionPlan): VoiceProsodyAudit {
+  try { return auditVoiceProsodyInner(plan); }
+  catch {
+    return { estimatedOverallWpm: null, estimatedDurationSec: null, totalWords: 0,
+      issues: [{ code: 'unmeasured', message: 'Prosody unmeasured — plan corrupt.' }],
+      label: 'Planned prosody lint (directed pace/pauses/breath marks), not a measure of rendered audio.' };
+  }
 }

@@ -54,8 +54,8 @@ describe('buildYtDlpDownloadArgs', () => {
     assert.ok(args.includes('--max-filesize'));
     assert.ok(args.includes('25M'));
     const format = args[args.indexOf('-f') + 1];
-    assert.match(format, /height>=720/);
-    assert.match(format, /height<=1080/);
+    assert.match(format, /height<=720/); // 16 Dec cap: never 1080 merge
+    assert.doesNotMatch(format, /1080/);
   });
 });
 

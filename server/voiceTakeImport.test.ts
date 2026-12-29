@@ -6,6 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import {
   alignSegmentsToScenes,
+  auditVoiceTakeQuality,
   deriveSpeechSegments,
   importVoiceTake,
   parseSilenceDetectOutput,
@@ -110,6 +111,14 @@ describe('importVoiceTake (synthetic take, ffmpeg)', () => {
     assert.ok(Math.abs(result.report.alignedDurationSec - 6) <= 0.15);
     assert.equal(result.report.loudness.clippedSamples, 0);
     assert.ok(result.report.limits.some((l) => /word-level/.test(l)));
+    // Caption windows end at speech end, inside the slot; pace from script/span.
+    for (const sc of result.report.scenes) {
+      assert.ok(sc.captionStartSec !== null && sc.captionEndSec !== null);
+      assert.ok(sc.captionEndSec! > sc.captionStartSec!);
+      assert.ok(sc.captionEndSec! <= sc.captionStartSec! + (sc.slotDurationSec ?? sc.targetDurationSec) + 0.01);
+      assert.ok(sc.wordsPerMinute !== null && sc.wordsPerMinute > 0);
+    }
+    assert.equal(result.report.scenes[1].captionStartSec, 3);
   });
 
   it('unmatched scene gets disclosed silence, not invented speech', () => {
@@ -136,5 +145,37 @@ describe('importVoiceTake (synthetic take, ffmpeg)', () => {
     const res = importVoiceTake(corrupt, [{ durationSec: 3 }]);
     assert.equal(res.ok, false);
     if (!res.ok) assert.ok(res.reason.length > 10);
+  });
+});
+
+describe('auditVoiceTakeQuality (pace/loudness/trim disclosure)', () => {
+  const scene = (over: Record<string, unknown>) => ({
+    sceneNumber: 1, wordsPerMinute: 150, padSec: 0.2, slotDurationSec: 3,
+    targetDurationSec: 3, status: 'aligned' as const, ...over,
+  });
+  it('clean take: no warnings', () => {
+    assert.deepEqual(auditVoiceTakeQuality({
+      scenes: [scene({}), scene({ sceneNumber: 2 })],
+      loudness: { rmsDb: -19, peakDb: -3, clippedSamples: 0 },
+      headTrimSec: 0.5, tailTrimSec: 0.5,
+    }), []);
+  });
+  it('rushed scene, pad-heavy track, clipping, hot peak, excess trim all named', () => {
+    const w = auditVoiceTakeQuality({
+      scenes: [scene({ wordsPerMinute: 240, padSec: 2 })],
+      loudness: { rmsDb: -30, peakDb: -0.2, clippedSamples: 12 },
+      headTrimSec: 3.1, tailTrimSec: 2.5,
+    }).join(' ');
+    assert.match(w, /rushed/); assert.match(w, /pad silence/);
+    assert.match(w, /clipped/); assert.match(w, /peak/);
+    assert.match(w, /head silence/); assert.match(w, /tail silence/);
+  });
+  it('unmatched/null pace never invents a pace warning', () => {
+    const w = auditVoiceTakeQuality({
+      scenes: [scene({ wordsPerMinute: null, status: 'unmatched_silence' })],
+      loudness: { rmsDb: -19, peakDb: -3, clippedSamples: 0 },
+      headTrimSec: 0, tailTrimSec: 0,
+    });
+    assert.ok(!w.some((x) => /wpm/.test(x)));
   });
 });

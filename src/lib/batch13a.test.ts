@@ -179,7 +179,7 @@ describe('batch13a shorten-with-stake (defect 2)', () => {
     assert.match(note, /not the buyer detail's "40,000" verbatim/);
   });
 
-  it('winner selection: shortened stake hook beats the weaker generic that won live', () => {
+  it('winner selection: shortened stake hook fits cap but numbered+figure alone is generic (20 Dec)', () => {
     const genericWinner = candidate({
       id: 'generic-live-winner',
       text: '5 reasons your cash is dying', // 28 chars — the live winner shape
@@ -197,24 +197,43 @@ describe('batch13a shorten-with-stake (defect 2)', () => {
         return { eligible: false, reason: err instanceof Error ? err.message : 'cap' };
       }
     };
-    const before = runHookTournament([genericWinner, stake], { eligibility });
-    assert.equal(before.winner.candidate.id, 'generic-live-winner');
-    assert.match(before.reasoning, /disqualified/);
+    // 19 Dec gate supersedes the live outcome: the generic hook can
+    // no longer win by default while the stake hook is cap-blocked —
+    // the field has no eligible winner and says so.
+    assert.throws(
+      () => runHookTournament([genericWinner, stake], { eligibility, buyerDetail: BUYER_DETAIL }),
+      /no freshness-eligible candidate/,
+    );
 
     const { candidates } = applyStakeTitleCapShortening([genericWinner, stake], {
       buyerDetail: BUYER_DETAIL,
     });
-    const after = runHookTournament(candidates, { eligibility });
-    assert.ok(after.ranked.every((r) => r.eligibility.eligible));
-    assert.equal(after.winner.candidate.id, 'stake-30');
-    assert.ok(after.winner.candidate.text.length <= 28);
-    assert.ok(after.winner.candidate.text.includes('40,000'));
-    assert.match(after.reasoning, /Winner: "5 reasons 40,000 sit idle"/);
-    assert.ok(
-      after.winner.components.specificStake.score >
-        after.ranked[1].components.specificStake.score,
-      'stake component is the evidence for the pick',
+    // Shortening still does its job: the stake title now fits the
+    // 28-char cap with the figure verbatim.
+    const shortened = candidates.find((c) => c.id === 'stake-30')!;
+    assert.ok(shortened.text.length <= 28, shortened.text);
+    assert.ok(shortened.text.includes('40,000'));
+    assert.deepEqual(checkHookTitleLength(shortened.text), []);
+    // 20 Dec gate supersedes the 19 Dec outcome: a numbered hook
+    // carrying only a buyer-traced figure (no specific mechanism in
+    // the hook) is generic too, so this field has NO eligible winner
+    // — neither generic shape is crowned. A non-generic specific
+    // hook in the same field wins instead.
+    assert.throws(
+      () => runHookTournament(candidates, { eligibility, buyerDetail: BUYER_DETAIL }),
+      /no freshness-eligible candidate/,
     );
+    const after = runHookTournament(
+      [...candidates, candidate({ id: 'specific', text: 'Stop calling savings safe' })],
+      { eligibility, buyerDetail: BUYER_DETAIL },
+    );
+    assert.equal(after.winner.candidate.id, 'specific');
+    assert.equal(after.winner.eligibility.eligible, true);
+    for (const id of ['generic-live-winner', 'stake-30']) {
+      const scored = after.ranked.find((r) => r.candidate.id === id)!;
+      assert.equal(scored.genericHook.generic, true, id);
+      assert.equal(scored.eligibility.eligible, false, id);
+    }
   });
 
   it('geminiPipeline applies shortening before eligibility at both tournament sites', () => {

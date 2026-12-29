@@ -187,3 +187,61 @@ describe('buildSceneStockQueries', () => {
     assert.ok(!queries[1].includes('portrait'));
   });
 });
+
+describe('concrete-noun fixtures 5/5 (21 Dec sourcing smoke fix)', () => {
+  // Dry proof: each scene's concrete nouns rank the on-subject
+  // candidate first (threshold + unverified floor), the generic /
+  // foreign decoy fails, licence stays verbatim (never cleared).
+  const fixtures = [
+    {
+      scene: 'finance',
+      need: { concreteNouns: ['piggy bank', 'coins'] },
+      good: { title: 'Piggy bank with coins', tags: ['piggy', 'bank', 'coins'], licence: 'CC BY-SA 4.0' },
+      decoy: { title: 'Smiling face portrait', tags: ['face', 'portrait', 'smile'], licence: 'CC0' },
+    },
+    {
+      scene: 'fitness',
+      need: { concreteNouns: ['dumbbell', 'gym'] },
+      good: { title: 'Dumbbell rack in gym', tags: ['dumbbell', 'gym', 'workout'], licence: 'CC BY 3.0' },
+      decoy: { title: 'Person hands closeup', tags: ['person', 'hands'], licence: 'Public domain' },
+    },
+    {
+      scene: 'food',
+      need: { concreteNouns: ['coffee', 'breakfast'] },
+      good: { title: 'Coffee and breakfast plate', tags: ['coffee', 'breakfast', 'meal'], licence: 'CC BY-NC 4.0' },
+      decoy: { title: 'Office desk meeting', tags: ['office', 'desk', 'meeting'], licence: 'CC0' },
+    },
+    {
+      scene: 'tech',
+      need: { concreteNouns: ['laptop', 'keyboard'] },
+      good: { title: 'Laptop keyboard closeup', tags: ['laptop', 'keyboard', 'computer'], licence: 'licence unknown' },
+      decoy: { title: 'Guitar concert stage', tags: ['guitar', 'concert', 'music'], licence: 'CC BY 4.0' },
+    },
+    {
+      scene: 'travel',
+      need: { concreteNouns: ['airplane', 'luggage'] },
+      good: { title: 'Airplane wing luggage airport', tags: ['airplane', 'luggage', 'airport'], licence: 'CC BY-SA 3.0' },
+      decoy: { title: 'Woman face hair', tags: ['woman', 'face', 'hair'], licence: 'CC0' },
+    },
+  ];
+  it('all five concrete-noun scenes pass; decoys fail; licences verbatim', () => {
+    let passed = 0;
+    for (const f of fixtures) {
+      const ranked = rankStockCandidates([f.decoy, f.good], f.need);
+      assert.equal(ranked[0].candidate.title, f.good.title, f.scene);
+      assert.equal(ranked[0].relevance.passesThreshold, true, f.scene);
+      assert.equal(ranked[0].relevance.unverifiedFloor.passes, true, f.scene);
+      assert.equal(ranked[0].candidate.licence, f.good.licence, f.scene);
+      const decoyScore = scoreStockCandidateRelevance(f.decoy, f.need);
+      assert.equal(decoyScore.passesThreshold, false, `${f.scene} decoy`);
+      // First stock query is the concrete nouns themselves.
+      assert.equal(
+        buildSceneStockQueries(f.need)[0],
+        f.need.concreteNouns.join(' '),
+        f.scene,
+      );
+      passed += 1;
+    }
+    assert.equal(passed, 5);
+  });
+});

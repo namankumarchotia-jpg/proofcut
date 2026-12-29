@@ -39,7 +39,7 @@ import { checkUploadCapacity, freeDiskBytes, sweepExpiredTempEntries } from './s
 import { buildExportManifest, finalizeExportManifest, manifestGate } from './server/exportManifest';
 import { applyExportLoudnessToFloorRecord } from './src/lib/failureFloor';
 import { registerGuidedTakeRoutes, refreshGuidedTakeStaleness } from './server/guidedTake';
-import { correctRunDisclosure, voiceBlockedGateReason } from './src/lib/humanVoice';
+import { correctRunDisclosure, voiceBlockedGateReason, voiceScriptBindingBlockReason } from './src/lib/humanVoice';
 import { isValidSeamCoverAssetId, planSeamRenderApply } from './server/seamRenderApply';
 import { planBatch36QualityForRun } from './server/batch36QualityWiring';
 import { planBatch38QualityForRun } from './server/batch38QualityWiring';
@@ -2309,6 +2309,20 @@ const app = express();
           ? resolved
           : undefined;
       })();
+      // 20 Dec panel fix: declared script binding for the supplied
+      // take. Lines are bounded strings; hash shape is validated in
+      // the pipeline (declaredTakeScriptHash) -- malformed/absent
+      // reads unbound and the take is refused fail-closed there.
+      const voiceTakeScriptLines = Array.isArray(req.body?.voiceTakeScriptLines)
+        ? req.body.voiceTakeScriptLines
+            .filter((l: unknown): l is string => typeof l === 'string')
+            .slice(0, 64)
+            .map((l: string) => l.slice(0, 500))
+        : undefined;
+      const voiceTakeScriptHash =
+        typeof req.body?.voiceTakeScriptHash === 'string'
+          ? req.body.voiceTakeScriptHash.trim().slice(0, 64)
+          : undefined;
       // Learn from Video (Round 16): a learned editing style picked in the
       // Studio. Invalid values are ignored — the reel generates without it.
       // Slim payload (9 Dec 2026): distilled styles travel by id only and
@@ -2352,6 +2366,8 @@ const app = express();
         goal,
         buyerDetail,
         voiceTakeFilePath,
+        voiceTakeScriptLines,
+        voiceTakeScriptHash,
         visualLane: ['auto','human','screen','stock_ok'].includes(req.body?.visualLane) ? req.body.visualLane : undefined,
         // Blocker B: YouTube downloading opt-ins are exact-boolean
         // only and absent stays absent (off by default in agency
@@ -3505,6 +3521,15 @@ const app = express();
           res.status(409).json({ error: voiceBlockReason, code: 'VOICE_BLOCKED' });
           return;
         }
+        // 20 Dec panel fix: voice bound to a different script than
+        // the scenes (or unbound human audio) refuses approval in
+        // personal mode too -- a wrong-script voice is an honesty
+        // failure, not a taste gate the owner can waive.
+        const bindingBlockReason = voiceScriptBindingBlockReason(run);
+        if (bindingBlockReason) {
+          res.status(409).json({ error: bindingBlockReason, code: 'VOICE_SCRIPT_MISMATCH' });
+          return;
+        }
         const check = canApproveReel(run);
         const personal = serverMode(req, ws.id) === 'personal';
         // Batch 17: catastrophic failure-floor failure is a hard
@@ -3708,6 +3733,11 @@ const app = express();
       const postedVoiceBlock = voiceBlockedGateReason(run as Parameters<typeof voiceBlockedGateReason>[0]);
       if (postedVoiceBlock) {
         res.status(409).json({ error: postedVoiceBlock, code: 'VOICE_BLOCKED' });
+        return;
+      }
+      const postedBindingBlock = voiceScriptBindingBlockReason(run);
+      if (postedBindingBlock) {
+        res.status(409).json({ error: postedBindingBlock, code: 'VOICE_SCRIPT_MISMATCH' });
         return;
       }
       // Hash-binding second line of defence: the content being marked
@@ -6187,6 +6217,15 @@ for(const action of ['approve','rework','reject']){
       const guidedTake = refreshGuidedTakeStaleness(run);
       if (guidedTake?.status === 'stale' && renderMode === 'agency') {
         res.status(409).json({ error: 'Guided voice take is stale: the script changed after recording, so voice and script no longer match. Re-record to the current script before agency export.', code: 'GUIDED_TAKE_STALE' });
+        return;
+      }
+      // 20 Dec panel fix: script-binding mismatch/unbound human
+      // audio blocks render in BOTH modes before any encoding --
+      // personal mode no longer renders a voice reading a different
+      // script than the scenes claim.
+      const renderBindingBlock = voiceScriptBindingBlockReason(run);
+      if (renderBindingBlock) {
+        res.status(409).json({ error: renderBindingBlock, code: 'VOICE_SCRIPT_MISMATCH' });
         return;
       }
       const voiceDisclosure = correctRunDisclosure(run as Parameters<typeof correctRunDisclosure>[0]);

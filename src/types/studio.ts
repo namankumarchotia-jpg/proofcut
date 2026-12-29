@@ -262,6 +262,8 @@ export interface StrangerCritique {
   failedReasons: string[];
   suggestedFix: string;
   judgePromptHash?: string;
+  /** 21 Dec: disclosed-TTS ceiling label; synthetic is never human. */
+  voiceCeilingLabel?: string;
   reviewerModel: string;
   singleProviderNotice: string;
 }
@@ -269,6 +271,36 @@ export interface StrangerCritique {
 export type LlmProviderId = 'gemini' | 'meta' | 'openai' | 'grok' | 'groq' | 'cloudflare' | 'openrouter' | 'sambanova';
 
 export type VoicePathId = 'elevenlabs_paid' | 'gemini_tts' | 'edge_tts' | 'text_led' | 'human_take';
+
+/**
+ * Per-cell take/TTS script binding (20 Dec panel fix): the audio on a
+ * run is bound to the exact script it reads, by hash of the
+ * normalized (canonicalScriptLines) voiceover lines. A human take
+ * declares the hash of the lines it was recorded to; TTS generated
+ * in-pipeline is bound to the run script by construction. A binding
+ * whose scriptHash no longer matches the run's scenes — or human
+ * audio with no binding at all — blocks approval/render fail-closed
+ * (lib/humanVoice voiceScriptBindingBlockReason). This is what stops
+ * one cell's take (e.g. a finance recording) shipping under another
+ * cell's script (e.g. squat form) as if it were that cell's voice.
+ */
+export interface VoiceScriptBinding {
+  version: 'voice-script-binding-v1-2026-12-20';
+  /** What produced the bound audio. 'none' = text-led, no voice audio. */
+  source: 'human_take' | 'tts' | 'none';
+  /** Hash of the normalized lines the audio reads (script-<16 hex>). */
+  scriptHash: string;
+  /** Hash of the run script lines at binding time. */
+  runScriptHash: string;
+  status: 'matched' | 'mismatched' | 'unbound' | 'no_audio';
+  /** Human-readable, disclosed reason — never a silent swap. */
+  disclosure: string;
+  /** A supplied human take that was refused (mismatch/unbound), if any. */
+  rejectedTake?: {
+    boundScriptHash: string | null;
+    reason: string;
+  };
+}
 
 export interface StageCostBreakdown {
   stage: string;
@@ -390,6 +422,12 @@ export interface ReelRun {
   audioVoiceName?: string;
   audioVoicePath?: VoicePathId;
   audioVoicePathDetail?: string;
+  /** Script-hash binding of the run's voice audio (see VoiceScriptBinding). */
+  voiceScriptBinding?: VoiceScriptBinding;
+  /** 21 Dec per-scene human-take intake records (lib/perSceneTakeIntake).
+   *  Intake alone never relabels the voice human. */
+  perSceneTakes?: import('../lib/perSceneTakeIntake').PerSceneTakeRecord[];
+  perSceneTakeIntakeLabel?: string;
   /** Batch 8 guided-recording take bound to this run's script hash (server/guidedTake GuidedTakeRecord). */
   guidedTake?: {
     takeId: string;

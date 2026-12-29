@@ -95,7 +95,9 @@ describe('batch23a script audit gate (bridge)', () => {
     const agency = auditScriptGate(badInput(), 'agency');
     assert.equal(agency.agencyPassed, false);
     assert.ok(agency.blockedReasons.length >= 4);
-    assert.ok(agency.blockedReasons.every((r) => /Script-visual coherence|Figure provenance/.test(r)));
+    // 19 Dec gate: the generic list hook also blocks agency by name.
+    assert.ok(agency.blockedReasons.every((r) => /Script-visual coherence|Figure provenance|Generic hook/.test(r)));
+    assert.ok(agency.blockedReasons.some((r) => /Generic hook/.test(r)));
     const personal = auditScriptGate(badInput(), 'personal');
     assert.deepEqual(personal.blockedReasons, []);
     assert.ok(personal.warnings.length >= agency.blockedReasons.length);

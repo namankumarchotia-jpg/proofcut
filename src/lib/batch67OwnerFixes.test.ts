@@ -157,10 +157,11 @@ describe('batch67 owner fix 4: averagePanel', () => {
     expect(formatDryPanelReport(null as never)).toContain('DRY');
     noEcho(formatDryPanelReport({ hook: PHONE } as never));
   });
-  it('canonical dry panel unchanged: 8 cells, average 4.4, DRY', () => {
+  it('canonical dry panel: 8 cells, average 4.6 (21 Dec caption figure recalibration), DRY', () => {
     const report = runDryPanel();
     expect(report.cells.length).toBe(8);
-    expect(report.stats.average).toBe(4.4);
+    // 21 Dec caption figure value-normalisation: batch35 digit-only mismatch false-positived digit captions vs spelled-out voice figures of the same value (e.g. ₹40,000/forty thousand, 22 of 30/twenty two of thirty); true corruption still flags (two != 22). SoundOff-driven recalibration, not reel change; hook/originality unchanged weakest.
+    expect(report.stats.average).toBe(4.6);
     expect(report.isLive).toBe(false);
   });
 });

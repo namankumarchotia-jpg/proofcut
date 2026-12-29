@@ -20,7 +20,7 @@ import {
 } from '../src/lib/eyesAndEars';
 import { VISION_SKIPPED_LABEL } from '../src/lib/generationQuality';
 import { parseModelJsonObject } from '../src/lib/providerOutputRepair';
-import { callMultiLlmChain } from './multiLlm';
+import { callMultiLlmChain, type GeminiClientFactory } from './multiLlm';
 import { transcribeWavWithEarsLane, type SttEarsClient, type SttQuotaReserve } from './sttEars';
 import { sanitizeEarsWordMarks, type EarsWordMark } from '../src/lib/ttsEarsHarness';
 import { computeVoiceDeliveryFeatures } from '../src/lib/voiceDelivery';
@@ -238,8 +238,9 @@ export async function runRealEyesAndEarsOnRun(params: {
    * Allocation inside the cap: frames share a <=10s slice with
    * vision/STT reserves held back, vision gets min(30s, remaining
    * minus STT+PCM reserves), STT gets min(45s, remaining minus PCM
-   * reserve) — the batch-9 45s primary window is preserved, the
-   * retry only runs on time the primary did not use. Exhaustion
+   * reserve) — inside that 45s lane cap STT chunks audio <=12s
+   * (flash-lite primary 18s/chunk, 3.5-flash fallback 15s/chunk,
+   * 19 Dec fix) so one hang cannot eat the whole lane. Exhaustion
    * degrades to the existing honest
    * unavailable labels — no score is invented.
    */
@@ -261,6 +262,14 @@ export async function runRealEyesAndEarsOnRun(params: {
   reserveVisionAttempt?: (attempt: number) => { allowed: boolean; disclosure: string };
   /** Test seam: mocked STT client (no quota spend, no network). */
   sttClientFactory?: (apiKey: string) => SttEarsClient;
+  /** Test seam: mocked vision client (frames asserted, no network). */
+  visionClientFactory?: GeminiClientFactory;
+  /**
+   * Per-seat vision attempt window. Default 14s so BOTH Gemini
+   * seats fit the 30s vision budget (18 Dec: one 26s hung seat ate
+   * the whole window and its sibling was skipped). Bounded.
+   */
+  visionAttemptTimeoutMs?: number;
 }): Promise<ClipEyesAndEarsReport> {
   const startMs = Date.now();
   const budgetMs = boundedEyesBudgetMs(params.budgetMs);
@@ -301,6 +310,10 @@ export async function runRealEyesAndEarsOnRun(params: {
       !m.mediaUrl.includes('/audio/')
   );
 
+  // Identical asset reused across scenes (fallback visual) is
+  // extracted once — 18 Dec the same frame was ffmpeg-extracted
+  // 4x and sent to vision twice, burning stage time and payload.
+  const frameCache = new Map<string, { jpegBase64: string; mimeType: string; sourceLabel: string }>();
   for (let idx = 0; idx < Math.min(4, scenes.length); idx++) {
     // Hold back vision (<=30s) + STT (<=45s) + PCM (<=5s) reserves;
     // frame extraction may only spend what is left above them.
@@ -316,7 +329,12 @@ export async function runRealEyesAndEarsOnRun(params: {
     let sourceLabel = screenedOwnerText(asset?.title, 120, 'scene asset');
 
     if (asset?.mediaUrl) {
-      if (asset.mediaUrl.startsWith('data:image/')) {
+      const cached = frameCache.get(asset.mediaUrl);
+      if (cached) {
+        jpegBase64 = cached.jpegBase64;
+        mimeType = cached.mimeType;
+        sourceLabel = cached.sourceLabel;
+      } else if (asset.mediaUrl.startsWith('data:image/')) {
         const frame = screenedDataImageFrame(asset.mediaUrl);
         if (frame) { jpegBase64 = frame.dataBase64; mimeType = frame.mimeType; }
       } else {
@@ -324,7 +342,14 @@ export async function runRealEyesAndEarsOnRun(params: {
         if (localPath) {
           const isVideo = /\.(mp4|webm|mov)$/i.test(localPath);
           jpegBase64 = extractFrameToSmallJpegBase64(localPath, isVideo ? Math.min(cursorSec, 3) : 0, Math.max(1_000, frameSliceMs));
+          // Only stills cache by URL; video frames differ by seek.
+          if (jpegBase64 && !isVideo) {
+            frameCache.set(asset.mediaUrl, { jpegBase64, mimeType, sourceLabel });
+          }
         }
+      }
+      if (jpegBase64 && asset.mediaUrl.startsWith('data:image/')) {
+        frameCache.set(asset.mediaUrl, { jpegBase64, mimeType, sourceLabel });
       }
     }
 
@@ -354,21 +379,31 @@ export async function runRealEyesAndEarsOnRun(params: {
       && sc.durationSec >= 0.1 && sc.durationSec <= 120 ? sc.durationSec : 4;
   }
 
-  // Deduplicate identical consecutive base64 payloads only for vision token efficiency while preserving per-scene timestamp records
-  const uniqueImagesForVision: Array<{ mimeType: string; dataBase64: string; frameIndex: number }> = [];
+  // Deduplicate identical payloads for the vision call while
+  // preserving per-scene timestamp records. 18 Dec the old
+  // `uniqueImagesForVision.length < 2` clause deliberately sent
+  // the same frame twice; one copy is attached and its observation
+  // binds to every sampled frame with identical pixels (below).
+  const uniqueImagesForVision: Array<{ mimeType: string; dataBase64: string; frameIndex: number; hash: string }> = [];
+  const sampledHashes: string[] = [];
   const seenHashes = new Set<string>();
   for (const sf of sampledFrames) {
     // Full-content hash: prefix+length collisions never merge frames.
     const sig = createHash('sha256').update(sf.jpegBase64).digest('hex');
-    if (!seenHashes.has(sig) || uniqueImagesForVision.length < 2) {
+    sampledHashes.push(sig);
+    if (!seenHashes.has(sig)) {
       seenHashes.add(sig);
       uniqueImagesForVision.push({
         mimeType: sf.mimeType,
         dataBase64: sf.jpegBase64,
         frameIndex: sf.frameIndex,
+        hash: sig,
       });
     }
   }
+  const framesAttachedNote =
+    `eyes frames: ${uniqueImagesForVision.length} unique frame(s) attached to the vision call ` +
+    `(${sampledFrames.length} sampled; identical pixels attached once)`;
 
   // 2. EYES — Real Vision Model Inspection via Multi-LLM Vision Chain (Gemini Vision -> OpenAI Vision)
   let visionFrames: VisionFrameObservation[] = [];
@@ -402,19 +437,37 @@ Return ONLY valid JSON:
 }`;
 
     try {
+      // Batch 12D: vision chain deadline bounded by the stage cap
+      // with the STT reserve (<=45s) + PCM reserve (<=5s) held back.
+      const visionBudgetMs = Math.min(30_000, remainingMs() - 50_000);
+      if (visionBudgetMs < 8_000) {
+        // No viable window: do not burn a vision quota slot on a
+        // doomed sub-8s attempt. Unavailable is disclosed with the
+        // real reason and zero spend, not a fake provider failure.
+        throw new Error(
+          `insufficient stage time for eyes vision (${Math.max(0, Math.round(visionBudgetMs / 1000))}s ` +
+          'window after STT/PCM reserves; minimum 8s) — no vision quota spent, frames not sent'
+        );
+      }
+      const attemptTimeoutMs =
+        typeof params.visionAttemptTimeoutMs === 'number'
+          && Number.isFinite(params.visionAttemptTimeoutMs)
+          ? Math.max(250, Math.min(26_000, Math.floor(params.visionAttemptTimeoutMs)))
+          : 14_000;
       const visionCall = await callMultiLlmChain({
         prompt: visionPrompt,
         stage: 'Eyes vision',
         keySource: workspace.geminiKeySource === 'user_env'
           ? 'user_env' : 'platform',
         expectJson: true,
-        timeoutMs: 26_000,
+        // 14s/seat: both Gemini seats fit the 30s budget, so a hung
+        // first seat still leaves its sibling a real window.
+        timeoutMs: attemptTimeoutMs,
         quotaLane: 'vision',
         reserveAttempt: params.reserveVisionAttempt,
         stopOnQuotaDenial: true,
-        // Batch 12D: vision chain deadline bounded by the stage cap
-        // with the STT reserve (<=45s) + PCM reserve (<=5s) held back.
-        budgetMs: Math.max(1_500, Math.min(30_000, remainingMs() - 50_000)),
+        budgetMs: visionBudgetMs,
+        geminiClientFactory: params.visionClientFactory,
         imageParts: uniqueImagesForVision.map((u) => ({
           mimeType: u.mimeType,
           dataBase64: u.dataBase64,
@@ -424,7 +477,7 @@ Return ONLY valid JSON:
       const screenChain = (chain: unknown): string[] =>
         (Array.isArray(chain) ? chain.slice(0, 20) : [])
           .map((c) => screenedOwnerText(c, 160, 'provider note withheld'));
-      visionProviderChain = screenChain(visionCall.attemptedChain);
+      visionProviderChain = [framesAttachedNote, ...screenChain(visionCall.attemptedChain)];
       const visionProvider = screenedOwnerText(
         visionCall.provider, 60, 'unavailable');
       const visionModel = screenedOwnerText(
@@ -474,7 +527,12 @@ Return ONLY valid JSON:
           && rawFrames[pos] && typeof rawFrames[pos] === 'object'
           && !Number.isInteger(rawFrames[pos].frameIndex)
           ? rawFrames[pos] : undefined);
-        if (obs) obsBySampled.set(u.frameIndex, obs);
+        if (!obs) return;
+        // Identical pixels share the observation: every sampled
+        // frame with this hash was literally the attached image.
+        sampledHashes.forEach((hash, sampledIdx) => {
+          if (hash === u.hash) obsBySampled.set(sampledIdx, obs);
+        });
       });
       visionFrames = sampledFrames.map((sf, idx) => {
         const obs = obsBySampled.get(idx);
@@ -506,7 +564,9 @@ Return ONLY valid JSON:
             'No face detected in sampled pixels'),
           onScreenText: screenedOwnerText(obs.onScreenText, 140,
             'None visible in raw frame'),
-          sceneChangeDetected: idx > 0 && obs.sceneChangeDetected === true,
+          sceneChangeDetected: idx > 0
+            && sampledHashes[idx] !== sampledHashes[idx - 1]
+            && obs.sceneChangeDetected === true,
           // NaN/out-of-range scores are unmeasured (0), never clamped in.
           thumbnailScore: typeof score === 'number'
             && Number.isFinite(score) && score >= 1 && score <= 10
@@ -529,7 +589,7 @@ Return ONLY valid JSON:
       // gracefully — one honest label, reason kept short, no FAILED
       // provider-chain noise, and no visual score invented below.
       visionUnavailableReason = `${VISION_SKIPPED_LABEL}: ${errMsg}`;
-      visionProviderChain = [VISION_SKIPPED_LABEL, ...quotaBits];
+      visionProviderChain = [VISION_SKIPPED_LABEL, framesAttachedNote, ...quotaBits];
       visionModelUsed = 'unavailable';
       costs.push(
         calculateStageCost({
@@ -621,8 +681,8 @@ Return ONLY valid JSON:
         ? 'user_env' : 'platform',
       totalDurationSec: loudness?.durationSec ?? totalDurSec,
       // Batch 12D: STT attempts+backoff bounded by the stage cap
-      // with the PCM decode reserve (<=5s) held back; 45s primary
-      // window preserved (batch 9), retry uses leftover only.
+      // with the PCM decode reserve (<=5s) held back; 45s lane cap
+      // contains chunked per-chunk deadlines (19 Dec STT fix).
       totalBudgetMs: Math.max(0, Math.min(45_000, remainingMs() - 5_000)),
       reserveAttempt: params.reserveSttAttempt,
       clientFactory: params.sttClientFactory,

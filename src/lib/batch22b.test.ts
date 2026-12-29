@@ -139,7 +139,7 @@ describe('batch22b caption grammar mis-selection', () => {
     assert.ok(broken.captionGrammarBlockingShare! > original.captionGrammarBlockingShare!);
   });
 
-  it('panel movement honest: avg unchanged, travel sound-off down, fitness flat', () => {
+  it('panel movement honest: 21 Dec caption figure recalibration, travel/fitness sound-off up on removed false positives', () => {
     const report = runDryPanel();
     // Batch-20 v3 baseline was avg 4.8 / core 4.1 / worst 4.3;
     // batch26E proxy v4 recalibration (penalty-only B21-B25 wiring)
@@ -147,16 +147,17 @@ describe('batch22b caption grammar mis-selection', () => {
     // Batch34 originality duplicate-evidence dedupe (hook repeated
     // as line 1 in food/tech cells counted once) moved core
     // 3.9 -> 4.0; avg and worst quartile unchanged.
-    assert.equal(report.stats.average, 4.4); // batch35 captionLint mismatch flags: honest recalibration down
-    assert.equal(report.coreExcludingNightAverage, 3.6);
+    // 21 Dec caption figure value-normalisation: batch35 digit-only mismatch false-positived digit captions vs spelled-out voice figures of the same value (e.g. ₹40,000/forty thousand, 22 of 30/twenty two of thirty); true corruption still flags (two != 22). SoundOff-driven recalibration, not reel change; hook/originality unchanged weakest.
+    assert.equal(report.stats.average, 4.6);
+    assert.equal(report.coreExcludingNightAverage, 3.9);
     assert.equal(report.stats.worstQuartile.average, 4.1);
     const fitness = report.cells.find((c) => c.cellId === 'fitness-list')!;
     assert.equal(fitness.auditInputs.captionGrammarType, 'list_verdict');
-    assert.equal(fitness.score.dimensions.soundOff, 4.2); // unchanged, no inflation
+    assert.equal(fitness.score.dimensions.soundOff, 4.9); // 21 Dec: '22 of 30'/'3' digit captions match spelled-out voice figures by value; fragment/noun-label flags remain
     const travel = report.cells.find((c) => c.cellId === 'travel')!;
     assert.equal(travel.auditInputs.captionGrammarType, 'list_verdict');
     assert.ok(travel.auditInputs.captionGrammarBlockingShare! > 1 / 6);
-    assert.equal(travel.score.dimensions.soundOff, 3.7); // batch35 captionLint flags noun-label captions (fixture weakness) — honest down
+    assert.equal(travel.score.dimensions.soundOff, 6.4); // 21 Dec: ₹600/six hundred, ₹220/two hundred twenty, ₹3,400/thirty four hundred match by value; noun-label + truncated flags remain (grammar blocking above)
     for (const cell of report.cells) {
       for (const adj of cell.score.v3Adjustments ?? []) {
         assert.ok(adj.delta <= 0, `${cell.cellId} ${adj.signal}`);

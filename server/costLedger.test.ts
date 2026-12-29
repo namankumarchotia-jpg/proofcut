@@ -21,9 +21,10 @@ describe('cost ledger (separate from 250-event audit truncation)', () => {
 
   it('unknown cost adds $0 but is counted, never hidden', () => {
     const ledger = emptyCostLedger();
-    recordCost(ledger, { stage: 'Critique', costUsd: 0, costUnknown: true, at: '2026-12-09T10:00:00.000Z' });
-    recordCost(ledger, { stage: 'Script', costUsd: 0.02, at: '2026-12-09T11:00:00.000Z' });
-    const spend = ledgerSpend(ledger, '2026-12-09T12:00:00.000Z');
+    const now = Date.now();
+    recordCost(ledger, { stage: 'Critique', costUsd: 0, costUnknown: true, at: new Date(now - 2 * 3600_000).toISOString() });
+    recordCost(ledger, { stage: 'Script', costUsd: 0.02, at: new Date(now - 3600_000).toISOString() });
+    const spend = ledgerSpend(ledger, new Date(now).toISOString());
     assert.equal(spend.todayUsd, 0.02);
     assert.equal(spend.unknownCostEvents, 1);
   });

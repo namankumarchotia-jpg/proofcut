@@ -107,6 +107,10 @@ import {
 } from './proofCard';
 import type { ReelScene } from '../types/studio';
 import { ownerClaimLabelUnsafe, ownerDigitPhoneHit } from './ownerTextFold';
+import {
+  assessHookOriginality,
+  type HookOriginalityAssessment,
+} from './hookOriginalityGate';
 
 // Batch 54 owner fix (batch53 hunt #2): a guaranteed hook with a phone
 // spoken line and a "licence cleared" premise clip scored eligible
@@ -260,6 +264,8 @@ export interface ScoredHookCandidate {
   fourMistake: ReturnType<typeof fourMistakeHookDiagnostic>;
   firstSecondIssues: BrainIssue[];
   originality: OriginalityResult;
+  /** 19 Dec panel gate: generic list/numbered-harm form read. */
+  genericHook: HookOriginalityAssessment;
   /** Plain-language strengths, strongest first. */
   strengths: string[];
   /** Plain-language weaknesses, worst first. */
@@ -820,7 +826,23 @@ export function ensureSpecificStakeHookCandidates(
     : [];
   const minStake = Math.max(1, options.minStakeCandidates ?? 2);
   const cap = Math.max(8, options.maxTitleChars ?? 28);
-  const stakeCount = field.filter(isSpecificStakeCandidate).length;
+  // 21 Dec 2026 panel root cause: the generic script hook
+  // ("5 ways 40k savings trap you") counted as a specific-stake
+  // candidate because it carries a figure, so the field read as
+  // already-stakeful and nothing was injected — then the tournament
+  // eliminated the generic hook, the one specific candidate was
+  // over the title cap, and the pipeline kept the generic script
+  // hook. A generic-eliminated candidate can never satisfy the
+  // field: only NON-generic stake candidates count here.
+  const stakeCount = field.filter((c) => {
+    if (!isSpecificStakeCandidate(c)) return false;
+    const text = safeRead(c, 'text');
+    return !assessHookOriginality({
+      hook: typeof text === 'string' ? text : '',
+      buyerDetail: typeof options.buyerDetail === 'string'
+        ? options.buyerDetail : undefined,
+    }).generic;
+  }).length;
   if (stakeCount >= minStake) {
     return {
       candidates: field,
@@ -909,7 +931,11 @@ export function ensureSpecificStakeHookCandidates(
   if (n) {
     // Numbered promise + stake inside the cap, shortest honest shapes
     // first. "reasons" before "ways" (format framing), amount before
-    // object (the amount is the sharpest stake).
+    // object (the amount is the sharpest stake). 20 Dec: these are
+    // only usable if they pass the generic gate (specific mechanism
+    // + buyer-traced stake in the hook) — numbered+stake alone is
+    // generic-eliminated, so non-numbered stake shapes follow as the
+    // honest fallback instead of injecting doomed candidates.
     for (const c of costVariants) {
       if (amount) push(`${n} reasons ${amount} ${c}`);
       if (object) push(`${n} reasons my ${object} ${c}`);
@@ -919,19 +945,28 @@ export function ensureSpecificStakeHookCandidates(
     if (amount && object) push(`${n} reasons ${amount} in ${object}`);
     if (amount && object) push(`${n} reasons my ${amount} ${object}`);
     if (amount && !object) push(`${n} reasons ${amount} up close`);
-  } else {
+  }
+  {
+    // Amount-led shapes first: an object-only title can read as no
+    // specific stake, the buyer's amount is the sharpest stake.
     if (cost === 'paid' && amount && object) push(`${amount} for ${object}`);
     for (const c of costVariants) {
       if (amount) push(`${amount} ${c}`);
-      if (object) push(`My ${object} ${c}`);
     }
     if (amount && object) push(`${amount} in my ${object}`);
     if (amount && object && costVariants[0]) push(`${amount} ${object}, ${costVariants[0]}`);
     if (amount && !object && !cost) push(`My ${amount}, up close`);
+    for (const c of costVariants) {
+      if (object) push(`My ${object} ${c}`);
+    }
     if (object && costVariants[0]) push(`${capitalise(object)} ${costVariants[0]}`);
   }
   const existing = new Set(field.map((c) => { const t = safeRead(c, 'text'); return typeof t === 'string' ? t.trim().toLowerCase() : ''; }));
-  const usable = titles.filter((t) => !existing.has(t.toLowerCase()));
+  const usable = titles.filter(
+    (t) =>
+      !existing.has(t.toLowerCase()) &&
+      !assessHookOriginality({ hook: t, buyerDetail: detail }).generic,
+  );
   if (usable.length === 0) {
     return {
       candidates: field,
@@ -986,6 +1021,9 @@ export function ensureSpecificStakeHookCandidates(
       `Hook field had ${stakeCount} specific-stake candidate(s) (< ${minStake}); injected ${injected.length} deterministic stake candidate(s) ` +
       `derived only from the buyer detail (${tokens}): ${injected.map((c) => `"${c.text}"`).join(', ')}. ` +
       'No amount, object, or cost was invented; injected candidates still face freshness/quality/title-cap eligibility in the tournament.' +
+      (n && injected.some((c) => !GENERIC_NUMBERED_FORM.test(c.text))
+        ? ' Numbered promise dropped for injected title(s): a numbered hook carrying only the stake is generic-eliminated (20 Dec gate — specific mechanism + buyer-traced stake required in the hook), so a non-numbered specific stake title was injected instead of a doomed numbered one.'
+        : '') +
       (honestyNotes && !generationNote ? ` ${honestyNotes}` : ''),
   };
 }
@@ -1015,9 +1053,10 @@ export interface StakeTitleCapResult {
  * weakened:
  * - non-stake over-cap candidates are NOT shortened into eligibility —
  *   they face the cap exactly as before (disqualified, disclosed);
- * - a candidate whose figure is not the buyer detail's figure verbatim
- *   is not shortened either (shortening must never launder a figure
- *   the buyer did not supply);
+ * - a candidate whose figure is not the buyer detail's figure
+ *   verbatim or at exact scale (40k = 40,000) is not shortened
+ *   either (shortening must never launder a figure the buyer did
+ *   not supply);
  * - the shortened text replaces the candidate text (and a firstCaption
  *   that merely repeated it) so scoring, the winner swap, and the
  *   on-screen title all carry the in-cap text — disclosed in `note`.
@@ -1054,11 +1093,35 @@ export function applyStakeTitleCapShortening(
     }
     if (!isSpecificStakeCandidate(candidate)) return candidate;
     // Figure-bearing candidate + buyer detail: only the buyer's own
-    // figure, verbatim, earns the rewrite.
+    // figure earns the rewrite — verbatim, or at its exact scale
+    // (21 Dec 2026 panel: "Why 40k is losing value daily" at 29
+    // chars was refused shortening because "40k" is not the buyer
+    // detail's "40,000 rupees" verbatim, though 40k IS 40,000 at
+    // exact scale — the same normalisation the generic gate's
+    // buyer-traced stake already applies. A different value, or a
+    // guessed scale, still earns nothing.)
     const figureBearing = STAKE_AMOUNT.test(stakeAmountText(text));
-    if (buyerAmount && figureBearing && !text.includes(buyerAmount)) {
+    const figureValues = (s: string): number[] =>
+      [...s.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(thousand|lakh|lakhs|lac|lacs|crore|crores|million|billion|k|cr)?\b/gi)]
+        .map((m) => {
+          const scale = (m[2] ?? '').toLowerCase();
+          const mult = scale === 'k' || scale === 'thousand' ? 1e3
+            : scale.startsWith('lakh') || scale.startsWith('lac') ? 1e5
+            : scale.startsWith('crore') || scale === 'cr' ? 1e7
+            : scale === 'million' ? 1e6
+            : scale === 'billion' ? 1e9
+            : 1;
+          return Number(m[1].replace(/,/g, '')) * mult;
+        })
+        .filter((v) => Number.isFinite(v) && v > 0);
+    const buyerValues = buyerAmount ? figureValues(buyerAmount) : [];
+    const figureIsBuyers = !buyerAmount
+      || text.includes(buyerAmount)
+      || figureValues(text).some((v) =>
+        buyerValues.some((b) => Math.abs(v - b) <= 1e-9 * Math.max(1, b)));
+    if (buyerAmount && figureBearing && !figureIsBuyers) {
       skipped.push(
-        `"${text}" (figure is not the buyer detail's "${buyerAmount}" verbatim)`
+        `"${text}" (figure is not the buyer detail's "${buyerAmount}" verbatim or at exact scale)`
       );
       return candidate;
     }
@@ -1126,9 +1189,85 @@ export function applyStakeTitleCapShortening(
   return { candidates: out, shortenings, note: parts.join(' ') };
 }
 
+/**
+ * 21 Dec 2026 panel: when the tournament cannot crown a winner
+ * (every candidate ineligible) the pipeline kept the script hook —
+ * which was the generic numbered hook the tournament had just
+ * eliminated. Generation must never EMIT that hook. This picks the
+ * best non-generic candidate already in the field (in-cap first,
+ * then specific-stake), or null when the field holds none — the
+ * caller then ships a disclosed placeholder / needs-buyer-input
+ * hook, never the generic template and never an invented figure.
+ */
+export function pickNonGenericHookFallback(
+  candidates: HookCandidate[],
+  options: { buyerDetail?: string; maxTitleChars?: number } = {},
+): HookCandidate | null {
+  const cap = options.maxTitleChars ?? HOOK_TITLE_MAX_CHARS;
+  const list = Array.isArray(candidates) ? candidates : [];
+  const usable = list
+    .map((_, i) => safeRead(list, String(i)) as HookCandidate)
+    .filter((c) => {
+      const text = safeRead(c, 'text');
+      if (typeof text !== 'string' || !text.trim() || unsafeText(text)) return false;
+      return !assessHookOriginality({
+        hook: text,
+        buyerDetail: typeof options.buyerDetail === 'string'
+          ? options.buyerDetail : undefined,
+      }).generic;
+    });
+  if (usable.length === 0) return null;
+  const rank = (c: HookCandidate): number => {
+    const text = String(safeRead(c, 'text') ?? '');
+    return (hookTitleDisplayLength(text) <= cap ? 2 : 0)
+      + (isSpecificStakeCandidate(c) ? 1 : 0);
+  };
+  return usable.reduce((best, c) => (rank(c) > rank(best) ? c : best), usable[0]);
+}
+
+/**
+ * The hook generation may emit when no tournament winner exists:
+ * a non-generic script hook stays; a generic one is replaced by
+ * the best non-generic field candidate, or by a disclosed
+ * placeholder when the field holds none (needs buyer input —
+ * never an invented mechanism/figure, never the generic template).
+ */
+export function resolveEmittedHook(input: {
+  scriptHook: string;
+  candidates: HookCandidate[];
+  buyerDetail?: string;
+  maxTitleChars?: number;
+}): { hook: string; replaced: boolean; note: string } {
+  const scriptHook = typeof input?.scriptHook === 'string' ? input.scriptHook.trim() : '';
+  const generic = assessHookOriginality({
+    hook: scriptHook,
+    buyerDetail: typeof input?.buyerDetail === 'string' ? input.buyerDetail : undefined,
+  }).generic;
+  if (scriptHook && !generic) {
+    return { hook: scriptHook, replaced: false, note: '' };
+  }
+  const fallback = pickNonGenericHookFallback(input?.candidates ?? [], {
+    buyerDetail: input?.buyerDetail,
+    maxTitleChars: input?.maxTitleChars,
+  });
+  if (fallback) {
+    return {
+      hook: fallback.text,
+      replaced: true,
+      note: `Generic script hook "${scriptHook}" was eliminated and not emitted; non-generic field candidate "${fallback.text}" ships instead (disclosed deterministic fallback, no mechanism or figure invented).`,
+    };
+  }
+  return {
+    hook: '[YOUR NUMBER]',
+    replaced: true,
+    note: `Generic script hook "${scriptHook}" was eliminated and not emitted; no non-generic candidate exists in the field, so a disclosed placeholder hook ships — buyer detail is needed for a specific hook, nothing was invented. Approval stays gated.`,
+  };
+}
+
 export function scoreHookCandidate(
   candidate: HookCandidate,
-  eligibility: HookCandidateEligibility = { eligible: true }
+  eligibility: HookCandidateEligibility = { eligible: true },
+  context: { buyerDetail?: string; suppliedDetails?: string[] } = {}
 ): ScoredHookCandidate {
   // Batch 54: intrinsic eligibility — sensitive/guarantee/clearance/
   // corrupt candidates are ineligible however the caller voted, and a
@@ -1142,11 +1281,38 @@ export function scoreHookCandidate(
   const rawCallerReason = safeRead(eligibility, 'reason');
   const callerReason = typeof rawCallerReason === 'string'
     && !unsafeText(rawCallerReason) ? rawCallerReason : undefined;
+  // 19 Dec panel gate, tightened 20 Dec: a generic list/numbered-
+  // harm hook is eliminated BEFORE ranking even with stance words,
+  // a buyer-traced figure, or a mechanism word — each alone was the
+  // loophole ("5 reasons 40,000 rupees rot", "5 ways 30 squats go
+  // wrong"). Only BOTH a specific mechanism (named process + causal
+  // verb) AND a buyer-traced stake, in the hook title itself, carry
+  // the numbered form. It can never be the tournament winner
+  // otherwise, however well-formed. Scores below are still computed
+  // for disclosed comparison; eligibility is what bars selection.
+  const genericHook = assessHookOriginality({
+    hook: safe.text,
+    spoken: safe.firstSpokenLine,
+    buyerDetail: typeof context?.buyerDetail === 'string' ? context.buyerDetail : undefined,
+    suppliedDetails: Array.isArray(context?.suppliedDetails)
+      ? context.suppliedDetails : undefined,
+  });
   const mergedEligibility: HookCandidateEligibility = problems.length
     ? { eligible: false, reason: `Disqualified before ranking: ${problems.join('; ')}.` }
-    : callerEligible
-      ? { eligible: true }
-      : { eligible: false, reason: callerReason ?? 'ineligible (caller guard)' };
+    : genericHook.generic
+      ? {
+          eligible: false,
+          // Keep the caller guard's reason too (e.g. title cap) —
+          // generic elimination must not hide a second disqualifier.
+          reason:
+            `Generic hook eliminated before ranking: ${genericHook.evidence}` +
+            (!callerEligible && callerReason
+              ? ` Also disqualified: ${callerReason}`
+              : ''),
+        }
+      : callerEligible
+        ? { eligible: true }
+        : { eligible: false, reason: callerReason ?? 'ineligible (caller guard)' };
   const text = (safe.text ?? '').trim();
   const spoken = (safe.firstSpokenLine ?? '').trim();
   const visual = (safe.firstVisualDescription ?? '').trim();
@@ -1218,7 +1384,12 @@ export function scoreHookCandidate(
   // well-formed generic hook ("7 reasons…") beat a specific one — but
   // batch 6 trims it from 3.0: at 3.0 a specific-but-confusing hook could
   // outscore a clear one, and clarity is the scarcer quality at 3/10.
-  const originality = lintOriginality({ title: text, hook: spoken, lines: [] });
+  const originality = lintOriginality({
+    title: text, hook: spoken, lines: [],
+    buyerDetail: typeof context?.buyerDetail === 'string' ? context.buyerDetail : undefined,
+    suppliedDetails: Array.isArray(context?.suppliedDetails)
+      ? context.suppliedDetails : undefined,
+  });
   const originalityComp: HookComponent = {
     score: round1(originality.score * (HOOK_TOURNAMENT_WEIGHTS.originality / 10)),
     max: HOOK_TOURNAMENT_WEIGHTS.originality,
@@ -1288,6 +1459,9 @@ export function scoreHookCandidate(
   for (const flag of originality.flags) {
     if (flag.code === 'stock_phrase') weaknesses.push(`stock phrase in ${flag.where}`);
   }
+  if (genericHook.generic) {
+    weaknesses.push('generic hook form — eliminated before ranking (stance/figure/mechanism alone do not rescue; needs specific mechanism + buyer-traced stake in the hook)');
+  }
 
   return {
     candidate: safe,
@@ -1299,6 +1473,7 @@ export function scoreHookCandidate(
     fourMistake,
     firstSecondIssues,
     originality,
+    genericHook,
     strengths,
     weaknesses: [...new Set(weaknesses)],
   };
@@ -1379,6 +1554,9 @@ export function runHookTournament(
      * disclosed in `ranked`/`losers` but can never become winner.
      */
     eligibility?: (candidate: HookCandidate) => HookCandidateEligibility;
+    /** Buyer detail for the generic-hook gate's figure tracing. */
+    buyerDetail?: string;
+    suppliedDetails?: string[];
   } = {}
 ): HookTournamentResult {
   const list = Array.isArray(candidates) ? candidates : [];
@@ -1406,7 +1584,15 @@ export function runHookTournament(
         };
       }
     }
-    return { scored: scoreHookCandidate(candidate, eligibility), index };
+    return {
+      scored: scoreHookCandidate(candidate, eligibility, {
+        buyerDetail: typeof safeRead(options, 'buyerDetail') === 'string'
+          ? (safeRead(options, 'buyerDetail') as string) : undefined,
+        suppliedDetails: Array.isArray(safeRead(options, 'suppliedDetails'))
+          ? (safeRead(options, 'suppliedDetails') as string[]) : undefined,
+      }),
+      index,
+    };
   });
   if (!scored.some((s) => s.scored.eligibility.eligible)) {
     const reasons = scored
@@ -1430,7 +1616,9 @@ export function runHookTournament(
       .map(([k]) => k);
     const parts = [
       ...(!loser.eligibility.eligible
-        ? [`Disqualified before ranking by freshness/quality guard: ${loser.eligibility.reason ?? 'ineligible'}.`]
+        ? [loser.genericHook.generic
+            ? (loser.eligibility.reason ?? `Eliminated before ranking as a generic hook: ${loser.genericHook.evidence}`)
+            : `Disqualified before ranking by freshness/quality guard: ${loser.eligibility.reason ?? 'ineligible'}.`]
         : []),
       `Scored ${loser.total}/10 vs winner ${winner.total}/10.`,
       gaps.length > 0 ? `Lost ground on: ${gaps.join(', ')}.` : 'No component gap — decided on tie-break.',
@@ -1461,9 +1649,10 @@ export function runHookTournament(
 
   const disqualified = ranked.filter((r) => !r.eligibility.eligible);
   if (disqualified.length > 0) {
-    reasoning += ` Freshness guard disqualified ${disqualified.length} candidate(s) before ranking: ${disqualified
-      .map((r) => `"${r.candidate.text}" (${r.eligibility.reason ?? 'ineligible'})`)
-      .join('; ')}.`;
+    const genericEliminated = disqualified.filter((r) => r.genericHook.generic);
+    reasoning += ` Eliminated before ranking: ${disqualified
+      .map((r) => `"${r.candidate.text}" (${r.genericHook.generic ? 'generic hook — stance/figure/mechanism alone insufficient (needs specific mechanism + buyer-traced stake in hook)' : r.eligibility.reason ?? 'ineligible'})`)
+      .join('; ')}.${genericEliminated.length ? ' A generic hook can never be the tournament winner.' : ''}`;
   }
 
   return {
@@ -1584,11 +1773,13 @@ export function hookTournamentPromptBlock(input: {
         ]),
     ...(pointCount
       ? [
-          `- Numbered-list format: every candidate text keeps the numbered promise with the number ${pointCount} AND names the specific stake inside the character cap (shape: "${pointCount} reasons your [amount/object] [cost verb]" — a bare "${pointCount} reasons your savings lose" shape is generic and scores down; the amount/object/cost is what earns the pick).`,
+          `- Numbered-list format: a candidate keeping the numbered promise with the number ${pointCount} is ELIMINATED before ranking unless its title itself carries BOTH a specific mechanism (named process + causal verb — not a topic label or harm verb like "rot"/"go wrong") AND the buyer-traced stake (buyer figure + its unit/object) inside the character cap. Naming the stake, a stance, or a mechanism word alone does not rescue it ("${pointCount} reasons [amount] rot" is generic and eliminated); if both halves cannot fit honestly, write a non-numbered specific hook instead of padding the list shape.`,
         ]
       : []),
     '- Stack two triggers per hook (curiosity gap, pattern interrupt, self-relevance, loss aversion) and pass the four-mistake check: no delay, no confusion, no irrelevance (name the viewer situation), no disinterest (contrast or open question).',
-    '- Specific beats generic: a named object, place, moment, or the buyer\'s own detail outranks a number list. A numbered hook must still name the specific stake, not just count reasons.',
+    '- Specific beats generic: a named object, place, moment, or the buyer\'s own detail outranks a number list. A numbered hook needs BOTH a specific mechanism and the buyer-traced stake in the title itself, not just a count, a stance, or a figure.',
+    '- GENERIC HOOKS ARE ELIMINATED BEFORE RANKING: a list/numbered-harm shape ("5 reasons 40,000 rupees rot", "5 ways 30 squats go wrong") can never win this tournament, even with stance words, a buyer-traced figure, or a mechanism word — each alone is insufficient. The only numbered exception carries BOTH a specific mechanism (named process + causal verb) AND the buyer-traced stake (buyer figure + unit/object) in the title itself; otherwise write a non-numbered specific hook (first-person position, named enemy with motive, contrast verdict).',
+    '- MATERIAL-FIRST HOOK: frame one must show sourced material (creator clip, premise clip, stock, or the buyer\'s proof) whenever any exists — describe that material in firstVisualDescription, never a text card over available footage. A text-card hook is a disclosed fallback only when no sourced material exists.',
     '- Honesty: never invent a number, result, or story for a hook. If the strongest hook needs the buyer\'s detail, write it with a marked placeholder ([YOUR NUMBER: …]) so the buyer fills it — a placeholder hook can win the tournament; a fabricated one must not ship.',
     '- The first visual must SHOW the premise in frame one, not decorate it. Only claim the premise_clip family when a real sourced clip of the premise exists; a described visual is scored as a description, never as a clip.',
     '- No stock phrases ("most people don\'t know", "game-changer", "unlock your potential", "in today\'s fast-paced world"), no hype, no follow-begging. Sharp, real stance, vivid, honest.',
@@ -2050,10 +2241,18 @@ export function generateStakeHookCandidates(options: {
         });
         continue;
       }
-      if (options.pointCount && !GENERIC_NUMBERED_FORM.test(title)) {
+      // 20 Dec gate: a numbered title carrying only the stake is
+      // generic-eliminated in the tournament; never generate a
+      // doomed candidate. The non-numbered variant is tried next
+      // and, if accepted, the dropped numbered promise is disclosed
+      // in the result — a specific hook beats a generic list shape.
+      if (
+        assessHookOriginality({ hook: title, buyerDetail: detail }).generic
+      ) {
         rejected.push({
           text: title,
-          reason: `numbered promise (${options.pointCount} reasons) does not fit with the stake inside ${cap} chars — not shipped off-format`,
+          reason:
+            'generic numbered form — stance/figure/mechanism alone insufficient (needs specific mechanism + buyer-traced stake in hook) — rejected',
         });
         continue;
       }
@@ -2125,6 +2324,10 @@ export function generateStakeHookCandidates(options: {
       `Stake-hook generation (${niche}): ${candidates.length} candidate(s) bind scene 1 without hook-card fallback at description level — ` +
       `spoken line spells the buyer figure, caption carries it verbatim, visual description names the stake (${candidates.map((c) => `"${c.text}"`).join(', ')}). ` +
       'Every figure is verbatim from the buyer detail; generic hooks were rejected' +
+      (options.pointCount &&
+      candidates.some((c) => !GENERIC_NUMBERED_FORM.test(c.text))
+        ? '; numbered promise dropped where the numbered title was generic (20 Dec gate), non-numbered specific stake title shipped instead'
+        : '') +
       `${rejected.length ? ` (${rejected.map((r) => `"${r.text}": ${r.reason}`).join('; ')})` : ''}. ` +
       'Visual is a described shot spec + premise query, not a sourced clip and no licence is claimed — rendered frame still needs creator material or vision verification; human approval gate unchanged, auto-publish OFF.' +
       (honestyNotes ? ` ${honestyNotes}` : ''),

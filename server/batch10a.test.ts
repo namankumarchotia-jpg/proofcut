@@ -102,7 +102,7 @@ describe('batch10a ensureSpecificStakeHookCandidates', () => {
     );
   });
 
-  it('injects 2 numbered <=28-char stake candidates from buyer detail only', () => {
+  it('injects 2 <=28-char stake candidates from buyer detail only (numbered dropped, 20 Dec)', () => {
     const result = ensureSpecificStakeHookCandidates([generic], {
       buyerDetail: DETAIL,
       maxTitleChars: 28,
@@ -111,17 +111,31 @@ describe('batch10a ensureSpecificStakeHookCandidates', () => {
     assert.equal(result.injected.length, 2);
     for (const c of result.injected) {
       assert.ok(c.text.length <= 28, `"${c.text}" is ${c.text.length} chars`);
-      assert.match(c.text, /^5 reasons /, 'numbered promise kept');
-      assert.ok(c.text.includes('₹40,000'), 'buyer amount verbatim');
+      // 20 Dec gate: numbered+stake alone is generic-eliminated, so
+      // injection ships non-numbered specific stake titles instead.
+      assert.doesNotMatch(c.text, /^5 reasons /, 'generic numbered shape not injected');
+      // Amount-led or object-led, both from the buyer detail only.
+      assert.ok(
+        c.text.includes('₹40,000') || /savings/i.test(c.text),
+        `buyer stake verbatim: ${c.text}`,
+      );
       assert.ok(isSpecificStakeCandidate(c));
       assert.doesNotMatch(c.firstSpokenLine, /\d/, 'spoken line has no digits');
       assert.ok(c.firstSpokenLine.split(/\s+/).length <= 9, 'spoken line <=9 words');
     }
     assert.match(result.note, /derived only from the buyer detail/);
+    assert.match(result.note, /Numbered promise dropped/);
+    assert.ok(
+      result.injected.some((c) => c.text.includes('₹40,000')),
+      'at least one injected title carries the buyer amount verbatim',
+    );
     assert.match(result.note, /No amount, object, or cost was invented/);
     // Injected candidates beat the B9 generic shape in the tournament
     // under the same title-cap eligibility (injection, not coronation).
     const t = runHookTournament(result.candidates, {
+      // 20 Dec gate: buyer detail supplied; injected non-numbered
+      // stake titles are not generic and can win.
+      buyerDetail: DETAIL,
       eligibility: (c) => {
         try {
           assertHookTitleLength(c.text);

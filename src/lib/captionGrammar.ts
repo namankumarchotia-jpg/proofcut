@@ -654,6 +654,81 @@ export function truncatedCaptionWord(caption: string, voiceoverLine: string): st
   return longer ? last : null;
 }
 
+/**
+ * Meaning truncation (20 Dec 2026 panel, fitness sound-off 3): the
+ * caption is a contiguous slice of the spoken line that drops the
+ * final content word(s) completing the phrase — "Stop the knee"
+ * for "Stop the knee cave.", "Stop blaming tight" for "Stop
+ * blaming tight hips." Every word is whole and the fragment guard
+ * reads it complete, so mid-word checks never caught it; sound-off
+ * viewers get a phrase whose object was cut away.
+ *
+ * Narrow by design so legitimate compression stays legal: only a
+ * dropped suffix of 1-2 content words (the completing object /
+ * compound noun), or a caption ending on a dangling modifier whose
+ * noun was dropped, counts. A paraphrase (not a contiguous slice),
+ * a caption reaching the line's end, and a dropped adjunct
+ * ("...hips for squats" -> "...hips") are not truncation. Returns
+ * the dropped suffix text, or null.
+ */
+const TRUNCATION_ADJUNCT_START = new Set([
+  'for', 'in', 'on', 'at', 'with', 'while', 'when', 'because',
+  'before', 'after', 'during', 'without', 'by', 'from', 'and',
+  'but', 'so', 'then', 'today', 'now', 'daily', 'again', 'too',
+  'instead', 'together', 'alone', 'first', 'last',
+]);
+const TRUNCATION_DANGLING_END = new Set([
+  'the', 'a', 'an', 'your', 'my', 'his', 'her', 'their', 'our',
+  'this', 'that', 'every', 'each', 'more', 'most', 'tight',
+  'idle', 'sloppy', 'useless', 'silent', 'hidden',
+]);
+const TRUNCATION_STOP = new Set([
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for',
+  'with', 'your', 'you', 'it', 'is', 'are', 'was', 'were',
+]);
+
+export function captionTruncatesSpokenMeaning(
+  caption: string,
+  voiceoverLine: string,
+): string | null {
+  if (typeof caption !== 'string' || typeof voiceoverLine !== 'string') return null;
+  if (captionUnsafeText(caption) || captionUnsafeText(voiceoverLine)) return null;
+  // Adjunct/dangling word lists are English-only: a non-Latin
+  // caption dropping a time adjunct ("...हर महीने") is unmeasured
+  // here, never mislabelled truncated (same rule as the fragment
+  // assessor).
+  if (/[^\u0000-\u024f\u20b9]/.test(caption) || /[^\u0000-\u024f\u20b9]/.test(voiceoverLine)) return null;
+  // Strip a leading list index ("2. Stop the knee") before matching.
+  const capWords = captionTokens(caption.replace(/^\s*\d+\s*[.)]\s*/, ''));
+  const voiceWords = captionTokens(voiceoverLine);
+  if (capWords.length < 2 || voiceWords.length <= capWords.length) return null;
+  // Find the caption as a contiguous slice of the spoken line.
+  let start = -1;
+  for (let i = 0; i + capWords.length <= voiceWords.length; i++) {
+    if (capWords.every((w, j) => voiceWords[i + j] === w)) { start = i; break; }
+  }
+  if (start < 0) return null;
+  const suffix = voiceWords.slice(start + capWords.length);
+  if (suffix.length === 0) return null;
+  const suffixContent = suffix.filter((w) => !TRUNCATION_STOP.has(w));
+  if (suffixContent.length === 0) return null;
+  const lastCap = capWords[capWords.length - 1];
+  const danglingEnd = TRUNCATION_DANGLING_END.has(lastCap);
+  if (TRUNCATION_ADJUNCT_START.has(suffix[0]) && !danglingEnd) return null;
+  // A lone trailing adverb ("...loses value monthly") is an
+  // adjunct, not the completing object.
+  if (!danglingEnd && suffix.length === 1 && /ly$/.test(suffix[0])) return null;
+  // Dropped completing object: 1-2 trailing content words, no verb
+  // or preposition starting a new clause/adjunct.
+  const shortObjectDrop = suffix.length <= 2
+    && suffixContent.length >= 1
+    && !suffix.some((w) => TRUNCATION_ADJUNCT_START.has(w));
+  if (shortObjectDrop || (danglingEnd && !TRUNCATION_ADJUNCT_START.has(suffix[0]))) {
+    return suffix.join(' ');
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Derive a caption from speech (never from visuals)                   */
 /* ------------------------------------------------------------------ */
@@ -720,6 +795,11 @@ function deriveCaptionFromSpeechInner(
       const caption = ws.slice(start, start + size).join(' ').replace(/[,;:]+$/, '');
       if (caption.toLowerCase() === text.toLowerCase() && ws.length > grammar.maxWords) continue;
       if (!assessCaptionFragment(caption).complete) continue;
+      // 20 Dec panel: a window dropping the completing object
+      // ("Stop the knee" / cave) is meaning-truncated, never a
+      // repair. No non-truncating window = null (block disclosed
+      // upstream), never a cut phrase.
+      if (captionTruncatesSpokenMeaning(caption, voiceoverLine)) continue;
       const alignment = captionAlignment(caption, voiceoverLine);
       if (alignment.score < Math.max(grammar.minAlignment, 0.6)) continue;
       let score = alignment.score * 10 - Math.abs(size - 5);
@@ -936,6 +1016,14 @@ function auditCaptionGateInner(input: CaptionGateInput): CaptionGateResult {
     }
     if (/(\.\.\.|…)$/.test(caption)) {
       blocking.push(`truncated caption "${caption}" ends with an ellipsis cut`);
+    }
+    // 20 Dec panel: whole-word meaning truncation ("Stop the
+    // knee" dropping "cave") blocks exactly like a mid-word cut.
+    const droppedMeaning = captionTruncatesSpokenMeaning(caption, voiceoverLine);
+    if (droppedMeaning) {
+      blocking.push(
+        `truncated caption "${caption}": drops the completing word(s) "${droppedMeaning}" from the spoken line — carry the complete phrase sound-off or split it across cues disclosed`,
+      );
     }
     // Alignment: zero overlap with a real spoken line is a mismatch in
     // every grammar except title-only; below the grammar floor warns.

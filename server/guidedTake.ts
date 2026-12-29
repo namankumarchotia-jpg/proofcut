@@ -42,10 +42,19 @@ import path from 'path';
 import { createHash } from 'crypto';
 import type { CreatorWorkspace, ReelRun } from '../src/types/studio';
 import {
+  buildVoiceScriptBinding,
   canonicalScriptLines,
   correctRunDisclosure,
+  resolveVoiceCeiling,
   scriptHashForLines,
 } from '../src/lib/humanVoice';
+import {
+  applyPerSceneTakeWindows,
+  assessPerSceneTakes,
+  buildPerSceneTakePlan,
+  type PerSceneTakeAssessment,
+  type PerSceneTakeInput,
+} from '../src/lib/perSceneTakeIntake';
 import { assessGuidedTakeAlignment, type GuidedAlignmentAssessment } from '../src/lib/guidedRecording';
 import { importVoiceTake, type VoiceTakeAlignmentReport } from './voiceTakeImport';
 import { appendAuditEvent, loadCreatorWorkspace, saveCreatorWorkspace } from './store';
@@ -550,6 +559,13 @@ function applyGuidedTakeInner(input: ApplyGuidedTakeInput): ApplyGuidedTakeResul
       approvalResetFrom,
     };
     (run as RunWithGuidedTake).guidedTake = record;
+    // 20 Dec panel fix: the guided take is the matched human binding
+    // on the run record too, so approval/render read one gate.
+    run.voiceScriptBinding = buildVoiceScriptBinding({
+      source: 'human_take',
+      boundScriptHash: currentHash,
+      runLines: currentLines,
+    });
 
     // Disclosure follows the new voice source (human, not synthetic).
     const fixed = correctRunDisclosure(run as Parameters<typeof correctRunDisclosure>[0]);
@@ -593,6 +609,119 @@ function applyGuidedTakeInner(input: ApplyGuidedTakeInput): ApplyGuidedTakeResul
     // in any saved state (the route saves only on ok).
     discardTakeFiles();
     return { ok: false, status: 422, code: 'TAKE_ALIGNMENT_FAILED', error: 'Guided take could not be applied. The previous voice is unchanged and the uploaded bytes were discarded.' };
+  }
+}
+
+
+/**
+ * 21 Dec per-scene human-take intake: validate bound per-scene
+ * takes, persist the accepted records, and write measured
+ * alignment windows onto scenes (captionOffsetSec/DurationSec —
+ * the fields render/ASS consume). This deliberately does NOT
+ * change audioVoicePath/disclosure: intake alone never relabels
+ * disclosed TTS as human. The voice flips only when assembled
+ * human audio replaces it (guided-take lane). Caption-window
+ * changes reset a live approval, like any content change.
+ */
+export function applyPerSceneTakeIntakeToRun(input: {
+  workspace: CreatorWorkspace;
+  run: ReelRun;
+  takes: PerSceneTakeInput[];
+}): { ok: true; assessment: PerSceneTakeAssessment; approvalReset: boolean }
+  | { ok: false; status: number; error: string; code: string } {
+  try {
+    const { workspace: ws, run } = input;
+    if (!ws || typeof ws !== 'object' || !run || typeof run !== 'object'
+      || !Array.isArray(run.scenes) || run.scenes.length === 0) {
+      return { ok: false, status: 400, code: 'TAKE_INVALID', error: 'Per-scene take intake input is corrupt; refused.' };
+    }
+    const status = normalizedApprovalStatus(run);
+    if (status === 'posted_manually') {
+      return { ok: false, status: 409, code: 'RUN_POSTED', error: 'This reel was already marked posted; its voice/captions are locked. Build a new version for new takes.' };
+    }
+    const assessment = assessPerSceneTakes({ scenes: run.scenes, takes: input.takes });
+    if (assessment.accepted.length === 0) {
+      return {
+        ok: false, status: 422, code: 'TAKE_INTAKE_REJECTED',
+        error: 'No per-scene take was accepted: ' +
+          assessment.rejected.map((r) => `scene ${(r.sceneIndex ?? -1) + 1}: ${r.reasons.join('; ')}`).join(' | '),
+      };
+    }
+    // Persist supplied audio bytes before mutating the run, under
+    // the same containment rules as the guided take: safe ids,
+    // realpath-verified voice-takes/<runId> dir, mime/ext/magic
+    // agreement, no overwrite. Descriptor-only takes (no bytes)
+    // are recorded as such — assembly later needs the bytes.
+    const byScene = new Map(input.takes.map((t) => [t.sceneIndex, t]));
+    for (const rec of assessment.accepted) {
+      const raw = byScene.get(rec.sceneIndex)?.audioBase64;
+      if (typeof raw !== 'string' || !raw) continue;
+      if (!isSafePathSegment(run.id) || !isSafePathSegment(ws.id)) {
+        return { ok: false, status: 400, code: 'TAKE_ID_UNSAFE', error: 'Run/workspace id is not a safe path segment; take storage refused before any file was written.' };
+      }
+      const mime = rec.mimeType ?? '';
+      const ext = Object.hasOwn(EXT_BY_MIME, mime) ? EXT_BY_MIME[mime] : undefined;
+      const base64 = raw.replace(/^data:[^;]+;base64,/, '');
+      const bytes = Buffer.from(base64, 'base64');
+      if (!ext || bytes.length < 1024 || bytes.length > MAX_GUIDED_TAKE_BYTES
+        || !takeMagicOk(ext, bytes)) {
+        return { ok: false, status: 422, code: 'TAKE_FORMAT', error: `Scene ${rec.sceneIndex + 1} take bytes do not sniff as supported audio; intake refused, run unchanged.` };
+      }
+      const creatorDir = path.resolve(process.cwd(), 'data', 'creators', ws.id);
+      fs.mkdirSync(creatorDir, { recursive: true });
+      const creatorReal = fs.realpathSync(creatorDir);
+      const takeDir = path.join(creatorReal, 'voice-takes', run.id);
+      for (const dir of [path.join(creatorReal, 'voice-takes'), takeDir]) {
+        try {
+          const st = fs.lstatSync(dir);
+          if (st.isSymbolicLink() || !st.isDirectory()) throw new Error('escape');
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+            return { ok: false, status: 400, code: 'TAKE_ID_UNSAFE', error: 'Take directory escapes the creator directory; storage refused.' };
+          }
+          fs.mkdirSync(dir);
+        }
+        if (fs.realpathSync(dir) !== dir) {
+          return { ok: false, status: 400, code: 'TAKE_ID_UNSAFE', error: 'Take directory escapes the creator directory; storage refused.' };
+        }
+      }
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const filename = `scene-${rec.sceneIndex + 1}-${sha.slice(0, 8)}${ext}`;
+      const abs = path.join(takeDir, filename);
+      try { fs.writeFileSync(abs, bytes, { flag: 'wx' }); }
+      catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
+      }
+      rec.storedPath = path.join('voice-takes', run.id, filename);
+      rec.takeSha256 = sha;
+      rec.byteSize = bytes.length;
+    }
+    const prior = new Map((run.perSceneTakes ?? []).map((t) => [t.sceneIndex, t]));
+    for (const rec of assessment.accepted) prior.set(rec.sceneIndex, rec);
+    // Records bound to an older script hash are stale, never kept.
+    run.perSceneTakes = [...prior.values()]
+      .filter((t) => t.scriptHash === assessment.scriptHash)
+      .sort((a, b) => a.sceneIndex - b.sceneIndex);
+    run.perSceneTakeIntakeLabel = assessment.label;
+    run.scenes = applyPerSceneTakeWindows(run.scenes, assessment);
+    let approvalReset = false;
+    if (status === 'approved_ready_to_post') {
+      run.approvalStatus = 'pending_creator_approval';
+      run.approvedAt = undefined;
+      run.approvedContentFingerprint = undefined;
+      approvalReset = true;
+    }
+    appendAuditEvent(ws, {
+      stage: 'Per-Scene Human Take Intake',
+      action: `Per-scene takes accepted for "${run.title}": ${assessment.accepted.length}/${assessment.totalScenes} scene(s) bound to script ${assessment.scriptHash}`,
+      why: 'Creator recorded/uploaded per-scene human takes; measured windows now drive caption timing at render. Voice stays disclosed TTS until assembled human audio replaces it — intake never relabels the voice human.',
+      evidence: assessment.label,
+      costUsd: 0,
+      costInr: 0,
+    }, { runId: run.id });
+    return { ok: true, assessment, approvalReset };
+  } catch {
+    return { ok: false, status: 400, code: 'TAKE_INVALID', error: 'Per-scene take intake input is corrupt; refused.' };
   }
 }
 
@@ -659,5 +788,56 @@ export function registerGuidedTakeRoutes(app: GuidedTakeRouteApp): void {
       scriptLines: runScriptLines(run),
       approvalStatus: run.approvalStatus,
     });
+  });
+  // 21 Dec per-scene intake: plan (GET) + bound takes (POST).
+  app.get('/api/creators/:id/reels/:runId/per-scene-takes', (req, res) => {
+    const ws = loadCreatorWorkspace(req.params.id);
+    if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+    const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+    if (!run) { res.status(404).json({ error: 'Reel run not found.' }); return; }
+    res.json({
+      plan: buildPerSceneTakePlan(run.scenes),
+      perSceneTakes: run.perSceneTakes ?? [],
+      intakeLabel: run.perSceneTakeIntakeLabel ?? null,
+      voiceCeiling: resolveVoiceCeiling({
+        audioVoicePath: run.audioVoicePath,
+        hasAudio: Boolean(run.audioWavBase64),
+        voiceName: run.audioVoiceName,
+        scenes: run.scenes,
+      }),
+    });
+  });
+
+  app.post('/api/creators/:id/reels/:runId/per-scene-takes', (req, res) => {
+    try {
+      const ws = loadCreatorWorkspace(req.params.id);
+      if (!ws) { res.status(404).json({ error: 'Creator workspace not found.' }); return; }
+      if (ws.systemPaused) { res.status(423).json({ error: 'System is PAUSED. Resume before uploading takes.' }); return; }
+      const run = ws.reelRuns.find((r) => r.id === req.params.runId);
+      if (!run) { res.status(404).json({ error: 'Reel run not found.' }); return; }
+      const takes = Array.isArray(req.body?.takes) ? req.body.takes : null;
+      if (!takes) {
+        res.status(400).json({ error: 'takes[] (per-scene record/upload descriptors bound to the plan hashes) is required.', code: 'TAKE_EMPTY' });
+        return;
+      }
+      const result = applyPerSceneTakeIntakeToRun({ workspace: ws, run, takes });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error, code: result.code });
+        return;
+      }
+      saveCreatorWorkspace(ws);
+      res.status(201).json({
+        assessment: result.assessment,
+        approvalReset: result.approvalReset,
+        approvalStatus: run.approvalStatus,
+        // Voice unchanged by intake: still disclosed, never human.
+        audioVoicePath: run.audioVoicePath,
+        aiDisclosure: run.aiDisclosure,
+        run,
+        workspace: ws,
+      });
+    } catch {
+      res.status(500).json({ error: 'Per-scene take intake failed.' });
+    }
   });
 }

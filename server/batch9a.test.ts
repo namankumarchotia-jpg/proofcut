@@ -121,7 +121,7 @@ describe('batch9a hook title cap', () => {
       },
     });
     assert.equal(t.winner.candidate.id, 'stake');
-    assert.match(t.reasoning, /disqualified 1 candidate/);
+    assert.match(t.reasoning, /Eliminated before ranking/);
     assert.match(t.losers[0].whyLost, /45 characters/);
   });
 

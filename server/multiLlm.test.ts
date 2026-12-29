@@ -322,10 +322,12 @@ describe('free providers: Cloudflare + Groq models; SambaNova removed as paid (9
     assert.ok(firstAt('openrouter.ai') < firstAt('api.openai.com'));
   });
 
-  it('Gemini text stages prefer Flash-Lite, vision keeps primary first', async () => {
+  it('Gemini text and vision prefer Flash-Lite (18 Dec eyes timeout)', async () => {
     const { geminiModelOrder, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL } = await import('./multiLlm');
     assert.deepEqual(geminiModelOrder(false), [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL]);
-    assert.deepEqual(geminiModelOrder(true), [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]);
+    // Vision used to lead with hydrogen; it timed out on eyes
+    // while Flash-Lite answered all day, blinding the cell.
+    assert.deepEqual(geminiModelOrder(true), [GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL]);
   });
 });
 

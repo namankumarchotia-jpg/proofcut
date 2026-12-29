@@ -248,9 +248,11 @@ describe('batch14f ASS builder defects', () => {
     const ass = buildAssSubtitleForRun({
       run: runWith({
         durationSec: 6,
-        captionDurationSec: 0.6,
+        // Short window that still obeys the 20 CPS render ceiling.
+        captionDurationSec: 0.9,
         captionAnimation: 'typewriter',
-        onScreenCaption: 'MANAGEMENT FEES EAT RETURNS',
+        onScreenCaption: 'FEES EAT RETURNS',
+        voiceoverLine: 'Fees eat returns.',
       }),
       karaokeStyle: 'bold_pop',
     });
@@ -258,14 +260,14 @@ describe('batch14f ASS builder defects', () => {
     assert.ok(events.length >= 2);
     for (const e of events) {
       const { start, end } = eventTimes(e);
-      assert.ok(end > start && end <= 0.61, e);
+      assert.ok(end > start && end <= 0.91, e);
     }
-    assert.equal(eventText(events[events.length - 1]).replace(/\\N/g, ' '), 'MANAGEMENT FEES EAT RETURNS');
+    assert.equal(eventText(events[events.length - 1]).replace(/\\N/g, ' '), 'FEES EAT RETURNS');
   });
 
   it('karaoke word timings fit the caption window, not the whole scene', () => {
     const ass = buildAssSubtitleForRun({
-      run: runWith({ durationSec: 6, captionOffsetSec: 4, captionDurationSec: 1 }),
+      run: runWith({ durationSec: 6, captionOffsetSec: 4, captionDurationSec: 1, onScreenCaption: 'fees eat returns', voiceoverLine: 'Fees eat returns.' }),
       karaokeStyle: 'bold_pop',
     });
     const main = dialogueLines(ass).find((l) => l.includes(',MainCap,'));

@@ -44,6 +44,7 @@ import { calculateStageCost } from '../src/lib/costCalculator';
 import { resolveGoogleKeyPrimary, resolveGoogleKeySecondary } from './multiLlm';
 import { VOICE_CHAIN_CAP_MS } from './jobDeadline';
 import { getSharedQuotaBudget } from './quotaBudget';
+import { VOICE_OVERALL_WPM_BAND } from '../src/lib/voiceDirection';
 
 const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 const ELEVENLABS_DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'; // Prebuilt standard voice (never cloned)
@@ -386,6 +387,46 @@ export function applyVoiceTempoToWavBase64(wavBase64: string, tempo: number, tim
   }
 }
 
+
+export interface MeasuredVoicePace {
+  words: number;
+  durationSec: number;
+  /** Measured words/min incl. pauses; null = unmeasured, never invented. */
+  wordsPerMinute: number | null;
+  verdict: 'in_band' | 'rushed' | 'dragging' | 'unmeasured';
+  note: string;
+}
+
+/**
+ * Measured pace audit after synthesis (19 Dec panel: voice 4/4 with
+ * ears unheard — nothing checked how fast the voice actually ran).
+ * Words in the spoken text over the measured audio duration, judged
+ * against the overall band. Disclosure only: audio is never
+ * re-rendered or squeezed on this verdict (that would spend quota /
+ * rush speech); a rushed/dragging read is named in the run record
+ * so approval sees it. Corrupt text/duration = unmeasured.
+ */
+export function auditMeasuredVoicePace(params: {
+  text: unknown; durationSec: unknown;
+}): MeasuredVoicePace {
+  const text = (params as { text?: unknown } | null)?.text;
+  const durationSec = (params as { durationSec?: unknown } | null)?.durationSec;
+  const words = typeof text === 'string'
+    ? text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0;
+  if (!words || typeof durationSec !== 'number' || !Number.isFinite(durationSec)
+    || durationSec <= 0 || durationSec > 3600) {
+    return { words, durationSec: 0, wordsPerMinute: null, verdict: 'unmeasured',
+      note: 'Measured voice pace unmeasured (text/duration corrupt) — not judged, disclosed.' };
+  }
+  const wpm = Math.round((words / durationSec) * 60);
+  const { min, max } = VOICE_OVERALL_WPM_BAND;
+  const verdict = wpm > max ? 'rushed' : wpm < min ? 'dragging' : 'in_band';
+  return { words, durationSec: Math.round(durationSec * 100) / 100, wordsPerMinute: wpm, verdict,
+    note: verdict === 'in_band'
+      ? `Measured voice pace ${wpm}wpm (${words} words / ${durationSec.toFixed(1)}s) inside the ${min}-${max}wpm band.`
+      : `Measured voice pace ${wpm}wpm (${words} words / ${durationSec.toFixed(1)}s) is ${verdict} vs the ${min}-${max}wpm band — disclosed for approval; audio was not re-rendered or squeezed to fake the pace.` };
+}
+
 type NormalizedVoice = ReturnType<typeof normalizeWavBase64>;
 
 /**
@@ -488,6 +529,8 @@ export interface VoiceChainResult {
    * (1 = none/failed). Declared for the TTS ears harness so pause/
    * cadence verdicts scale by fact, not by parsing the note text. */
   tempoFactor?: number;
+  /** Measured pace vs band (auditMeasuredVoicePace); disclosure only. */
+  paceAudit?: MeasuredVoicePace;
   loudness?: AudioLoudnessReport;
   stageCost: StageCostBreakdown;
   attemptedChain: string[];
@@ -653,6 +696,8 @@ export async function generateVoiceoverWithChain(params: {
         const normalized = tempoResult.normalized;
         attemptedChain.push(`elevenlabs/eleven_multilingual_v2: OK (${balance.remainingChars} chars pre-checked)`);
         if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
+        const paceAudit = auditMeasuredVoicePace({ text: params.text, durationSec: normalized.report.durationSec });
+        attemptedChain.push(`pace: ${paceAudit.note}`);
         return {
           audioWavBase64: normalized.normalizedBase64,
           audioMimeType: 'audio/wav',
@@ -660,9 +705,10 @@ export async function generateVoiceoverWithChain(params: {
           ...(budgetNote ? { budgetNote } : {}),
           voicePath: 'elevenlabs_paid',
           fallbackNotes: [...notes],
-          voicePathDetail: `ElevenLabs Paid (${balance.tier}, pre-flight balance verified: ${balance.remainingChars} chars left) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}${fallbackSuffix()}`,
+          voicePathDetail: `ElevenLabs Paid (${balance.tier}, pre-flight balance verified: ${balance.remainingChars} chars left) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''} ${paceAudit.note}${fallbackSuffix()}`,
           loudness: normalized.report,
           tempoFactor: tempoResult.tempoFactor,
+          paceAudit,
           attemptedChain,
           stageCost: calculateStageCost({
             stage: '3. Voiceover (ElevenLabs Paid, balance-checked)',
@@ -771,6 +817,8 @@ export async function generateVoiceoverWithChain(params: {
       const normalized = tempoResult.normalized;
       attemptedChain.push(`gemini/${GEMINI_TTS_MODEL} (${gk.label}): OK`);
       if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
+        const paceAudit = auditMeasuredVoicePace({ text: params.text, durationSec: normalized.report.durationSec });
+        attemptedChain.push(`pace: ${paceAudit.note}`);
       const usedFallback = notes.length > 0 || gk.label !== 'Google Key #1';
       return {
         audioWavBase64: normalized.normalizedBase64,
@@ -779,9 +827,10 @@ export async function generateVoiceoverWithChain(params: {
         ...(budgetNote ? { budgetNote } : {}),
         voicePath: 'gemini_tts',
         fallbackNotes: [...notes],
-        voicePathDetail: `Gemini TTS (${GEMINI_TTS_MODEL} · ${chosenGeminiVoice} · ${gk.label}) · normalized ${normalized.report.rmsDb} dBFS (~${normalized.report.estimatedLufs} LUFS estimated), ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}${fallbackSuffix()}`,
+        voicePathDetail: `Gemini TTS (${GEMINI_TTS_MODEL} · ${chosenGeminiVoice} · ${gk.label}) · normalized ${normalized.report.rmsDb} dBFS (~${normalized.report.estimatedLufs} LUFS estimated), ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''} ${paceAudit.note}${fallbackSuffix()}`,
         loudness: normalized.report,
         tempoFactor: tempoResult.tempoFactor,
+          paceAudit,
         attemptedChain,
         stageCost: calculateStageCost({
           stage: `3. Voiceover (Gemini TTS · ${chosenGeminiVoice}, normalized)`,
@@ -840,6 +889,8 @@ export async function generateVoiceoverWithChain(params: {
       const normalized = tempoResult.normalized;
       attemptedChain.push(`edge-tts (${edgeVoice}): OK`);
       if (tempoResult.note) attemptedChain.push(`tempo: ${tempoResult.note}`);
+        const paceAudit = auditMeasuredVoicePace({ text: params.text, durationSec: normalized.report.durationSec });
+        attemptedChain.push(`pace: ${paceAudit.note}`);
       return {
         audioWavBase64: normalized.normalizedBase64,
         audioMimeType: 'audio/wav',
@@ -847,9 +898,10 @@ export async function generateVoiceoverWithChain(params: {
         ...(budgetNote ? { budgetNote } : {}),
         voicePath: 'edge_tts',
         fallbackNotes: [...notes],
-        voicePathDetail: `edge-tts free fallback — Microsoft online service via local CLI, not local synthesis (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''}${fallbackSuffix()}`,
+        voicePathDetail: `edge-tts free fallback — Microsoft online service via local CLI, not local synthesis (${edgeVoice}) · normalized ${normalized.report.rmsDb} dBFS, ${normalized.report.clippedSamples} clipped.${tempoResult.note ? ` ${tempoResult.note}` : ''} ${paceAudit.note}${fallbackSuffix()}`,
         loudness: normalized.report,
         tempoFactor: tempoResult.tempoFactor,
+          paceAudit,
         attemptedChain,
         stageCost: calculateStageCost({
           stage: '3. Voiceover (edge-tts free fallback, normalized)',

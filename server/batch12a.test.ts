@@ -44,10 +44,10 @@ import type { CreatorWorkspace, ReelScene } from '../src/types/studio';
 /* ------------------------------------------------------------------ */
 
 describe('batch12a sourcing deadline cap math', () => {
-  it('budget values: premise 90s inside total 240s, per-scene YouTube 60s', () => {
-    assert.equal(SOURCING_PREMISE_BUDGET_MS, 90_000);
-    assert.equal(SOURCING_TOTAL_BUDGET_MS, 240_000);
-    assert.equal(SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS, 60_000);
+  it('budget values: premise 75s inside total 120s, per-scene YouTube 45s (16 Dec)', () => {
+    assert.equal(SOURCING_PREMISE_BUDGET_MS, 75_000);
+    assert.equal(SOURCING_TOTAL_BUDGET_MS, 120_000);
+    assert.equal(SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS, 45_000);
     // Sourcing (240s) + critique floor (22s) ends well before the
     // 600s job watchdog even after ~2min of script stages.
     assert.ok(SOURCING_TOTAL_BUDGET_MS + 22_000 + 120_000 < 600_000);
@@ -74,7 +74,7 @@ describe('batch12a sourcing deadline cap math', () => {
   it('child budget is clamped by the parent deadline and shares the breaker', () => {
     let now = 0;
     const total = createSourcingBudget({ now: () => now });
-    now = 200_000; // 40s of total left
+    now = 80_000; // 40s of 120s total left (16 Dec cap)
     const premise = total.child(SOURCING_PREMISE_BUDGET_MS, 'premise sourcing');
     assert.equal(premise.budgetMs, 40_000, 'premise child cannot outlive the total');
     assert.equal(premise.deadlineAtMs, total.deadlineAtMs);
@@ -262,12 +262,12 @@ describe('batch12a premise download hang / deadline', () => {
     const result = await runPremise({
       sourcingBudget: budget,
       fetchImpl: threeCandidatesFetch(() => {
-        now += 80_000; // searches consumed 80s of the 90s premise budget
+        now += 65_000; // searches consumed 65s of the 75s premise budget
       }),
       spawnImpl: premiseSpawn((_videoId, dest) => writeClip(dest), seen),
     });
     assert.ok(result.asset, result.note);
-    assert.equal(seen.downloadTimeouts[0], 10_000, 'min(180s cap, 10s remaining)');
+    assert.equal(seen.downloadTimeouts[0], 10_000, 'min(60s cap, 10s remaining)');
   });
 
   it('deadline exhausted before candidates: no download attempted, disclosed', async () => {
@@ -533,7 +533,7 @@ describe('batch12a stock sourcing breaker / deadline fallthrough', () => {
     assert.ok(out.visualFallbackNotes.some((n) => n.includes('YouTube rung skipped')));
   });
 
-  it('premise rung receives a 90s child of the total; YouTube rung a 60s child', async () => {
+  it('premise rung receives a 75s child of the total; YouTube rung a 45s child', async () => {
     const seen: Array<{ label: string; budgetMs: number }> = [];
     const downloadUrls: string[] = [];
     await runStock({
@@ -558,7 +558,7 @@ describe('batch12a stock sourcing breaker / deadline fallthrough', () => {
     // only the premise child is observed in that run.
     assert.equal(seen.length, 1);
     assert.equal(seen[0].label, 'premise sourcing');
-    assert.ok(seen[0].budgetMs <= SOURCING_PREMISE_BUDGET_MS && seen[0].budgetMs > 80_000);
+    assert.ok(seen[0].budgetMs <= SOURCING_PREMISE_BUDGET_MS && seen[0].budgetMs > 65_000);
     // Without a premise attempt, the per-scene YouTube rung receives
     // its own 60s child of the shared total.
     const seenScene: Array<{ label: string; budgetMs: number }> = [];
@@ -578,7 +578,7 @@ describe('batch12a stock sourcing breaker / deadline fallthrough', () => {
     assert.equal(seenScene.length, 1);
     assert.match(seenScene[0].label, /YouTube sourcing/);
     assert.ok(
-      seenScene[0].budgetMs <= SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS && seenScene[0].budgetMs > 50_000
+      seenScene[0].budgetMs <= SOURCING_PER_SCENE_YOUTUBE_BUDGET_MS && seenScene[0].budgetMs > 35_000
     );
   });
 

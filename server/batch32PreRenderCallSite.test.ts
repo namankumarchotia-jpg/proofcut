@@ -85,7 +85,11 @@ describe('batch32 pre-render gate call site (server render)', () => {
       });
       expect(rendered.batch32PreRender.allowed).toBe(true);
       expect(rendered.batch32PreRender.lutFilterToApply).toContain('colorbalance');
-      expect(rendered.planFingerprint).toContain('.lut-warm-creator');
+      // 20 Dec panel: LUT variant folds into the canonical
+      // rpf-<32 hex> stamp (verbatim suffixes read malformed).
+      expect(rendered.planFingerprint).toMatch(/^rpf-[0-9a-f]{32}$/);
+      expect(rendered.qa.planStampVerified).toBe(true);
+      expect(rendered.qa.stampedPlanFingerprint).toBe(rendered.planFingerprint);
       expect(rendered.batch32CompositeNight.totalScenes).toBe(2);
       expect(rendered.batch32CompositeNight.measuredScenes).toBe(2);
       expect(['pass', 'fail']).toContain(rendered.batch32CompositeNight.record.verdict);

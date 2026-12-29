@@ -25,6 +25,7 @@ import { normalizeDigitScripts, stripInvisibleControls } from './proofCard';
 import {
   ownerClaimLabelUnsafe, ownerDigitPhoneHit,
 } from './ownerTextFold';
+import { assessHookOriginality } from './hookOriginalityGate';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,8 +76,11 @@ export type OriginalityFlagCode =
   | 'generic_claim'
   | 'missing_specifics'
   | 'no_stance'
+  | 'no_body_stance'
+  | 'no_body_mechanism'
   | 'neutral_summary'
   | 'topic_not_verdict'
+  | 'generic_hook'
   | 'no_enemy_or_myth'
   | 'enemy_or_myth_too_late'
   | 'no_concrete_scene'
@@ -147,6 +151,9 @@ export interface OriginalityResult {
     placeholderSceneLines: number;
     /** Batch 6: 1 when enemy/myth is named in hook or point 1, else 0. */
     earlyEnemyOrMyth: number;
+    /** 21 Dec: stance/mechanism found in script BODY lines (title excluded). */
+    bodyStanceLines: number;
+    bodyMechanismLines: number;
     /** Batch 13C: visual evidence supplied post-sourcing (0 when absent). */
     proofCardScenes: number;
     premiseScenes: number;
@@ -157,6 +164,8 @@ export interface OriginalityResult {
   sceneRequirement: ConcreteSceneRequirement;
   /** Batch 6 enemy/myth placement verdict (hook or point 1). */
   enemyMythRequirement: EnemyMythRequirement;
+  /** 21 Dec body stance+mechanism gate (title/hook alone never passes). */
+  bodyGate: BodyStanceMechanismAssessment;
   label: string;
 }
 
@@ -472,6 +481,135 @@ export function lineStance(line: string): LineStance {
     kinds.has('quoted') ||
     (kinds.has('concrete_noun') && (kinds.has('time_place') || kinds.has('number')));
   return { verdict, enemyOrMyth, concreteScene };
+}
+
+
+// ---------------------------------------------------------------------------
+// 21 Dec body stance+mechanism gate (panel originality 2/10 both cells)
+//
+// A stance/mechanism in the TITLE (or hook text that never reaches the
+// spoken lines) earned originality credit while the script body stayed
+// generic topics. The gate reads BODY lines only: at least one body
+// line must take a stance a viewer can disagree with, and at least one
+// body line must state a mechanism — a named process/actor doing
+// something causal to a concrete thing. A bare topic word, a harm
+// verb, or an untraced figure is not a mechanism; figures count only
+// when traced to buyer-supplied detail, and the repair never invents
+// a number, result or scene to satisfy the gate.
+// ---------------------------------------------------------------------------
+
+const BODY_CAUSAL =
+  /\b(because|so that|which means|that is why|that s why|leads? to|results? in|forces?|makes?|means)\b/i;
+const BODY_PROCESS_VERB =
+  /\b(charges?|deducts?|raises?|lowers?|blocks?|loads?|overloads?|shifts?|compounds?|erodes?|shrinks?|caps?|limits?|restricts?|traps?|keeps?|takes?|pays?|taxes|converts?|starves?|depletes?|accelerates?|slows?|widens?|narrows?|transfers?|caves?|collapses?|tilts?|rotates?|outruns?|outpaces?)\b/i;
+const BODY_PROCESS_NOUN =
+  /\b(compound interest|interest rate|expense ratio|capital gains|margin call|knee valgus|hip hinge|progressive overload|purchasing power|real yield|inflation|compounding|depreciation|leverage|liquidity|algorithm|churn|funnel|latency|throughput|indexing|caching|rent|fee|fees|interest|tax|emi|salary|price|prices|form|posture|grip|stance|algorithm)\b/i;
+
+export interface BodyStanceMechanismAssessment {
+  /** Both halves present in body lines (or no body supplied). */
+  passed: boolean;
+  /** False for hook/title-only fragments — gate not applicable. */
+  applicable: boolean;
+  bodyStance: boolean;
+  bodyMechanism: boolean;
+  /** 1-based body line numbers carrying each half. */
+  stanceLines: number[];
+  mechanismLines: number[];
+  /** Mechanism-looking lines whose only anchor was an untraced figure. */
+  untracedFigureLines: number[];
+  evidence: string;
+  repair: string;
+}
+
+function figureValues(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of normalizeDigitScripts(text).matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+    const v = Number(m[0].replace(/,/g, ''));
+    if (Number.isFinite(v) && v !== 0) out.add(v);
+  }
+  return out;
+}
+
+export function assessScriptBodyStanceMechanism(input: {
+  title?: string;
+  hook?: string;
+  lines: string[];
+  buyerDetail?: string;
+  suppliedDetails?: string[];
+}): BodyStanceMechanismAssessment {
+  const body = (Array.isArray(input?.lines) ? input.lines : [])
+    .map((l) => (typeof l === 'string' ? l.trim() : ''))
+    .filter(Boolean)
+    .slice(0, 30);
+  const repair =
+    'Put the stance AND the mechanism in the spoken body lines, not only the title/hook: ' +
+    'one body line takes a position the buyer actually holds (what they stopped/started, ' +
+    'who benefits, the rule they follow — ask them, never manufacture controversy), and one ' +
+    'body line states the mechanism (named process/actor + causal verb + the concrete thing ' +
+    'it acts on, e.g. "the bank charges the fee because idle money earns it the spread"). ' +
+    'Use only figures the buyer supplied; until supplied leave a marked placeholder — ' +
+    'never invent a number, result or scene to pass this gate.';
+  if (body.length === 0) {
+    return {
+      passed: true, applicable: false, bodyStance: false, bodyMechanism: false,
+      stanceLines: [], mechanismLines: [], untracedFigureLines: [],
+      evidence: 'No script body lines supplied — body gate not applicable to a title/hook fragment.',
+      repair,
+    };
+  }
+  const suppliedText = [input.buyerDetail ?? '', ...(input.suppliedDetails ?? [])]
+    .filter((d) => typeof d === 'string' && !buyerDetailTainted(d)).join(' ');
+  const suppliedFigures = figureValues(suppliedText);
+  const stanceLines: number[] = [];
+  const mechanismLines: number[] = [];
+  const untracedFigureLines: number[] = [];
+  body.forEach((line, i) => {
+    if (buyerDetailTainted(line)) return;
+    const norm = normalise(line);
+    if (lineStance(line).verdict
+      || STANCE_MARKERS.some((m) => m.pattern.test(norm))) {
+      stanceLines.push(i + 1);
+    }
+    const anchors = concreteAnchors(line);
+    const nonFigureAnchors = anchors.filter((a) => a.kind !== 'number');
+    const figureAnchors = anchors.filter((a) => a.kind === 'number');
+    const tracedFigure = figureAnchors.some((a) =>
+      [...figureValues(a.text)].some((v) => suppliedFigures.has(v)));
+    const causalShape = BODY_PROCESS_VERB.test(line)
+      && (BODY_CAUSAL.test(line) || BODY_PROCESS_NOUN.test(line)
+        || ENEMY_ACTOR.test(line));
+    if (!causalShape) return;
+    if (nonFigureAnchors.length > 0 || tracedFigure) {
+      mechanismLines.push(i + 1);
+    } else if (figureAnchors.length > 0) {
+      // Figure-only "mechanism" with no supplied source: an
+      // invented number must not pass the gate.
+      untracedFigureLines.push(i + 1);
+    }
+  });
+  const bodyStance = stanceLines.length > 0;
+  const bodyMechanism = mechanismLines.length > 0;
+  const passed = bodyStance && bodyMechanism;
+  return {
+    passed,
+    applicable: true,
+    bodyStance,
+    bodyMechanism,
+    stanceLines,
+    mechanismLines,
+    untracedFigureLines,
+    evidence: passed
+      ? `Body stance on line(s) ${stanceLines.join(', ')}; body mechanism on line(s) ` +
+        `${mechanismLines.join(', ')} (title/hook not counted).`
+      : `Body stance: ${bodyStance ? `line(s) ${stanceLines.join(', ')}` : 'none in body lines'}; ` +
+        `body mechanism: ${bodyMechanism ? `line(s) ${mechanismLines.join(', ')}` : 'none in body lines'}` +
+        (untracedFigureLines.length
+          ? `; line(s) ${untracedFigureLines.join(', ')} lean on a figure not traced to ` +
+            'buyer-supplied detail, which earns no mechanism credit'
+          : '') +
+        '. Stance/mechanism in the title or hook alone does not pass.',
+    repair,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1074,9 +1212,10 @@ export function lintOriginality(input: OriginalityInput): OriginalityResult {
       flags,
       needsBuyerInput,
       repairDirectives: flags.map((f) => f.repair),
-      counts: { lines: 0, duplicateLinesRemoved, claimLines: 0, anchoredClaimLines: 0, genericClaimLines: 0, stockPhraseHits: 0, stanceMarkers: 0, verdictLines: 0, enemyOrMythLines: 0, concreteSceneLines: 0, livedSceneLines: 0, placeholderSceneLines: 0, earlyEnemyOrMyth: 0, proofCardScenes: 0, premiseScenes: 0, visualEvidenceCredit: 0 },
+      counts: { lines: 0, duplicateLinesRemoved, claimLines: 0, anchoredClaimLines: 0, genericClaimLines: 0, stockPhraseHits: 0, stanceMarkers: 0, verdictLines: 0, enemyOrMythLines: 0, concreteSceneLines: 0, livedSceneLines: 0, placeholderSceneLines: 0, earlyEnemyOrMyth: 0, proofCardScenes: 0, premiseScenes: 0, visualEvidenceCredit: 0, bodyStanceLines: 0, bodyMechanismLines: 0 },
       sceneRequirement: concreteSceneRequirement(input),
       enemyMythRequirement: enemyMythPlacement(input),
+      bodyGate: assessScriptBodyStanceMechanism({ ...input, lines }),
       label: LABEL,
     };
   }
@@ -1086,6 +1225,29 @@ export function lintOriginality(input: OriginalityInput): OriginalityResult {
     ...(hook ? [{ where: 'hook', text: hook }] : []),
     ...lines.map((text, i) => ({ where: `line ${i + 1}`, text })),
   ];
+
+  // 19 Dec panel gate, tightened 20 Dec: generic list/numbered-harm
+  // hook form fails the lint outright even with stance words, a
+  // buyer-traced figure, or a mechanism word alone — only specific
+  // mechanism + buyer-traced stake together in the hook carry it.
+  // Feeds the pipeline's originality repair retry like
+  // topic_not_verdict.
+  const genericHook = assessHookOriginality({
+    hook: title || hook,
+    spoken: title ? hook : lines[0],
+    buyerDetail: input.buyerDetail,
+    suppliedDetails: input.suppliedDetails,
+  });
+  if (genericHook.generic) {
+    flags.push({
+      code: 'generic_hook',
+      severity: 'fail',
+      where: title ? 'title' : 'hook',
+      excerpt: safeExcerpt(title || hook),
+      message: genericHook.evidence,
+      repair: genericHook.repair,
+    });
+  }
 
   const sceneReq = concreteSceneRequirement({ ...input, lines });
   const enemyReq = enemyMythPlacement({ ...input, lines });
@@ -1196,7 +1358,10 @@ export function lintOriginality(input: OriginalityInput): OriginalityResult {
   // score stance points for one "stop…" line. The component now also
   // measures verdict ratio across claim lines, a named enemy/myth, and at
   // least one concrete scene — points must be verdicts, not topics.
-  const fullText = units.map((u) => u.text).join(' ');
+  // 21 Dec: title text is not stance evidence — a verdict that
+  // lives only in the title never reaches the viewer as speech.
+  const fullText = units.filter((u) => u.where !== 'title')
+    .map((u) => u.text).join(' ');
   const stanceHit = STANCE_MARKERS.filter((m) => m.pattern.test(fullText));
   const neutralHit = NEUTRAL_MARKERS.filter((m) => m.pattern.test(fullText));
   const lineStances = claimUnits.map((u) => ({ ...u, stance: lineStance(u.text) }));
@@ -1303,6 +1468,26 @@ export function lintOriginality(input: OriginalityInput): OriginalityResult {
         'Take a position the buyer actually holds: name what they stopped/started, who benefits from the current setup, or the rule they now follow ("I was wrong about X", "Stop calling Y safe"). If the buyer holds no position on this topic, ask them — do not manufacture controversy.',
     });
   }
+  // 21 Dec body gate: stance+mechanism must live in the spoken
+  // body lines. Title/hook-only stance or mechanism fails here
+  // even when every other component reads fine.
+  const bodyGate = assessScriptBodyStanceMechanism({ ...input, lines });
+  if (bodyGate.applicable && !bodyGate.bodyStance) {
+    flags.push({
+      code: 'no_body_stance', severity: 'fail', where: 'script',
+      excerpt: safeExcerpt(title || hook || lines[0] || ''),
+      message: `No stance in the script body lines — ${bodyGate.evidence}`,
+      repair: bodyGate.repair,
+    });
+  }
+  if (bodyGate.applicable && !bodyGate.bodyMechanism) {
+    flags.push({
+      code: 'no_body_mechanism', severity: 'fail', where: 'script',
+      excerpt: safeExcerpt(lines[0] || title || hook || ''),
+      message: `No mechanism in the script body lines — ${bodyGate.evidence}`,
+      repair: bodyGate.repair,
+    });
+  }
   for (const n of neutralHit) {
     flags.push({
       code: 'neutral_summary',
@@ -1400,9 +1585,12 @@ export function lintOriginality(input: OriginalityInput): OriginalityResult {
       proofCardScenes,
       premiseScenes,
       visualEvidenceCredit,
+      bodyStanceLines: bodyGate.stanceLines.length,
+      bodyMechanismLines: bodyGate.mechanismLines.length,
     },
     sceneRequirement: sceneReq,
     enemyMythRequirement: enemyReq,
+    bodyGate,
     label: LABEL,
   };
 }
@@ -1636,6 +1824,7 @@ export function originalityPromptBlock(input: {
     creativeCocktailBlock({ topic, seed }),
     personalAnchoringBlock({ topic, suppliedDetails }),
     formatRemixTwistBlock({ topic, referenceStructure }),
+    'HOOK ORIGINALITY GATE: a generic list/numbered-harm hook ("5 reasons 40,000 rupees rot", "5 ways 30 squats go wrong") is eliminated before ranking and blocks agency approval even with stance words, a figure traced to the buyer detail, or a mechanism word — each alone is insufficient. A numbered hook survives only with BOTH a specific mechanism (named process + causal verb, not a topic label or harm verb) AND the buyer-traced stake (buyer figure + its unit/object) in the hook itself; otherwise drop the list shape for a non-numbered specific hook. Scene 1 must open on sourced material (creator/premise/stock/proof) whenever any exists; a text-card hook is a disclosed fallback only when none does.',
     'ORIGINALITY STANDARD: sharp, real stance, vivid, honest. No hype, no false claims, never invent numbers. If a line could appear unchanged in any competitor\'s script on this topic, rewrite it or cut it.',
   ].join('\n\n');
 }

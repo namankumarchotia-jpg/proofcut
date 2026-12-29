@@ -74,8 +74,8 @@ describe('batch12d budget math vs remaining job time', () => {
       reserveAfterMs: RESERVE_AFTER_SOURCING_MS,
       floorMs: SOURCING_FLOOR_MS,
     });
-    assert.equal(sourcing, 170_000); // not the old flat 240s
-    assert.equal(remaining - sourcing, RESERVE_AFTER_SOURCING_MS);
+    assert.equal(sourcing, 120_000); // 16 Dec cap, under remaining-reserve 170s
+    assert.ok(remaining - sourcing >= RESERVE_AFTER_SOURCING_MS);
     // Premise child is clamped by the shrunk total.
     const budget = createSourcingBudget({ budgetMs: sourcing });
     assert.equal(

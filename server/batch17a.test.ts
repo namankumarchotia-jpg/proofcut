@@ -93,7 +93,7 @@ describe('batch17a ears quota enforcement', () => {
           },
         }),
       });
-      assert.deepEqual(seen, ['test-primary-key:gemini-3.5-flash'], 'exactly one call, no key-2 retry');
+      assert.deepEqual(seen, ['test-primary-key:gemini-3.1-flash-lite'], 'exactly one call, no key-2 retry');
       assert.equal(res.providerAttempts, 1);
       assert.equal(res.lines.length, 0);
       assert.match(res.attemptedChain.join(' '), /429.*no retry on the second key/);
@@ -122,7 +122,7 @@ describe('batch17a ears quota enforcement', () => {
         models: {
           generateContent: async (req) => {
             calls += 1;
-            if (req.model === 'gemini-3.5-flash') {
+            if (req.model === 'gemini-3.1-flash-lite') {
               throw Object.assign(new Error('404 NOT_FOUND model not found'), { status: 404 });
             }
             return { text: '{"lines":[{"startSec":0,"endSec":1,"text":"fallback must not run"}]}' };
@@ -161,8 +161,8 @@ describe('batch17a ears quota enforcement', () => {
         }),
       });
       assert.deepEqual(seen, [
-        'test-primary-key:gemini-3.5-flash',
-        'test-secondary-key:gemini-3.5-flash',
+        'test-primary-key:gemini-3.1-flash-lite',
+        'test-secondary-key:gemini-3.1-flash-lite',
       ]);
       assert.equal(res.lines.length, 1);
       assert.equal(res.providerAttempts, 2);
