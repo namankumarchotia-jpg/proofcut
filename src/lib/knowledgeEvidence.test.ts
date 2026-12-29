@@ -21,8 +21,16 @@ describe('knowledge n<10 soft-suggestion behaviour', () => {
     }
   });
 
-  it('n>=10 is only constraint-eligible; still not enforced, still labelled', () => {
-    const ev = classifyKnowledgeEvidence(12);
+  it('n>=10 needs verified provenance before constraint-eligible; still not enforced', () => {
+    // Batch 55 flip: this pinned bare n=12 as constraint-eligible —
+    // the batch54 hunt bug (agreeing/forged large n passed with no
+    // provenance verification). Unverified now caps at suggestion.
+    const bare = classifyKnowledgeEvidence(12);
+    assert.equal(bare.strength, 'suggestion');
+    assert.equal(bare.constraintEligible, false);
+    assert.equal(bare.hardConstraint, false);
+    assert.match(bare.label, /n=12/);
+    const ev = classifyKnowledgeEvidence(12, { provenanceVerified: true });
     assert.equal(ev.strength, 'constraint-eligible');
     assert.equal(ev.hardConstraint, false);
     assert.match(ev.label, /n=12/);
@@ -42,6 +50,19 @@ describe('knowledge n<10 soft-suggestion behaviour', () => {
     assert.equal(parseKnowledgeSampleSize({ name: 'Distilled: X pacing (n=3, one creator)' }), 3);
     assert.equal(parseKnowledgeSampleSize({ keywords: ['pacing', 'n=9'] }), 9);
     assert.equal(parseKnowledgeSampleSize({ whereItComesFrom: 'measured, n=4 videos' }), 4);
+  });
+
+  it('n integrity: fractional/implausible/conflicting/formula n never promotes', () => {
+    for (const n of [0.5, -3, NaN, Infinity, 100_001, 1e9]) {
+      const ev = classifyKnowledgeEvidence(n);
+      assert.equal(ev.strength, 'unmeasured', String(n));
+      assert.equal(ev.constraintEligible, false, String(n));
+    }
+    assert.equal(parseKnowledgeSampleSize({ name: 'pacing (n=3)', keywords: ['n=300'], whereItComesFrom: 'n=30 videos' }), null);
+    assert.equal(parseKnowledgeSampleSize({ keywords: ['n=3', 'n=9'] }), null);
+    assert.equal(parseKnowledgeSampleSize({ whereItComesFrom: 'formula where n=42 is the scene count' }), null);
+    assert.equal(parseKnowledgeSampleSize({ name: 'pacing (n=3)', keywords: ['n=3'], whereItComesFrom: 'measured n=3 videos' }), 3);
+    assert.equal(evidenceForEntry({ name: 'pacing (n=3)', keywords: ['n=300'] }).strength, 'unmeasured');
   });
 
   it('every real distilled/per-niche entry in the repo is a soft suggestion', () => {

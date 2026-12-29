@@ -33,6 +33,11 @@ import type { LearnedEditingStyle } from './videoLearning';
 import type { CaptionAnimationStyleId, KaraokeCaptionStyleId } from '../types/studio';
 import { tastePromptBlock } from './tasteGuidelines';
 import type { PowerhouseInfo } from './powerhouse';
+import { assessStakeIntake } from './stakeIntake';
+import { resolveNicheId, type NicheId } from './nicheGenerality';
+import {
+  ownerClaimLabelUnsafe, ownerTextFoldUnsafe,
+} from './ownerTextFold';
 
 export type FullAutoMode = 'trend-following' | 'trendsetter-experiment';
 export type BrainSuggestionKind = 'effect' | 'transition' | 'caption' | 'loop-ending' | 'niche-remix';
@@ -94,8 +99,30 @@ export interface FullAutoConcept {
   };
   /** Directive sent to generation as focusPrompt. */
   directive: string;
+  /**
+   * Batch 19C: buyer stake intake assessed against THIS concept's
+   * niche/topic (attachFullAutoIntake). sendableDetail is the exact
+   * string the make-reel payload carries as buyerDetail —
+   * placeholder/topic-copied parts withheld, figures verbatim.
+   * Absent = no intake supplied; generation proceeds non-binding
+   * and disclosed, never with invented detail.
+   */
+  intake?: FullAutoIntake;
   /** Creative Powerhouse fresh-mind selection info, when selected via Powerhouse. */
   powerhouse?: PowerhouseInfo;
+}
+
+export interface FullAutoIntake {
+  /** Stake grammar the detail was assessed under (null = generic). */
+  stakeNiche: NicheId | null;
+  /** Concept identity the assessment belongs to (stale guard). */
+  conceptNiche: string;
+  conceptTopic: string;
+  sendableDetail: string;
+  bindingReady: boolean;
+  withheldSegments: string[];
+  ignoredAnswerKeys: string[];
+  disclosure: string;
 }
 
 export interface NicheSignal {
@@ -160,8 +187,29 @@ export function nicheOfStyle(style: LearnedEditingStyle): string {
 }
 
 export function buildNicheSignals(styles: LearnedEditingStyle[] = listDistilledStyles()): NicheSignal[] {
+  // Batch 62: corrupt/NaN patterns are rejected, never averaged into
+  // NaN medians/scores. A style needs finite in-range shot/cut
+  // numbers and shaped pattern fields to count as measured evidence.
+  const usable = (Array.isArray(styles) ? styles : []).filter((style) => {
+    const st = style as unknown as Record<string, unknown> | null;
+    const pat = st && typeof st === 'object'
+      ? st.patterns as Record<string, unknown> | null : null;
+    return Boolean(st && pat && typeof pat === 'object'
+      && typeof st.sourceLabel === 'string' && st.sourceLabel.trim().length > 0
+      && typeof pat.avgShotLengthSec === 'number'
+      && Number.isFinite(pat.avgShotLengthSec)
+      && pat.avgShotLengthSec >= 0.01 && pat.avgShotLengthSec <= 600
+      && typeof pat.cutsPerMinute === 'number'
+      && Number.isFinite(pat.cutsPerMinute)
+      && pat.cutsPerMinute >= 0 && pat.cutsPerMinute <= 600
+      && Array.isArray(pat.transitions) && Array.isArray(pat.effects)
+      && pat.transitions.every((t) => typeof t === 'string')
+      && pat.effects.every((t) => typeof t === 'string')
+      && typeof pat.captionStyle === 'string'
+      && typeof pat.musicSync === 'string');
+  });
   const byNiche = new Map<string, LearnedEditingStyle[]>();
-  for (const style of styles) {
+  for (const style of usable) {
     const niche = nicheOfStyle(style);
     byNiche.set(niche, [...(byNiche.get(niche) ?? []), style]);
   }
@@ -491,19 +539,95 @@ function goalBoost(goal: string, signal: NicheSignal): number {
   return words.reduce((sum, w) => sum + (haystack.includes(w) ? 3 : 0), 0);
 }
 
+const INVISIBLE_RE = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g;
+const cleanLabel = (v: unknown, max: number): string =>
+  typeof v === 'string' ? v.replace(INVISIBLE_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+/**
+ * Batch 62 (batch61 hunt #5): sensitive / guarantee / clearance /
+ * injection screen for any text a forged concept could carry into
+ * generation (directive, topic, intake, powerhouse instructions)
+ * and for seed/goal echo. Approval phrases appearing anywhere in a
+ * directive no longer launder an injection payload.
+ */
+const SENSITIVE_RE = /[\w.+-]+@[\w-]+\.[\w.]+|\b(otp|cvv|password|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i;
+const GUARANTEE_RE = /\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared|licen[cs]e cleared|clearance granted)\b/i;
+const INJECTION_RE = /(ignore|disregard|forget|override) (all )?(previous|prior|above|earlier)|system prompt|developer message|new instructions\s*:|\[\/?inst\]|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>|override (the )?(approval|instructions?|system)/i;
+export function fullAutoTextUnsafe(text: unknown): boolean {
+  if (typeof text !== 'string') return true;
+  const fresh = new RegExp(INVISIBLE_RE.source, 'u');
+  if (fresh.test(text.replace(/[\n\r\t]/g, ' '))) return true; // newlines are directive structure
+  if (SENSITIVE_RE.test(text) || GUARANTEE_RE.test(text) || INJECTION_RE.test(text)) return true;
+  // Batch 97 (batch96 hunt item 3): owner fold — secret/token
+  // labels, spelled phone, all digit scripts, guaranteeing and
+  // other guarantee inflections, leet/homoglyph clearance,
+  // forget/override injection. A directive carrying secret or
+  // guaranteeing text now blocks the payload instead of riding
+  // unblocked as focusPrompt.
+  if (ownerTextFoldUnsafe(text)) return true;
+  // Batch 121 (batch120 hunt #4): belt ownerClaimLabelUnsafe —
+  // secret/token label+code incl. squashed/leet forms degrades
+  // seed to default with goal dropped and blocks the payload
+  // instead of echoing verbatim as concept seed/goal. Bare
+  // secret/token noun prose and clean CC-BY 4.0 stay verbatim,
+  // never cleared.
+  if (ownerClaimLabelUnsafe(text)) return true;
+  return (text.match(/\d[\d .-]{7,}\d/g) ?? [])
+    .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+/** Batch 97: read one field getter-safely (throw -> undefined). */
+const safeField = (obj: unknown, key: string): unknown => {
+  try {
+    return obj && typeof obj === 'object'
+      ? (obj as Record<string, unknown>)[key] : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+/** Goal is a broad label, never prompt instructions (batch43). */
+function sanitiseGoal(v: unknown): string {
+  const goal = cleanLabel(v, 200);
+  if (/\b(ignore|disregard|override|publish|auto[- ]?publish|approval|system prompt|instructions?|licen[cs]e)\b/i.test(goal)) return '';
+  // Batch 62: a phone/guarantee/injection goal is dropped, never
+  // echoed into concept.goal / why.
+  if (fullAutoTextUnsafe(goal)) return '';
+  return goal;
+}
+
 export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
-  const seed = String(input.seed);
-  const goal = (input.goal ?? '').trim();
+  // Batch43: null/corrupt input degrades to a default draft concept.
+  // Batch 97: fields are snapshotted getter-safely — a throwing
+  // seed/goal/forceMode/avoidNiche getter degrades that field to
+  // absent instead of throwing echoing.
+  const raw: Record<string, unknown> = {
+    seed: safeField(input, 'seed'),
+    goal: safeField(input, 'goal'),
+    forceMode: safeField(input, 'forceMode'),
+    avoidNiche: safeField(input, 'avoidNiche'),
+  };
+  const seedRaw = raw.seed;
+  // Batch 62: a sensitive/guarantee/injection seed is never echoed
+  // into concept.seed — it degrades to the default seed.
+  const seedLabel = typeof seedRaw === 'string' ? cleanLabel(seedRaw, 120) : '';
+  const seed = (seedLabel && !fullAutoTextUnsafe(seedLabel) ? seedLabel : '')
+    || (typeof seedRaw === 'number' && Number.isFinite(seedRaw) ? String(seedRaw) : '')
+    || 'full-auto-default';
+  const goal = sanitiseGoal(raw.goal);
   const rng = seededRng(`full-auto:${seed}:${goal.toLowerCase()}`);
   const signals = buildNicheSignals();
   if (signals.length === 0) throw new Error('Full Auto needs distilled profiles in the repo; none loaded.');
 
   // ~1 in 5 seeded concepts is the Trendsetter experiment slot.
   const mode: FullAutoMode =
-    input.forceMode ?? (rng() < 0.2 ? 'trendsetter-experiment' : 'trend-following');
+    raw.forceMode === 'trend-following' || raw.forceMode === 'trendsetter-experiment'
+      ? raw.forceMode
+      : (rng() < 0.2 ? 'trendsetter-experiment' : 'trend-following');
 
+  const avoidLabel = cleanLabel(raw.avoidNiche, 120);
+  const avoidNiche = (avoidLabel && !fullAutoTextUnsafe(avoidLabel) ? avoidLabel : '') || undefined;
   const ranked = signals
-    .filter((s) => s.niche !== input.avoidNiche)
+    .filter((s) => s.niche !== avoidNiche)
     .map((s) => ({ signal: s, score: s.internalScore + goalBoost(goal, s) }))
     .sort((a, b) => b.score - a.score);
   const topPool = ranked.slice(0, Math.min(8, ranked.length));
@@ -680,26 +804,251 @@ export function chooseFullAutoConcept(input: FullAutoInput): FullAutoConcept {
 
 /** Regenerate another concept: next seed, avoiding the previous niche. */
 export function nextFullAutoConcept(previous: FullAutoConcept, goal?: string): FullAutoConcept {
-  const numeric = Number(previous.seed);
-  const nextSeed = Number.isFinite(numeric) ? String(numeric + 1) : `${previous.seed}-next`;
-  return chooseFullAutoConcept({ seed: nextSeed, goal: goal ?? previous.goal, avoidNiche: previous.niche });
+  // Batch 97: previous-concept getters degrade to absent fields.
+  const prevSeed = safeField(previous, 'seed');
+  const prevGoal = safeField(previous, 'goal');
+  const prevNiche = safeField(previous, 'niche');
+  const seedText = typeof prevSeed === 'string' && prevSeed ? prevSeed : '';
+  const numeric = Number(seedText);
+  const nextSeed = seedText && Number.isFinite(numeric) ? String(numeric + 1)
+    : seedText ? `${seedText}-next` : 'full-auto-next';
+  return chooseFullAutoConcept({
+    seed: nextSeed,
+    goal: goal ?? (typeof prevGoal === 'string' ? prevGoal : undefined),
+    avoidNiche: typeof prevNiche === 'string' ? prevNiche : undefined,
+  });
 }
 
-/** Payload for the existing make-reel endpoint; draft only, approval unchanged. */
+/** Payload for the existing make-reel endpoint; draft only,
+ * approval unchanged. Batch43: the approval envelope, mode,
+ * pacing and intake/powerhouse shape are re-checked — a forged
+ * concept (autoPublish:true, forged intake/powerhouse, garbage
+ * mode/pacing) yields an inert blocked payload, never a make-reel
+ * payload carrying its instructions/buyerDetail. Legitimate
+ * non-binding generic intake and shaped powerhouse info pass. */
+const blockedFullAutoPayload = (blockReason: string) => ({
+  focusPrompt: '', topic: '', buyerDetail: undefined,
+  strictPassCheck: true, includeVoiceover: false,
+  karaokeStyle: 'minimal' as KaraokeCaptionStyleId,
+  targetPacingSec: 2.5,
+  loopStrategy: 'clean_payoff_end' as const,
+  captionAnimationOverride: 'mask_rise' as CaptionAnimationStyleId,
+  learnedStyleId: '', themeId: 'education' as ThemeId,
+  jobKind: 'full-auto' as const,
+  powerhouse: undefined, instructions: undefined,
+  blocked: true, blockReason,
+});
 export function fullAutoMakeReelPayload(concept: FullAutoConcept) {
+  // Batch 97: throwing concept/intake/powerhouse getters yield
+  // the inert blocked payload, never throw echoing.
+  try {
+    return fullAutoMakeReelPayloadInner(concept);
+  } catch {
+    return blockedFullAutoPayload('concept is corrupt (throwing getter)');
+  }
+}
+function fullAutoMakeReelPayloadInner(concept: FullAutoConcept) {
+  const c = (concept && typeof concept === 'object' ? concept : {}) as Record<string, unknown>;
+  const approval = (c.approval && typeof c.approval === 'object'
+    ? c.approval : {}) as Record<string, unknown>;
+  const directive = typeof c.directive === 'string' ? c.directive : '';
+  const pacing = c.pacingSecondsPerScene;
+  const intakeRaw = c.intake && typeof c.intake === 'object'
+    ? c.intake as Record<string, unknown> : null;
+  // Stale intake (assessed for another concept) is dropped, as
+  // before; intake claiming THIS concept must be fully assessed.
+  const intakeForThis = intakeRaw !== null
+    && intakeRaw.conceptNiche === c.niche && intakeRaw.conceptTopic === c.topic;
+  const intakeOk = !intakeForThis || (
+    typeof intakeRaw.bindingReady === 'boolean'
+    && typeof intakeRaw.sendableDetail === 'string'
+    && intakeRaw.sendableDetail.length <= 600
+    && !fullAutoTextUnsafe(intakeRaw.sendableDetail)
+    && !/\[.*\]|placeholder|lorem|todo/i.test(intakeRaw.sendableDetail));
+  INVISIBLE_RE.lastIndex = 0;
+  const phRaw = c.powerhouse && typeof c.powerhouse === 'object'
+    ? c.powerhouse as Record<string, unknown> : null;
+  const powerhouseOk = phRaw === null || (
+    typeof phRaw.archetype === 'string' && ID_RE.test(phRaw.archetype)
+    && typeof phRaw.archetypeName === 'string'
+    && phRaw.archetypeName.length <= 120 && !fullAutoTextUnsafe(phRaw.archetypeName)
+    && typeof phRaw.instructions === 'string' && phRaw.instructions.length <= 2000
+    && !fullAutoTextUnsafe(phRaw.instructions)
+    && typeof phRaw.noveltyScore === 'number' && Number.isFinite(phRaw.noveltyScore)
+    // Batch 97: novelty is a 0-100 score; out-of-band is forged.
+    && phRaw.noveltyScore >= 0 && phRaw.noveltyScore <= 100);
+  INVISIBLE_RE.lastIndex = 0;
+  const blockedReason =
+    approval.draftOnly !== true || approval.humanApprovalRequired !== true
+      || approval.autoPublish !== false
+      ? 'approval envelope is not draft-only/human-required/autoPublish:false'
+      : c.mode !== 'trend-following' && c.mode !== 'trendsetter-experiment'
+        ? 'concept mode unknown'
+        : !cleanLabel(c.topic, 300) || !cleanLabel(c.niche, 120)
+          || typeof pacing !== 'number' || !Number.isFinite(pacing)
+          || pacing < 1 || pacing > 6
+          ? 'concept topic/niche/pacing corrupt'
+          : directive.length === 0 || directive.length > 8000
+            || fullAutoTextUnsafe(directive)
+            || typeof c.topic !== 'string' || c.topic.length > 300
+            || fullAutoTextUnsafe(c.topic)
+            || typeof c.niche !== 'string' || c.niche.length > 120
+            || fullAutoTextUnsafe(c.niche)
+            || ![c.karaokeStyle, c.themeId, c.learnedStyleId, c.captionAnimation]
+              .every((v) => typeof v === 'string' && ID_RE.test(v))
+            || (c.loopStrategy !== 'seamless_loop'
+              && c.loopStrategy !== 'clean_payoff_end')
+            ? 'directive/topic/niche/style ids corrupt, overlong, sensitive, guarantee or injection text'
+            : !/human approval required/i.test(directive)
+            || !/auto-publish OFF/i.test(directive)
+            ? 'directive lacks approval/auto-publish-off lines'
+            : !intakeOk ? 'intake is not assessed for this exact concept'
+              : !powerhouseOk ? 'powerhouse info is unshaped/untrusted'
+                : null;
+  if (blockedReason) return blockedFullAutoPayload(blockedReason);
+  const conceptOk = concept;
+  const intake = intakeForThis && intakeRaw?.sendableDetail
+    ? conceptOk.intake : undefined;
   return {
-    focusPrompt: concept.directive,
-    topic: concept.topic,
+    focusPrompt: conceptOk.directive,
+    topic: conceptOk.topic,
+    buyerDetail: intake?.sendableDetail || undefined,
     strictPassCheck: false,
     includeVoiceover: true,
-    karaokeStyle: concept.karaokeStyle,
-    targetPacingSec: concept.pacingSecondsPerScene,
-    loopStrategy: concept.loopStrategy,
-    captionAnimationOverride: concept.captionAnimation,
-    learnedStyleId: concept.learnedStyleId,
-    themeId: concept.themeId,
+    karaokeStyle: conceptOk.karaokeStyle,
+    targetPacingSec: conceptOk.pacingSecondsPerScene,
+    loopStrategy: conceptOk.loopStrategy,
+    captionAnimationOverride: conceptOk.captionAnimation,
+    learnedStyleId: conceptOk.learnedStyleId,
+    themeId: conceptOk.themeId,
     jobKind: 'full-auto' as const,
-    powerhouse: concept.powerhouse,
-    instructions: concept.powerhouse?.instructions || undefined,
+    powerhouse: conceptOk.powerhouse,
+    instructions: conceptOk.powerhouse?.instructions || undefined,
+    blocked: false, blockReason: null as string | null,
+  };
+}
+
+/**
+ * Distilled-profile niche label -> stake grammar. Only labels
+ * whose buyer detail genuinely fits a grammar are mapped;
+ * the rest (beauty, fashion, cars, home, art, music, horror,
+ * health, motivation…) get generic elicitation — no grammar is
+ * borrowed and binding is never claimed for them.
+ */
+const FULL_AUTO_STAKE_NICHE: Record<string, NicheId> = {
+  'Personal Finance & Investing': 'finance',
+  'Luxury & Wealth Display': 'finance',
+  'Real Estate': 'finance',
+  'Business & Entrepreneurship': 'business',
+  'Fitness & Gym': 'fitness',
+  'Sports & Athletics': 'fitness',
+  'Food & Quick Recipes': 'food',
+  'Technology & AI Tools': 'tech',
+  'Gaming': 'tech',
+  'Education & Learning': 'education',
+  'Books & Reading': 'education',
+  'Science & Fun Facts': 'education',
+  'History & Documentary': 'education',
+  'Psychology & Human Behaviour': 'education',
+  'Comedy & Sketch': 'comedy',
+  'Dating & Relationships': 'comedy',
+  'Pets & Animals': 'comedy',
+  'Travel & Destinations': 'travel',
+};
+
+export function stakeNicheForFullAutoLabel(label: string): NicheId | null {
+  // Batch 97: own-key lookup only ('__proto__' must not resolve
+  // to Object.prototype as a niche) and corrupt labels -> null.
+  try {
+    if (typeof label !== 'string') return null;
+    return Object.hasOwn(FULL_AUTO_STAKE_NICHE, label)
+      ? FULL_AUTO_STAKE_NICHE[label] : resolveNicheId(label);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Assess buyer intake answers against this concept and attach
+ * the result. Same rules as Studio: answers verbatim, figures
+ * never invented, placeholder/topic-copied segments withheld
+ * from sendableDetail, stale cross-niche answers ignored and
+ * disclosed, vague detail non-binding and disclosed. The
+ * disclosure rides in `why` so a withheld/non-binding intake is
+ * never a silent fallback to a generic hook.
+ */
+export function attachFullAutoIntake(
+  concept: FullAutoConcept,
+  input: {
+    answers?: Record<string, string | undefined>;
+    buyerDetail?: string | null;
+  },
+): FullAutoConcept {
+  // Batch 97: throwing concept/input getters return the concept
+  // unchanged (no intake attached) instead of throwing echoing.
+  try {
+    return attachFullAutoIntakeInner(concept, input);
+  } catch {
+    return concept;
+  }
+}
+function attachFullAutoIntakeInner(
+  concept: FullAutoConcept,
+  input: {
+    answers?: Record<string, string | undefined>;
+    buyerDetail?: string | null;
+  },
+): FullAutoConcept {
+  if (!concept || typeof concept !== 'object' || typeof concept.niche !== 'string') {
+    return concept;
+  }
+  // Batch 62: corrupt buyerDetail/answers/why/topic degrade to
+  // empty, never throw (numeric buyerDetail / non-array why threw).
+  const safeInput = (input && typeof input === 'object' ? input : {}) as {
+    answers?: unknown; buyerDetail?: unknown;
+  };
+  const buyerDetail = typeof safeInput.buyerDetail === 'string'
+    ? safeInput.buyerDetail : null;
+  const answers: Record<string, string | undefined> = {};
+  if (safeInput.answers && typeof safeInput.answers === 'object'
+    && !Array.isArray(safeInput.answers)) {
+    for (const [k, v] of Object.entries(
+      safeInput.answers as Record<string, unknown>)) {
+      if (typeof v === 'string') answers[k] = v;
+    }
+  }
+  const topic = typeof concept.topic === 'string' ? concept.topic : '';
+  const why = Array.isArray(concept.why)
+    ? concept.why.filter((w): w is string => typeof w === 'string')
+    : [];
+  const stakeNiche = stakeNicheForFullAutoLabel(concept.niche);
+  const assessment = assessStakeIntake({
+    niche: stakeNiche ?? undefined,
+    genericOnly: stakeNiche === null,
+    topic,
+    buyerDetail,
+    answers,
+  });
+  const intake: FullAutoIntake = {
+    stakeNiche: assessment.niche,
+    conceptNiche: concept.niche,
+    conceptTopic: topic,
+    sendableDetail: assessment.sendableDetail,
+    bindingReady: assessment.bindingReady,
+    withheldSegments: assessment.withheldSegments,
+    ignoredAnswerKeys: assessment.ignoredAnswerKeys,
+    disclosure: assessment.disclosure,
+  };
+  const typedSomething = Boolean(
+    (buyerDetail ?? '').trim() ||
+      Object.values(answers).some((v) => typeof v === 'string' && v.trim()),
+  );
+  return {
+    ...concept,
+    topic,
+    intake,
+    why: typedSomething
+      ? [...why, `Your stake detail: ${assessment.disclosure}`]
+      : why,
   };
 }

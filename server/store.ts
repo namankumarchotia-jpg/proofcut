@@ -14,7 +14,9 @@ import {
   getKeySourceDisplayLabel,
 } from '../src/lib/costCalculator';
 import { createDefaultBrandKit, sanitizeBrandKit } from '../src/lib/desktopFeatures';
+import { correctRunDisclosure, scriptHashForLines } from '../src/lib/humanVoice';
 import {
+  emptyCostLedger,
   isCostLedger,
   ledgerSpend,
   recordCost,
@@ -25,6 +27,21 @@ import {
 
 export type { CostLedger, CostProvenance };
 import { auditEventHash } from './opsHealth';
+import { sanitizeScriptAuditRecord } from '../src/lib/scriptAuditGate';
+import { sanitizeAudioHookEvidence } from '../src/lib/audioHookEvidence';
+import { sanitizeVisualEvidence } from '../src/lib/visualEvidence';
+import { sanitizeDuckingEnvelope } from '../src/lib/duckingEnvelope';
+import { sanitizeNightLuminanceSamples } from '../src/lib/nightLuminance';
+import { sanitizeCompositeNightRecord, sanitizeNightSamplerRecord } from '../src/lib/nightSampler';
+import { sanitizeStockLicencePicks } from '../src/lib/stockLicenceRecord';
+import {
+  appendPersistedTrialRecord,
+  sanitizePersistedTrialRecord,
+  sanitizePersistedTrialRecords,
+  type PersistedTrialRecord,
+} from '../src/lib/batch25Calendar';
+
+export type { PersistedTrialRecord };
 
 /**
  * The ledger rides on the workspace JSON as `costLedger`. It is not yet in
@@ -34,19 +51,37 @@ import { auditEventHash } from './opsHealth';
  */
 type WorkspaceWithLedger = CreatorWorkspace & { costLedger?: CostLedger };
 
+/** Batch 78 (batch77 hunt #6): corrupt/getter workspace spend is
+ * unmeasured (NaN windows via a deliberately inconsistent ledger)
+ * so cost caps block — never a throw, never silent $0. */
+const unmeasuredLedger = (): CostLedger =>
+  ({ ...emptyCostLedger(), totalUsd: NaN, unknownCostEvents: 1 });
 export function getCostLedger(ws: CreatorWorkspace): CostLedger {
-  const holder = ws as WorkspaceWithLedger;
-  if (!isCostLedger(holder.costLedger)) {
-    holder.costLedger = seedCostLedgerFromAudit(ws.auditLog ?? []);
+  try {
+    if (!ws || typeof ws !== 'object' || Array.isArray(ws)) return unmeasuredLedger();
+    const holder = ws as WorkspaceWithLedger;
+    const existing = holder.costLedger;
+    if (isCostLedger(existing)) return existing;
+    const log = ws.auditLog;
+    if (log !== undefined && log !== null && !Array.isArray(log)) return unmeasuredLedger();
+    const seeded = seedCostLedgerFromAudit(
+      (Array.isArray(log) ? log.slice(0, 5000) : []) as never);
+    if (Array.isArray(log) && log.length > 5000) {
+      seeded.unknownCostEvents += log.length - 5000;
+    }
+    holder.costLedger = seeded;
+    if (holder.costLedger !== seeded) return unmeasuredLedger();
+    return seeded;
+  } catch {
+    return unmeasuredLedger();
   }
-  return holder.costLedger;
 }
 
 const DATA_ROOT = path.resolve(process.cwd(), 'data', 'creators');
 const SAFE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 
 export function isValidCreatorId(id: string): boolean {
-  return SAFE_ID_REGEX.test(id);
+  return typeof id === 'string' && SAFE_ID_REGEX.test(id);
 }
 
 function resolveWorkspacePath(creatorId: string): string {
@@ -521,8 +556,57 @@ function createAgencyDemoSeed(): CreatorWorkspace {
  * Safely migrates any pre-existing workspace JSON on disk so older runs & fields
  * never crash and always expose the new required structures honestly.
  */
-function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
+/** Exported for tests (batch 8 disclosure repair + take staleness). */
+export function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
+  // Batch 39 (batch38 hunt #5): a corrupt record degrades disclosed
+  // instead of throw-bricking load — missing voiceProfile threw on
+  // .offLimitsTopics, non-array reelRuns/materials threw on .map/
+  // .filter, and Infinity/1e308 costLimits removed the spend cap.
+  // A wholly non-object record has nothing to degrade: it throws a
+  // quarantine error and loadCreatorWorkspace returns null for it
+  // (file untouched, other workspaces still load).
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Workspace record is corrupt (not an object) — quarantined, nothing invented.');
+  }
   const ws = { ...raw };
+  const degraded: string[] = [];
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!isRecord(ws.voiceProfile)) {
+    degraded.push('voiceProfile missing/corrupt — generic defaults restored');
+    ws.voiceProfile = {
+      tone: 'Clear, engaging, professional, and authentic to the chosen theme.',
+      languageMix: 'Clear English (or creator-selected language style)',
+      pacing: 'Well-paced lines tailored to audience attention and readability',
+      audience: 'Target audience interested in creator niche and value',
+      activeHours: 'Optimal posting windows based on audience analytics',
+      dos: [],
+      donts: [],
+      offLimitsTopics: [],
+      safetyLevel: 'balanced',
+      weeklyTargetReels: 3,
+      ttsVoiceName: 'Charon',
+      ttsStyleDirection: '',
+      learnedEdits: [],
+      pendingProposals: [],
+      historySnapshots: [],
+    };
+  }
+  for (const field of ['materials', 'reelRuns', 'inbox', 'outcomes', 'auditLog', 'mistakesLog'] as const) {
+    if (ws[field] !== undefined && !Array.isArray(ws[field])) {
+      degraded.push(`${field} is not an array — read as empty, stored value not trusted`);
+      (ws as Record<string, unknown>)[field] = [];
+    }
+  }
+  for (const field of ['materials', 'reelRuns', 'inbox', 'outcomes', 'auditLog'] as const) {
+    if (!Array.isArray(ws[field])) (ws as Record<string, unknown>)[field] = [];
+  }
+  ws.materials = ws.materials.filter((m) => isRecord(m)) as CreatorWorkspace['materials'];
+  if (degraded.length > 0) {
+    console.warn(
+      `[store] workspace ${typeof ws.id === 'string' ? ws.id : '(unknown id)'} degraded on load: ${degraded.join('; ')}`
+    );
+  }
   ws.autoPublishEnabled = false;
   if (
     ws.publishingPolicyDecision !== 'manual_handover_only' &&
@@ -535,24 +619,19 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   if (ws.geminiKeySource !== 'platform' && ws.geminiKeySource !== 'user_env') {
     ws.geminiKeySource = 'platform';
   }
-  if (!ws.costLimits) {
-    ws.costLimits = { ...DEFAULT_COST_LIMITS };
-  } else {
-    ws.costLimits = {
-      maxPerReelUsd:
-        typeof ws.costLimits.maxPerReelUsd === 'number' && ws.costLimits.maxPerReelUsd > 0
-          ? ws.costLimits.maxPerReelUsd
-          : DEFAULT_COST_LIMITS.maxPerReelUsd,
-      maxDailyUsd:
-        typeof ws.costLimits.maxDailyUsd === 'number' && ws.costLimits.maxDailyUsd > 0
-          ? ws.costLimits.maxDailyUsd
-          : DEFAULT_COST_LIMITS.maxDailyUsd,
-      maxMonthlyUsd:
-        typeof ws.costLimits.maxMonthlyUsd === 'number' && ws.costLimits.maxMonthlyUsd > 0
-          ? ws.costLimits.maxMonthlyUsd
-          : DEFAULT_COST_LIMITS.maxMonthlyUsd,
-    };
-  }
+  // Spend caps must be finite and sane (batch 39): Infinity/1e308
+  // in a forged/corrupt record previously removed the cap entirely.
+  // Anything corrupt falls back to the default cap, never uncapped.
+  const saneCap = (value: unknown, fallback: number): number =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 100_000
+      ? value
+      : fallback;
+  const storedLimits: Record<string, unknown> = isRecord(ws.costLimits) ? ws.costLimits : {};
+  ws.costLimits = {
+    maxPerReelUsd: saneCap(storedLimits.maxPerReelUsd, DEFAULT_COST_LIMITS.maxPerReelUsd),
+    maxDailyUsd: saneCap(storedLimits.maxDailyUsd, DEFAULT_COST_LIMITS.maxDailyUsd),
+    maxMonthlyUsd: saneCap(storedLimits.maxMonthlyUsd, DEFAULT_COST_LIMITS.maxMonthlyUsd),
+  };
   if (!ws.overnightInbox) {
     ws.overnightInbox = {
       status: 'missed',
@@ -584,15 +663,143 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
       'Fake income or guaranteed view claims',
     ];
   }
-  if (!ws.voiceProfile.safetyLevel) ws.voiceProfile.safetyLevel = 'balanced';
-  if (!ws.voiceProfile.weeklyTargetReels) ws.voiceProfile.weeklyTargetReels = 3;
-  if (!ws.voiceProfile.pendingProposals) ws.voiceProfile.pendingProposals = [];
-  if (!ws.voiceProfile.historySnapshots) ws.voiceProfile.historySnapshots = [];
+  if (!['cautious', 'balanced', 'direct'].includes(ws.voiceProfile.safetyLevel)) {
+    ws.voiceProfile.safetyLevel = 'balanced';
+  }
+  if (typeof ws.voiceProfile.weeklyTargetReels !== 'number'
+    || !Number.isFinite(ws.voiceProfile.weeklyTargetReels)
+    || ws.voiceProfile.weeklyTargetReels <= 0) {
+    ws.voiceProfile.weeklyTargetReels = 3;
+  }
+  for (const field of ['dos', 'donts', 'offLimitsTopics', 'learnedEdits', 'pendingProposals', 'historySnapshots'] as const) {
+    if (!Array.isArray(ws.voiceProfile[field])) {
+      (ws.voiceProfile as unknown as Record<string, unknown>)[field] = field === 'offLimitsTopics'
+        ? [
+            'Communal tension, religion-baiting, or caste politics',
+            'Glamorising self-harm or substance abuse',
+            'Fake income or guaranteed view claims',
+          ]
+        : [];
+    }
+  }
+  if (!isRecord(ws.overnightInbox)) {
+    ws.overnightInbox = {
+      status: 'missed',
+      note: 'Missed — no overnight background scheduler is registered yet. Paste messages manually to draft replies.',
+    };
+  }
+  if (!isRecord(ws.accountHealth)) {
+    ws.accountHealth = {
+      accountType: ws.id === 'dead_deeds' ? 'Personal (switch to Public Creator recommended)' : 'Public Creator',
+      recommendationEligible: 'Unknown — Instagram API not connected yet',
+      trialReelsUnlocked: false,
+      policyWatchLastChecked: '2026-12-05',
+      warnings: [],
+    };
+  }
 
-  // Normalize existing runs gracefully
-  ws.reelRuns = (ws.reelRuns ?? []).map((run) => {
+  // Normalize existing runs gracefully (corrupt entries dropped,
+  // never throw-brick the whole workspace load — batch 39).
+  ws.reelRuns = (Array.isArray(ws.reelRuns) ? ws.reelRuns : [])
+    .filter((run) => isRecord(run))
+    .map((run) => {
     const r = { ...run };
     if (typeof r.durationMs !== 'number') r.durationMs = 0;
+    // Batch 20B: persisted buyerDetail is the exact sendableDetail
+    // the run used. Sanitize on load (corrupt/oversized values
+    // trimmed to the payload cap; non-strings dropped) — old
+    // records without the field stay without it, never backfilled
+    // from current intake or invented.
+    if (typeof r.buyerDetail === 'string') {
+      const clean = r.buyerDetail.trim().slice(0, 600);
+      if (clean) r.buyerDetail = clean;
+      else delete r.buyerDetail;
+    } else if (r.buyerDetail !== undefined) {
+      delete r.buyerDetail;
+    }
+    // Batch 23A: script audit summary is recomputed from the run's
+    // scenes/hook/buyerDetail on every load (tamper-proof recompute,
+    // same discipline as stock licence flags) — a stored "passed"
+    // cannot survive reload, and an unverifiable record is dropped
+    // (absence = unrecorded, never passed). Legacy runs without the
+    // field stay without it; approval still recomputes the gate.
+    if (r.scriptAudit !== undefined) {
+      const sanitized = sanitizeScriptAuditRecord(r.scriptAudit, r);
+      if (sanitized) r.scriptAudit = sanitized;
+      else delete r.scriptAudit;
+    }
+    // Batch 26A: persisted audio-hook evidence is sanitised on load
+    // (corrupt fields degrade to unmeasured; an unverifiable record
+    // is dropped, absence = unmeasured, never passed). Legacy runs
+    // without the field stay without it — never backfilled from
+    // today's artefacts; approval warns unmeasured, disclosed.
+    if (r.audioHookEvidence !== undefined) {
+      const sanitized = sanitizeAudioHookEvidence(r.audioHookEvidence);
+      if (sanitized) r.audioHookEvidence = sanitized;
+      else delete r.audioHookEvidence;
+    }
+    // Batch 29: persisted visual-measurement evidence is sanitised
+    // on load (corrupt fields degrade to unmeasured; an unverifiable
+    // record is dropped, absence = unmeasured, never passed). Legacy
+    // runs without the field stay without it — never backfilled.
+    if (r.visualEvidence !== undefined) {
+      const sanitized = sanitizeVisualEvidence(r.visualEvidence);
+      if (sanitized) r.visualEvidence = sanitized;
+      else delete r.visualEvidence;
+    }
+    // Batch 29: stock licence snapshot flags are recomputed from the
+    // licence label on load, so a tampered commercialAllowed=true
+    // cannot survive a reload (the batch-28 snapshot audit also
+    // recomputes at approval; defence in depth). Absent snapshot
+    // stays absent — licence unrecorded, never backfilled.
+    if (r.stockLicencePicks !== undefined) {
+      r.stockLicencePicks = sanitizeStockLicencePicks(r.stockLicencePicks);
+    }
+    // Batch 30: persisted ducking envelope is sanitised on load —
+    // corrupt fields or a gain curve that does not re-derive from
+    // the stored inputs (tampered) drop the record; absence reads
+    // unmeasured at approval, never passed, never backfilled.
+    if (r.duckingEnvelope !== undefined) {
+      const sanitized = sanitizeDuckingEnvelope(r.duckingEnvelope);
+      if (sanitized) r.duckingEnvelope = sanitized;
+      else delete r.duckingEnvelope;
+    }
+    // Batch 30/31B: night-luminance samples (written by the batch
+    // 31B sampler) are shape-capped on load but values are NOT
+    // repaired — corrupt durations/sources must survive to the
+    // approval gate, which hard-blocks them. A non-array/oversized
+    // record is dropped (unmeasured, disclosed), never backfilled.
+    if (r.nightLuminanceSamples !== undefined) {
+      const sanitized = sanitizeNightLuminanceSamples(r.nightLuminanceSamples);
+      if (sanitized) r.nightLuminanceSamples = sanitized;
+      else delete r.nightLuminanceSamples;
+    }
+    // Batch 31B: sampler provenance record is strict-sanitized on
+    // load; a corrupt/tampered record drops whole (provenance
+    // unrecorded — the raw samples still face the strict audit).
+    if (r.nightSampler !== undefined) {
+      const sanitized = sanitizeNightSamplerRecord(r.nightSampler);
+      if (sanitized) r.nightSampler = sanitized;
+      else delete r.nightSampler;
+    }
+    // Batch 32: rendered-composite night record (written at server
+    // render) is strict-sanitized on load; verdict/brightShare
+    // recompute from the raw samples, corrupt provenance drops
+    // whole (composite unmeasured, never a pass, never backfilled).
+    const compositeHolder = r as unknown as {
+      compositeNight?: unknown;
+      lastExport?: { compositeNight?: unknown };
+    };
+    if (compositeHolder.compositeNight !== undefined) {
+      const sanitized = sanitizeCompositeNightRecord(compositeHolder.compositeNight);
+      if (sanitized) compositeHolder.compositeNight = sanitized;
+      else delete compositeHolder.compositeNight;
+    }
+    if (compositeHolder.lastExport?.compositeNight !== undefined) {
+      const sanitized = sanitizeCompositeNightRecord(compositeHolder.lastExport.compositeNight);
+      if (sanitized) compositeHolder.lastExport.compositeNight = sanitized;
+      else delete compositeHolder.lastExport.compositeNight;
+    }
     if (!r.keySource) r.keySource = 'platform';
     if (!r.keySourceLabel) r.keySourceLabel = getKeySourceDisplayLabel(r.keySource);
     if (!r.recommendedFormat) r.recommendedFormat = 'reel';
@@ -601,7 +808,7 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
     if (!r.trendFreshnessNote) {
       r.trendFreshnessNote =
         r.trendsChecked?.length > 0
-          ? `Checked ${r.trendsChecked.length} signal(s) on ${r.createdAt.slice(0, 10)}.`
+          ? `Checked ${r.trendsChecked.length} signal(s) on ${typeof r.createdAt === 'string' ? r.createdAt.slice(0, 10) : 'an unrecorded date'}.`
           : 'No live web trend data attached — built strictly from creator-owned material.';
     }
     if (!r.audioTrackNote) {
@@ -616,6 +823,26 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
     }
     if (!Array.isArray(r.versions)) {
       r.versions = [];
+    }
+    // Batch 8 disclosure repair: runs generated before the fix could
+    // label a human-recorded take as synthetic voice (pipeline derived
+    // usesAiVoice from audio presence). Re-derive from the voice
+    // source on every load; idempotent, and only rewrites fields that
+    // contradict the source. Note: a corrected disclosureText changes
+    // the approval fingerprint, so a previously approved run whose
+    // disclosure was wrong will need re-approval — intended.
+    {
+      const fixed = correctRunDisclosure(r as Parameters<typeof correctRunDisclosure>[0]);
+      if (fixed.corrected) {
+        r.aiDisclosure = fixed.aiDisclosure;
+        if (fixed.youtubeHandover) r.youtubeHandover = fixed.youtubeHandover;
+      }
+      // Guided-take staleness: script edited after recording => stale.
+      const gt = (r as { guidedTake?: { scriptHash?: string; status?: string } }).guidedTake;
+      if (gt?.scriptHash && Array.isArray(r.scenes)) {
+        const currentHash = scriptHashForLines(r.scenes.map((s) => s.voiceoverLine ?? ''));
+        gt.status = gt.scriptHash === currentHash ? 'current' : 'stale';
+      }
     }
     if (!r.technicalChecks && Array.isArray(r.scenes) && r.scenes.length > 0) {
       const usedMats = ws.materials.filter((m) => (r.usedCreatorMaterialIds ?? []).includes(m.id));
@@ -660,7 +887,9 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   });
 
   // Normalize outcomes so undefined becomes null (never 0)
-  ws.outcomes = (ws.outcomes ?? []).map((o) => {
+  ws.outcomes = (Array.isArray(ws.outcomes) ? ws.outcomes : [])
+    .filter((o) => isRecord(o))
+    .map((o) => {
     const legacy = o as unknown as Record<string, unknown>;
     return {
       id: o.id,
@@ -706,6 +935,16 @@ function normalizeWorkspace(raw: CreatorWorkspace): CreatorWorkspace {
   ws.agencyLibrary = Array.isArray(ws.agencyLibrary) ? ws.agencyLibrary : [];
   ws.agencyClipDrafts = Array.isArray(ws.agencyClipDrafts) ? ws.agencyClipDrafts : [];
   ws.scheduledPosts = Array.isArray(ws.scheduledPosts) ? ws.scheduledPosts : [];
+  // Batch 27C trial slice: persisted first-3s trial records are
+  // re-validated on every load (corrupt/duplicate/unknown-cell
+  // results dropped, quota recomputed, unverifiable records dropped
+  // whole). Absent field stays absent — no results are invented or
+  // backfilled for workspaces that never saved a trial.
+  if (ws.first3sTrialRecords !== undefined) {
+    const sanitized = sanitizePersistedTrialRecords(ws.first3sTrialRecords);
+    if (sanitized.length > 0) ws.first3sTrialRecords = sanitized;
+    else delete ws.first3sTrialRecords;
+  }
   getCostLedger(ws); // seed persistent cost ledger if absent/invalid
 
   return ws;
@@ -813,11 +1052,48 @@ export function readJsonWithBackup<T>(filePath: string): T | null {
 export function loadCreatorWorkspace(creatorId: string): CreatorWorkspace | null {
   const filePath = resolveWorkspacePath(creatorId);
   const parsed = readJsonWithBackup<CreatorWorkspace>(filePath);
-  return parsed ? normalizeWorkspace(parsed) : null;
+  if (!parsed) return null;
+  try {
+    return normalizeWorkspace(parsed);
+  } catch (err) {
+    // Quarantine (batch 39): one corrupt workspace reads as absent
+    // with the file left untouched for repair — it must not brick
+    // every route or the other workspaces' loads.
+    console.error(`Workspace ${creatorId} is corrupt and quarantined on load:`, err);
+    return null;
+  }
 }
 
 export function saveCreatorWorkspace(workspace: CreatorWorkspace): void {
   writeJsonAtomic(resolveWorkspacePath(workspace.id), workspace);
+}
+
+/**
+ * Batch 27C trial slice: validate + append one persisted first-3s
+ * trial record to the workspace (caller saves). The raw record is
+ * sanitised through the same load path, so a hand-crafted payload
+ * cannot store unvalidated counts; an unverifiable record throws
+ * and nothing is appended. Re-saving an existing id dedupes (first
+ * snapshot stands). Approval state and posting are untouched —
+ * recording results approves and posts nothing.
+ */
+export function appendTrialRecordToWorkspace(
+  ws: CreatorWorkspace,
+  rawRecord: unknown,
+): { record: PersistedTrialRecord; deduped: boolean; droppedOldest: boolean } {
+  const record = sanitizePersistedTrialRecord(rawRecord);
+  if (!record) {
+    throw new Error(
+      'Trial record could not be validated: it needs a plan snapshot with an anchor cell and at least one result that passes the trial result schema for a planned cell. Nothing was saved.',
+    );
+  }
+  const { records, deduped, droppedOldest } = appendPersistedTrialRecord(
+    ws.first3sTrialRecords ?? [],
+    record,
+  );
+  ws.first3sTrialRecords = records;
+  const stored = records.find((r) => r.id === record.id) ?? record;
+  return { record: stored, deduped, droppedOldest };
 }
 
 /**

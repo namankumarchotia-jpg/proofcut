@@ -7,6 +7,15 @@
  *   openVideoFile / probeLocalFile / extractSegment / revealInFolder
  *   / encoderStatus / appInfo
  *
+ * Batch 88 owner fixes (batch87 hunt item 1): updates install
+ * only on the explicit restart approval (never on quit), one
+ * extract at a time, update-check/open-dialog IPC is rate
+ * limited, the handshake response is byte-capped, picked files
+ * are extension/size re-checked before allowlisting, probe
+ * output is screened, error logs carry codes only, the encoder
+ * cache expires and invalidates on failure, createWindow cannot
+ * double-spawn, and IPC senders must be the main window itself.
+ *
  * Security: contextIsolation on, nodeIntegration off, sandbox on.
  * The renderer can only touch files the user picked in the native
  * dialog (DesktopPathAllowlist). No arbitrary path from web content.
@@ -19,6 +28,18 @@ import http from 'node:http';
 import path from 'node:path';
 import { DesktopPathAllowlist, validateSegment } from './allowlist';
 import { encoderArgs, parseFfmpegEncoders, selectEncoder, type EncoderStatus } from './encoder';
+import {
+  MAX_CONCURRENT_EXTRACTS,
+  MAX_HANDSHAKE_BYTES,
+  OPEN_DIALOG_MIN_INTERVAL_MS,
+  PICKED_IMAGE_EXTENSIONS,
+  PICKED_VIDEO_EXTENSIONS,
+  UPDATE_CHECK_IPC_MIN_INTERVAL_MS,
+  ipcRateLimited,
+  pickedFileAcceptable,
+  screenProbeOutput,
+  screenedErrorDetail,
+} from './mainGuards';
 import { autoUpdater } from 'electron-updater';
 import {
   DESKTOP_TOKEN_COOKIE,
@@ -49,6 +70,12 @@ const DESKTOP_TOKEN = randomBytes(32).toString('base64url');
 const allowlist = new DesktopPathAllowlist();
 let serverChild: ChildProcess | null = null;
 let encoderCache: EncoderStatus | null = null;
+let encoderCacheAtMs = 0;
+const ENCODER_CACHE_TTL_MS = 60_000;
+let activeExtracts = 0;
+let openDialogInFlight = false;
+let lastOpenDialogAtMs: number | null = null;
+let lastUpdateCheckIpcAtMs: number | null = null;
 
 function appRoot(): string {
   // Dev: repo root (desktop/dist/main.cjs -> ../../). Packaged: app path.
@@ -114,7 +141,9 @@ function startServer(): ChildProcess {
         console.warn('[desktop] userData/dist is a real folder; leaving it untouched');
       }
     } catch (err) {
-      console.warn('[desktop] could not link dist into userData', err);
+      console.warn(
+        `[desktop] could not link dist into userData (${screenedErrorDetail(err)})`,
+      );
     }
   }
   const child = app.isPackaged
@@ -167,7 +196,25 @@ function waitForServer(child: ChildProcess, timeoutMs = 60_000): Promise<void> {
         `http://127.0.0.1:${PORT}/api/desktop/handshake?nonce=${nonce}`,
         (res) => {
           const chunks: Buffer[] = [];
-          res.on('data', (c: Buffer) => chunks.push(c));
+          let totalBytes = 0;
+          res.on('data', (c: Buffer) => {
+            totalBytes += c.length;
+            if (totalBytes > MAX_HANDSHAKE_BYTES) {
+              // A port squatter streaming unbounded bytes: destroy
+              // and fail closed instead of buffering into memory.
+              req.destroy();
+              finish(() =>
+                reject(
+                  new Error(
+                    `Another app is already using ProofCut's local port (${PORT}), ` +
+                      'so ProofCut will not open it. Close that app and try again.',
+                  ),
+                ),
+              );
+              return;
+            }
+            chunks.push(c);
+          });
           res.on('end', () => {
             if (res.statusCode !== 200) return retry();
             let proof = '';
@@ -227,7 +274,8 @@ function execFileP(
 /** Plain-language FFmpeg errors; raw stderr/paths stay in the log. */
 function plainFfmpegError(err: unknown, action: string): Error {
   const code = (err as NodeJS.ErrnoException | null)?.code;
-  console.error(`[desktop] ${action} failed`, err);
+  // Screened log: error code only, never raw stderr/paths.
+  console.error(`[desktop] ${action} failed (${screenedErrorDetail(err)})`);
   if (code === 'ENOENT') {
     return new Error(
       'FFmpeg was not found on this computer, so ProofCut cannot read or export local video yet. ' +
@@ -261,7 +309,10 @@ function canonicalAllowedFile(filePath: unknown): string {
 }
 
 async function getEncoderStatus(): Promise<EncoderStatus> {
-  if (encoderCache) return encoderCache;
+  if (encoderCache && Date.now() - encoderCacheAtMs < ENCODER_CACHE_TTL_MS) {
+    return encoderCache;
+  }
+  encoderCache = null;
   try {
     const { stdout, stderr } = await execFileP(
       ffmpegBin('ffmpeg'),
@@ -271,9 +322,13 @@ async function getEncoderStatus(): Promise<EncoderStatus> {
     const status = selectEncoder(process.platform, parseFfmpegEncoders(stdout + stderr));
     // Cache only a working result: if FFmpeg is installed later in
     // the session, the next check must see it without a restart.
-    if (status.available.length) encoderCache = status;
+    if (status.available.length) {
+      encoderCache = status;
+      encoderCacheAtMs = Date.now();
+    }
     return status;
   } catch {
+    encoderCache = null;
     return selectEncoder(process.platform, new Set<string>());
   }
 }
@@ -292,19 +347,15 @@ async function probeFile(filePath: string) {
   } catch (err) {
     throw plainFfmpegError(err, 'read that file');
   }
-  const data = JSON.parse(stdout) as {
-    format?: { duration?: string };
-    streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number }[];
-  };
-  const video = data.streams?.find((s) => s.codec_type === 'video');
-  return {
-    path: filePath,
-    durationSec: data.format?.duration ? Number(data.format.duration) : null,
-    width: video?.width ?? null,
-    height: video?.height ?? null,
-    videoCodec: video?.codec_name ?? null,
-    hasAudio: Boolean(data.streams?.some((s) => s.codec_type === 'audio')),
-  };
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw plainFfmpegError(new Error('unreadable probe output'), 'read that file');
+  }
+  // Finite/bounded duration and dimensions, screened codec name:
+  // corrupt probe values become null, never NaN/Infinity facts.
+  return { path: filePath, ...screenProbeOutput(data) };
 }
 
 let updateState: UpdateState = initialUpdateState('0.0.0');
@@ -342,8 +393,8 @@ async function checkForUpdates(force = false): Promise<UpdateState> {
 
 /**
  * Mainstream auto-update: check on launch, re-check every 4 hours,
- * download in the background, install on quit or via the renderer's
- * "Restart to update" button. Feed is GitHub Releases of the public
+ * and install ONLY via the renderer's explicit "Restart to update"
+ * approval — never on quit. Feed is GitHub Releases of the public
  * repo (package.json build.publish). Unsigned test builds update the
  * same way; integrity is the sha512 in latest.yml.
  */
@@ -360,7 +411,11 @@ function initAutoUpdate(): void {
   // Unsigned builds must not auto-download updates (Claude review):
   // check + notify only until code signing exists.
   autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = true;
+  // Batch 88: a downloaded update must not install on quit. The
+  // only install path is the renderer's explicit restart approval
+  // (proofcut:installUpdate, gated on canRestartToUpdate), so the
+  // human always chooses when the unsigned build is replaced.
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on('update-available', (info) =>
     setUpdateState({ type: 'available', version: info.version }),
   );
@@ -383,10 +438,17 @@ function initAutoUpdate(): void {
   setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);
 }
 
-/** IPC is only for our own loopback page, never a stray frame. */
+/**
+ * IPC is only for our own loopback page, never a stray frame:
+ * the sender must be the main window's webContents, in its main
+ * frame, on the trusted loopback URL (URL alone is not enough).
+ */
 function assertTrustedSender(event: IpcMainInvokeEvent): void {
   const url = event.senderFrame?.url ?? '';
-  if (!isTrustedAppUrl(url, PORT)) {
+  if (!mainWindow || mainWindow.isDestroyed()
+    || event.sender !== mainWindow.webContents
+    || event.senderFrame !== event.sender.mainFrame
+    || !isTrustedAppUrl(url, PORT)) {
     throw new Error('That request did not come from the ProofCut app window.');
   }
 }
@@ -394,15 +456,26 @@ function assertTrustedSender(event: IpcMainInvokeEvent): void {
 function registerIpc(): void {
   ipcMain.handle('proofcut:openVideoFile', async (event) => {
     assertTrustedSender(event);
-    const result = await dialog.showOpenDialog({
-      title: 'Open a local video',
-      properties: ['openFile'],
-      filters: [
-        { name: 'Video', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v', '3gp', 'mpg', 'mpeg'] },
-        { name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp', 'heic', 'heif'] },
-        { name: 'All files', extensions: ['*'] },
-      ],
-    });
+    // Dialog spam guard: one dialog at a time, rate limited.
+    if (openDialogInFlight
+      || ipcRateLimited(lastOpenDialogAtMs, Date.now(), OPEN_DIALOG_MIN_INTERVAL_MS)) {
+      return null;
+    }
+    openDialogInFlight = true;
+    lastOpenDialogAtMs = Date.now();
+    let result: Electron.OpenDialogReturnValue;
+    try {
+      result = await dialog.showOpenDialog({
+        title: 'Open a local video',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Video', extensions: [...PICKED_VIDEO_EXTENSIONS] },
+          { name: 'Image', extensions: [...PICKED_IMAGE_EXTENSIONS] },
+        ],
+      });
+    } finally {
+      openDialogInFlight = false;
+    }
     if (result.canceled || !result.filePaths[0]) return null;
     let picked: string;
     let sizeBytes: number;
@@ -413,6 +486,13 @@ function registerIpc(): void {
       sizeBytes = stat.size;
     } catch {
       throw new Error('That file could not be opened. Pick a video file and try again.');
+    }
+    // Re-check extension + size after the pick (the dialog filter
+    // is a hint, not a guarantee) before allowlisting anything.
+    if (!pickedFileAcceptable(path.basename(picked), sizeBytes)) {
+      throw new Error(
+        'That file is not a supported video or image, or it is too large. Pick a video file and try again.',
+      );
     }
     allowlist.add(picked);
     return { path: picked, name: path.basename(picked), sizeBytes };
@@ -427,71 +507,98 @@ function registerIpc(): void {
     'proofcut:extractSegment',
     async (event, req: { path: string; startSec: number; endSec: number }) => {
       assertTrustedSender(event);
-      if (!req || typeof req !== 'object') {
-        throw new Error('Pick a file and a segment first.');
+      // Concurrency cap: one ffmpeg extract at a time; parallel
+      // requests are refused plainly instead of piling up 30-min
+      // encodes. The slot is held for the whole handler.
+      if (activeExtracts >= MAX_CONCURRENT_EXTRACTS) {
+        throw new Error('An export is already running. Wait for it to finish, then try again.');
       }
-      const inputPath = canonicalAllowedFile(req.path);
-      const probe = await probeFile(inputPath);
-      if (!probe.videoCodec) {
-        throw new Error('That file has no video track, so there is no segment to extract.');
-      }
-      const check = validateSegment(req, probe.durationSec);
-      if (!check.ok) throw new Error(check.error);
-      const status = await getEncoderStatus();
-      if (!status.available.length) {
-        throw new Error(
-          'No H.264 encoder was found (FFmpeg missing or built without one), so ProofCut cannot export yet. ' +
-            'Install FFmpeg, then try again.',
-        );
-      }
-      const outDir = path.join(app.getPath('userData'), 'exports');
-      fs.mkdirSync(outDir, { recursive: true });
-      const base = sanitizeExportBase(path.basename(inputPath));
-      // Unique name: never silently overwrite an earlier export, and
-      // concurrent extracts of the same segment cannot race one file.
-      const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const outputPath = path.join(
-        outDir,
-        `${base}-${req.startSec}s-${req.endSec}s-${stamp}.mp4`,
-      );
-      const timeoutMs = Math.min(
-        30 * 60_000,
-        Math.max(120_000, (check.lengthSec ?? 30) * 3_000),
-      );
-      const run = (encoder: typeof status.selected) =>
-        execFileP(
-          ffmpegBin('ffmpeg'),
-          [
-            '-y', '-ss', String(req.startSec), '-to', String(req.endSec), '-i', inputPath,
-            '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920',
-            ...encoderArgs(encoder),
-            '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outputPath,
-          ],
-          timeoutMs,
-        );
-      const finish = (encoderUsed: typeof status.selected, hardware: boolean) => {
-        const canonicalOut = fs.realpathSync(outputPath);
-        allowlist.add(canonicalOut);
-        return { outputPath: canonicalOut, encoderUsed, hardware };
-      };
+      activeExtracts += 1;
       try {
-        await run(status.selected);
-        return finish(status.selected, status.hardware);
-      } catch (err) {
-        if (!status.hardware || !status.available.includes('libx264')) {
-          throw plainFfmpegError(err, 'export that segment');
-        }
-        // GPU encoder listed but driver/GPU failed: fall back to CPU.
-        console.warn('[desktop] hardware encode failed, falling back to libx264', err);
-        try {
-          await run('libx264');
-        } catch (fallbackErr) {
-          throw plainFfmpegError(fallbackErr, 'export that segment');
-        }
-        return finish('libx264', false);
+        return await extractSegmentChecked(req);
+      } finally {
+        activeExtracts -= 1;
       }
     },
   );
+
+  async function extractSegmentChecked(
+    req: { path: string; startSec: number; endSec: number },
+  ) {
+    if (!req || typeof req !== 'object' || Array.isArray(req)
+      || Object.keys(req).sort().join(',') !== 'endSec,path,startSec') {
+      throw new Error('Pick a file and a segment first.');
+    }
+    const inputPath = canonicalAllowedFile(req.path);
+    const probe = await probeFile(inputPath);
+    if (!probe.videoCodec) {
+      throw new Error('That file has no video track, so there is no segment to extract.');
+    }
+    const check = validateSegment(req, probe.durationSec);
+    if (!check.ok) throw new Error(check.error);
+    const status = await getEncoderStatus();
+    if (!status.available.length || !status.selected) {
+      throw new Error(
+        'No H.264 encoder was found (FFmpeg missing or built without one), so ProofCut cannot export yet. ' +
+          'Install FFmpeg, then try again.',
+      );
+    }
+    const outDir = path.join(app.getPath('userData'), 'exports');
+    fs.mkdirSync(outDir, { recursive: true });
+    const base = sanitizeExportBase(path.basename(inputPath));
+    // Unique name: never silently overwrite an earlier export, and
+    // concurrent extracts of the same segment cannot race one file.
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const outputPath = path.join(
+      outDir,
+      `${base}-${req.startSec}s-${req.endSec}s-${stamp}.mp4`,
+    );
+    const timeoutMs = Math.min(
+      30 * 60_000,
+      Math.max(120_000, (check.lengthSec ?? 30) * 3_000),
+    );
+    const selectedEncoder = status.selected;
+    const run = (encoder: NonNullable<typeof status.selected>) =>
+      execFileP(
+        ffmpegBin('ffmpeg'),
+        [
+          '-y', '-ss', String(req.startSec), '-to', String(req.endSec), '-i', inputPath,
+          '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920',
+          ...encoderArgs(encoder),
+          '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outputPath,
+        ],
+        timeoutMs,
+      );
+    const finish = (
+      encoderUsed: NonNullable<typeof status.selected>, hardware: boolean,
+    ) => {
+      const canonicalOut = fs.realpathSync(outputPath);
+      allowlist.add(canonicalOut);
+      return { outputPath: canonicalOut, encoderUsed, hardware };
+    };
+    try {
+      await run(selectedEncoder);
+      return finish(selectedEncoder, status.hardware);
+    } catch (err) {
+      // The cached encoder picture just proved stale: drop it so
+      // the next status check re-probes FFmpeg.
+      encoderCache = null;
+      if (!status.hardware || !status.available.includes('libx264')) {
+        throw plainFfmpegError(err, 'export that segment');
+      }
+      // GPU encoder listed but driver/GPU failed: fall back to CPU.
+      console.warn(
+        `[desktop] hardware encode failed (${screenedErrorDetail(err)}), falling back to libx264`,
+      );
+      try {
+        await run('libx264');
+      } catch (fallbackErr) {
+        encoderCache = null;
+        throw plainFfmpegError(fallbackErr, 'export that segment');
+      }
+      return finish('libx264', false);
+    }
+  }
 
   ipcMain.handle('proofcut:revealInFolder', async (event, filePath: string) => {
     assertTrustedSender(event);
@@ -508,7 +615,15 @@ function registerIpc(): void {
   });
   ipcMain.handle('proofcut:checkForUpdates', async (event) => {
     assertTrustedSender(event);
-    // Manual click: always check, even inside the 4-hour interval.
+    // Manual click checks even inside the 4-hour interval, but
+    // IPC spam is rate limited: inside the window the current
+    // state is returned without hitting the update feed again.
+    if (ipcRateLimited(
+      lastUpdateCheckIpcAtMs, Date.now(), UPDATE_CHECK_IPC_MIN_INTERVAL_MS,
+    )) {
+      return updateState;
+    }
+    lastUpdateCheckIpcAtMs = Date.now();
     return checkForUpdates(true);
   });
   ipcMain.handle('proofcut:installUpdate', async (event) => {
@@ -541,7 +656,22 @@ function killServer(): void {
   }
 }
 
-async function createWindow(): Promise<void> {
+let createWindowInFlight: Promise<void> | null = null;
+
+/**
+ * Concurrent calls (ready + activate + second-instance) share one
+ * in-flight creation instead of both passing the mainWindow null
+ * check and spawning two servers/windows.
+ */
+function createWindow(): Promise<void> {
+  if (createWindowInFlight) return createWindowInFlight;
+  createWindowInFlight = createWindowOnce().finally(() => {
+    createWindowInFlight = null;
+  });
+  return createWindowInFlight;
+}
+
+async function createWindowOnce(): Promise<void> {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -624,7 +754,7 @@ if (!gotSingleInstanceLock) {
     try {
       await createWindow();
     } catch (err) {
-      console.error('[desktop] startup failed', err);
+      console.error(`[desktop] startup failed (${screenedErrorDetail(err)})`);
       dialog.showErrorBox(
         'ProofCut could not start',
         err instanceof Error ? err.message : 'The local ProofCut server did not start.',
@@ -635,7 +765,8 @@ if (!gotSingleInstanceLock) {
     }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        void createWindow().catch((err) => console.error('[desktop] reopen failed', err));
+        void createWindow().catch((err) =>
+          console.error(`[desktop] reopen failed (${screenedErrorDetail(err)})`));
       }
     });
   });

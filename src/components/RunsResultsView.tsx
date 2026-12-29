@@ -19,7 +19,12 @@ import {
 } from '../lib/costCalculator';
 import { PLAIN_COPY } from '../lib/uiV2';
 import { canApproveReel } from '../lib/critiqueRules';
+import { scriptGateForRun } from '../lib/scriptAuditGate';
+import { approvalAuditsForRun } from '../lib/batch25Wiring';
+import { describeAudioHookEvidence } from '../lib/audioHookEvidence';
+import type { ProofCutMode } from '../lib/personalMode';
 import { computeProofSummary, interpretPostOutcome } from '../lib/proofStats';
+import { outcomeGate, proofGateForOutcomes } from '../lib/batch28Wiring';
 import { computeLocalAnalytics } from '../lib/desktopFeatures';
 import {
   buildThumbnailOptionsBlueprint,
@@ -31,6 +36,8 @@ interface RunsResultsViewProps {
   workspace: CreatorWorkspace;
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
   onOpenRunInStudio: (runId: string) => void;
+  /** Batch 23A: personal warns on the script/quality gates, agency blocks. */
+  mode?: ProofCutMode;
 }
 
 function fmtBlank(val: number | null | undefined, suffix = ''): string {
@@ -42,8 +49,15 @@ export function RunsResultsView({
   workspace,
   onWorkspaceUpdated,
   onOpenRunInStudio,
+  mode = 'agency',
 }: RunsResultsViewProps) {
-  const summary = computeProofSummary(workspace.baseline, workspace.outcomes);
+  // Batch 28: plausibility audit gates the proof surface — corrupt
+  // outcome rows are excluded from client-facing proof numbers and
+  // disclosed, never averaged in (no 500% saves-per-reach).
+  const proofGate = proofGateForOutcomes(workspace.outcomes, {
+    baselineFollowers: workspace.baseline.followers,
+  });
+  const summary = computeProofSummary(workspace.baseline, proofGate.allowedOutcomes);
   const localAnalytics = computeLocalAnalytics(
     workspace.reelRuns,
     workspace.outcomes,
@@ -85,6 +99,7 @@ export function RunsResultsView({
   const [followerDelta, setFollowerDelta] = useState('');
   const [notes, setNotes] = useState('');
   const [outcomeBusy, setOutcomeBusy] = useState(false);
+  const [outcomeMsg, setOutcomeMsg] = useState<string | null>(null);
 
   // Calibration Yardstick state
   const [yardstick, setYardstick] = useState<YardstickTestResult | null>(null);
@@ -144,6 +159,23 @@ export function RunsResultsView({
   async function handleLogOutcome(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
+    // Batch 28: corrupt hand-copied numbers block logging; warns
+    // (e.g. saves above reach) are disclosed but still loggable.
+    const num = (v: string) => (v.trim() === '' ? null : Number(v));
+    const gate = outcomeGate(
+      {
+        views: num(views), reach: num(reach), saves: num(saves),
+        shares: num(shares), likes: num(likes),
+        avgWatchTimeSec: num(avgWatchTimeSec), skipRatePct: num(skipRatePct),
+        followerDelta: num(followerDelta),
+      },
+      { baselineFollowers: workspace.baseline.followers },
+    );
+    if (!gate.allowed) {
+      setOutcomeMsg(`Not saved — ${gate.blocks.join(' ')}`);
+      return;
+    }
+    setOutcomeMsg(gate.warns.length ? `Warning: ${gate.warns.join(' ')}` : null);
     setOutcomeBusy(true);
     try {
       const resp = await fetch(`/api/creators/${workspace.id}/outcomes`, {
@@ -168,6 +200,9 @@ export function RunsResultsView({
         }),
       });
       const data = await resp.json();
+      if (!resp.ok) {
+        setOutcomeMsg(data.error || 'Could not save this result.');
+      }
       if (resp.ok) {
         onWorkspaceUpdated(data.workspace);
         setLinkedRunId('');
@@ -569,7 +604,11 @@ export function RunsResultsView({
                             eyesAndEars: run.eyesAndEars,
                           });
                         const retentionRead =
-                          run.retentionRead ?? computeRetentionRead(run.scenes, hookScore);
+                          run.retentionRead ??
+                          computeRetentionRead(run.scenes, hookScore, {
+                            hook: run.hook,
+                            eyesAndEars: run.eyesAndEars,
+                          });
                         const thumbOptions = run.thumbnailOptions?.length
                           ? run.thumbnailOptions
                           : buildThumbnailOptionsBlueprint({
@@ -578,6 +617,9 @@ export function RunsResultsView({
                               eyesAndEars: run.eyesAndEars,
                             });
                         const gate = canApproveReel(run);
+                        const scriptGate = scriptGateForRun(run, mode);
+                        const scriptAudit = run.scriptAudit ?? scriptGate?.record ?? null;
+                        const approvalAudits = approvalAuditsForRun(run, {}, mode);
 
                         return (
                           <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 bg-[#DDE2F2] border border-[#C6CCE4] p-2.5 text-[11px]">
@@ -659,7 +701,33 @@ export function RunsResultsView({
                                 </strong>{' '}
                                 {gate.allowed
                                   ? `Critique PASS · Hook ${hookScore.score}/10 · Thumbnail ${run.selectedThumbnailId?.replace(/_/g, ' ')}`
-                                  : gate.reason}
+                                  : mode === 'personal'
+                                    ? `Personal mode warning (agency would block): ${gate.reason}`
+                                    : gate.reason}
+                              </p>
+                              {scriptAudit && (
+                                <p className="font-mono text-[10px] text-[#4E5570] pt-1">
+                                  Script audit: dry rubric {scriptAudit.rubric.total}/10 (writing read, not the judge) ·
+                                  payoff {scriptAudit.payoff.verdict} · figures {scriptAudit.figures?.verdict ?? 'unrecorded'} · coherence{' '}
+                                  {scriptAudit.coherence.passed
+                                    ? 'passed'
+                                    : `${scriptAudit.coherence.flagged.length} line(s) flagged`}
+                                  {!run.scriptAudit ? ' · recomputed for display (not recorded at generation)' : ''}
+                                </p>
+                              )}
+                              <p className="font-mono text-[10px] text-[#4E5570] pt-1">
+                                {describeAudioHookEvidence(run.audioHookEvidence, approvalAudits.audio)}
+                                {approvalAudits.audio.verdict === 'fail'
+                                  ? mode === 'personal'
+                                    ? ' Personal mode warning — agency would block.'
+                                    : ' Agency approval blocked on this measured fail.'
+                                  : ''}
+                              </p>
+                              <p className="font-mono text-[10px] text-[#4E5570] pt-1">
+                                {approvalAudits.integrity.disclosure}
+                              </p>
+                              <p className="font-mono text-[10px] text-[#4E5570] pt-1">
+                                {approvalAudits.batch29.disclosure}
                               </p>
                             </div>
 
@@ -753,6 +821,11 @@ export function RunsResultsView({
         <p className="text-xs font-mono bg-[#E7EAF6] border border-[#C6CCE4] p-2.5 text-[#20243A]">
           {summary.sufficiencyNotice}
         </p>
+        {(proofGate.blockedOutcomes.length > 0 || proofGate.warnings.length > 0) && (
+          <p role="alert" className="text-xs font-mono bg-[#DDE2F2] border border-[#B92C14] p-2.5 text-[#171A2E]">
+            {proofGate.disclosure}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs tabular-nums">
           <div className="border border-[#C6CCE4] bg-[#E7EAF6] p-2.5">
@@ -786,6 +859,9 @@ export function RunsResultsView({
           <p className="font-semibold text-[#171A2E]">
             Log Real Post Result (leave unavailable metrics blank — never type 0 unless Instagram truly reported 0):
           </p>
+          {outcomeMsg && (
+            <p role="alert" className="font-mono border border-[#B92C14] bg-[#DDE2F2] p-2 text-[#171A2E]">{outcomeMsg}</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
             <select
               aria-label="Link result to a specific reel run"
@@ -895,7 +971,12 @@ export function RunsResultsView({
                       {fmtBlank(o.avgWatchTimeSec, 's')} / {fmtBlank(o.skipRatePct, '%')}
                     </td>
                     <td className="border border-[#C6CCE4] px-2 py-1.5 text-[#454B66]">
-                      {interpretPostOutcome(o)}
+                      {(() => {
+                        const blocked = proofGate.blockedOutcomes.find((b) => b.id === o.id);
+                        return blocked
+                          ? `Excluded from proof numbers — ${blocked.blocks.join(' ')}`
+                          : interpretPostOutcome(o);
+                      })()}
                     </td>
                   </tr>
                 ))}

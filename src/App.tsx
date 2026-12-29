@@ -535,11 +535,17 @@ export default function App() {
             )}
             {activeTab === 'studio' && (
               <StudioView
+                mode={mode}
                 key={workspace.id}
                 workspace={workspace}
                 initialRunId={focusedRunId}
                 initialTopic={pendingCreateTopic}
                 onTopicChange={setPendingCreateTopic}
+                onOpenLatestDraft={(draft) => {
+                  if (draft.target.runId) setFocusedRunId(draft.target.runId);
+                  if (draft.target.subTab) setProductionSubTab(draft.target.subTab);
+                  setActiveTab(draft.target.tab);
+                }}
                 onWorkspaceUpdated={(ws) => {
                   setWorkspace(ws);
                   refreshCreators();
@@ -571,6 +577,7 @@ export default function App() {
             )}
             {activeTab === 'runs' && (
               <RunsResultsView
+                mode={mode}
                 key={workspace.id}
                 workspace={workspace}
                 onWorkspaceUpdated={(ws) => {

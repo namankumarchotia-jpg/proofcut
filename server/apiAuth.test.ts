@@ -9,7 +9,8 @@ const base = { method: 'POST', path: '/api/creators/x/pause', desktopMode: false
 describe('API token gate for non-loopback binds', () => {
   it('loopback and desktop mode are unaffected (W4 token still governs desktop)', () => {
     assert.equal(checkApiToken({ ...base, bindHost: '127.0.0.1' }).allowed, true);
-    assert.equal(checkApiToken({ ...base, bindHost: '0.0.0.0', desktopMode: true }).allowed, true);
+    // Batch77: desktopMode no longer opens a non-loopback bind.
+    assert.equal(checkApiToken({ ...base, bindHost: '0.0.0.0', desktopMode: true }).allowed, false);
     assert.equal(checkApiToken({ ...base, bindHost: '0.0.0.0', path: '/index.html' }).allowed, true);
   });
   it('non-loopback + token set: requires matching Bearer or header, reads too', () => {

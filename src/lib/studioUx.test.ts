@@ -282,6 +282,30 @@ describe('approval assets / licence sheet (#3, #10)', () => {
     assert.equal(assets[2].role, 'Music');
     assert.equal(assets[2].licenceUnknown, false);
   });
+
+  it('includes rapid-list cards and ignores stale non-creator claims', () => {
+    const assets = buildApprovalAssets(
+      {
+        scenes: [{ sceneNumber: 1, visualAssetId: 'scene' }] as never,
+        usedCreatorMaterialIds: ['creator', 'stale-nc'],
+        rapidList: { points: [{ index: 1, cardAssetId: 'card' }] } as never,
+        musicTrack: undefined,
+        audioTrackNote: '',
+      },
+      [
+        { id: 'scene', title: 'Scene stock', licence: 'CC0', creatorCredit: '', origin: 'licensed_stock' },
+        { id: 'card', title: 'Meme card', licence: 'licence unknown', creatorCredit: '', origin: 'third_party_reference' },
+        { id: 'creator', title: 'Creator note', licence: 'Creator owned', creatorCredit: 'Creator', origin: 'creator_original' },
+        { id: 'stale-nc', title: 'Stale NC stock', licence: 'CC-BY-NC 2.0', creatorCredit: '', origin: 'licensed_stock' },
+      ]
+    );
+    assert.deepEqual(
+      assets.map((asset) => asset.title),
+      ['Scene stock', 'Meme card', 'Creator note']
+    );
+    assert.equal(assets[1].role, 'Rapid-list point 1 card');
+    assert.equal(assets[1].licenceUnknown, true);
+  });
 });
 
 describe('provider setup hints (#4)', () => {

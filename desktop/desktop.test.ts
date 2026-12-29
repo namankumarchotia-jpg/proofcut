@@ -19,7 +19,8 @@ describe('desktop encoder selection', () => {
     const names = parseFfmpegEncoders(ENCODERS_OUTPUT);
     assert.ok(names.has('libx264'));
     assert.ok(names.has('h264_nvenc'));
-    assert.ok(names.has('aac'));
+    // Batch 88: audio-flag lines are not video encoders.
+    assert.ok(!names.has('aac'));
   });
 
   it('prefers NVENC on Windows/Linux, VideoToolbox on macOS', () => {
@@ -34,7 +35,8 @@ describe('desktop encoder selection', () => {
     const s = selectEncoder('win32', new Set(['libx264']));
     assert.equal(s.selected, 'libx264');
     assert.equal(s.hardware, false);
-    assert.equal(selectEncoder('linux', new Set()).selected, 'libx264');
+    // Batch 88: honest empty state, no claimed libx264.
+    assert.equal(selectEncoder('linux', new Set()).selected, null);
   });
 
   it('gives each encoder valid ffmpeg args', () => {
@@ -59,18 +61,24 @@ describe('desktop path allowlist', () => {
   });
 
   it('expires entries', () => {
+    // Batch 87: clocks must be sane (2020..now+skew); fake epoch
+    // clocks like 0/500 are refused, so anchor at real now.
+    const base = Date.now();
     const list = new DesktopPathAllowlist(1000);
-    list.add('/tmp/a.mp4', 0);
-    assert.equal(list.has('/tmp/a.mp4', 500), true);
-    assert.equal(list.has('/tmp/a.mp4', 2000), false);
+    list.add('/tmp/a.mp4', base);
+    assert.equal(list.has('/tmp/a.mp4', base + 500), true);
+    assert.equal(list.has('/tmp/a.mp4', base + 2000), false);
   });
 
   it('validates segments against duration', () => {
     assert.equal(validateSegment({ startSec: 5, endSec: 20 }, 60).ok, true);
     assert.equal(validateSegment({ startSec: 20, endSec: 5 }, 60).ok, false);
     assert.equal(validateSegment({ startSec: 0, endSec: 90 }, 60).ok, false);
-    assert.equal(validateSegment({ startSec: 0, endSec: 30 }, null).ok, true);
+    // Batch 87: a finite probed duration is required — null used
+    // to skip the bound entirely (startSec 1e12 passed).
+    assert.equal(validateSegment({ startSec: 0, endSec: 30 }, null).ok, false);
     assert.equal(validateSegment({ startSec: 0, endSec: 601 }, null).ok, false);
+    assert.equal(validateSegment({ startSec: 0, endSec: 601 }, 3600).ok, false);
     assert.equal(validateSegment({ startSec: Number.NaN, endSec: 30 }, 60).ok, false);
   });
 
@@ -114,6 +122,7 @@ describe('desktop path allowlist', () => {
   it('reports no encoder honestly instead of faking libx264', () => {
     const s = selectEncoder('win32', new Set());
     assert.deepEqual(s.available, []);
+    assert.equal(s.selected, null);
     assert.equal(s.hardware, false);
     assert.match(s.label, /No H\.264 encoder/);
   });
@@ -139,7 +148,11 @@ describe('desktop bridge shape', () => {
     assert.equal(isDesktopBridge(undefined), false);
     assert.equal(getDesktopBridge(undefined), null);
     assert.equal(getDesktopBridge({}), null);
-    assert.equal(getDesktopBridge({ proofcutDesktop: bridge }), bridge);
+    const snapshot = getDesktopBridge({ proofcutDesktop: bridge });
+    assert.ok(snapshot);
+    assert.notEqual(snapshot, bridge);
+    assert.equal(Object.isFrozen(snapshot), true);
+    assert.equal(snapshot.openVideoFile, bridge.openVideoFile);
   });
 
   it('formats multi-GB sizes plainly', () => {

@@ -51,8 +51,22 @@ describe('captionQc', () => {
     expect(codes).toContain('lines');
     expect(r.maxCps).toBeGreaterThan(20);
   });
-  test('no cues labelled honestly', () => {
+  test('no cues labelled honestly and blocked (unmeasured never passes)', () => {
     expect(captionQc([]).label).toContain('no cues');
+    expect(captionQc([]).passed).toBe(false);
+  });
+  test('corrupt timing/options are errors, maxCps stays finite', () => {
+    for (const cues of [
+      [{ startSec: NaN, endSec: 2, text: 'hi' }],
+      [{ startSec: -1, endSec: 1, text: 'hi' }],
+      [{ startSec: 2, endSec: 2, text: 'hi' }],
+    ]) {
+      const r = captionQc(cues);
+      expect(r.passed).toBe(false);
+      expect(Number.isFinite(r.maxCps)).toBe(true);
+    }
+    expect(captionQc([{ startSec: 0, endSec: 2, text: 'hi there' }], { maxCps: Infinity }).passed).toBe(false);
+    expect(captionQc([{ startSec: 0, endSec: 2, text: 'hi there' }], { maxLines: 0 }).passed).toBe(false);
   });
 });
 
@@ -75,6 +89,21 @@ describe('beatGridPlan', () => {
     expect(plan.cutsSec).toEqual([3, 6]);
     expect(plan.snappedCount).toBe(0);
     expect(plan.label).toContain('Target grid only');
+  });
+  test('corrupt input blocks with no plan (no NaN shots, no clamp, no ignored BPM)', () => {
+    for (const input of [
+      { durationSec: NaN, targetShotSec: 2 },
+      { durationSec: 10, targetShotSec: 0 },
+      { durationSec: 10, targetShotSec: 2, bpm: 500 },
+      { durationSec: 10, targetShotSec: 2, snapToleranceSec: Infinity },
+      { durationSec: 10, targetShotSec: 2, beatTimesSec: [4, 2] },
+      { durationSec: 10, targetShotSec: 2, beatTimesSec: [20] },
+    ]) {
+      const plan = beatGridPlan(input);
+      expect(plan.blocked).toBe(true);
+      expect(plan.shotsSec).toEqual([]);
+      expect(plan.blocks.length).toBeGreaterThan(0);
+    }
   });
   test('short duration yields no cuts, one shot', () => {
     const plan = beatGridPlan({ durationSec: 2, targetShotSec: 2.5, bpm: 120 });
@@ -100,9 +129,13 @@ describe('hookHeuristic', () => {
 });
 
 describe('LUT presets', () => {
-  test('presets exist, unknown falls back to neutral', () => {
+  test('presets exist, unknown preset is null/blocked (no silent Neutral)', () => {
     expect(LUT_PRESETS.length).toBeGreaterThanOrEqual(5);
-    expect(lutPreset('nope').id).toBe('neutral');
+    expect(lutPreset('nope')).toBeNull();
+    expect(lutPreset('neutral')?.id).toBe('neutral');
+    expect(lutFilter('nope').blocked).toBe(true);
+    expect(lutFilter('warm-creator', 'looks/warm.txt').blocked).toBe(true);
+    expect(lutFilter('warm-creator', '').blocked).toBe(true);
   });
   test('cube path uses lut3d with escaped path', () => {
     const r = lutFilter('warm-creator', 'C:\\luts\\warm.cube');
@@ -116,7 +149,9 @@ describe('LUT presets', () => {
       expect(r.label).toContain('LUT:');
     }
   });
-  test('escapeFilterPath handles colon and quote', () => {
+  test('escapeFilterPath handles colon, quote and filtergraph metacharacters', () => {
     expect(escapeFilterPath("a:b'c")).toBe("a\\:b\\'c");
+    expect(escapeFilterPath('a,b;c[d]=e')).toBe('a\\,b\\;c\\[d\\]\\=e');
+    expect(escapeFilterPath('a\nb')).toBe('ab');
   });
 });

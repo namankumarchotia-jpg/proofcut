@@ -9,6 +9,8 @@ import {
   UPLOAD_REEL_MAX_BYTES,
   missingUploadChunks,
   planUploadChunks,
+  evaluateUploadCopy,
+  uploadCaptionFit,
   uploadExtensionFor,
   validateUploadMedia,
 } from './uploadReel';
@@ -340,5 +342,54 @@ describe('copy edit recomputes lint (11 Dec P1)', () => {
     assert.equal(relint.lintPassed, false);
     assert.equal(relint.checks.find((c) => c.id === 'caption_voice_guard')?.status, 'fail');
     assert.equal(decideUploadReel({ status: 'pending_approval', lintPassed: relint.lintPassed }, 'approve').ok, false);
+  });
+});
+
+describe('batch42 uploadReel owner fixes', () => {
+  it('decision action/status/lintPassed exact-validated', () => {
+    assert.equal(decideUploadReel(
+      { status: 'pending_approval', lintPassed: true }, 'publish' as never).ok, false);
+    assert.equal(decideUploadReel(
+      { status: 'pending_approval', lintPassed: 'yes' } as never, 'approve').ok, false);
+    assert.equal(decideUploadReel(
+      { status: 'posted' as never, lintPassed: true }, 'approve').ok, false);
+    assert.equal(decideUploadReel(null as never, 'approve').ok, false);
+  });
+  it('empty scenes/hook never lint-pass; null inputs degrade', () => {
+    assert.equal(evaluateUploadCopy({
+      hook: '', scenes: [],
+      postCaption: { lintPassed: true, lintIssues: [] },
+    } as never).lintPassed, false);
+    assert.equal(evaluateUploadCopy(null as never).lintPassed, false);
+    assert.equal(validateUploadMedia(null as never).ok, false);
+    assert.equal(validateUploadMedia(
+      { filename: 'a.mp4', mimeType: 'video/mp4', sizeBytes: 0.5 }).ok, false);
+    assert.equal(validateUploadMedia(
+      { filename: 'a.png', mimeType: 'image/svg+xml', sizeBytes: 100 }).ok, false);
+    assert.equal(validateUploadMedia(
+      { filename: 'a.mp4', mimeType: 'video/x-evil', sizeBytes: 100 }).ok, false);
+    assert.equal(validateUploadMedia(
+      { filename: '../../a.mp4', mimeType: 'video/mp4', sizeBytes: 100 }).ok, false);
+  });
+  it('missingUploadChunks bounded by the upload ceiling', () => {
+    assert.deepEqual(missingUploadChunks(384, [0]), Array.from(
+      { length: 383 }, (_, i) => i + 1));
+    assert.throws(() => missingUploadChunks(385, []), RangeError);
+    assert.throws(() => missingUploadChunks(1e9, []), RangeError);
+    assert.throws(() => missingUploadChunks(3, 'x' as never), RangeError);
+  });
+  it('finite durations/cuts only: caption fit and detected counts', () => {
+    assert.equal(uploadCaptionFit('hello world', Infinity).fits, false);
+    assert.equal(uploadCaptionFit('hello world', Number.NaN).fits, false);
+    const plan = planUploadScenes({
+      isImage: false, durationSec: 24,
+      detectedCutsSec: [6, Number.NaN, Infinity, 999, -1, 12, 12],
+    });
+    assert.equal(plan.detectedCutCount, 2);
+    const corrupt = planUploadScenes({
+      isImage: false, durationSec: Infinity, avgShotLengthSec: Number.NaN,
+    } as never);
+    assert.equal(corrupt.durationMeasured, false);
+    assert.ok(Number.isFinite(corrupt.totalSec));
   });
 });

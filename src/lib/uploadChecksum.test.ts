@@ -49,6 +49,23 @@ describe('uploadChecksum', () => {
     assert.deepEqual(chunksNeedingResend(m), [1]);
     assert.equal(manifestComplete(m), false);
     m.chunkSha256[1] = ABC_SHA256;
-    assert.equal(manifestComplete(m), true);
+    // Batch65 flip: duplicate digests + no size binding no longer
+    // read complete; distinct digests with the file size do.
+    assert.equal(manifestComplete(m), false);
+    assert.equal(manifestComplete(m, 20 * 1024 * 1024), false);
+    m.chunkSha256 = [ABC_SHA256, 'b'.repeat(64), 'c'.repeat(64)];
+    m.wholeFileSha256 = 'd'.repeat(64);
+    assert.equal(manifestComplete(m, 20 * 1024 * 1024), true);
+  });
+});
+
+describe('batch41 uploadChecksum fail-closed', () => {
+  it('fractional shapes never complete; duplicates disclosed', async () => {
+    const { checksumManifestWarnings } = await import('./uploadChecksum');
+    assert.equal(manifestComplete({ chunkSize: 0.5, totalChunks: 1, chunkSha256: [ABC_SHA256], wholeFileSha256: ABC_SHA256 }), false);
+    assert.equal(emptyChecksumManifest(10.5, 8, ABC_SHA256).totalChunks, 0);
+    assert.equal(verifyChecksumHex(123 as never, ABC_SHA256), false);
+    const warnings = checksumManifestWarnings({ chunkSize: 8, totalChunks: 2, chunkSha256: [ABC_SHA256, ABC_SHA256], wholeFileSha256: ABC_SHA256 });
+    assert.equal(warnings.length, 2);
   });
 });

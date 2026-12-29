@@ -18,6 +18,7 @@ const FullAutoPanel = lazy(() => import('./FullAutoPanel').then((m) => ({ defaul
 import { fullAutoMakeReelPayload, type FullAutoConcept } from '../lib/fullAuto';
 import { HOME_ACTIONS, countDraftsWaiting, plainError, type ProductionSubTabId, type TabId } from '../lib/uxNav';
 import { DraftWall, EvidenceBadge } from './FigmaUi';
+import { LatestDraftEntry, selectLatestDraft } from './LatestDraftEntry';
 import { CutDivider, ProofSeal, SlateStrip } from './ProofSlate';
 import { StatePanel } from './StateLibrary';
 import { ImproveProofCutPanel } from './ImproveProofCutPanel';
@@ -116,7 +117,7 @@ export function OverviewView({
   const calibrationFixtureCount = workspace.reelRuns.length - liveRuns.length;
   const latestRun: ReelRun | undefined = liveRuns[0];
   const pendingApprovalRun = liveRuns.find((r) => r.approvalStatus === 'pending_creator_approval');
-  const blockedRun = liveRuns.find((r) => r.approvalStatus === 'blocked_failed_critique' || r.approvalStatus === 'blocked_failed_lint' || r.approvalStatus === 'blocked_failed_pacing');
+  const blockedRun = liveRuns.find((r) => r.approvalStatus === 'blocked_failed_critique' || r.approvalStatus === 'blocked_failed_lint' || r.approvalStatus === 'blocked_failed_pacing' || r.approvalStatus === 'blocked_failed_format');
   const safetyAlertsCount = workspace.inbox.filter(
     (i) => i.category === 'safety_flag' && i.status === 'needs_human_only'
   ).length;
@@ -329,6 +330,12 @@ export function OverviewView({
           <h2 className="text-3xl font-bold tracking-tight text-[#171A2E]">What do you want to make<span className="text-[#B92C14]">?</span></h2>
           <p className="mt-1 text-sm text-[#454B66]">Drafts with receipts. Pick one — agency drafts wait for approval (optional in Personal Mode), nothing posts automatically.</p>
         </div>
+        {/* Batch 14 lane G: latest draft (incl. Full Auto) one tap from Home. */}
+        <LatestDraftEntry
+          draft={selectLatestDraft(workspace)}
+          onOpen={(draft) => onNavigate(draft.target.tab, draft.target.runId, draft.target.subTab)}
+          onCreate={() => onNavigate('studio')}
+        />
         {draftsWaiting.total > 0 && (
           <button
             type="button"

@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Loader2, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
-import { type FullAutoConcept } from '../lib/fullAuto';
+import {
+  attachFullAutoIntake,
+  stakeNicheForFullAutoLabel,
+  type FullAutoConcept,
+} from '../lib/fullAuto';
+import { assessStakeIntake, buildStakeIntakePlan } from '../lib/stakeIntake';
+import { StakeIntakeFields } from './StakeIntakeFields';
 import {
   historyEntryFromConcept,
   nextPowerhouseConcept,
@@ -44,6 +50,43 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason, history: work
   );
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Batch 19C: stake intake for the concept Auto picked. Answers
+  // are kept per stake niche, so regenerating into another niche
+  // never leaks one niche's detail into another concept; the
+  // assessed sendableDetail is attached at build time and is
+  // exactly what the make-reel payload carries as buyerDetail.
+  const [stakeAnswersByNiche, setStakeAnswersByNiche] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const [stakeExtraByNiche, setStakeExtraByNiche] = useState<
+    Record<string, string>
+  >({});
+  const stakeNiche = stakeNicheForFullAutoLabel(concept.niche);
+  const stakePlan = useMemo(
+    () =>
+      buildStakeIntakePlan({
+        niche: stakeNiche ?? undefined,
+        genericOnly: stakeNiche === null,
+        topic: concept.topic,
+      }),
+    [stakeNiche, concept.topic],
+  );
+  const stakeKey = stakePlan.niche ?? 'generic';
+  const stakeAnswers = stakeAnswersByNiche[stakeKey] ?? {};
+  const stakeExtraDetail = stakeExtraByNiche[stakeKey] ?? '';
+  const stakeAssessment = useMemo(
+    () =>
+      assessStakeIntake({
+        niche: stakeNiche ?? undefined,
+        genericOnly: stakeNiche === null,
+        topic: concept.topic,
+        buyerDetail: stakeExtraDetail,
+        answers: stakeAnswers,
+      }),
+    // stakeAnswers is derived from stakeAnswersByNiche + key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stakeNiche, concept.topic, stakeExtraDetail, stakeAnswersByNiche, stakeKey],
+  );
 
   const modeLabel = useMemo(
     () =>
@@ -95,7 +138,12 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason, history: work
     setError(null);
     try {
       remember(concept);
-      await onBuild(concept);
+      await onBuild(
+        attachFullAutoIntake(concept, {
+          answers: stakeAnswers,
+          buyerDetail: stakeExtraDetail,
+        }),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Full Auto build failed.');
     } finally {
@@ -268,6 +316,30 @@ export function FullAutoPanel({ onBuild, disabled, disabledReason, history: work
             Internal measured data only — no live trend feed, no “trending now” claim.
           </p>
         </details>
+      </div>
+
+      <div className="border border-[#C6CCE4] bg-[#FFFFFF] p-4">
+        <p className="text-sm leading-relaxed text-[#454B66]">
+          Auto picked the topic; your own detail is still yours to add.
+          Skip it and the draft stays non-binding with placeholders owed —
+          ProofCut never invents your figure, place, or outcome.
+        </p>
+        <StakeIntakeFields
+          plan={stakePlan}
+          assessment={stakeAssessment}
+          answers={stakeAnswers}
+          onAnswerChange={(key, value) =>
+            setStakeAnswersByNiche((prev) => ({
+              ...prev,
+              [stakeKey]: { ...(prev[stakeKey] ?? {}), [key]: value },
+            }))
+          }
+          extraDetail={stakeExtraDetail}
+          onExtraDetailChange={(value) =>
+            setStakeExtraByNiche((prev) => ({ ...prev, [stakeKey]: value }))
+          }
+          idPrefix="full-auto-"
+        />
       </div>
 
       {error && (

@@ -3,6 +3,10 @@ import { Clapperboard, FolderOpen, Loader2 } from 'lucide-react';
 import {
   formatFileSize,
   getDesktopBridge,
+  validateDesktopEncoderStatus,
+  validateDesktopExtractResult,
+  validateDesktopLocalFile,
+  validateDesktopProbe,
   type DesktopEncoderStatus,
   type DesktopLocalFile,
   type DesktopProbe,
@@ -26,7 +30,7 @@ export function DesktopLocalVideo() {
 
   useEffect(() => {
     if (!bridge) return;
-    bridge.encoderStatus().then(setEncoder).catch(() => setEncoder(null));
+    bridge.encoderStatus().then((v) => setEncoder(validateDesktopEncoderStatus(v))).catch(() => setEncoder(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -36,10 +40,16 @@ export function DesktopLocalVideo() {
     setError(null);
     setNotice(null);
     try {
-      const picked = await bridge!.openVideoFile();
-      if (!picked) return;
+      const pickedRaw = await bridge!.openVideoFile();
+      if (!pickedRaw) return;
+      // Bridge returns are validated before they state as facts.
+      const picked = validateDesktopLocalFile(pickedRaw);
+      if (!picked) {
+        setError('Desktop bridge returned a corrupt file record — nothing opened.');
+        return;
+      }
       setFile(picked);
-      setProbe(await bridge!.probeLocalFile(picked.path));
+      setProbe(validateDesktopProbe(await bridge!.probeLocalFile(picked.path)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open that file.');
     }
@@ -50,7 +60,13 @@ export function DesktopLocalVideo() {
     setBusy(true);
     setError(null);
     try {
-      const out = await bridge!.extractSegment({ path: file.path, startSec, endSec });
+      const out = validateDesktopExtractResult(
+        await bridge!.extractSegment({ path: file.path, startSec, endSec }),
+      );
+      if (!out) {
+        setError('Desktop bridge returned a corrupt extract result — segment unconfirmed.');
+        return;
+      }
       setNotice(
         `Vertical segment saved (${out.hardware ? 'GPU' : 'CPU'} encode: ${out.encoderUsed}). ` +
           'It is a local file — nothing was uploaded or posted.',

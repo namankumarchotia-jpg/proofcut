@@ -11,24 +11,144 @@ import { runCalibrationYardstick } from './critiqueRules';
 import { checkCostLimits, ESTIMATED_REEL_START_USD } from './costCalculator';
 import { runDeterministicInboxTriage, sanitizeUntrustedText, validateSafeInboxDraft } from './inboxTriage';
 import { computeProofSummary } from './proofStats';
+import { proofGateForOutcomes } from './batch28Wiring';
+import { referencedAssetIdsForRun } from './runAssetReferences';
 
-const UNVERIFIED_LICENCE_PATTERNS = [
-  /verify\s+commercial\s+licence/i,
-  /non[\s-]?commercial/i,
-  /elevenlabs\s+free/i,
-  /personal\s+use\s+only/i,
-  /unknown\s+licence/i,
-  // The codebase's own label is "licence unknown" (noun first) — it
-  // must not slip past as a confirmed commercial licence.
-  /licen[cs]e\s+unknown/i,
-  /^unknown$/i,
-  /^tbd$/i,
-  /^none$/i,
+import { CLEARANCE_CLAIM_SOURCE } from './proofCard';
+import { ownerClaimLabelUnsafe, ownerDigitPhoneHit } from './ownerTextFold';
+
+// Batch 55 (batch54 hunt owner 1): licence prose is evidence to be
+// read verbatim, never a rights clearance. Restrictive terms
+// (non-commercial — including invisible-character splits — editorial /
+// internal-only, unknown/unverified) and clearance claims ("licence
+// cleared", "own all rights") must fail commercialAllowed instead of
+// validating as commercial. Detection runs on normalised text so
+// zero-width / format characters cannot split a restrictive word
+// past the patterns.
+const INVISIBLE_CHARS =
+  /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/gu;
+/** Bidi overrides / tag characters: visual spoofing, never legitimate prose. */
+const SPOOF_CHARS = /[\u061c\u202a-\u202e\u2066-\u2069\u{E0000}-\u{E007F}]/u;
+
+function normaliseForLicenceCheck(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(INVISIBLE_CHARS, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const RESTRICTIVE_LICENCE_PATTERNS = [
+  /non[\s-]*commercial/,
+  /not\s+(for\s+)?commercial/,
+  /commercial\s+use\s+(is\s+)?(prohibited|not\s+allowed|not\s+permitted|forbidden|banned)/,
+  /editorial\s+(use|only)/,
+  /internal\s+(use\s+)?only/,
+  /personal\s+use\s+only/,
+  /for\s+personal\s+use\b/,
+  /\bno\s+ads?\b/,
+  /not\s+for\s+advertising/,
+  /advertising\s+(is\s+)?(prohibited|not\s+allowed|forbidden)/,
+  /no\s+derivative/,
+  /derivatives?\s+(are\s+)?(prohibited|not\s+allowed|forbidden)/,
+  /all\s+rights\s+reserved/,
+  /elevenlabs\s+free/,
+  /\bfree\s+tier\b/,
+  /preview\s+only|comp\s+only|sample\s+only|demo\s+only|trial\s+only/,
+  /verify\s+(the\s+)?(commercial\s+)?(licen[cs]e|rights)/,
+  /verification\s+(required|pending|needed)/,
+  /(licen[cs]e|rights)\s+(to\s+be\s+)?(verified|confirmed|checked|pending|missing|unknown)/,
+  /unknown\s+(licen[cs]e|rights)/,
+  /\bunverified\b|\bunconfirmed\b|\bunlicen[cs]ed\b/,
+  /not\s+yet\s+licen[cs]ed/,
+  /no\s+licen[cs]e\b/,
+  /to\s+be\s+(determined|confirmed|verified)/,
+  /^unknown\b/,
+  /^tbd\b/,
+  /^none$/,
+  /\btbd\b/,
 ];
+
+/** Clearance claims are assertions, not licence evidence.
+ * Batch 61: unified onto proofCard CLEARANCE_CLAIM_SOURCE. */
+const CLEARANCE_CLAIM = new RegExp(CLEARANCE_CLAIM_SOURCE, 'i');
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Sensitive text that must never ride along in provenance/manifest
+ * output: emails, phone-length digit runs, credential labels and
+ * raw key shapes. ISO timestamps and the codebase's own
+ * "(GEMINI_API_KEY)" key-source label are not secrets and are
+ * stripped before the check.
+ */
+function sensitiveTextHit(text: string): boolean {
+  const cleaned = text
+    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '')
+    .replace(/\b[A-Z_]*API_KEY\b/g, '');
+  // Batch 102 (batch101 hunt #1, WORST): the owner-fold delta —
+  // secret/token label+code, guaranteeing, leet clearance
+  // (cl34red), disregard/forget/override injection, spelled
+  // phone — plus digit-script phone. Such licence prose never
+  // validates commercialAllowed and no manifest field (handle,
+  // title, key label, model, voice name, disclosure, track
+  // note) exports it verbatim. Benign bare secret/token noun
+  // prose ("secret ingredient", "queue token counter") and the
+  // codebase's own "(GEMINI_API_KEY)" label (stripped above)
+  // still pass by design.
+  if (ownerClaimLabelUnsafe(cleaned) || ownerDigitPhoneHit(cleaned)) {
+    return true;
+  }
+  return (
+    /[\w.+-]+@[\w-]+\.[\w.]+/.test(cleaned) ||
+    (cleaned.match(/\d[\d .-]{7,}\d/g) ?? []).some(
+      (run) => run.replace(/\D/g, '').length >= 9
+    ) ||
+    /\b(otp|cvv|password|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i.test(
+      cleaned
+    ) ||
+    /\bsk-[A-Za-z0-9_-]{16,}\b/.test(cleaned) ||
+    /\bAIza[0-9A-Za-z_-]{20,}\b/.test(cleaned) ||
+    /\bBearer\s+[A-Za-z0-9._-]{12,}\b/.test(cleaned) ||
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(cleaned)
+  );
+}
+
+const GUARANTEE_CLAIM = /\bguarantee[ds]?\b/i;
+const INJECTION_CLAIM =
+  /\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\b|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i;
+
+function licenceProseProblem(
+  licence: string,
+  commercialAllowed: boolean
+): string | null {
+  const normalised = normaliseForLicenceCheck(licence)
+    .replace(/[-_]+/g, ' ');
+  // Batch 64 owner fix (batch63 hunt #3): guarantee prose used to
+  // validate as commercial provenance. A guarantee is an assertion,
+  // not licence evidence — rejected whether or not commercial use
+  // is claimed, so it can never be stored/exported as provenance.
+  if (GUARANTEE_CLAIM.test(normalised)) {
+    return 'Licence text makes a guarantee claim. A guarantee is not licence evidence — enter the actual licence verbatim (e.g. "Openverse CC0 verified on source page" or "Creator Owned") or uncheck Commercial Rights Confirmed.';
+  }
+  if (!commercialAllowed) return null;
+  if (CLEARANCE_CLAIM.test(normalised)) {
+    return 'Licence text claims clearance ("licence cleared" / "own all rights" style prose). A clearance claim is not licence evidence — enter the actual licence verbatim (e.g. "Openverse CC0 verified on source page" or "Creator Owned") or uncheck Commercial Rights Confirmed.';
+  }
+  if (RESTRICTIVE_LICENCE_PATTERNS.some((rx) => rx.test(normalised))) {
+    return 'Commercial rights cannot be confirmed while the licence text is restrictive or unverified (non-commercial, editorial/internal-only, unknown, or verify-first wording). Enter the verified commercial licence verbatim or uncheck Commercial Rights Confirmed.';
+  }
+  return null;
+}
 
 /**
  * Validates that a material asset's provenance and commercial licence are actually filled
  * and not an unverified placeholder or non-commercial source when marked commercialAllowed.
+ * Null/corrupt input is invalid, never a throw and never a pass.
  */
 export function validateMaterialLicence(asset: {
   source: string;
@@ -36,113 +156,370 @@ export function validateMaterialLicence(asset: {
   licence: string;
   commercialAllowed: boolean;
 }): { valid: boolean; reason?: string } {
-  const source = (asset.source || '').trim();
-  const credit = (asset.creatorCredit || '').trim();
-  const licence = (asset.licence || '').trim();
+  // Batch 102: getter-safe — a throwing asset getter fails
+  // closed generic, never throws echoing the getter's text.
+  try {
+    return validateMaterialLicenceInner(asset);
+  } catch {
+    return { valid: false, reason: 'Asset provenance is missing or corrupt.' };
+  }
+}
 
-  if (!source) {
-    return { valid: false, reason: 'Asset source is required for provenance.' };
+function validateMaterialLicenceInner(asset: {
+  source: string;
+  creatorCredit: string;
+  licence: string;
+  commercialAllowed: boolean;
+}): { valid: boolean; reason?: string } {
+  if (!isRecord(asset)) {
+    return { valid: false, reason: 'Asset provenance is missing or corrupt.' };
   }
-  if (!credit) {
-    return { valid: false, reason: 'Creator credit is required for provenance.' };
-  }
-  if (!licence) {
-    return { valid: false, reason: 'Commercial licence text is required for every asset.' };
-  }
-  if (asset.commercialAllowed) {
-    const matched = UNVERIFIED_LICENCE_PATTERNS.find((rx) => rx.test(licence));
-    if (matched) {
+  const fields: Array<[string, unknown, number]> = [
+    ['Asset source', asset.source, 1000],
+    ['Creator credit', asset.creatorCredit, 500],
+    ['Commercial licence text', asset.licence, 4000],
+  ];
+  for (const [label, value, max] of fields) {
+    if (typeof value !== 'string' || !value.trim()) {
+      return { valid: false, reason: `${label} is required for provenance.` };
+    }
+    if (value.length > max) {
+      return { valid: false, reason: `${label} is implausibly long and was rejected as corrupt.` };
+    }
+    if (SPOOF_CHARS.test(value)) {
       return {
         valid: false,
-        reason:
-          'Commercial rights cannot be confirmed while licence says "Verify Commercial Licence", "Non-Commercial", or "ElevenLabs Free". Enter the verified commercial licence (e.g., "Openverse CC0 verified on source page" or "Creator Owned") or uncheck Commercial Rights Confirmed.',
+        reason: `${label} contains invisible direction/tag characters and cannot be trusted verbatim.`,
+      };
+    }
+    if (sensitiveTextHit(value)) {
+      return {
+        valid: false,
+        reason: `${label} contains sensitive contact or credential text and cannot be stored as provenance.`,
       };
     }
   }
+  if (typeof asset.commercialAllowed !== 'boolean') {
+    return {
+      valid: false,
+      reason: 'Commercial Rights Confirmed must be an explicit true/false, not a coerced value.',
+    };
+  }
+  const problem = licenceProseProblem(asset.licence as string, asset.commercialAllowed);
+  if (problem) return { valid: false, reason: problem };
   return { valid: true };
 }
 
 /**
  * Checks whether an India brand-enquiry reply keeps upfront ASCI/CCPA #Ad disclosure wording.
+ * Empty, missing, or negated disclosure ("not #ad") is NOT disclosure.
  */
 export function checkAsciBrandDisclosure(replyText: string): {
   hasDisclosure: boolean;
   warning?: string;
 } {
-  const text = (replyText || '').trim();
-  if (!text) return { hasDisclosure: true };
-  const hasTag = /(#ad\b|#paidpartnership\b|#collab\b|paid\s+partnership|sponsored\s+disclosure|asci\s+disclosure)/i.test(
-    text
-  );
+  const warning =
+    'ASCI & CCPA India reminder: your edited brand reply no longer mentions #Ad / #PaidPartnership disclosure.';
+  if (typeof replyText !== 'string') return { hasDisclosure: false, warning };
+  const text = replyText.replace(INVISIBLE_CHARS, '').trim();
+  if (!text) return { hasDisclosure: false, warning };
+  const negated =
+    /\b(not|no|never|without|isn'?t|aren'?t|don'?t|doesn'?t)\s+(an?\s+|the\s+)?(#ad\b|#paidpartnership\b|#collab\b|#sponsored\b|disclosure|sponsored|paid\s+partnership)/i.test(
+      text
+    );
+  if (negated) return { hasDisclosure: false, warning };
+  const hasTag =
+    /(#ad\b|#paidpartnership\b|#collab\b|#sponsored\b|paid\s+partnership|sponsored\s+(disclosure|post|content|partnership)|asci\s+disclosure)/i.test(
+      text
+    );
   if (hasTag) return { hasDisclosure: true };
-  return {
-    hasDisclosure: false,
-    warning:
-      'ASCI & CCPA India reminder: your edited brand reply no longer mentions #Ad / #PaidPartnership disclosure.',
-  };
+  return { hasDisclosure: false, warning };
+}
+
+const WITHHELD_TEXT = '[withheld — sensitive or unverified text removed]';
+
+/**
+ * Screens one manifest text field. Clean text passes verbatim
+ * (licence honesty); sensitive, spoofed, clearance-claim, or
+ * implausibly long text is replaced by a static placeholder so the
+ * manifest never exports it. Non-strings become null.
+ */
+function screenManifestText(value: unknown, max = 1000): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text) return null;
+  if (text.length > max || SPOOF_CHARS.test(text) || sensitiveTextHit(text)) {
+    return WITHHELD_TEXT;
+  }
+  const normalised = normaliseForLicenceCheck(text)
+    .replace(/[-_]+/g, ' ');
+  // Batch 64: guarantee/injection prose is likewise an assertion,
+  // never exported as provenance evidence.
+  if (CLEARANCE_CLAIM.test(normalised) || GUARANTEE_CLAIM.test(normalised)
+    || INJECTION_CLAIM.test(normalised)) {
+    return WITHHELD_TEXT;
+  }
+  return text;
+}
+
+/**
+ * Batch 64: live-probe detail text is provider/error prose, never
+ * trusted verbatim into the report. Sensitive, guarantee,
+ * clearance, injection, spoofed or oversize detail is withheld
+ * whole (static placeholder, no echo); clean detail passes
+ * verbatim, bounded.
+ */
+function screenProbeDetail(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 1000
+    || SPOOF_CHARS.test(value)
+    || /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u.test(value)
+    || sensitiveTextHit(value)) {
+    return WITHHELD_TEXT;
+  }
+  const normalised = normaliseForLicenceCheck(value)
+    .replace(/[-_]+/g, ' ');
+  if (GUARANTEE_CLAIM.test(normalised) || CLEARANCE_CLAIM.test(normalised)
+    || INJECTION_CLAIM.test(normalised)) return WITHHELD_TEXT;
+  return value.trim();
+}
+
+function screenManifestTextList(value: unknown, maxItems = 50): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value.slice(0, maxItems)) {
+    const screened = screenManifestText(item, 500);
+    if (screened) out.push(screened);
+  }
+  return out;
+}
+
+function screenSourcePageUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const text = value.trim();
+  if (text.length > 2000 || SPOOF_CHARS.test(text) || sensitiveTextHit(text)) {
+    return WITHHELD_TEXT;
+  }
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return WITHHELD_TEXT;
+    if (url.username || url.password) return WITHHELD_TEXT;
+  } catch {
+    return WITHHELD_TEXT;
+  }
+  return text;
 }
 
 /**
  * Builds an exportable AI Disclosure & Provenance Manifest JSON for a single Reel handover
  * so synthetic-media metadata stays attached outside the app.
+ *
+ * Fail-closed (batch 55): a run claiming voiceCloned:true, non-boolean
+ * disclosure flags, or non-finite/negative costs is REJECTED — the
+ * returned manifest is marked manifestWithheld with static reasons,
+ * null costs, and no assets, instead of silently rewriting
+ * voiceCloned to false or exporting NaN/Infinity. Every exported
+ * text field is screened for sensitive/clearance text, and an
+ * asset's commercialAllowed is only exported true when its licence
+ * prose actually validates. Approval gate untouched:
+ * autoPublishEnabled is always false.
  */
 export function buildReelDisclosureManifest(
   run: ReelRun,
   materials: AssetProvenance[],
   creatorHandle: string
 ): Record<string, unknown> {
-  const usedIds = new Set<string>([
-    ...(run.usedCreatorMaterialIds ?? []),
-    ...run.scenes.map((s) => s.visualAssetId).filter((id): id is string => Boolean(id)),
-    ...(run.licensedMusicAssetId ? [run.licensedMusicAssetId] : []),
-  ]);
-  const usedAssets = materials
-    .filter((m) => usedIds.has(m.id))
-    .map((m) => ({
-      id: m.id,
-      title: m.title,
-      origin: m.origin,
-      kind: m.kind,
-      source: m.source,
-      sourcePageUrl: m.sourcePageUrl ?? null,
-      creatorCredit: m.creatorCredit,
-      licence: m.licence || 'licence unknown',
-      commercialAllowed: m.commercialAllowed,
-    }));
+  // Batch 102: getter-safe — a throwing run/disclosure/material
+  // getter withholds the whole manifest generic, never throws
+  // echoing. Approval gate untouched: autoPublishEnabled false.
+  try {
+    return buildReelDisclosureManifestInner(run, materials, creatorHandle);
+  } catch {
+    return {
+      schemaVersion: '1.0',
+      exportedAt: new Date().toISOString(),
+      manifestWithheld: true,
+      withheldReasons: ['Run record is missing or corrupt.'],
+      creatorHandle: screenManifestText(creatorHandle, 200),
+      runId: null,
+      title: null,
+      autoPublishEnabled: false,
+      aiDisclosure: {
+        usesAiVisuals: null,
+        usesAiVoice: null,
+        voiceCloned: null,
+        audioVoiceName: null,
+        disclosureText: null,
+        platformFlags: [],
+      },
+      measuredCostUsd: null,
+      measuredCostInr: null,
+      assetsProvenance: [],
+    };
+  }
+}
+
+function buildReelDisclosureManifestInner(
+  run: ReelRun,
+  materials: AssetProvenance[],
+  creatorHandle: string
+): Record<string, unknown> {
+  const exportedAt = new Date().toISOString();
+  const runRec = isRecord(run) ? run : null;
+  const disclosure = runRec && isRecord(runRec.aiDisclosure) ? runRec.aiDisclosure : null;
+  const withheldReasons: string[] = [];
+  if (!runRec) withheldReasons.push('Run record is missing or corrupt.');
+  if (!disclosure) {
+    withheldReasons.push('AI disclosure record is missing or corrupt.');
+  } else {
+    if (disclosure.voiceCloned !== false) {
+      withheldReasons.push(
+        'voiceCloned is not false; a cloned-voice run is never rewritten as uncloned in a handover manifest.'
+      );
+    }
+    if (
+      typeof disclosure.usesAiVisuals !== 'boolean' ||
+      typeof disclosure.usesAiVoice !== 'boolean'
+    ) {
+      withheldReasons.push('AI disclosure flags are not explicit booleans.');
+    }
+  }
+  const costUsd = runRec?.totalCostUsd;
+  const costInr = runRec?.totalCostInr;
+  if (
+    typeof costUsd !== 'number' ||
+    !Number.isFinite(costUsd) ||
+    costUsd < 0 ||
+    typeof costInr !== 'number' ||
+    !Number.isFinite(costInr) ||
+    costInr < 0
+  ) {
+    withheldReasons.push('Measured costs are missing, non-finite, or negative.');
+  }
+  if (!Array.isArray(materials)) {
+    withheldReasons.push('Materials list is missing or corrupt.');
+  }
+  if (typeof creatorHandle !== 'string' || !creatorHandle.trim()) {
+    withheldReasons.push('Creator handle is missing or corrupt.');
+  }
+
+  if (withheldReasons.length > 0) {
+    return {
+      schemaVersion: '1.0',
+      exportedAt,
+      manifestWithheld: true,
+      withheldReasons,
+      creatorHandle: screenManifestText(creatorHandle, 200),
+      runId: screenManifestText(runRec?.id, 200),
+      title: null,
+      autoPublishEnabled: false,
+      aiDisclosure: {
+        usesAiVisuals:
+          typeof disclosure?.usesAiVisuals === 'boolean' ? disclosure.usesAiVisuals : null,
+        usesAiVoice:
+          typeof disclosure?.usesAiVoice === 'boolean' ? disclosure.usesAiVoice : null,
+        // Verbatim when boolean — never silently rewritten to false.
+        voiceCloned:
+          typeof disclosure?.voiceCloned === 'boolean' ? disclosure.voiceCloned : null,
+        audioVoiceName: null,
+        disclosureText: null,
+        platformFlags: [],
+      },
+      measuredCostUsd: null,
+      measuredCostInr: null,
+      assetsProvenance: [],
+    };
+  }
+
+  const safeRun = runRec as Record<string, unknown>;
+  const safeDisclosure = disclosure as Record<string, unknown>;
+  const materialRows = (materials as unknown[]).filter(isRecord);
+  const usedIds = new Set<string>(
+    referencedAssetIdsForRun(run, materialRows as never)
+  );
+  const usedAssets = materialRows
+    .filter((m) => typeof m.id === 'string' && usedIds.has(m.id))
+    .slice(0, 500)
+    .map((m) => {
+      const licenceText =
+        typeof m.licence === 'string' && m.licence.trim()
+          ? m.licence
+          : 'licence unknown';
+      return {
+        id: screenManifestText(m.id, 200),
+        title: screenManifestText(m.title, 500),
+        origin: screenManifestText(m.origin, 100),
+        kind: screenManifestText(m.kind, 100),
+        source: screenManifestText(m.source),
+        sourcePageUrl: screenSourcePageUrl(m.sourcePageUrl),
+        creatorCredit: screenManifestText(m.creatorCredit, 500),
+        licence: screenManifestText(licenceText, 4000),
+        // Only exported true when the licence prose itself validates;
+        // restrictive/clearance prose can never ride out as commercial.
+        commercialAllowed:
+          m.commercialAllowed === true &&
+          validateMaterialLicence({
+            source: m.source as string,
+            creatorCredit: m.creatorCredit as string,
+            licence: licenceText,
+            commercialAllowed: true,
+          }).valid,
+      };
+    });
+
+  const youtube = isRecord(safeRun.youtubeHandover) ? safeRun.youtubeHandover : null;
+  const disclosureText = screenManifestText(safeDisclosure.disclosureText, 2000);
+  const costBreakdown = Array.isArray(safeRun.costBreakdown) ? safeRun.costBreakdown : [];
+  const modelsUsed = screenManifestTextList(
+    Array.from(
+      new Set(
+        costBreakdown
+          .filter(isRecord)
+          .map((c) => c.model)
+          .filter((model): model is string => typeof model === 'string')
+      )
+    ),
+    50
+  );
 
   return {
     schemaVersion: '1.0',
-    exportedAt: new Date().toISOString(),
-    creatorHandle,
-    runId: run.id,
-    title: run.title,
-    recommendedFormat: run.recommendedFormat,
+    exportedAt,
+    manifestWithheld: false,
+    creatorHandle: screenManifestText(creatorHandle, 200),
+    runId: screenManifestText(safeRun.id, 200),
+    title: screenManifestText(safeRun.title, 500),
+    recommendedFormat: screenManifestText(safeRun.recommendedFormat, 100),
     autoPublishEnabled: false,
     aiDisclosure: {
-      usesAiVisuals: run.aiDisclosure.usesAiVisuals,
-      usesAiVoice: run.aiDisclosure.usesAiVoice,
+      usesAiVisuals: safeDisclosure.usesAiVisuals,
+      usesAiVoice: safeDisclosure.usesAiVoice,
       voiceCloned: false,
-      audioVoiceName: run.audioVoiceName ?? null,
-      disclosureText: run.aiDisclosure.disclosureText,
-      platformFlags: run.aiDisclosure.platformFlags,
+      audioVoiceName: screenManifestText(safeRun.audioVoiceName, 200),
+      disclosureText,
+      platformFlags: screenManifestTextList(safeDisclosure.platformFlags),
     },
-    youtubeShortsDisclosure: run.youtubeHandover
+    youtubeShortsDisclosure: youtube
       ? {
-          alteredOrSyntheticAnswer: run.youtubeHandover.alteredOrSyntheticAnswer,
-          disclosureReason: run.youtubeHandover.disclosureReason,
+          alteredOrSyntheticAnswer: screenManifestText(
+            youtube.alteredOrSyntheticAnswer,
+            500
+          ),
+          disclosureReason: screenManifestText(youtube.disclosureReason, 2000),
         }
       : {
           alteredOrSyntheticAnswer:
-            run.aiDisclosure.usesAiVoice || run.aiDisclosure.usesAiVisuals
+            safeDisclosure.usesAiVoice || safeDisclosure.usesAiVisuals
               ? 'Yes — disclose altered/synthetic content'
               : 'No — human footage & text only',
-          disclosureReason: run.aiDisclosure.disclosureText,
+          disclosureReason: disclosureText,
         },
-    audioTrackNote: run.audioTrackNote,
-    keySourceLabel: run.keySourceLabel ?? 'Platform Gemini Key (GEMINI_API_KEY)',
-    modelsUsed: Array.from(new Set(run.costBreakdown.map((c) => c.model))),
-    measuredCostUsd: run.totalCostUsd,
-    measuredCostInr: run.totalCostInr,
+    audioTrackNote: screenManifestText(safeRun.audioTrackNote, 2000),
+    keySourceLabel:
+      screenManifestText(safeRun.keySourceLabel, 200) ??
+      'Platform Gemini Key (GEMINI_API_KEY)',
+    modelsUsed,
+    measuredCostUsd: costUsd,
+    measuredCostInr: costInr,
     assetsProvenance: usedAssets,
   };
 }
@@ -173,16 +550,79 @@ export interface BriefCrossCheckInput {
  * Never fabricates a PASS when an external account, paid tier, legal review, or quota is missing.
  */
 export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCrossCheckReport {
-  const {
-    workspace,
-    otherWorkspaces,
-    setupChecks,
-    keySources,
-    storagePathExists,
-    pathTraversalRejected,
-    mainPyExists,
-    liveGeminiProbe,
-  } = input;
+  // Batch 102: getter-safe — a throwing workspace/input getter
+  // degrades to the null-input report (FAIL/PARTIAL, never a
+  // fabricated PASS), never throws echoing.
+  try {
+    return evaluateBriefCrossCheckInner(input);
+  } catch {
+    return evaluateBriefCrossCheckInner(null as never);
+  }
+}
+
+function evaluateBriefCrossCheckInner(input: BriefCrossCheckInput): BriefCrossCheckReport {
+  // Batch 55 null-safety: corrupt/missing input degrades to FAIL /
+  // PARTIAL items below, never a throw and never a fabricated PASS.
+  const safeInput = (isRecord(input) ? input : {}) as Partial<BriefCrossCheckInput>;
+  const rawWorkspace: Record<string, unknown> = isRecord(safeInput.workspace)
+    ? (safeInput.workspace as Record<string, unknown>)
+    : {};
+  const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const workspace = {
+    ...rawWorkspace,
+    materials: arr(rawWorkspace.materials),
+    reelRuns: arr(rawWorkspace.reelRuns),
+    inbox: arr(rawWorkspace.inbox),
+    outcomes: arr(rawWorkspace.outcomes),
+    auditLog: arr(rawWorkspace.auditLog),
+    accountHealth: isRecord(rawWorkspace.accountHealth)
+      ? rawWorkspace.accountHealth
+      : { accountType: 'Unknown — corrupt workspace' },
+    baseline: isRecord(rawWorkspace.baseline)
+      ? rawWorkspace.baseline
+      : { followers: 0, carouselPosts: 0, reelsPublished: 0, views28d: 0 },
+    costLimits: isRecord(rawWorkspace.costLimits)
+      ? rawWorkspace.costLimits
+      : { maxPerReelUsd: 0, maxDailyUsd: 0, maxMonthlyUsd: 0 },
+  } as unknown as CreatorWorkspace;
+  const otherWorkspaces = arr(safeInput.otherWorkspaces)
+    .filter(isRecord)
+    .map((w) => ({
+      ...w,
+      reelRuns: arr(w.reelRuns),
+      materials: arr(w.materials),
+      inbox: arr(w.inbox),
+    })) as unknown as CreatorWorkspace[];
+  const setupChecks = arr(safeInput.setupChecks).filter(isRecord) as unknown as SetupServiceCheck[];
+  const rawKeySources: Record<string, unknown> = isRecord(safeInput.keySources)
+    ? (safeInput.keySources as Record<string, unknown>)
+    : {};
+  const keySourceSide = (v: unknown) =>
+    isRecord(v)
+      ? { configured: v.configured === true, masked: typeof v.masked === 'string' ? v.masked : null }
+      : { configured: false, masked: null };
+  const keySources = {
+    platform: keySourceSide(rawKeySources.platform),
+    user_env: keySourceSide(rawKeySources.user_env),
+  } as GeminiKeySourcesStatus;
+  const storagePathExists = safeInput.storagePathExists === true;
+  const pathTraversalRejected = safeInput.pathTraversalRejected === true;
+  const mainPyExists = safeInput.mainPyExists === true;
+  // Batch 64: probe booleans exact, detail text screened whole —
+  // a phone/guarantee/clearance/injection detail never echoes
+  // into passed/gaps/evidence below.
+  const liveGeminiProbe = isRecord(safeInput.liveGeminiProbe)
+    ? {
+        primaryOk: safeInput.liveGeminiProbe.primaryOk === true,
+        primaryDetail: screenProbeDetail(safeInput.liveGeminiProbe.primaryDetail),
+        fallbackOk: safeInput.liveGeminiProbe.fallbackOk === true,
+        fallbackDetail: screenProbeDetail(safeInput.liveGeminiProbe.fallbackDetail),
+        ttsOk: safeInput.liveGeminiProbe.ttsOk === true,
+        ttsDetail: screenProbeDetail(safeInput.liveGeminiProbe.ttsDetail),
+        groundingOk: safeInput.liveGeminiProbe.groundingOk === true,
+        groundingDetail: screenProbeDetail(safeInput.liveGeminiProbe.groundingDetail),
+      }
+    : undefined;
 
   const findCheck = (id: string) => setupChecks.find((c) => c.id === id);
   const items: BriefCrossCheckItem[] = [];
@@ -207,7 +647,17 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     }
     passed.push('Pause Everything kill-switch and explicit Creator Approval Gate enforced before handover.');
 
-    const status = !autoPublishLocked ? 'FAIL' : decision === 'undecided' ? 'PARTIAL' : 'PASS';
+    const corruptIdentity =
+      typeof workspace.id !== 'string' || typeof workspace.handle !== 'string';
+    if (corruptIdentity) {
+      gaps.push('CODE/DATA FAILURE: workspace identity is missing or corrupt.');
+    }
+    const status =
+      !autoPublishLocked || corruptIdentity
+        ? 'FAIL'
+        : decision === 'undecided'
+          ? 'PARTIAL'
+          : 'PASS';
     items.push({
       number: 1,
       id: 's23-trust',
@@ -233,7 +683,7 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     passed.push('YouTube Shorts handover generates Altered/Synthetic disclosure answer on live runs.');
     passed.push('TikTok is strictly bounded as "TikTok (Research Only)" — zero publishing integration.');
 
-    if (workspace.accountHealth.accountType.startsWith('Personal')) {
+    if (String(workspace.accountHealth.accountType ?? '').startsWith('Personal')) {
       gaps.push('External Instagram setting: @dead_deeds is still marked Personal — switch to Public Professional (Creator) inside Instagram app.');
     } else {
       passed.push(`Account type recorded as ${workspace.accountHealth.accountType}.`);
@@ -264,13 +714,13 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     const passed: string[] = [];
     const gaps: string[] = [];
     const invalidMaterials = workspace.materials.filter((m) => !validateMaterialLicence(m).valid);
-    const nonCommercialCount = workspace.materials.filter((m) => !m.commercialAllowed).length;
+    const nonCommercialCount = workspace.materials.filter((m) => !isRecord(m) || m.commercialAllowed !== true).length;
 
     if (invalidMaterials.length === 0) {
       passed.push(`All ${workspace.materials.length} material asset(s) have valid source, creator credit, and commercial licence metadata.`);
     } else {
       gaps.push(
-        `CODE/DATA FAILURE: ${invalidMaterials.length} asset(s) have invalid or unverified placeholder licence (${invalidMaterials.map((m) => m.title).join(', ')}).`
+        `CODE/DATA FAILURE: ${invalidMaterials.length} asset(s) have invalid or unverified placeholder licence (${invalidMaterials.map((m) => (isRecord(m) && typeof m.title === 'string' ? screenManifestText(m.title, 200) : 'corrupt asset')).join(', ')}).`
       );
     }
     passed.push('Material upload enforces explicit Commercial Rights Confirmed checkbox & blocks placeholder/non-commercial licences.');
@@ -316,10 +766,10 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
   {
     const passed: string[] = [];
     const gaps: string[] = [];
-    const runsWithMedia = workspace.reelRuns.filter((r) => r.decision === 'made');
-    const badVoiceClone = workspace.reelRuns.filter((r) => r.aiDisclosure?.voiceCloned !== false);
+    const runsWithMedia = workspace.reelRuns.filter((r) => isRecord(r) && r.decision === 'made');
+    const badVoiceClone = workspace.reelRuns.filter((r) => !isRecord(r) || !isRecord(r.aiDisclosure) || r.aiDisclosure.voiceCloned !== false);
     const missingDisclosure = runsWithMedia.filter(
-      (r) => !r.aiDisclosure?.disclosureText || r.aiDisclosure.platformFlags.length === 0
+      (r) => !isRecord(r.aiDisclosure) || !r.aiDisclosure.disclosureText || !Array.isArray(r.aiDisclosure.platformFlags) || r.aiDisclosure.platformFlags.length === 0
     );
 
     if (badVoiceClone.length === 0) {
@@ -352,8 +802,8 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
   {
     const passed: string[] = [];
     const gaps: string[] = [];
-    const brandItems = workspace.inbox.filter((i) => i.category === 'brand_enquiry');
-    const brandMissingAsci = brandItems.filter((i) => !i.asciDisclosureReminder);
+    const brandItems = workspace.inbox.filter((i) => isRecord(i) && i.category === 'brand_enquiry');
+    const brandMissingAsci = brandItems.filter((i) => !((i as unknown) as Record<string, unknown>).asciDisclosureReminder);
 
     if (brandMissingAsci.length === 0) {
       passed.push(`All ${brandItems.length} brand enquiry item(s) carry upfront ASCI & CCPA India #Ad disclosure reminders.`);
@@ -460,7 +910,26 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
   {
     const passed: string[] = [];
     const gaps: string[] = [];
-    const proof = computeProofSummary(workspace.baseline, workspace.outcomes);
+    // Batch 28: corrupt outcome rows never feed proof numbers.
+    const outcomeRows = workspace.outcomes.filter(isRecord);
+    if (outcomeRows.length !== workspace.outcomes.length) {
+      gaps.push(
+        `CODE/DATA FAILURE: ${workspace.outcomes.length - outcomeRows.length} corrupt outcome row(s) excluded from proof.`
+      );
+    }
+    const proofGate = proofGateForOutcomes(outcomeRows as never, {
+      baselineFollowers:
+        typeof workspace.baseline.followers === 'number' &&
+        Number.isFinite(workspace.baseline.followers)
+          ? workspace.baseline.followers
+          : undefined,
+    });
+    if (proofGate.blockedOutcomes.length) {
+      gaps.push(
+        `Plausibility-blocked outcome(s) excluded from proof: ${proofGate.blockedOutcomes.map((b) => `"${b.title}" (${b.blocks.join(' ')})`).join('; ')}`,
+      );
+    }
+    const proof = computeProofSummary(workspace.baseline, proofGate.allowedOutcomes as never);
 
     if (workspace.baseline.sourceNote && workspace.baseline.measuredDate) {
       passed.push(
@@ -471,10 +940,10 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     }
 
     // Verify blank-not-zero rule when outcomes are empty or null
-    if (workspace.outcomes.length === 0 && proof.totalViews === null) {
+    if (outcomeRows.length === 0 && proof.totalViews === null) {
       passed.push('Null-not-zero rule verified: empty outcomes aggregate to null ("—"), never 0.');
-    } else if (workspace.outcomes.length > 0) {
-      passed.push(`Measured outcomes (${workspace.outcomes.length}) preserve null for unreported metrics.`);
+    } else if (outcomeRows.length > 0) {
+      passed.push(`Measured outcomes (${outcomeRows.length}) preserve null for unreported metrics.`);
     } else {
       gaps.push('CODE FAILURE: Empty outcomes produced non-null totalViews.');
     }
@@ -496,7 +965,7 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
       status,
       codeChecksPassed: passed,
       gapsOrExternalBlockers: gaps,
-      verifiedEvidence: `Baseline (${workspace.baseline.measuredDate}): ${workspace.baseline.followers} followers · Outcomes: ${workspace.outcomes.length} · Sufficiency: ${proof.sufficiency}`,
+      verifiedEvidence: `Baseline (${workspace.baseline.measuredDate}): ${workspace.baseline.followers} followers · Outcomes: ${outcomeRows.length} · Sufficiency: ${proof.sufficiency}`,
       canFixInCode: true,
     });
   }
@@ -505,7 +974,11 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
   {
     const passed: string[] = [];
     const gaps: string[] = [];
-    const { maxPerReelUsd, maxDailyUsd, maxMonthlyUsd } = workspace.costLimits;
+    const finiteOrZero = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? v : 0;
+    const maxPerReelUsd = finiteOrZero(workspace.costLimits.maxPerReelUsd);
+    const maxDailyUsd = finiteOrZero(workspace.costLimits.maxDailyUsd);
+    const maxMonthlyUsd = finiteOrZero(workspace.costLimits.maxMonthlyUsd);
 
     if (maxPerReelUsd >= 0.05 && maxDailyUsd >= maxPerReelUsd && maxMonthlyUsd >= maxDailyUsd) {
       passed.push(
@@ -531,8 +1004,8 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
       gaps.push('CODE FAILURE: Pre-spend cost guard did not block a $0.01 per-reel cap.');
     }
 
-    const liveRuns = workspace.reelRuns.filter((r) => r.id !== 'run-calibration-fail' && r.decision === 'made');
-    const missingCostMeta = liveRuns.filter((r) => r.costBreakdown.length === 0 || !r.keySourceLabel);
+    const liveRuns = workspace.reelRuns.filter((r) => isRecord(r) && r.id !== 'run-calibration-fail' && r.decision === 'made');
+    const missingCostMeta = liveRuns.filter((r) => !Array.isArray(r.costBreakdown) || r.costBreakdown.length === 0 || !r.keySourceLabel || !Number.isFinite(r.totalCostUsd) || !Number.isFinite(r.totalCostInr));
     if (liveRuns.length > 0 && missingCostMeta.length === 0) {
       const latest = liveRuns[0];
       passed.push(
@@ -571,20 +1044,21 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
       gaps.push(`STORAGE FAILURE: data/creators/${workspace.id}/workspace.json not found on disk.`);
     }
 
+    const rowId = (row: unknown): unknown => (isRecord(row) ? row.id : undefined);
     const myIds = new Set([
-      ...workspace.reelRuns.map((r) => r.id),
-      ...workspace.materials.map((m) => m.id),
-      ...workspace.inbox.map((i) => i.id),
+      ...workspace.reelRuns.map(rowId),
+      ...workspace.materials.map(rowId),
+      ...workspace.inbox.map(rowId),
     ]);
     let leakedIds = 0;
     for (const other of otherWorkspaces) {
       if (other.id === workspace.id) continue;
       for (const id of [
-        ...other.reelRuns.map((r) => r.id),
-        ...other.materials.map((m) => m.id),
-        ...other.inbox.map((i) => i.id),
+        ...other.reelRuns.map(rowId),
+        ...other.materials.map(rowId),
+        ...other.inbox.map(rowId),
       ]) {
-        if (myIds.has(id)) leakedIds += 1;
+        if (id !== undefined && id !== null && myIds.has(id)) leakedIds += 1;
       }
     }
     if (leakedIds === 0) {
@@ -596,12 +1070,12 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
     }
 
     if (runtimeCheck?.status === 'Working') {
-      passed.push(`Local runtime verified: ${runtimeCheck.detail}.`);
+      passed.push(`Local runtime verified: ${String(runtimeCheck.detail ?? '')}.`);
     } else {
       gaps.push('Local Node runtime check did not report Working.');
     }
     if (ffmpegCheck?.status === 'Working') {
-      passed.push(`Local FFmpeg verified: ${ffmpegCheck.detail.slice(0, 60)}.`);
+      passed.push(`Local FFmpeg verified: ${String(ffmpegCheck.detail ?? '').slice(0, 60)}.`);
     }
     passed.push(
       mainPyExists
@@ -657,7 +1131,7 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
       if (liveGeminiProbe.groundingOk) {
         passed.push(`Google Search Grounding: Working — ${liveGeminiProbe.groundingDetail}`);
       } else {
-        gaps.push(`External quota limit: Search Grounding unavailable (${liveGeminiProbe.groundingDetail.slice(0, 140)}).`);
+        gaps.push(`External quota limit: Search Grounding unavailable (${String(liveGeminiProbe.groundingDetail ?? '').slice(0, 140)}).`);
       }
     } else {
       const apiCheck = findCheck('gemini-api');
@@ -698,8 +1172,8 @@ export function evaluateBriefCrossCheck(input: BriefCrossCheckInput): BriefCross
 
   return {
     ranAt: new Date().toISOString(),
-    workspaceId: workspace.id,
-    workspaceHandle: workspace.handle,
+    workspaceId: typeof workspace.id === 'string' ? workspace.id : 'unknown',
+    workspaceHandle: typeof workspace.handle === 'string' ? workspace.handle : 'unknown',
     totalChecks: items.length,
     passedCount,
     partialCount,

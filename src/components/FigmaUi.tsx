@@ -52,7 +52,7 @@ export function EvidenceBadge({ badge }: { badge: EvidenceBadgeModel }) {
 export function ApprovalBar({ blocked, approved, blocker }: { blocked?: boolean; approved?: boolean; blocker?: string }) {
   return (
     <div role="status" className={`approval-card space-y-2 border p-3 text-sm ${blocked ? 'border-[#991B1B] bg-[#FDECEA]' : approved ? 'border-[#0E6647] bg-[#E6F2EC]' : 'border-[#B92C14] bg-[#FDECE6]'}`}>
-      <ProofSeal variant={blocked ? 'blocked' : approved ? 'approved' : 'decision'} />
+      <ProofSeal variant={blocked ? 'blocked' : approved ? 'approved' : 'decision'} humanApprovalAttested={approved === true} />
       {blocked && blocker && <p className="font-semibold text-[#991B1B]">Blocked: {blocker}</p>}
       <p className="text-[#171A2E]">{approvalEffectText({ blocked, approved })}</p>
     </div>
@@ -301,14 +301,10 @@ export function DraftWall({
 export function SafeZoneGuide() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute inset-x-[8%] top-[12%] border border-dashed border-[#FF5A3C]/80 px-1 text-[9px] font-semibold text-[#FF5A3C]">
-        hook safe
-      </div>
-      <div className="absolute inset-x-[8%] bottom-[18%] border border-dashed border-[#FF5A3C]/80 px-1 text-[9px] font-semibold text-[#FF5A3C]">
-        caption safe
-      </div>
-      <div className="absolute inset-x-[8%] bottom-[6%] text-[9px] font-semibold text-[#FF5A3C]">
-        credit visible
+      {/* Batch 19: guide = cover∩safe text box (x 120..888,
+          y 480..1248 on 1080x1920) from layoutSafeZones. */}
+      <div className="absolute left-[11.1%] right-[17.8%] top-[25%] h-[40%] border border-dashed border-[#FF5A3C]/80 px-1 text-[9px] font-semibold text-[#FF5A3C]">
+        text safe (cover + platform UI)
       </div>
     </div>
   );

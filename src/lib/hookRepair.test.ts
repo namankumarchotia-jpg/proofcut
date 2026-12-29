@@ -39,7 +39,7 @@ describe('hook repair (generation must not hard-fail on freshness)', () => {
       TOPIC,
     );
     assert.equal(calls, 2, 'one provider retry, then repair — not endless retries');
-    assert.match(retryInstruction, /verbatim: packing, light, travel/);
+    assert.match(retryInstruction, /topic keywords or a concrete synonym of it.*: packing, light, travel/); // batch 9 synonym widening
     assert.equal(ensured.source, 'repaired');
     assertHookIsFresh(ensured.hook, exemplars, TOPIC);
   });

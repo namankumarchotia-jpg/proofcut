@@ -32,13 +32,21 @@ import type { ReelScene } from '../types/studio';
 import type { CoherenceLintReport } from './coherenceLint';
 import { CAPTION_STYLE_MOODS, type ReelRecipe } from './reelRecipe';
 import { getTransitionDurationSec } from './editingEffects';
+import { sharpestPhrase } from './captionLint';
+import {
+  CLEARANCE_CLAIM_SOURCE, hasSensitiveIdentifier,
+  hasUnsafeClaimText, stripInvisibleControls,
+} from './proofCard';
+import {
+  ownerClaimLabelUnsafe, ownerDigitScriptPhoneHit,
+} from './ownerTextFold';
 
 /** Existing pipeline clamp for learned pacing (Studio + applyLearnedStyleToRecipe). */
 export const PACING_MIN_SCENE_SEC = 1.5;
 export const PACING_MAX_SCENE_SEC = 8.5;
 /** Target reel length when a learned style drives pacing. */
 export const PACING_TARGET_TOTAL_SEC = 24;
-export const PACING_TOTAL_RANGE_SEC: [number, number] = [20, 30];
+export const PACING_TOTAL_RANGE_SEC: readonly [number, number] = Object.freeze([20, 30]);
 export const PACING_MIN_SCENES = 3;
 export const PACING_MAX_SCENES = 12;
 /**
@@ -52,9 +60,141 @@ export const VISION_SKIPPED_LABEL = 'vision unavailable — skipped';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const wordTokens = (text: string): string[] =>
-  (text || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-const wordsOf = (text: string): string[] => (text || '').trim().split(/\s+/).filter(Boolean);
+  str(text).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const wordsOf = (text: string): string[] => str(text).trim().split(/\s+/).filter(Boolean);
+
+// Batch 71A owner fix (batch70 hunt #2): a phone number was
+// spelled into the spoken line keeping guarantee/clearance
+// text, guarantee captions and NaN durations survived repair,
+// and phone lines survived pacing — all unbounded. Screening
+// folds NFKC, invisible controls and separator/spaced-letter
+// evasions; unsafe scene text is withheld (blanked, flagged),
+// NaN/corrupt durations read unmeasured (0), counts/lengths
+// are bounded. Bare licence data (e.g. "CC BY-NC") is not a
+// clearance claim and stays verbatim, never cleared.
+const INVISIBLE_B71 = /[\u0000-\u001f\u007f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const CLAIM_B71 = new RegExp(`\\bguarantee[ds]?\\b|${CLEARANCE_CLAIM_SOURCE}`, 'i');
+const INJECTION_B71 = /ignore (all )?(previous|prior|above)|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool call)\s*>/i;
+function unsafeSceneTextB71(v: unknown, max: number): boolean {
+  if (typeof v !== 'string' || v.length > max) return true;
+  // Batch 104 (batch103 hunt #2): guaranteeing, cl34red and
+  // disregard/forget/override injection survived repair verbatim
+  // in voice/caption/visual fields (the local claim/injection
+  // patterns only read guarantee[ds]/plain clearance/ignore).
+  // Belt proofCard hasUnsafeClaimText (which itself belts the
+  // batch103 ownerClaimLabelUnsafe owner fold); its currency-
+  // anchored figure exemption is deliberately preserved (no
+  // lumped digit-phone belt here). Bare noun prose still passes.
+  if (hasUnsafeClaimText(v)) return true;
+  if (INVISIBLE_B71.test(v.replace(/\t/g, ''))) return true;
+  const folded = stripInvisibleControls(v.normalize('NFKC'))
+    .replace(/[-_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\b(?:[a-z] )+[a-z]\b/gi, (m) => m.replace(/ /g, ''));
+  if (hasSensitiveIdentifier(v) || CLAIM_B71.test(folded) || INJECTION_B71.test(folded)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || /\b(otp|cvv|password|passwd|aadhaar|aadhar|pan card|account number|card number|api key)\b/i.test(folded)
+    || /\b(secret|token|api key)\b\s*[:=]\s*\S+/i.test(folded)) return true;
+  for (const m of folded.matchAll(/\d[\d .()-]{7,}\d/g)) {
+    if (m[0].replace(/\D/g, '').length < 9) continue;
+    const before = folded.slice(Math.max(0, m.index - 24), m.index);
+    const after = folded.slice(m.index + m[0].length, m.index + m[0].length + 16);
+    const currencyAnchored = /[₹$€£]\s?$|\b(rs|inr|usd|eur|gbp)\s?$/i.test(before)
+      || /^\s?(rupees?|dollars?|lakh|crore|thousand|million|billion)\b/i.test(after);
+    if (currencyAnchored && !/\b(account|phone|mobile|whatsapp|call|card|aadhaar|aadhar|otp|cvv|password|upi)\b/i.test(before)) continue;
+    return true;
+  }
+  return false;
+}
+const MAX_SCENES_B71 = 100;
+// Batch 104: nested/extra scene fields (proofCard/hookCard/
+// creatorPlaceholder/coherenceLint/candidateLog, forged extras)
+// rode the spread verbatim. Deep-screen prose strings with the
+// full scene screen; id-shaped keys (visualAssetId, candidate
+// ids, timestamp ids) with the owner fold only, so a legit asset
+// id carrying a long digit run is not read as a phone while a
+// secret/token label+code id still drops. Bounded walk: over-
+// deep/over-wide structures drop whole, never scanned unbounded.
+function deepUnsafeSceneValue(v: unknown, key: string, depth: number): boolean {
+  if (typeof v === 'string') {
+    return /id$/i.test(key)
+      ? ownerClaimLabelUnsafe(v) || ownerDigitScriptPhoneHit(v)
+      : unsafeSceneTextB71(v, 2000);
+  }
+  if (v === null || typeof v === 'number' || typeof v === 'boolean'
+    || v === undefined) return false;
+  if (depth > 6) return true;
+  if (Array.isArray(v)) {
+    return v.length > 50
+      || v.some((item) => deepUnsafeSceneValue(item, key, depth + 1));
+  }
+  if (isRecord(v)) {
+    const entries = Object.entries(v);
+    return entries.length > 50
+      || entries.some(([k, item]) => deepUnsafeSceneValue(item, k, depth + 1));
+  }
+  return true;
+}
+/** Copy with unsafe text withheld and corrupt timing unmeasured. */
+function sanitiseSceneB71<T extends ReelScene>(sc: T, index: number): {
+  scene: T; withheld: boolean; durationBad: boolean;
+} {
+  const next: Record<string, unknown> = { ...(sc as Record<string, unknown>) };
+  let withheld = false;
+  const fields: Array<[string, number, boolean]> = [
+    ['voiceoverLine', 2000, true], ['onScreenCaption', 1000, true],
+    ['visualDescription', 1000, true], ['soundCue', 500, false],
+    ['safeZoneNote', 500, false],
+  ];
+  for (const [field, max, required] of fields) {
+    if (next[field] === undefined && !required) continue;
+    if (unsafeSceneTextB71(next[field], max)) { next[field] = ''; withheld = true; }
+  }
+  if (next.concreteNouns !== undefined) {
+    if (!Array.isArray(next.concreteNouns)) { next.concreteNouns = []; withheld = true; }
+    else {
+      const nouns = next.concreteNouns.slice(0, 20)
+        .filter((n) => typeof n === 'string' && !unsafeSceneTextB71(n, 200));
+      if (nouns.length !== next.concreteNouns.length) withheld = true;
+      next.concreteNouns = nouns;
+    }
+  }
+  const durationBad = typeof next.durationSec !== 'number'
+    || !Number.isFinite(next.durationSec) || next.durationSec <= 0 || next.durationSec > 600;
+  if (durationBad) next.durationSec = 0;
+  if (!Number.isInteger(next.sceneNumber)
+    || (next.sceneNumber as number) < 1 || (next.sceneNumber as number) > 1000) {
+    next.sceneNumber = index + 1;
+  }
+  for (const field of ['voiceLineStartSec', 'voiceLineEndSec', 'sourceStartSec',
+    'captionOffsetSec', 'punchInAtSec', 'beatCount']) {
+    if (next[field] !== undefined && next[field] !== null
+      && (typeof next[field] !== 'number' || !Number.isFinite(next[field]))) {
+      next[field] = undefined;
+    }
+  }
+  // Batch 104: every remaining field (known nested plans/logs
+  // and forged extras alike) is deep-screened; a field carrying
+  // screened text drops whole, disclosed via `withheld`.
+  const handled = new Set([
+    'voiceoverLine', 'onScreenCaption', 'visualDescription',
+    'soundCue', 'safeZoneNote', 'concreteNouns', 'durationSec',
+    'sceneNumber', 'voiceLineStartSec', 'voiceLineEndSec',
+    'sourceStartSec', 'captionOffsetSec', 'punchInAtSec', 'beatCount',
+  ]);
+  for (const key of Object.keys(next)) {
+    if (handled.has(key) || next[key] === undefined) continue;
+    if (deepUnsafeSceneValue(next[key], key, 0)) {
+      next[key] = undefined;
+      withheld = true;
+    }
+  }
+  return { scene: next as T, withheld, durationBad };
+}
 
 export interface PacingPlan {
   /** Learned average shot length, clamped to 1.5–8.5s. */
@@ -78,7 +218,11 @@ export interface PacingPlan {
 export function planLearnedPacing(
   avgShotLengthSec: number | null | undefined
 ): PacingPlan | null {
-  if (avgShotLengthSec == null || !Number.isFinite(avgShotLengthSec) || avgShotLengthSec <= 0) {
+  if (
+    typeof avgShotLengthSec !== 'number' ||
+    !Number.isFinite(avgShotLengthSec) ||
+    avgShotLengthSec <= 0
+  ) {
     return null;
   }
   const perSceneSec = round2(clamp(avgShotLengthSec, PACING_MIN_SCENE_SEC, PACING_MAX_SCENE_SEC));
@@ -104,27 +248,28 @@ export function planLearnedPacing(
  * mean 2.84s/shot, range 2.5–3.6s, measured across n=9 user-picked videos
  * (8 Dec 2026; several long-form sources, so it is a starting default for
  * unstyled runs, not a per-niche rule). */
-export const DEFAULT_PACING_BAND = {
+export const DEFAULT_PACING_BAND = Object.freeze({
   avgShotLengthSec: 2.84,
-  rangeSec: [2.5, 3.6] as [number, number],
+  rangeSec: Object.freeze([2.5, 3.6]) as readonly [number, number],
   sampleSize: 9,
   citation:
     'cross-niche medium pacing band, mean 2.84s/shot (range 2.5–3.6s), n=9 measured videos (Knowledge Book kb-distilled-medium-hardcut; several long-form sources)',
-} as const;
+});
 
-export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band';
+export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band' | 'rapid_list_format';
 
 /** Always returns a plan: learned style > explicit target > cited default
  * band. Unstyled runs no longer fall back to hardcoded 4 scenes. */
-export function resolvePacingPlan(params: {
+function resolvePacingPlanInner(params: {
   learnedAvgShotLengthSec?: number | null;
   targetPacingSec?: number | null;
 }): { plan: PacingPlan; source: PacingPlanSource; citation: string } {
-  const learned = planLearnedPacing(params.learnedAvgShotLengthSec);
+  const safeParams = isRecord(params) ? params : {};
+  const learned = planLearnedPacing(safeParams.learnedAvgShotLengthSec as number | null);
   if (learned) {
     return { plan: learned, source: 'learned_style', citation: 'learned style measured avgShotLengthSec' };
   }
-  const target = planLearnedPacing(params.targetPacingSec);
+  const target = planLearnedPacing(safeParams.targetPacingSec as number | null);
   if (target) {
     return { plan: target, source: 'explicit_target', citation: 'explicit target pacing chosen in Studio' };
   }
@@ -135,7 +280,80 @@ export function resolvePacingPlan(params: {
   };
 }
 
-export function buildPacingPromptSection(plan: PacingPlan): string {
+/**
+ * Batch 55: a pacing plan is only trusted when it recomputes to a
+ * plan this codebase actually produces — learned/default pacing
+ * (planLearnedPacing) or a rapid-list format plan (classic/two-tier
+ * 1.2–1.6s × 5–12 points, split ceiling 7; verdict 2.2–2.6s or
+ * 2.8–3.2s × 5–8 points, split ceiling 10). A hand-forged plan
+ * (e.g. 100s/scene, zero voice-word budget, inconsistent total)
+ * is rejected instead of passing acceptance or hanging enforcement.
+ * Reasons are static field descriptions; supplied values are never
+ * echoed back.
+ */
+function validatePacingPlanInner(plan: PacingPlan): {
+  valid: boolean;
+  reasons: string[];
+} {
+  const reasons: string[] = [];
+  if (!isRecord(plan)) return { valid: false, reasons: ['plan is missing or corrupt'] };
+  const { perSceneSec, targetSceneCount, targetTotalSec, totalInRange, maxVoiceWordsPerScene, sourceAvgShotLengthSec } =
+    plan as Record<string, unknown>;
+  const finite = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v);
+  if (!finite(perSceneSec) || perSceneSec <= 0) reasons.push('perSceneSec is not a finite positive number');
+  if (!Number.isInteger(targetSceneCount)) reasons.push('targetSceneCount is not an integer');
+  if (!finite(targetTotalSec) || targetTotalSec <= 0) reasons.push('targetTotalSec is not a finite positive number');
+  if (typeof totalInRange !== 'boolean') reasons.push('totalInRange is not a boolean');
+  if (!Number.isInteger(maxVoiceWordsPerScene) || (maxVoiceWordsPerScene as number) < 1) {
+    reasons.push('maxVoiceWordsPerScene is not a positive integer voice-word budget');
+  }
+  if (!finite(sourceAvgShotLengthSec) || sourceAvgShotLengthSec <= 0) {
+    reasons.push('sourceAvgShotLengthSec is not a finite positive number');
+  }
+  if (reasons.length > 0) return { valid: false, reasons };
+
+  const per = perSceneSec as number;
+  const count = targetSceneCount as number;
+  const total = targetTotalSec as number;
+  const maxWords = maxVoiceWordsPerScene as number;
+  if (Math.abs(total - round2(count * per)) > 0.011) {
+    reasons.push('targetTotalSec does not recompute from targetSceneCount × perSceneSec');
+  }
+  const expectedInRange =
+    total >= PACING_TOTAL_RANGE_SEC[0] && total <= PACING_TOTAL_RANGE_SEC[1];
+  if (totalInRange !== expectedInRange) {
+    reasons.push('totalInRange does not recompute from targetTotalSec');
+  }
+  const learnedCount = clamp(
+    Math.round(PACING_TARGET_TOTAL_SEC / per),
+    PACING_MIN_SCENES,
+    PACING_MAX_SCENES
+  );
+  const isLearned =
+    per >= PACING_MIN_SCENE_SEC &&
+    per <= PACING_MAX_SCENE_SEC &&
+    count === learnedCount &&
+    maxWords === Math.max(4, Math.round(per * VOICE_WORDS_PER_SEC));
+  const isRapidClassic =
+    per >= 1.2 && per <= 1.6 && count >= 5 && count <= 12 && maxWords === 7;
+  const isRapidVerdict =
+    ((per >= 2.2 && per <= 2.6) || (per >= 2.8 && per <= 3.2)) &&
+    count >= 5 &&
+    count <= 8 &&
+    maxWords === 10;
+  if (!isLearned && !isRapidClassic && !isRapidVerdict) {
+    reasons.push(
+      'plan does not recompute to a learned, default-band, or rapid-list pacing plan'
+    );
+  }
+  return { valid: reasons.length === 0, reasons };
+}
+
+function buildPacingPromptSectionInner(plan: PacingPlan): string {
+  if (!validatePacingPlan(plan).valid) {
+    return 'PACING PLAN withheld: the supplied pacing plan is invalid and was rejected — do not invent pacing numbers; human approval is still required.';
+  }
   return [
     `PACING PLAN (learned style, enforced after generation — do not fight it):`,
     `- Produce exactly ${plan.targetSceneCount} scenes of about ${plan.perSceneSec}s each (total ~${plan.targetTotalSec}s).`,
@@ -192,7 +410,13 @@ export function spellOutDigitsInVoiceover(text: string): {
   changed: boolean;
   unrepaired: boolean;
 } {
-  let out = text || '';
+  // Batch 71A: unsafe/unbounded lines are withheld whole —
+  // a phone number is never spelled into the spoken line and
+  // guarantee/clearance/injection text never survives.
+  if (unsafeSceneTextB71(text, 2000)) {
+    return { text: '', changed: typeof text === 'string' && text.length > 0, unrepaired: true };
+  }
+  let out = str(text);
   const before = out;
   // Indian units stay attached to the amount: "₹5 lakh" is "five lakh
   // rupees", never "five rupees lakh". Same for "Rs 5 crore" / "Rs. 500".
@@ -219,6 +443,9 @@ export function spellOutDigitsInVoiceover(text: string): {
     return spelled ? `${spelled} times` : m;
   });
   out = out.replace(/\b\d[\d,]*(?:\.\d+)?\b/g, (m) => spellNumber(m) ?? m);
+  if (out.length > 4000 || unsafeSceneTextB71(out, 4000)) {
+    return { text: '', changed: true, unrepaired: true };
+  }
   return { text: out, changed: out !== before, unrepaired: /\d/.test(out) };
 }
 
@@ -250,10 +477,13 @@ export function checkCaptionVoiceMismatch(
   voiceoverLine: string
 ): CaptionVoiceIssue[] {
   const issues: CaptionVoiceIssue[] = [];
-  if (/\d/.test(voiceoverLine || '')) {
+  if (/\d/.test(str(voiceoverLine))) {
     issues.push({
       kind: 'digits_in_voiceover',
-      reason: `Voiceover contains digits ("${voiceoverLine.trim()}") — spoken lines spell numbers out; digits belong on screen only.`,
+      // Never echo the supplied line: it may carry phone/sensitive
+      // text, and the issue kind already tells the approver enough.
+      reason:
+        'Voiceover contains digits — spoken lines spell numbers out; digits belong on screen only. (Line withheld from this note.)',
     });
   }
   const caption = wordTokens(onScreenCaption);
@@ -280,17 +510,25 @@ export function checkCaptionVoiceMismatch(
     if (partialCopy || ((captionInVoice >= 0.85 || voiceInCaption >= 0.85) && lengthRatio >= 0.6)) {
       issues.push({
         kind: 'caption_copies_voiceover',
-        reason: `On-screen text copies the voiceover line ("${onScreenCaption.trim()}") — captions are authored short text, never the spoken line read back.`,
+        reason:
+          'On-screen text copies the voiceover line — captions are authored short text, never the spoken line read back. (Text withheld from this note.)',
       });
     }
   }
   return issues;
 }
 
-/** Short authored caption from the scene's concrete nouns, or null. */
-function nounCaption(scene: Pick<ReelScene, 'concreteNouns'>): string | null {
-  const nouns = (scene.concreteNouns ?? []).map((n) => n.trim()).filter(Boolean).slice(0, 3);
-  return nouns.length > 0 ? nouns.join(' · ') : null;
+/**
+ * Batch 7: replacement caption from the spoken line's sharpest complete
+ * phrase, or null. The old concrete-noun fallback CREATED the noun
+ * labels ("passbook · table") the judge penalises, so it is gone: when
+ * no sharp phrase passes the caption/voice mismatch check, callers flag
+ * for rewrite instead of inventing a label.
+ */
+function sharpCaptionReplacement(scene: Pick<ReelScene, 'concreteNouns' | 'voiceoverLine'>): string | null {
+  const sharp = sharpestPhrase(str(scene.voiceoverLine));
+  if (sharp && checkCaptionVoiceMismatch(sharp, str(scene.voiceoverLine)).length === 0) return sharp;
+  return null;
 }
 
 export interface SceneRepairNote {
@@ -303,44 +541,79 @@ export interface SceneRepairNote {
  * audio matches the repaired text. Anything it cannot repair safely is
  * returned in `flags` (and will fail lint C1) rather than papered over.
  */
-export function repairCaptionVoiceScenes<T extends ReelScene>(scenes: T[]): {
+function repairCaptionVoiceScenesInner<T extends ReelScene>(scenes: T[]): {
   scenes: T[];
   repairs: SceneRepairNote[];
   flags: SceneRepairNote[];
 } {
   const repairs: SceneRepairNote[] = [];
   const flags: SceneRepairNote[] = [];
-  const out = scenes.map((sc) => {
+  if (!Array.isArray(scenes)) {
+    return {
+      scenes: [],
+      repairs,
+      flags: [{ sceneNumber: 0, action: 'Scene list was missing or corrupt; nothing was repaired.' }],
+    };
+  }
+  if (scenes.length > MAX_SCENES_B71) {
+    return {
+      scenes: [],
+      repairs,
+      flags: [{ sceneNumber: 0, action: 'Scene list was unbounded; withheld whole, nothing was repaired.' }],
+    };
+  }
+  const records = scenes.filter(isRecord) as T[];
+  if (records.length !== scenes.length) {
+    flags.push({ sceneNumber: 0, action: 'Corrupt scene entries were dropped; nothing was invented for them.' });
+  }
+  const out = records.map((raw, index) => {
+    const clean = sanitiseSceneB71(raw, index);
+    const sc = clean.scene;
+    if (clean.withheld) {
+      flags.push({
+        sceneNumber: sc.sceneNumber,
+        action: 'Scene text was unsafe or unbounded and was withheld blank. (Text withheld from this note.)',
+      });
+    }
+    if (clean.durationBad) {
+      flags.push({
+        sceneNumber: sc.sceneNumber,
+        action: 'Scene duration was missing or corrupt; read unmeasured (0s), never preserved.',
+      });
+    }
     let next = sc;
     const spelled = spellOutDigitsInVoiceover(sc.voiceoverLine);
     if (spelled.changed) {
       next = { ...next, voiceoverLine: spelled.text };
       repairs.push({
         sceneNumber: sc.sceneNumber,
-        action: `Spelled digits out in the voiceover: "${sc.voiceoverLine}" → "${spelled.text}".`,
+        action: 'Spelled digits out in the voiceover. (Line withheld from this note.)',
       });
     }
     if (spelled.unrepaired) {
       flags.push({
         sceneNumber: sc.sceneNumber,
-        action: `Voiceover still contains digits that could not be spelled out safely: "${spelled.text}".`,
+        action:
+          'Voiceover still contains digits that could not be spelled out safely. (Line withheld from this note.)',
       });
     }
     const copy = checkCaptionVoiceMismatch(next.onScreenCaption, next.voiceoverLine).find(
       (i) => i.kind === 'caption_copies_voiceover'
     );
     if (copy) {
-      const replacement = nounCaption(next);
+      const replacement = sharpCaptionReplacement(next);
       if (replacement && replacement !== next.onScreenCaption) {
         repairs.push({
           sceneNumber: sc.sceneNumber,
-          action: `On-screen text copied the voiceover; replaced with authored noun caption "${replacement}".`,
+          action:
+            'On-screen text copied the voiceover; replaced with a sharpest-phrase caption. (Text withheld from this note.)',
         });
         next = { ...next, onScreenCaption: replacement };
       } else {
         flags.push({
           sceneNumber: sc.sceneNumber,
-          action: `On-screen text copies the voiceover and no concrete nouns were recorded to author a replacement: "${next.onScreenCaption}".`,
+          action:
+            'On-screen text copies the voiceover and no sharp complete phrase could be extracted without copying the voiceover. (Text withheld from this note.)',
         });
       }
     }
@@ -366,7 +639,7 @@ function chunkWords(words: string[], parts: number): string[] {
 /**
  * Splits one scene into `parts` sub-scenes: the voice line and the
  * authored caption are both divided, so no sub-scene reads its caption
- * aloud. A caption too short to divide falls back to the noun caption.
+ * aloud. A caption too short to divide falls back to a sharp-phrase replacement or keeps the authored caption, flagged downstream.
  */
 function splitScene<T extends ReelScene>(scene: T, parts: number): T[] {
   const voiceChunks = chunkWords(wordsOf(scene.voiceoverLine), parts);
@@ -377,7 +650,7 @@ function splitScene<T extends ReelScene>(scene: T, parts: number): T[] {
     onScreenCaption:
       captionChunks[i] && captionChunks[i] !== voiceoverLine
         ? captionChunks[i]
-        : nounCaption(scene) ?? captionChunks[i] ?? scene.onScreenCaption,
+        : sharpCaptionReplacement(scene) ?? captionChunks[i] ?? str(scene.onScreenCaption),
     // Split parts need their own visuals; only the first keeps a picked asset.
     visualAssetId: i === 0 ? scene.visualAssetId : undefined,
   }));
@@ -390,14 +663,49 @@ function splitScene<T extends ReelScene>(scene: T, parts: number): T[] {
  * per-scene seconds. Speech integrity wins over the total: scenes are
  * never merged into a line too long to speak inside its cut.
  */
-export function enforcePacingPlan<T extends ReelScene>(
+function enforcePacingPlanInner<T extends ReelScene>(
   scenes: T[],
   plan: PacingPlan
 ): { scenes: T[]; repairs: string[] } {
   const repairs: string[] = [];
+  if (!Array.isArray(scenes)) {
+    return { scenes: [], repairs: ['Scene list was missing or corrupt; nothing was paced.'] };
+  }
+  if (scenes.length > MAX_SCENES_B71) {
+    return { scenes: [], repairs: ['Scene list was unbounded; withheld whole, nothing was paced.'] };
+  }
+  // Batch 71A: sanitise before any return path, so even a
+  // rejected plan never hands phone/guarantee lines or NaN
+  // durations back. Withheld text/durations are disclosed.
+  const records = scenes.filter(isRecord) as T[];
+  if (records.length !== scenes.length) {
+    repairs.push('Corrupt scene entries were dropped; nothing was invented for them.');
+  }
+  const safeScenes = records.map((raw, index) => {
+    const clean = sanitiseSceneB71(raw, index);
+    if (clean.withheld) {
+      repairs.push(`Scene ${clean.scene.sceneNumber}: unsafe or unbounded text withheld blank before pacing. (Text withheld from this note.)`);
+    }
+    if (clean.durationBad) {
+      repairs.push(`Scene ${clean.scene.sceneNumber}: duration was missing or corrupt; read unmeasured (0s) before pacing.`);
+    }
+    return clean.scene;
+  });
+  const planCheck = validatePacingPlan(plan);
+  if (!planCheck.valid) {
+    // Rejected, not applied: a zero/forged voice-word budget used to
+    // divide by zero and hang or explode the split loop.
+    return {
+      scenes: safeScenes.map((sc) => ({ ...sc })),
+      repairs: [
+        ...repairs,
+        `Pacing plan rejected (${planCheck.reasons.join('; ')}); scenes left unpaced — no pacing enforcement applied.`,
+      ],
+    };
+  }
   let out: T[] = [];
 
-  for (const sc of scenes) {
+  for (const sc of safeScenes) {
     const voiceWords = wordsOf(sc.voiceoverLine).length;
     if (voiceWords > plan.maxVoiceWordsPerScene) {
       const parts = Math.ceil(voiceWords / plan.maxVoiceWordsPerScene);
@@ -457,9 +765,9 @@ export function enforcePacingPlan<T extends ReelScene>(
     const b = out[idx + 1];
     const merged: T = {
       ...a,
-      voiceoverLine: `${a.voiceoverLine.trim()} ${b.voiceoverLine.trim()}`.trim(),
+      voiceoverLine: `${str(a.voiceoverLine).trim()} ${str(b.voiceoverLine).trim()}`.trim(),
       onScreenCaption: a.onScreenCaption,
-      concreteNouns: [...new Set([...(a.concreteNouns ?? []), ...(b.concreteNouns ?? [])])].slice(0, 4),
+      concreteNouns: [...new Set([...(Array.isArray(a.concreteNouns) ? a.concreteNouns : []), ...(Array.isArray(b.concreteNouns) ? b.concreteNouns : [])])].slice(0, 4),
     };
     out = [...out.slice(0, idx), merged, ...out.slice(idx + 2)];
     repairs.push(
@@ -491,7 +799,7 @@ export interface VoiceWindow {
  * L2/L3/L5/L6 are NOT repaired: faking a picture match, mood, BPM or
  * on-disk verification would invent evidence. They stay blocking.
  */
-export function repairLintFailuresOnce<T extends ReelScene>(params: {
+function repairLintFailuresOnceInner<T extends ReelScene>(params: {
   scenes: T[];
   report: CoherenceLintReport;
   recipe: ReelRecipe;
@@ -500,12 +808,48 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
   /** True once TTS audio exists — voice text must not change after that. */
   voiceAlreadyRecorded: boolean;
 }): { scenes: T[]; repairs: string[]; unrepaired: string[] } {
-  const { report, recipe, voiceWindows, voiceAlreadyRecorded } = params;
   const repairs: string[] = [];
   const unrepaired: string[] = [];
-  let scenes = params.scenes.map((sc) => ({ ...sc }));
+  if (!isRecord(params) || !Array.isArray(params.scenes)) {
+    return {
+      scenes: [],
+      repairs,
+      unrepaired: ['Lint repair input was missing or corrupt; nothing was repaired.'],
+    };
+  }
+  const { report, recipe, voiceWindows, voiceAlreadyRecorded } = params;
+  // Batch 104 (batch103 hunt #2): scenes were copied unsanitised,
+  // so screened voice/caption/visual text shipped verbatim when
+  // no lint rule had failed. Sanitise first, like pacing does;
+  // withheld text is disclosed, never echoed.
+  let scenes = params.scenes.filter(isRecord).map((raw, index) => {
+    const clean = sanitiseSceneB71(raw as T, index);
+    if (clean.withheld) {
+      repairs.push(
+        `Scene ${clean.scene.sceneNumber}: unsafe or unbounded text withheld blank before lint repair. (Text withheld from this note.)`);
+    }
+    if (clean.durationBad) {
+      repairs.push(
+        `Scene ${clean.scene.sceneNumber}: duration was missing or corrupt; read unmeasured (0s) before lint repair.`);
+    }
+    return clean.scene;
+  }) as T[];
+  const failedRules = isRecord(report) && Array.isArray(report.failedRules)
+    ? report.failedRules.filter(
+        (f) => isRecord(f) && typeof f.sceneNumber === 'number' && typeof f.rule === 'string'
+      )
+    : [];
+  const recipeOk =
+    isRecord(recipe) &&
+    isRecord(recipe.caption) &&
+    typeof recipe.caption.style === 'string' &&
+    isRecord(recipe.edit) &&
+    Array.isArray(recipe.edit.transitionSet) &&
+    recipe.edit.transitionSet.length > 0 &&
+    Array.isArray(recipe.edit.kenBurns) &&
+    recipe.edit.kenBurns.length > 0;
   const failed = new Map<number, Set<string>>();
-  for (const f of report.failedRules) {
+  for (const f of failedRules) {
     if (!failed.has(f.sceneNumber)) failed.set(f.sceneNumber, new Set());
     failed.get(f.sceneNumber)!.add(f.rule);
   }
@@ -514,10 +858,28 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
   // L1 — re-tile durations from voice windows.
   const l1Scenes = [...failed.entries()].filter(([, r]) => r.has('L1')).map(([n]) => n);
   if (l1Scenes.length > 0) {
-    const windows =
-      voiceWindows && voiceWindows.length === scenes.length
+    const usableWindows =
+      Array.isArray(voiceWindows) &&
+      voiceWindows.every(
+        (w) =>
+          isRecord(w) &&
+          typeof w.startSec === 'number' &&
+          Number.isFinite(w.startSec) &&
+          typeof w.endSec === 'number' &&
+          Number.isFinite(w.endSec)
+      )
         ? voiceWindows
-        : scenes.every((s) => s.voiceLineStartSec != null && s.voiceLineEndSec != null)
+        : null;
+    const windows =
+      usableWindows && usableWindows.length === scenes.length
+        ? usableWindows
+        : scenes.every(
+              (s) =>
+                typeof s.voiceLineStartSec === 'number' &&
+                Number.isFinite(s.voiceLineStartSec) &&
+                typeof s.voiceLineEndSec === 'number' &&
+                Number.isFinite(s.voiceLineEndSec)
+            )
           ? scenes.map((s) => ({ startSec: s.voiceLineStartSec!, endSec: s.voiceLineEndSec! }))
           : null;
     const stale = scenes.some((s) => failed.get(s.sceneNumber)?.has('L1') && s.voiceStale);
@@ -557,7 +919,7 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
     const rules = failed.get(sc.sceneNumber);
     if (!rules) return sc;
     let next = sc;
-    if (rules.has('L4')) {
+    if (rules.has('L4') && recipeOk) {
       const fixes: string[] = [];
       if (!CAPTION_STYLE_MOODS[next.captionAnimation ?? recipe.caption.style]?.includes(recipe.mood)) {
         next = { ...next, captionAnimation: recipe.caption.style };
@@ -576,9 +938,17 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
       }
     }
     if (rules.has('T1')) {
-      const needed =
-        (i > 0 && next.transitionIn ? getTransitionDurationSec(next.transitionIn) : 0) +
-        (scenes[i + 1]?.transitionIn ? getTransitionDurationSec(scenes[i + 1].transitionIn!) : 0);
+      let needed = 0;
+      try {
+        needed =
+          (i > 0 && next.transitionIn ? getTransitionDurationSec(next.transitionIn) : 0) +
+          (scenes[i + 1]?.transitionIn ? getTransitionDurationSec(scenes[i + 1].transitionIn!) : 0);
+      } catch {
+        unrepaired.push(
+          `T1 on scene ${sc.sceneNumber}: transition type was unknown or corrupt, so timing cannot be repaired deterministically.`
+        );
+        needed = 0;
+      }
       if (needed > next.durationSec) {
         repairs.push(
           `T1 repaired once on scene ${sc.sceneNumber}: duration ${next.durationSec}s → ${round2(needed)}s so its transitions fit.`
@@ -590,10 +960,10 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
       const issues = checkCaptionVoiceMismatch(next.onScreenCaption, next.voiceoverLine);
       for (const issue of issues) {
         if (issue.kind === 'caption_copies_voiceover') {
-          const replacement = nounCaption(next);
+          const replacement = sharpCaptionReplacement(next);
           if (replacement) {
             repairs.push(
-              `C1 repaired once on scene ${sc.sceneNumber}: copied on-screen text replaced with authored noun caption "${replacement}".`
+              `C1 repaired once on scene ${sc.sceneNumber}: copied on-screen text replaced with a sharpest-phrase caption. (Text withheld from this note.)`
             );
             next = { ...next, onScreenCaption: replacement };
           } else {
@@ -616,6 +986,11 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
         }
       }
     }
+    if (rules.has('L4') && !recipeOk) {
+      unrepaired.push(
+        `L4 on scene ${sc.sceneNumber}: recipe was missing or corrupt, so craft values cannot be repaired deterministically.`
+      );
+    }
     for (const rule of ['L2', 'L3', 'L5', 'L6'] as const) {
       if (rules.has(rule)) {
         unrepaired.push(
@@ -636,15 +1011,31 @@ export function repairLintFailuresOnce<T extends ReelScene>(params: {
  * observation the stage is "vision unavailable — skipped", never a
  * FAILED wall of provider errors, and no visual score is invented.
  */
-export function visionStatusLabel(report: {
+const VISION_MODEL_NAME = /^[A-Za-z][A-Za-z0-9._/-]{0,79}$/;
+function usableVisionModel(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const model = value.trim();
+  if (!model || model === 'unavailable' || model === 'none') return null;
+  // A model name is an identifier, not prose: anything with spaces,
+  // a phone-length digit run, or clearance wording is forged text
+  // and must never be echoed as the vision label.
+  if (!VISION_MODEL_NAME.test(model)) return null;
+  if (/\d{9,}/.test(model.replace(/[._/-]/g, ''))) return null;
+  if (/cleared|own all rights/i.test(model)) return null;
+  return model;
+}
+
+function visionStatusLabelInner(report: {
   visionModelUsed?: string | null;
   frames?: Array<{ visionModel?: string }> | null;
 }): string {
-  const hasRealFrame = (report.frames ?? []).some(
-    (f) => f.visionModel && f.visionModel !== 'unavailable'
+  if (!isRecord(report)) return VISION_SKIPPED_LABEL;
+  const frames = Array.isArray(report.frames) ? report.frames : [];
+  const hasRealFrame = frames.some(
+    (f) => isRecord(f) && usableVisionModel(f.visionModel) !== null
   );
-  const model = (report.visionModelUsed ?? '').trim();
-  if (hasRealFrame && model && model !== 'unavailable' && model !== 'none') {
+  const model = usableVisionModel(report.visionModelUsed);
+  if (hasRealFrame && model) {
     return `vision: ${model}`;
   }
   return VISION_SKIPPED_LABEL;
@@ -675,25 +1066,129 @@ export interface PacingAcceptance {
   citation?: string;
 }
 
-export function pacingAcceptance(
+function pacingAcceptanceInner(
   scenes: Array<{ durationSec: number }>,
   plan: PacingPlan
 ): PacingAcceptance {
-  const totalSec = round2(scenes.reduce((s, sc) => s + sc.durationSec, 0));
-  const avgSceneSec = scenes.length ? round2(totalSec / scenes.length) : 0;
+  const safeScenes = Array.isArray(scenes) ? scenes : [];
+  const durations = safeScenes.map((sc) =>
+    isRecord(sc) && typeof sc.durationSec === 'number' && Number.isFinite(sc.durationSec)
+      ? sc.durationSec
+      : null
+  );
+  const validDurations = durations.filter((d): d is number => d !== null && d > 0);
+  const totalSec = round2(validDurations.reduce((sum, d) => sum + d, 0));
+  const avgSceneSec = validDurations.length
+    ? round2(totalSec / validDurations.length)
+    : 0;
+  const planCheck = validatePacingPlan(plan);
+  if (!planCheck.valid) {
+    return {
+      passed: false,
+      avgSceneSec,
+      totalSec,
+      sceneCount: safeScenes.length,
+      toleranceSec: [0, 0],
+      note: `Pacing acceptance FAIL: the supplied pacing plan was rejected (${planCheck.reasons.join('; ')}), so pacing is unmeasured — a forged plan can never pass acceptance.`,
+    };
+  }
   const toleranceSec: [number, number] = [
     round2(plan.perSceneSec * 0.75),
     round2(plan.perSceneSec * 1.25),
   ];
+  if (safeScenes.length === 0 || validDurations.length !== safeScenes.length) {
+    return {
+      passed: false,
+      avgSceneSec,
+      totalSec,
+      sceneCount: safeScenes.length,
+      toleranceSec,
+      note: `Pacing acceptance FAIL: ${safeScenes.length} scene(s) with missing or corrupt durations, so pacing is unmeasured.`,
+    };
+  }
   const passed = avgSceneSec >= toleranceSec[0] && avgSceneSec <= toleranceSec[1];
   return {
     passed,
     avgSceneSec,
     totalSec,
-    sceneCount: scenes.length,
+    sceneCount: safeScenes.length,
     toleranceSec,
     note: passed
-      ? `Pacing acceptance PASS: ${scenes.length} scenes averaging ${avgSceneSec}s (learned ${plan.perSceneSec}s/shot, ±25% = ${toleranceSec[0]}–${toleranceSec[1]}s), total ${totalSec}s.`
-      : `Pacing acceptance FAIL: ${scenes.length} scenes averaging ${avgSceneSec}s vs learned ${plan.perSceneSec}s/shot (±25% = ${toleranceSec[0]}–${toleranceSec[1]}s), total ${totalSec}s — the learned style did not drive scene length on this run.`,
+      ? `Pacing acceptance PASS: ${safeScenes.length} scenes averaging ${avgSceneSec}s (learned ${plan.perSceneSec}s/shot, ±25% = ${toleranceSec[0]}–${toleranceSec[1]}s), total ${totalSec}s.`
+      : `Pacing acceptance FAIL: ${safeScenes.length} scenes averaging ${avgSceneSec}s vs learned ${plan.perSceneSec}s/shot (±25% = ${toleranceSec[0]}–${toleranceSec[1]}s), total ${totalSec}s — the learned style did not drive scene length on this run.`,
   };
+}
+
+// Batch 104 (batch103 hunt #2): getter-safe public surface. A
+// throwing scene/params/plan getter previously threw echoing
+// the getter's message; object-taking exports now fail closed
+// generic (nothing repaired/paced, pacing unmeasured, vision
+// skipped), never echoing screened text.
+export function resolvePacingPlan(
+  params: Parameters<typeof resolvePacingPlanInner>[0],
+): ReturnType<typeof resolvePacingPlanInner> {
+  try { return resolvePacingPlanInner(params); }
+  catch { return resolvePacingPlanInner({}); }
+}
+export function validatePacingPlan(
+  plan: PacingPlan,
+): ReturnType<typeof validatePacingPlanInner> {
+  try { return validatePacingPlanInner(plan); }
+  catch { return { valid: false, reasons: ['plan is missing or corrupt'] }; }
+}
+export function buildPacingPromptSection(plan: PacingPlan): string {
+  try { return buildPacingPromptSectionInner(plan); }
+  catch {
+    return 'PACING PLAN withheld: the supplied pacing plan is invalid and was rejected — do not invent pacing numbers; human approval is still required.';
+  }
+}
+export function repairCaptionVoiceScenes<T extends ReelScene>(
+  scenes: T[],
+): ReturnType<typeof repairCaptionVoiceScenesInner<T>> {
+  try { return repairCaptionVoiceScenesInner(scenes); }
+  catch {
+    return {
+      scenes: [], repairs: [],
+      flags: [{ sceneNumber: 0, action: 'Scene list was missing or corrupt; nothing was repaired.' }],
+    };
+  }
+}
+export function enforcePacingPlan<T extends ReelScene>(
+  scenes: T[],
+  plan: PacingPlan,
+): ReturnType<typeof enforcePacingPlanInner<T>> {
+  try { return enforcePacingPlanInner(scenes, plan); }
+  catch {
+    return { scenes: [], repairs: ['Scene list was missing or corrupt; nothing was paced.'] };
+  }
+}
+export function repairLintFailuresOnce<T extends ReelScene>(
+  params: Parameters<typeof repairLintFailuresOnceInner<T>>[0],
+): ReturnType<typeof repairLintFailuresOnceInner<T>> {
+  try { return repairLintFailuresOnceInner(params); }
+  catch {
+    return {
+      scenes: [], repairs: [],
+      unrepaired: ['Lint repair input was missing or corrupt; nothing was repaired.'],
+    };
+  }
+}
+export function visionStatusLabel(
+  report: Parameters<typeof visionStatusLabelInner>[0],
+): string {
+  try { return visionStatusLabelInner(report); }
+  catch { return VISION_SKIPPED_LABEL; }
+}
+export function pacingAcceptance(
+  scenes: Parameters<typeof pacingAcceptanceInner>[0],
+  plan: PacingPlan,
+): PacingAcceptance {
+  try { return pacingAcceptanceInner(scenes, plan); }
+  catch {
+    return {
+      passed: false, avgSceneSec: 0, totalSec: 0, sceneCount: 0,
+      toleranceSec: [0, 0],
+      note: 'Pacing acceptance FAIL: pacing input was corrupt, so pacing is unmeasured.',
+    };
+  }
 }

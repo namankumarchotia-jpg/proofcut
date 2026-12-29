@@ -46,13 +46,14 @@ describe('Proof Slate helpers', () => {
     assert.equal(pacingTickCount(3), 10);
     assert.equal(pacingTickCount(0.5), 24);
     assert.equal(pacingTickCount(60), 3);
-    assert.equal(pacingTickCount(0), 5);
-    assert.equal(pacingTickCount(Number.NaN), 5);
+    // Batch 50A flip: corrupt pacing is NaN (unmeasured), no neutral 5.
+    assert.ok(Number.isNaN(pacingTickCount(0)));
+    assert.ok(Number.isNaN(pacingTickCount(Number.NaN)));
   });
 
   it('seal labels are state-first words, hypothesis never claims measurement', () => {
     assert.equal(proofSealLabel('decision'), 'Needs your decision');
-    assert.equal(proofSealLabel('approved'), 'Approved');
+    assert.equal(proofSealLabel('approved', undefined, { humanApprovalAttested: true }), 'Approved'); // batch50A: attestation required
     assert.match(proofSealLabel('hypothesis'), /not measured/);
     assert.equal(proofSealLabel('evidence', 'n=3'), 'Evidence · n=3');
   });

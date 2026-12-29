@@ -52,7 +52,7 @@ describe('delivery routes (real HTTP)', () => {
       fs.writeFileSync(path.join(d, file), body);
     }
   });
-  after(() => h?.stop());
+  after(async () => { await h?.stop(); });
 
   it('T1 unlinked personal file serves with private cache; missing file 404', async () => {
     seedAgency('pending_client_approval');
@@ -130,7 +130,7 @@ describe('API token gate over HTTP (Claude Fix 6A)', () => {
       assert.equal(r.json.code, 'API_TOKEN_NOT_CONFIGURED');
       assert.match(h.log(), /API token gate is CLOSED/);
       assert.match(h.log(), /HOST=127\.0\.0\.1/);
-    } finally { h.stop(); }
+    } finally { await h.stop(); }
   });
 
   it('preview opt-out allows + warns; requireToken wins over opt-out', { timeout: 30_000 }, async () => {
@@ -138,13 +138,13 @@ describe('API token gate over HTTP (Claude Fix 6A)', () => {
     try {
       assert.equal((await open.call('GET', '/api/creators')).status, 200);
       assert.match(open.log(), /bound beyond loopback with no PROOFCUT_API_TOKEN/);
-    } finally { open.stop(); }
+    } finally { await open.stop(); }
     const closed = await startTestServer({
       HOST: '0.0.0.0', PROOFCUT_ALLOW_UNAUTHENTICATED_API: '1', PROOFCUT_REQUIRE_API_TOKEN: '1',
     });
     try {
       assert.equal((await closed.call('GET', '/api/creators')).status, 503);
-    } finally { closed.stop(); }
+    } finally { await closed.stop(); }
   });
 
   it('token set: 401 without, 200 with Bearer, personal loopback unaffected', { timeout: 30_000 }, async () => {
@@ -156,11 +156,11 @@ describe('API token gate over HTTP (Claude Fix 6A)', () => {
       assert.equal((await h.call('GET', '/api/creators', {
         headers: { 'x-proofcut-api-token': 'test-token-value' },
       })).status, 200);
-    } finally { h.stop(); }
+    } finally { await h.stop(); }
     const local = await startTestServer(); // HOST=127.0.0.1 personal path
     try {
       assert.equal((await local.call('GET', '/api/creators')).status, 200);
       assert.doesNotMatch(local.log(), /API token gate is CLOSED/);
-    } finally { local.stop(); }
+    } finally { await local.stop(); }
   });
 });

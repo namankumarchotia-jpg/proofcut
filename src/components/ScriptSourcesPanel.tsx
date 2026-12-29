@@ -3,9 +3,9 @@ import { Download, FileCode2, FileText, FolderOpen, Loader2, Upload } from 'luci
 import type { CreatorWorkspace, EngineRegistryEntry, ReelRun } from '../types/studio';
 import {
   exportScriptToFountain,
-  parseScreenplayFile,
   type ParsedScreenplay,
 } from '../lib/screenplayParser';
+import { scriptImportGate } from '../lib/batch28Wiring';
 
 type ScriptSourceKey =
   | 'descript'
@@ -164,11 +164,18 @@ export function ScriptSourcesPanel({
       const resp = await fetch('/samples/dead_deeds_sample.fountain');
       if (!resp.ok) throw new Error(`Sample file returned HTTP ${resp.status}.`);
       const text = await resp.text();
-      const parsed = parseScreenplayFile('dead_deeds_sample.fountain', text);
+      // Batch 28: script-import audit before anything is applied.
+      const gate = scriptImportGate({ filename: 'dead_deeds_sample.fountain', rawContent: text });
+      if (!gate.allowed || !gate.script) {
+        setParsedScript(null);
+        setErrorMsg(gate.blocks.join(' '));
+        return;
+      }
+      const parsed = gate.script;
       setParsedScript(parsed);
       setLoadedFilename('public/samples/dead_deeds_sample.fountain');
       setNotice(
-        `Loaded sample Fountain "${parsed.title}" (${parsed.sceneCount} scenes, ${parsed.dialogueCount} dialogue lines, ${parsed.actionCount} action blocks).`
+        `Loaded sample Fountain "${parsed.title}" (${parsed.sceneCount} scenes, ${parsed.dialogueCount} dialogue lines, ${parsed.actionCount} action blocks).${gate.warns.length ? ' ' + gate.disclosure : ''}`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample Fountain file.');
@@ -188,11 +195,20 @@ export function ScriptSourcesPanel({
         if (typeof reader.result !== 'string') {
           throw new Error('Could not read file as text.');
         }
-        const parsed = parseScreenplayFile(file.name, reader.result);
+        // Batch 28: binary/empty/wrong-format imports block here,
+        // before save-to-materials or any generation quota.
+        const gate = scriptImportGate({ filename: file.name, rawContent: reader.result });
+        if (!gate.allowed || !gate.script) {
+          setParsedScript(null);
+          setLoadedFilename(null);
+          setErrorMsg(gate.blocks.join(' '));
+          return;
+        }
+        const parsed = gate.script;
         setParsedScript(parsed);
         setLoadedFilename(file.name);
         setNotice(
-          `Imported ${file.name} (${parsed.format.toUpperCase()} · ${parsed.sceneCount} scenes, ${parsed.dialogueCount} dialogue lines, ${parsed.actionCount} action blocks).`
+          `Imported ${file.name} (${parsed.format.toUpperCase()} · ${parsed.sceneCount} scenes, ${parsed.dialogueCount} dialogue lines, ${parsed.actionCount} action blocks).${gate.warns.length ? ' ' + gate.disclosure : ''}`
         );
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Could not parse script file.');
@@ -215,8 +231,11 @@ export function ScriptSourcesPanel({
           origin: 'creator_original',
           source: `${activeMeta.label} File Import (${loadedFilename ?? 'script'})`,
           creatorCredit: workspace.handle,
-          licence: 'Creator Owned — Full Commercial Rights',
-          commercialAllowed: true,
+          // Batch 28 licence honesty: an imported file's rights are
+          // unknown until the creator verifies them — never cleared
+          // as creator-owned/commercial by the import itself.
+          licence: 'Unknown — imported script, verify rights before commercial use',
+          commercialAllowed: false,
           contentText: parsedScript.plainTextSummary.slice(0, 4000),
         }),
       });

@@ -19,7 +19,8 @@ import type {
 } from '../types/studio';
 import { apiFetchJson, formatApiErrorForUi, uploadMediaFile } from '../lib/apiClient';
 import { UPLOAD_ACCEPT, formatUploadMb, validateUploadMedia } from '../lib/uploadReel';
-import { auditCsvFilename, auditLogToCsv, checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
+import { intakeGateForUpload } from '../lib/batch28Wiring';
+import { auditCsvFilename, auditLogToCsvDetailed, checkAuthorization, type OAuthPlatformStatus } from '../lib/agencyClients';
 import { listDistilledStyles } from '../lib/distilledStyles';
 import { AGENCY_STEPS, agencyStep, plainError } from '../lib/uxNav';
 import { EmptyState, StepIndicator } from './UxHelpers';
@@ -196,6 +197,12 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
   const buildClip = () =>
     run(async () => {
       if (!selectedClient || !clipItem) throw new Error('Pick a client and a library item first.');
+      // Batch 28: re-audit before upload/quota spend.
+      if (clipFile) {
+        const intake = intakeGateForUpload({ filename: clipFile.name, mimeType: clipFile.mimeType, sizeBytes: clipFile.sizeBytes });
+        if (!intake.allowed) throw new Error(intake.blocks.join(' '));
+        if (intake.warns.length) setNotice(intake.disclosure);
+      }
       const style = styles.find((s) => s.id === styleId);
       const uploaded = clipFile ? await uploadMediaFile(workspace.id, clipFile.raw) : null;
       const data = await apiFetchJson<{
@@ -244,14 +251,18 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
     });
 
   const downloadAuditCsv = () => {
-    const csv = auditLogToCsv(workspace.auditLog ?? []);
+    // Batch 40: corrupt rows degrade disclosed in the CSV itself;
+    // surface that here instead of a clean-download claim.
+    const { csv, degraded, warnings } = auditLogToCsvDetailed(workspace.auditLog ?? []);
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = auditCsvFilename(workspace.id, new Date().toISOString());
     a.click();
     URL.revokeObjectURL(url);
-    setNotice('Audit log downloaded as CSV. It stays available even after a permission is revoked — that is the point of an audit trail.');
+    setNotice(degraded
+      ? `Audit log downloaded as CSV with degraded rows disclosed in the file: ${warnings[0] ?? 'corrupt audit records were replaced with unknown figures.'}`
+      : 'Audit log downloaded as CSV. It stays available even after a permission is revoked — that is the point of an audit trail.');
   };
 
   const revokeAuthorization = (client: AgencyClientRecord) =>
@@ -283,12 +294,16 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
     e.target.value = '';
     if (!file) return;
     const validation = validateUploadMedia({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
-    if (!validation.ok) {
+    // Batch 28: strict intake audit — renamed/double-extension or
+    // ext/MIME-mismatch client files never enter the clip pipeline.
+    const intake = intakeGateForUpload({ filename: file.name, mimeType: file.type, sizeBytes: file.size });
+    if (!validation.ok || !intake.allowed) {
       setClipFile(null);
-      setError(validation.errors.join(' '));
+      setError([...validation.errors, ...intake.blocks].join(' '));
       return;
     }
     setError(null);
+    if (intake.warns.length) setNotice(intake.disclosure);
     setClipFile({ name: file.name, mimeType: file.type, raw: file, sizeBytes: file.size });
   };
 
@@ -371,6 +386,9 @@ export function AgencyClientsView({ workspace, onWorkspaceUpdated }: AgencyClien
             <input id="agencyclientsview-instagramhandle" className={inputCls} value={instagramHandle} onChange={(e) => setInstagramHandle(e.target.value)} placeholder="creator.handle" />
           </div>
         </div>
+        <p className="text-[11px] text-[#4E5570]">
+          Channel identity must be a verifiable @handle or a youtube.com / instagram.com profile URL — lookalike hosts and post links are rejected. Permission must end on a real future date; expired or revoked permission blocks clipping, approval and export (the audit log stays exportable).
+        </p>
         <label className="flex items-center gap-2 text-xs text-[#171A2E]">
           <input type="checkbox" checked={withAuth} onChange={(e) => setWithAuth(e.target.checked)} className="accent-[#B92C14]" />
           Client gave permission to clip their videos (required before any clipping)

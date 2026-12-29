@@ -33,11 +33,50 @@ import {
 import {
   CANVAS_H,
   CANVAS_W,
+  alignedCaptionTimingsForScene,
+  canvasCaptionColumn,
   drawAnimatedCaption,
   drawCoverMediaWithTransform,
+  fitCanvasCaptionLines,
   wrapCanvasText,
 } from '../lib/canvasEffectsRenderer';
 import { type HumanVoiceTake, isValidHumanVoiceTake } from '../lib/humanVoice';
+import { captionBandWindows, captionLayoutForFrame, planRapidCardScenes } from '../lib/assBuilder';
+import { rapidListPreviewLayers, wrapRapidListText } from '../lib/rapidListFormat';
+import {
+  TEXT_CARD_HAIRLINE_HEX,
+  TEXT_CARD_MATTE_HEX,
+  TEXT_CARD_PANEL_HEX,
+  TEXT_CARD_RULE_HEX,
+  TEXT_CARD_RULE_SEGMENTS,
+  textCardTreatmentState,
+} from '../lib/textCardTreatment';
+import {
+  PROOF_BAR_HEX,
+  PROOF_HAIRLINE_HEX,
+  PROOF_INK_HEX,
+  PROOF_PAPER_HEX,
+  PROOF_RULE_HEX,
+  proofCardLayout,
+  proofRowRevealSec,
+} from '../lib/proofCard';
+import {
+  HOOK_CARD_HAIRLINE_HEX,
+  HOOK_CARD_INK_HEX,
+  HOOK_CARD_PAPER_HEX,
+  HOOK_CARD_RULE_HEX,
+} from '../lib/hookVisualMatch';
+import { SUBTITLE_CENTER_Y_FRAC, coverSafeTextBox, requireLayoutBox, layoutRectsOverlap } from '../lib/layoutSafeZones';
+import {
+  FORMAT_OPTIONS, autoFormatForText,
+  type FormatCaptionBandMode, type FormatPlacementMode,
+  type FormatSeamId,
+} from '../lib/formatPlacement';
+import {
+  creatorPlaceholderPreviewState,
+  hookCardPreviewState,
+  resolveSceneCardPreview,
+} from '../lib/sceneCardPreview';
 
 interface ReelCanvasPlayerProps {
   run: ReelRun;
@@ -138,6 +177,38 @@ export function ReelCanvasPlayer({
   const [localTransition, setLocalTransition] = useState<SceneTransitionType | 'auto'>(
     transitionOverride ?? 'auto'
   );
+  // Format treatment (15 Dec 2026): auto-selected from the reel's
+  // own title/hook/caption keywords, shown before render; user
+  // override preserved; approval checkbox required before the
+  // server render carries it. Nothing auto-publishes.
+  const autoFormat = autoFormatForText(
+    run.title ?? '', `${run.hook ?? ''} ${run.caption ?? ''}`);
+  const [formatChoice, setFormatChoice] =
+    useState<'auto' | 'none' | FormatSeamId>('auto');
+  const [formatPlacementMode, setFormatPlacementMode] =
+    useState<FormatPlacementMode>('opening');
+  const [formatSceneIndex, setFormatSceneIndex] = useState(0);
+  const [formatRangeStart, setFormatRangeStart] = useState(0);
+  const [formatRangeEnd, setFormatRangeEnd] = useState(0);
+  const [formatApproved, setFormatApproved] = useState(false);
+  // Manga/depth caption band: full-frame disclosed is the default;
+  // split_reserve keeps original footage in the caption band.
+  // Changing it resets approval (server validation retained).
+  const [formatCaptionBandMode, setFormatCaptionBandMode] =
+    useState<FormatCaptionBandMode>('full_frame_disclosed');
+  // Per-asset picker (pip/manga): ordered selection + per-asset
+  // buyer-owned declaration; licence shown verbatim, never cleared.
+  const [formatAssetIds, setFormatAssetIds] = useState<string[]>([]);
+  const [formatAssetDeclared, setFormatAssetDeclared] =
+    useState<Record<string, boolean>>({});
+  const [formatTitleText, setFormatTitleText] = useState(run.title ?? '');
+  const [formatRowsText, setFormatRowsText] = useState('');
+  const [formatSourceLabel, setFormatSourceLabel] = useState('');
+  const [formatSourceDate, setFormatSourceDate] = useState('');
+  const [formatRelightStyle, setFormatRelightStyle] = useState('window_soft');
+  const effectiveFormat: FormatSeamId | null =
+    formatChoice === 'none' ? null
+      : formatChoice === 'auto' ? autoFormat : formatChoice;
   const effectiveCaptionAnimOverride = captionAnimationOverride ?? localCaptionAnim;
   const effectiveTransitionOverride = transitionOverride ?? localTransition;
 
@@ -190,6 +261,32 @@ export function ReelCanvasPlayer({
     [sceneTimeline]
   );
 
+  // Batch 18A disclosed karaoke provenance (plain wording): the
+  // highlight follows measured speech marks where they align; where
+  // they do not, timing is an estimate and says so.
+  const karaokeDisclosure = useMemo(() => {
+    if (run.rapidList) return null;
+    let alignedScenes = 0;
+    for (const item of sceneTimeline) {
+      const aligned = alignedCaptionTimingsForScene({
+        captionText: item.scene.onScreenCaption,
+        sceneStartSec: item.start,
+        sceneDurationSec: item.scene.durationSec,
+        transcriptLines: run.eyesAndEars?.transcriptLines,
+        wordMarks: run.eyesAndEars?.wordMarks,
+        sttEngine: run.eyesAndEars?.sttEngineUsed,
+      });
+      if (aligned.timings) alignedScenes += 1;
+    }
+    if (sceneTimeline.length > 0 && alignedScenes === sceneTimeline.length) {
+      return 'Caption highlight follows the measured speech timing.';
+    }
+    if (alignedScenes > 0) {
+      return `Caption highlight follows measured speech timing in ${alignedScenes} of ${sceneTimeline.length} scenes; in the rest the timing is estimated.`;
+    }
+    return 'Caption highlight timing is estimated — no measured speech timing aligns with these captions yet.';
+  }, [run.rapidList, run.eyesAndEars, sceneTimeline]);
+
   // Text alternative for the canvas: which scene is showing, its on-screen
   // caption and its (separate) voiceover line, for screen readers.
   const currentSceneItem =
@@ -217,9 +314,22 @@ export function ReelCanvasPlayer({
     const seen = new Set<string>();
     const targets: Array<{ url: string; mimeType?: string }> = [];
     for (const item of sceneTimeline) {
+      // Batch 10/12B: a card scene (proof > hook > text, server
+      // precedence) never draws media, even if a stale
+      // visualAssetId/mediaUrl survived demotion — do not preload it.
+      if (resolveSceneCardPreview(item.scene).kind !== 'media') continue;
       if (item.mediaUrl && !seen.has(item.mediaUrl)) {
         seen.add(item.mediaUrl);
         targets.push({ url: item.mediaUrl, mimeType: item.mimeType });
+      }
+    }
+    // Rapid-list meme cards overlay per point (server parity): preload
+    // them like scene visuals so the preview shows the actual card.
+    for (const point of run.rapidList?.points ?? []) {
+      const asset = point.cardAssetId ? assetMap.get(point.cardAssetId) : undefined;
+      if (asset?.mediaUrl && !seen.has(asset.mediaUrl)) {
+        seen.add(asset.mediaUrl);
+        targets.push({ url: asset.mediaUrl, mimeType: asset.mimeType });
       }
     }
 
@@ -403,55 +513,327 @@ export function ReelCanvasPlayer({
         ? computeTransitionState(resolvedTransition, sceneElapsed)
         : null;
 
+    // Batch 10: designed text-card treatment, drawn from the shared
+    // pure state (textCardTreatmentState) so preview matches
+    // serverRender.buildTextCardFilter: warm charcoal matte, inset
+    // panel with settle-in, brass rule in the server's exact 12
+    // timeline steps, beat hairlines, centre-anchored slow scale of
+    // the matte/panel layer under the static type. Used for the
+    // current scene AND the outgoing scene during a transition (a
+    // text card previously vanished at the seam, flashing the matte).
+    const drawTextCard = (
+      item: (typeof sceneTimeline)[number],
+      elapsedInSceneSec: number,
+      alpha: number
+    ) => {
+      const tcState = textCardTreatmentState({
+        durationSec: item.scene.durationSec,
+        elapsedSec: elapsedInSceneSec,
+        width: CANVAS_W,
+        height: CANVAS_H,
+      });
+      const tc = tcState.layout;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.fillStyle = TEXT_CARD_MATTE_HEX;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      const settleY = Math.round(CANVAS_H * tcState.settleOffsetFrac);
+      ctx.fillStyle = TEXT_CARD_PANEL_HEX;
+      ctx.fillRect(tc.panel.x, tc.panel.y + settleY, tc.panel.w, tc.panel.h);
+      ctx.fillStyle = TEXT_CARD_HAIRLINE_HEX;
+      tc.hairline.ys.slice(0, tcState.hairlinesVisible).forEach((y) => {
+        ctx.fillRect(tc.hairline.x, y, tc.hairline.w, tc.hairline.thicknessPx);
+      });
+      ctx.fillRect(tc.panel.x, tc.panel.y + tc.panel.h - tc.hairline.thicknessPx, tc.panel.w, tc.hairline.thicknessPx);
+      ctx.fillStyle = TEXT_CARD_RULE_HEX;
+      const segW = tc.panel.w / TEXT_CARD_RULE_SEGMENTS;
+      const segH = tc.panel.h / TEXT_CARD_RULE_SEGMENTS;
+      for (let i = 0; i < tcState.filledSegments; i++) {
+        ctx.fillRect(Math.round(tc.panel.x + i * segW), tc.panel.y, Math.ceil(segW) + 1, tc.rulePx);
+        ctx.fillRect(tc.panel.x, Math.round(tc.panel.y + i * segH), tc.rulePx, Math.ceil(segH) + 1);
+      }
+      // Batch 12B creator-placeholder parity: serverRender burns the
+      // exact shot instruction (onFrameText) as a plain ASS event on
+      // the text-card branch only — batch 19 bottom-anchored in the
+      // card zone inside the cover∩safe box. Same wrap/position/size
+      // here via creatorPlaceholderPreviewState; nothing invented.
+      const placeholderText = resolveSceneCardPreview(item.scene).creatorPlaceholderText;
+      if (placeholderText) {
+        const ph = creatorPlaceholderPreviewState({
+          text: placeholderText,
+          width: CANVAS_W,
+          height: CANVAS_H,
+        });
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = `700 ${ph.fontPx}px "${activeBrandKit.fontFamily}", sans-serif`;
+        ctx.lineWidth = Math.max(1, (2.2 * CANVAS_W) / 1080);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillStyle = activeBrandKit.textHex || '#FFFFFF';
+        ph.lines.forEach((line, i) => {
+          const y = ph.bottomY - (ph.lines.length - 1 - i) * ph.lineHeightPx;
+          ctx.strokeText(line, ph.centreX, y);
+          ctx.fillText(line, ph.centreX, y);
+        });
+      }
+      ctx.restore();
+    };
+
+    // Batch 10 live-use guarantee: a text card (any marker — source
+    // type, fallback rung, or script visualIntent) ALWAYS gets the
+    // designed treatment and never draws media, even if a stale
+    // visualAssetId/mediaUrl survived demotion. Previously media
+    // took precedence and intent-only cards hit the red NO VISUAL box.
+
+    // Batch 10B proof card preview parity: same shared geometry,
+    // stagger and stepped bar growth as serverRender
+    // .buildProofCardFilter + the ASS text layer. Plain paper
+    // receipt; figures are the buyer's verbatim text.
+    const drawProofCard = (
+      item: (typeof sceneTimeline)[number],
+      elapsedInSceneSec: number,
+      alpha: number
+    ) => {
+      const plan = item.scene.proofCard!;
+      const layout = proofCardLayout(CANVAS_W, CANVAS_H, plan.lines, run.rapidList ? 'lower' : 'upper');
+      const { paper } = layout;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.fillStyle = TEXT_CARD_MATTE_HEX;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.fillStyle = PROOF_HAIRLINE_HEX;
+      ctx.fillRect(paper.x + 3, paper.y + 4, paper.w, paper.h);
+      ctx.fillStyle = PROOF_PAPER_HEX;
+      ctx.fillRect(paper.x, paper.y, paper.w, paper.h);
+      ctx.fillStyle = PROOF_INK_HEX;
+      ctx.textAlign = 'left';
+      ctx.font = `700 ${layout.headerFontPx}px "JetBrains Mono", monospace`;
+      ctx.fillText(plan.header, layout.rows[0]?.labelX ?? paper.x, layout.headerY);
+      ctx.fillStyle = PROOF_RULE_HEX;
+      ctx.fillRect(paper.x, layout.ruleY, paper.w, Math.max(1, Math.round(CANVAS_H * 0.0016)));
+      plan.lines.forEach((line, i) => {
+        const row = layout.rows[i];
+        if (elapsedInSceneSec < proofRowRevealSec(i)) return;
+        ctx.fillStyle = PROOF_HAIRLINE_HEX;
+        ctx.fillRect(row.labelX, row.hairlineY, paper.w - Math.round(CANVAS_W * 0.11), 1);
+        ctx.fillStyle = PROOF_INK_HEX;
+        if (line.label) {
+          ctx.textAlign = 'left';
+          ctx.font = `500 ${layout.labelFontPx}px "JetBrains Mono", monospace`;
+          ctx.fillText(line.label, row.labelX, row.textY);
+        }
+        ctx.textAlign = 'right';
+        ctx.font = `700 ${layout.figureFontPx}px "JetBrains Mono", monospace`;
+        ctx.fillText(line.display, row.figureRightX, row.textY);
+        if (row.bar) {
+          const step = Math.min(4, 1 + Math.floor((elapsedInSceneSec - proofRowRevealSec(i)) / 0.09));
+          ctx.fillStyle = PROOF_BAR_HEX;
+          ctx.fillRect(row.bar.x, row.bar.y, Math.max(1, Math.round((row.bar.w * step) / 4)), row.bar.h);
+        }
+      });
+      ctx.restore();
+    };
+
+    // Batch 12B hook-card preview parity: same shared geometry
+    // (hookCardLayout via hookCardPreviewState), stake figure
+    // verbatim, brass rule, per-line hairlines and staggered line
+    // reveal with the ASS 100ms fade as serverRender
+    // .buildHookCardFilter + buildHookCardAssEvents. Plain paper on
+    // the warm charcoal matte, card zone inside the cover∩safe box.
+    // Preview is time-aware (canvas rAF), so this is the timed
+    // reveal, not a static final state.
+    const drawHookCard = (
+      item: (typeof sceneTimeline)[number],
+      elapsedInSceneSec: number,
+      alpha: number
+    ) => {
+      const plan = item.scene.hookCard!;
+      const state = hookCardPreviewState({
+        plan,
+        width: CANVAS_W,
+        height: CANVAS_H,
+        elapsedSec: elapsedInSceneSec,
+        durationSec: item.scene.durationSec,
+      });
+      const { paper } = state.layout;
+      const baseAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.save();
+      ctx.globalAlpha = baseAlpha;
+      ctx.fillStyle = TEXT_CARD_MATTE_HEX;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.fillStyle = HOOK_CARD_HAIRLINE_HEX;
+      ctx.fillRect(state.offsetSheet.x, state.offsetSheet.y, state.offsetSheet.w, state.offsetSheet.h);
+      ctx.fillStyle = HOOK_CARD_PAPER_HEX;
+      ctx.fillRect(paper.x, paper.y, paper.w, paper.h);
+      ctx.fillStyle = HOOK_CARD_RULE_HEX;
+      ctx.fillRect(state.rule.x, state.rule.y, state.rule.w, state.rule.h);
+      ctx.fillStyle = HOOK_CARD_HAIRLINE_HEX;
+      state.hairlines.forEach((hairline) => {
+        if (hairline.visible) ctx.fillRect(hairline.x, hairline.y, hairline.w, hairline.h);
+      });
+      // ASS text layer: \an8 top-centre, bold, ink, no border/shadow.
+      ctx.fillStyle = HOOK_CARD_INK_HEX;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const textLines = state.figure ? [state.figure, ...state.lines] : state.lines;
+      textLines.forEach((line) => {
+        if (line.opacity <= 0) return;
+        ctx.globalAlpha = baseAlpha * line.opacity;
+        ctx.font = `700 ${line.fontPx}px "${activeBrandKit.fontFamily}", sans-serif`;
+        ctx.fillText(line.text, line.x, line.y);
+      });
+      ctx.restore();
+    };
+
+    // Batch 12B: one precedence for current + outgoing scenes,
+    // mirroring serverRender: proof card > hook card > text card >
+    // media (resolveSceneCardPreview; see sceneCardPreview.ts for
+    // the mirrored server quirks).
+    const currentCardKind = resolveSceneCardPreview(currentItem.scene).kind;
+    const currentIsProofCard = currentCardKind === 'proof_card';
+    const currentIsHookCard = currentCardKind === 'hook_card';
+    const currentIsTextCard = currentCardKind === 'text_card';
     let hasRenderedVisual = false;
 
     if (transState?.active && prevItem) {
-      const prevKb = computeKenBurnsTransform({
-        preset: prevItem.scene.kenBurnsPreset ?? 'zoom_in_center',
-        sceneProgress: 1,
-        sceneElapsedSec: prevItem.scene.durationSec,
-        punchInAtSec: null,
+      const prevCardKind = resolveSceneCardPreview(prevItem.scene).kind;
+      if (prevCardKind === 'proof_card') {
+        drawProofCard(prevItem, prevItem.scene.durationSec, transState.outgoingAlpha);
+      } else if (prevCardKind === 'hook_card') {
+        drawHookCard(prevItem, prevItem.scene.durationSec, transState.outgoingAlpha);
+      } else if (prevCardKind === 'text_card') {
+        drawTextCard(prevItem, prevItem.scene.durationSec, transState.outgoingAlpha);
+      } else {
+        const prevKb = computeKenBurnsTransform({
+          preset: prevItem.scene.kenBurnsPreset ?? 'zoom_in_center',
+          sceneProgress: 1,
+          sceneElapsedSec: prevItem.scene.durationSec,
+          punchInAtSec: null,
+        });
+        drawSceneVisual(prevItem, prevKb, {
+          alpha: transState.outgoingAlpha,
+          offsetXFrac: transState.outgoingOffsetXFrac,
+          scaleBoost: transState.outgoingScaleBoost,
+          vidTimeSec: prevItem.scene.durationSec,
+        });
+      }
+    }
+
+    if (currentIsProofCard) {
+      drawProofCard(
+        currentItem,
+        sceneElapsed,
+        transState?.active ? transState.incomingAlpha : 1
+      );
+      hasRenderedVisual = true;
+    } else if (currentIsHookCard) {
+      drawHookCard(
+        currentItem,
+        sceneElapsed,
+        transState?.active ? transState.incomingAlpha : 1
+      );
+      hasRenderedVisual = true;
+    } else if (currentIsTextCard) {
+      drawTextCard(
+        currentItem,
+        sceneElapsed,
+        transState?.active ? transState.incomingAlpha : 1
+      );
+      hasRenderedVisual = true;
+    } else {
+      const curKb = computeKenBurnsTransform({
+        preset: currentItem.scene.kenBurnsPreset ?? 'zoom_in_center',
+        sceneProgress,
+        sceneElapsedSec: sceneElapsed,
+        punchInAtSec:
+          currentItem.scene.punchInAtSec !== undefined
+            ? currentItem.scene.punchInAtSec
+            : currentIdx === 0
+            ? 0.65
+            : null,
       });
-      drawSceneVisual(prevItem, prevKb, {
-        alpha: transState.outgoingAlpha,
-        offsetXFrac: transState.outgoingOffsetXFrac,
-        scaleBoost: transState.outgoingScaleBoost,
-        vidTimeSec: prevItem.scene.durationSec,
+      hasRenderedVisual = drawSceneVisual(currentItem, curKb, {
+        alpha: transState?.active ? transState.incomingAlpha : 1,
+        offsetXFrac: transState?.active ? transState.incomingOffsetXFrac : 0,
+        scaleBoost: transState?.active ? transState.incomingScaleBoost : 1,
+        vidTimeSec: sceneElapsed,
       });
     }
 
-    const curKb = computeKenBurnsTransform({
-      preset: currentItem.scene.kenBurnsPreset ?? 'zoom_in_center',
-      sceneProgress,
-      sceneElapsedSec: sceneElapsed,
-      punchInAtSec:
-        currentItem.scene.punchInAtSec !== undefined
-          ? currentItem.scene.punchInAtSec
-          : currentIdx === 0
-          ? 0.65
-          : null,
-    });
-
-    hasRenderedVisual = drawSceneVisual(currentItem, curKb, {
-      alpha: transState?.active ? transState.incomingAlpha : 1,
-      offsetXFrac: transState?.active ? transState.incomingOffsetXFrac : 0,
-      scaleBoost: transState?.active ? transState.incomingScaleBoost : 1,
-      vidTimeSec: sceneElapsed,
-    });
+    // Batch 8 preview parity: rapid-list runs draw the server layers
+    // (title / accumulating labels / meme card / end card / caption
+    // band) from the pure layer state, using assBuilder's exact
+    // captionBandWindows. Server render has NO full-frame scrim (band
+    // backing only), so rapid preview skips the generic scrim too.
+    const rapidLayersRaw = run.rapidList
+      ? rapidListPreviewLayers({
+          record: run.rapidList,
+          sceneDurationsSec: run.scenes.map((sc) => sc.durationSec),
+          timeSec: clamped,
+          captionBandWindows: captionBandWindows({
+            run,
+            karaokeStyle: activeStyleId,
+            brandKit: activeBrandKit,
+          }),
+        })
+      : null;
+    // Batch 20B preview parity with the ASS sequencing: on a
+    // proof-lower / hook-card scene (or while one crossfades out),
+    // rapid-stack elements whose rect overlaps the card paper are
+    // hidden for that scene instead of drawing text over paper.
+    const rapidLayers = (() => {
+      if (!rapidLayersRaw) return null;
+      const cardSceneIdx =
+        currentIsProofCard || currentIsHookCard ||
+          (currentIsTextCard && Boolean(resolveSceneCardPreview(currentItem.scene).creatorPlaceholderText))
+          ? currentIdx
+          : transState?.active && prevItem &&
+              (['proof_card', 'hook_card'].includes(resolveSceneCardPreview(prevItem.scene).kind) ||
+                Boolean(resolveSceneCardPreview(prevItem.scene).creatorPlaceholderText))
+            ? currentIdx - 1
+            : null;
+      if (cardSceneIdx == null) return rapidLayersRaw;
+      const plan = planRapidCardScenes({
+        scenes: run.scenes,
+        layout: rapidLayersRaw.layout,
+        frameW: rapidLayersRaw.layout.frameW,
+        frameH: rapidLayersRaw.layout.frameH,
+      }).find((pl) => pl.sceneIndex === cardSceneIdx);
+      if (!plan) return rapidLayersRaw;
+      const lay = rapidLayersRaw.layout;
+      return {
+        ...rapidLayersRaw,
+        title: { ...rapidLayersRaw.title, visible: rapidLayersRaw.title.visible && !plan.suppressTitle },
+        labels: rapidLayersRaw.labels.filter(
+          (label) =>
+            !layoutRectsOverlap(plan.paper, {
+              label: 'rapid-list label',
+              x: label.x, y: label.y, w: label.w, h: label.h,
+            }),
+        ),
+        endCard: {
+          ...rapidLayersRaw.endCard,
+          visible: rapidLayersRaw.endCard.visible && !plan.suppressEndCard,
+        },
+        captionBand: {
+          ...rapidLayersRaw.captionBand,
+          visible: rapidLayersRaw.captionBand.visible && !plan.suppressSubtitle,
+        },
+        // layout referenced for geometry parity; keep object shape.
+        layout: lay,
+      };
+    })();
 
     if (hasRenderedVisual) {
-      // Keep scrim balanced so real stock visuals remain clearly visible under crisp captions
-      const effectiveScrim = Math.min(0.42, activeBrandKit.scrimOpacity || 0.38);
-      ctx.fillStyle = `rgba(0, 0, 0, ${effectiveScrim})`;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    } else if (
-      currentItem.scene.visualSourceType === 'text_card' ||
-      currentItem.scene.fallbackRung === 'text_card'
-    ) {
-      // Text card — no footage by design. Plain matte; the caption renderer below
-      // draws the on-screen text. This is not an error and never shows the red box.
-      ctx.fillStyle = '#0a0a0a';
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      // Text cards already carry their designed matte/panel; the
+      // generic scrim would only flatten it (and the server render
+      // applies none), so scrim is for real media only.
+      if (!rapidLayers && !currentIsTextCard && !currentIsProofCard && !currentIsHookCard) {
+        // Keep scrim balanced so real stock visuals remain clearly visible under crisp captions
+        const effectiveScrim = Math.min(0.78, Math.max(0.55, activeBrandKit.scrimOpacity || 0.58)); // batch 6: preview parity with render caption-band floor
+        ctx.fillStyle = `rgba(0, 0, 0, ${effectiveScrim})`;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
     } else {
       const isBrokenOrMissing =
         !currentItem.mediaUrl || brokenUrlsRef.current.has(currentItem.mediaUrl);
@@ -490,61 +872,105 @@ export function ReelCanvasPlayer({
       }
     });
 
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.font = `500 14px "${activeBrandKit.fontFamily}", sans-serif`;
-    ctx.fillText(creatorHandle, barMargin, 54);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.font = '400 13px "JetBrains Mono", monospace';
-    const shownElapsed = Math.floor(displayClock ? displayClock.elapsedSec : clamped);
-    const shownTotal = Math.round(displayClock ? displayClock.totalSec : totalDuration);
-    ctx.fillText(
-      `0${shownElapsed}s / 0${shownTotal}s`.replace(/0(\d\d)/g, '$1'),
-      CANVAS_W - barMargin,
-      54
-    );
-
-    // 18-Style Knowledge Book Kinetic Caption Renderer inside Instagram Safe Zone
-    const leftPad = activeBrandKit.safeZonePreset === 'extra_margin_night' ? 48 : 38;
-    const safeMaxW = activeBrandKit.safeZonePreset === 'extra_margin_night' ? 372 : 392;
-    const activeAnim: CaptionAnimationStyleId =
-      effectiveCaptionAnimOverride !== 'auto'
-        ? effectiveCaptionAnimOverride
-        : currentItem.scene.captionAnimation ??
-          getDefaultCaptionAnimationForTheme({
-            karaokeStyle: activeStyleId,
-            sceneCaption: currentItem.scene.onScreenCaption,
-            sceneIndex: currentIdx,
-          });
-
-    const { blockEndY } = drawAnimatedCaption({
-      ctx,
-      animation: activeAnim,
-      rawText: currentItem.scene.onScreenCaption,
-      brandKit: activeBrandKit,
-      styleSpec: activeStyleSpec,
-      sceneStartSec: currentItem.start,
-      sceneDurationSec: currentItem.scene.durationSec,
-      timeSec: clamped,
-    });
-
-    // Subtle divider + optional spoken subtitle inside safe zone
-    ctx.fillStyle = activeBrandKit.accentHex || 'rgba(255, 255, 255, 0.65)';
-    ctx.fillRect(leftPad, blockEndY + 16, 44, 2);
-
-    if (activeStyleSpec.showSpokenSubtitle && currentItem.scene.voiceoverLine) {
-      ctx.font = `400 16px "${activeBrandKit.fontFamily}", sans-serif`;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+    if (!rapidLayers) {
       ctx.textAlign = 'left';
-      const subLines = wrapCanvasText(ctx, currentItem.scene.voiceoverLine, safeMaxW).slice(0, 3);
-      subLines.forEach((sl, i) => {
-        ctx.fillText(sl, leftPad, blockEndY + 44 + i * 23);
-      });
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.font = `500 14px "${activeBrandKit.fontFamily}", sans-serif`;
+      ctx.fillText(creatorHandle, barMargin, 54);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.font = '400 13px "JetBrains Mono", monospace';
+      const shownElapsed = Math.floor(displayClock ? displayClock.elapsedSec : clamped);
+      const shownTotal = Math.round(displayClock ? displayClock.totalSec : totalDuration);
+      ctx.fillText(
+        `0${shownElapsed}s / 0${shownTotal}s`.replace(/0(\d\d)/g, '$1'),
+        CANVAS_W - barMargin,
+        54
+      );
     }
 
-    // Honest provenance & AI disclosure line (bottom-left above Instagram caption tray)
+    if (rapidLayers) {
+      drawRapidListLayers(ctx, rapidLayers);
+    } else {
+      // 18-Style Knowledge Book Kinetic Caption Renderer inside Instagram Safe Zone
+      const { leftPad, safeMaxW } = canvasCaptionColumn(activeBrandKit.safeZonePreset);
+      const activeAnim: CaptionAnimationStyleId =
+        effectiveCaptionAnimOverride !== 'auto'
+          ? effectiveCaptionAnimOverride
+          : currentItem.scene.captionAnimation ??
+            getDefaultCaptionAnimationForTheme({
+              karaokeStyle: activeStyleId,
+              sceneCaption: currentItem.scene.onScreenCaption,
+              sceneIndex: currentIdx,
+            });
+
+      // Batch 18A canvas/ASS karaoke parity: highlight follows
+      // alignment-anchored timings (persisted word marks first,
+      // segment window second) exactly like the ASS export; only
+      // when alignment is unavailable does the disclosed estimated
+      // spread run. Previously the preview always used the spread.
+      const alignedKaraoke = alignedCaptionTimingsForScene({
+        captionText: activeStyleSpec.uppercase
+          ? currentItem.scene.onScreenCaption.toUpperCase()
+          : currentItem.scene.onScreenCaption,
+        sceneStartSec: currentItem.start,
+        sceneDurationSec: currentItem.scene.durationSec,
+        transcriptLines: run.eyesAndEars?.transcriptLines,
+        wordMarks: run.eyesAndEars?.wordMarks,
+        sttEngine: run.eyesAndEars?.sttEngineUsed,
+      });
+      drawAnimatedCaption({
+        ctx,
+        animation: activeAnim,
+        rawText: currentItem.scene.onScreenCaption,
+        brandKit: activeBrandKit,
+        styleSpec: activeStyleSpec,
+        sceneStartSec: currentItem.start,
+        sceneDurationSec: currentItem.scene.durationSec,
+        timeSec: clamped,
+        alignedWordTimings: alignedKaraoke.timings ?? undefined,
+      });
+
+      // Subtle divider + optional spoken subtitle in the reserved
+      // subtitle zone (batch 19 ASS parity: centre from
+      // layoutSafeZones, same anchor the export renders at — the
+      // old flow-under-caption position drifted from the ASS).
+      const subtitleCentreY = CANVAS_H * SUBTITLE_CENTER_Y_FRAC;
+      ctx.fillStyle = activeBrandKit.accentHex || 'rgba(255, 255, 255, 0.65)';
+      ctx.fillRect(leftPad, subtitleCentreY - 30, 44, 2);
+
+      if (activeStyleSpec.showSpokenSubtitle && currentItem.scene.voiceoverLine) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+        ctx.textAlign = 'left';
+        // Batch 15C: shrink type to the 3-line budget (ASS parity)
+        // instead of slice(0, 3) dropping the spoken line's tail.
+        const fitted = fitCanvasCaptionLines({
+          text: currentItem.scene.voiceoverLine,
+          maxWidth: safeMaxW,
+          baseFontPx: 16,
+          maxLines: 3,
+          measureAt: (px) => {
+            ctx.font = `400 ${px}px "${activeBrandKit.fontFamily}", sans-serif`;
+            return (s: string) => ctx.measureText(s).width;
+          },
+        });
+        ctx.font = `400 ${fitted.fontPx}px "${activeBrandKit.fontFamily}", sans-serif`;
+        const subLineH = 23 * (fitted.fontPx / 16);
+        const firstBaseline =
+          subtitleCentreY - ((fitted.lines.length - 1) * subLineH) / 2 + fitted.fontPx * 0.35;
+        fitted.lines.forEach((sl, i) => {
+          ctx.fillText(sl, leftPad, firstBaseline + i * subLineH);
+        });
+      }
+    }
+
+    // Honest provenance & AI disclosure line (safe top strip).
+    // Rapid-list: server render burns no provenance line and the end-card
+    // zone occupies this space, so preview parity hides it here (the
+    // provenance summary panel below the player still discloses it).
+    if (!rapidLayers) {
+    ctx.textAlign = 'left';
     ctx.font = '400 11px "JetBrains Mono", monospace';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     const sceneAsset = currentItem.asset;
@@ -554,9 +980,25 @@ export function ReelCanvasPlayer({
         : currentItem.scene.visualSourceType === 'licensed_stock'
         ? `Visual: ${sceneAsset?.source ? sceneAsset.source.split(' (')[0] : 'Stock Media'} · ${sceneAsset?.licence || 'licence unknown'}`
         : 'Visual: AI Reference (Disclosed)';
-    ctx.fillText(shortOrigin.slice(0, 58), 38, CANVAS_H - 185);
+    // Batch 15C: word-boundary wrap instead of slice(0, 58), which
+    // cut the licence disclosure mid-word. Extra lines stack upward
+    // so the AI line below keeps its place.
+    // Batch 19: provenance sits in the safe top strip (below the
+    // top HUD inset, above the cover band) in the safe text
+    // column — the old bottom-left position was inside the
+    // platform caption tray. Preview-only; export burns none.
+    const provBox = requireLayoutBox(coverSafeTextBox(CANVAS_W, CANVAS_H), 'provenance strip');
+    const originLines = wrapCanvasText(ctx, shortOrigin, provBox.w);
+    originLines.forEach((ln, i) => {
+      ctx.fillText(ln, provBox.x, 160 + i * 15);
+    });
     if (run.aiDisclosure.usesAiVoice || run.aiDisclosure.usesAiVisuals) {
-      ctx.fillText('AI Info: Disclosed synthetic media · No voice cloning', 38, CANVAS_H - 168);
+      ctx.fillText(
+        'AI Info: Disclosed synthetic media · No voice cloning',
+        provBox.x,
+        160 + originLines.length * 15,
+      );
+    }
     }
 
     // Instagram Reels Safe-Zone Guide (preview only, never exported)
@@ -590,22 +1032,193 @@ export function ReelCanvasPlayer({
     // Optional plain caption overlay banner rendered cleanly during thumbnail capture
     if (thumbnailCaptionOverlay && thumbnailCaptionOverlay.trim()) {
       ctx.save();
-      ctx.font = `700 22px "${activeBrandKit.fontFamily}", sans-serif`;
-      const overlayLines = wrapCanvasText(ctx, thumbnailCaptionOverlay.trim(), CANVAS_W - 88).slice(0, 2);
-      const boxH = overlayLines.length * 30 + 22;
-      const boxY = CANVAS_H - boxH - 54;
+      // Batch 15C: shrink type to the 2-line banner budget instead
+      // of slice(0, 2) dropping overlay words.
+      const thumbBox = requireLayoutBox(coverSafeTextBox(CANVAS_W, CANVAS_H), 'thumbnail banner');
+      const fittedOverlay = fitCanvasCaptionLines({
+        text: thumbnailCaptionOverlay.trim(),
+        maxWidth: thumbBox.w - 24,
+        baseFontPx: 22,
+        maxLines: 2,
+        measureAt: (px) => {
+          ctx.font = `700 ${px}px "${activeBrandKit.fontFamily}", sans-serif`;
+          return (s: string) => ctx.measureText(s).width;
+        },
+      });
+      const overlayLines = fittedOverlay.lines;
+      const overlayLineH = 30 * (fittedOverlay.fontPx / 22);
+      const boxH = overlayLines.length * overlayLineH + 22;
+      // Batch 19: banner bottom at the cover∩safe box bottom, so a
+      // captured thumbnail keeps it inside the grid crop + safe zone.
+      const boxY = thumbBox.bottom - boxH;
       ctx.fillStyle = 'rgba(10, 10, 11, 0.88)';
-      ctx.fillRect(32, boxY, CANVAS_W - 64, boxH);
+      ctx.fillRect(thumbBox.x, boxY, thumbBox.w, boxH);
       ctx.strokeStyle = '#B92C14';
       ctx.lineWidth = 2;
-      ctx.strokeRect(32, boxY, CANVAS_W - 64, boxH);
+      ctx.strokeRect(thumbBox.x, boxY, thumbBox.w, boxH);
       ctx.fillStyle = '#f3f2ee';
       ctx.textAlign = 'center';
+      ctx.font = `700 ${fittedOverlay.fontPx}px "${activeBrandKit.fontFamily}", sans-serif`;
       overlayLines.forEach((ln, idx) => {
-        ctx.fillText(ln, CANVAS_W / 2, boxY + 30 + idx * 30);
+        ctx.fillText(ln, thumbBox.x + thumbBox.w / 2, boxY + 30 * (fittedOverlay.fontPx / 22) + idx * overlayLineH);
       });
       ctx.restore();
     }
+  }
+
+
+  // Batch 8: draw rapid-list server layers at canvas scale (layout is
+  // authored 1080x1920; canvas is 540x960). Order mirrors serverRender:
+  // meme card overlay, caption band, spoken subtitle, title, labels,
+  // end card. Preview-only honesty: a card asset that is missing or
+  // still loading shows a labelled slot (server skips missing cards);
+  // the label says so, it is never mistaken for rendered output.
+  function drawRapidListLayers(
+    ctx: CanvasRenderingContext2D,
+    layers: ReturnType<typeof rapidListPreviewLayers>
+  ) {
+    const k = CANVAS_W / layers.layout.frameW;
+    const font = (px: number, weight = 700) =>
+      `${weight} ${Math.max(9, Math.round(px * k))}px "${activeBrandKit.fontFamily}", sans-serif`;
+    const textCol = activeBrandKit.textHex || '#FFFFFF';
+    const accentCol = activeBrandKit.accentHex || '#FFFFFF';
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 3;
+    ctx.shadowOffsetY = 1;
+
+    // Meme card (upper-right slot, point window only, never CTA).
+    if (layers.card.visible) {
+      const cx = layers.card.x * k, cy = layers.card.y * k;
+      const cw = layers.card.w * k, ch = layers.card.h * k;
+      const asset = layers.card.cardAssetId ? assetMap.get(layers.card.cardAssetId) : undefined;
+      const img = asset?.mediaUrl ? loadedImagesRef.current.get(asset.mediaUrl) : undefined;
+      const vid = asset?.mediaUrl ? loadedVideosRef.current.get(asset.mediaUrl) : undefined;
+      const media = img && img.complete && img.naturalWidth > 0
+        ? { el: img as CanvasImageSource, w: img.naturalWidth, h: img.naturalHeight }
+        : vid && vid.readyState >= 2 && vid.videoWidth > 0
+          ? { el: vid as CanvasImageSource, w: vid.videoWidth, h: vid.videoHeight }
+          : null;
+      if (media) {
+        // Server: scale increase + centre crop into the slot.
+        const scale = Math.max(cw / media.w, ch / media.h);
+        const dw = media.w * scale, dh = media.h * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cx, cy, cw, ch);
+        ctx.clip();
+        ctx.shadowBlur = 0;
+        ctx.drawImage(media.el, cx + (cw - dw) / 2, cy + (ch - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(10,10,11,0.72)';
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(cx, cy, cw, ch);
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(asset ? 'CARD LOADING' : 'CARD MISSING', cx + cw / 2, cy + ch / 2 - 4);
+        ctx.fillText(asset ? '(preview)' : '(render skips)', cx + cw / 2, cy + ch / 2 + 10);
+        ctx.restore();
+      }
+    }
+
+    // Caption band + spoken subtitle: band ONLY while caption text
+    // shows (captionBandWindows), geometry from captionLayoutForFrame
+    // sized by the longest spoken line, exactly as serverRender.
+    if (layers.captionBand.visible) {
+      const longest = run.scenes
+        .map((sc) => sc.voiceoverLine?.trim() ?? '')
+        .sort((a, b) => b.length - a.length)[0];
+      const capLayout = captionLayoutForFrame({
+        playResX: CANVAS_W,
+        playResY: CANVAS_H,
+        baseFontSizePx: activeStyleSpec.fontSizePx,
+        uppercase: activeStyleSpec.uppercase,
+        extraMargin: activeBrandKit.safeZonePreset === 'extra_margin_night',
+        captionMode: 'rapid_list',
+        captionText: longest || undefined,
+      });
+      const alpha = Math.min(0.78, Math.max(0.55, activeBrandKit.scrimOpacity || 0.58));
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+      ctx.fillRect(
+        capLayout.backing.xFrac * CANVAS_W,
+        capLayout.backing.yFrac * CANVAS_H,
+        capLayout.backing.wFrac * CANVAS_W,
+        capLayout.backing.hFrac * CANVAS_H
+      );
+      ctx.restore();
+      // Batch 15C ASS parity: assBuilder keeps every spoken line and
+      // shrinks the font past 2 lines; preview slice(0, 2) dropped
+      // the tail. Same shrink here (floor mirrors ASS 24px@1080).
+      const subLines = wrapRapidListText(
+        layers.captionBand.text,
+        Math.round(capLayout.maxCharsPerLine * 1.5)
+      ).split('\n').filter(Boolean);
+      const subFontPx =
+        subLines.length > 2
+          ? Math.max(Math.round(24 * (CANVAS_W / 1080)), Math.round((capLayout.spokenFontSizePx * 2) / subLines.length))
+          : capLayout.spokenFontSizePx;
+      ctx.font = `400 ${subFontPx}px "${activeBrandKit.fontFamily}", sans-serif`;
+      ctx.fillStyle = '#E5E5E5';
+      ctx.textAlign = 'left';
+      const lineH = subFontPx * 1.15;
+      const firstBaseline = capLayout.subtitleY - ((subLines.length - 1) * lineH) / 2 + subFontPx * 0.35;
+      subLines.forEach((ln, i) => ctx.fillText(ln, capLayout.marginL, firstBaseline + i * lineH));
+    }
+
+    // Persistent title (fitted, <=2 lines).
+    if (layers.title.visible) {
+      ctx.font = font(layers.title.fontPx);
+      ctx.fillStyle = textCol;
+      ctx.textAlign = 'left';
+      const lines = wrapRapidListText(layers.title.text, layers.title.charsPerLine).split('\n');
+      lines.forEach((ln, i) =>
+        ctx.fillText(ln, layers.title.x * k, layers.title.y * k + layers.title.fontPx * k * (0.85 + i * 1.15))
+      );
+    }
+
+    // Accumulating numbered labels (active in accent, settled in text).
+    const labelFontPx = layers.layout.list.labelFontPx;
+    const labelChars = Math.max(8, Math.floor(layers.layout.list.w / (labelFontPx * 0.62)));
+    ctx.font = font(labelFontPx);
+    ctx.textAlign = 'left';
+    for (const label of layers.labels) {
+      ctx.fillStyle = label.active ? accentCol : textCol;
+      wrapRapidListText(label.text, labelChars).split('\n').forEach((ln, i) =>
+        ctx.fillText(ln, label.x * k, label.y * k + labelFontPx * k * (0.85 + i * 1.18))
+      );
+    }
+
+    // End card on the final point: handle + CTA, centred block.
+    if (layers.endCard.visible) {
+      const ec = layers.endCard;
+      const headLines = wrapRapidListText(ec.handle, Math.max(8, Math.floor(ec.w / (ec.headingFontPx * 0.62)))).split('\n').filter(Boolean);
+      const ctaLines = wrapRapidListText(ec.ctaText, Math.max(8, Math.floor(ec.w / (ec.ctaFontPx * 0.62)))).split('\n').filter(Boolean);
+      const headBlockH = headLines.length * ec.headingFontPx * 1.15;
+      const ctaBlockH = ctaLines.length * ec.ctaFontPx * 1.15;
+      const gap = 24;
+      const startY = ec.y + Math.max(0, (ec.h - (headBlockH + gap + ctaBlockH)) / 2);
+      ctx.textAlign = 'center';
+      ctx.font = font(ec.headingFontPx);
+      ctx.fillStyle = textCol;
+      headLines.forEach((ln, i) =>
+        ctx.fillText(ln, (ec.x + ec.w / 2) * k, (startY + ec.headingFontPx * (0.85 + i * 1.15)) * k)
+      );
+      ctx.font = font(ec.ctaFontPx);
+      ctx.fillStyle = accentCol;
+      ctaLines.forEach((ln, i) =>
+        ctx.fillText(ln, (ec.x + ec.w / 2) * k, (startY + headBlockH + gap + ec.ctaFontPx * (0.85 + i * 1.15)) * k)
+      );
+    }
+    ctx.restore();
   }
 
   function measureFrameContrast(ctx: CanvasRenderingContext2D): number {
@@ -999,7 +1612,89 @@ export function ReelCanvasPlayer({
     }
   }
 
+  function buildFormatSeamRequest(): { request?: unknown; error?: string } {
+    if (!effectiveFormat) return {};
+    if (!formatApproved) {
+      return { error: 'Format treatment selected but not approved — tick "Approve applying this format" before rendering, or choose No format. Nothing was rendered.' };
+    }
+    const placement = formatPlacementMode === 'scene'
+      ? { mode: 'scene', sceneIndex: formatSceneIndex }
+      : formatPlacementMode === 'range'
+        ? { mode: 'range', startSceneIndex: formatRangeStart,
+            endSceneIndex: formatRangeEnd }
+        : { mode: formatPlacementMode };
+    const base = {
+      approved: true,
+      niche: (run.title ?? '').slice(0, 200),
+      goal: `${run.hook ?? ''} ${run.caption ?? ''}`.slice(0, 400),
+      ...(formatChoice !== 'auto'
+        ? { userOverrideFormat: effectiveFormat } : {}),
+      placement,
+    };
+    const pickerMaterials = materials.filter((m) => m.mediaUrl
+      && m.mediaKind !== 'audio');
+    switch (effectiveFormat) {
+      case 'sorted_bar_reveal': {
+        const rows = formatRowsText.split('\n').map((line) => {
+          const at = line.lastIndexOf(',');
+          if (at < 0) return null;
+          const label = line.slice(0, at).trim();
+          const value = Number(line.slice(at + 1).trim());
+          return label && Number.isFinite(value) ? { label, value } : null;
+        }).filter((r): r is { label: string; value: number } => r !== null);
+        if (rows.length < 2 || !formatSourceLabel.trim()
+          || !formatSourceDate.trim()) {
+          return { error: 'Sorted bars need your rows (one "Label, value" per line, at least 2), a source label and a source date — figures are never invented. Nothing was rendered.' };
+        }
+        return { request: { ...base, formatPlan: {
+          rows, sourceLabel: formatSourceLabel.trim(),
+          sourceDate: formatSourceDate.trim() } } };
+      }
+      case 'pip_zoom_photo':
+      case 'manga_panel': {
+        const maxAssets = effectiveFormat === 'manga_panel' ? 6 : 8;
+        const picked = formatAssetIds
+          .filter((id) => pickerMaterials.some((m) => m.id === id))
+          .slice(0, maxAssets);
+        if (picked.length < 2
+          || !picked.every((id) => formatAssetDeclared[id])) {
+          return { error: `Pick 2-${maxAssets} of your own images below and declare each one buyer-owned. Nothing was rendered.` };
+        }
+        return { request: { ...base,
+          assetIds: picked,
+          assetDeclarations: picked.map((id) => ({
+            id, buyerOwned: true,
+            licence: pickerMaterials.find((m) => m.id === id)?.licence
+              || 'licence unknown',
+          })),
+          formatPlan: effectiveFormat === 'pip_zoom_photo'
+            ? { photosBuyerOwned: true, flashSec: 0.5 }
+            : { artBuyerOwned: true, beatSec: 0.5,
+                captionBandMode: formatCaptionBandMode } } };
+      }
+      case 'diegetic_wall_text':
+        if (!formatTitleText.trim()) {
+          return { error: 'Wall title needs title text. Nothing was rendered.' };
+        }
+        return { request: { ...base, formatPlan: {
+          titleText: formatTitleText.trim(),
+          flatSurface: false, negativeSpaceReserved: false } } };
+      case 'depth_transition':
+        return { request: { ...base, formatPlan: {
+          durationSec: 0.6, strength: 0.5, depthAvailable: true,
+          captionBandMode: formatCaptionBandMode } } };
+      case 'relight_pass':
+        return { request: { ...base, formatPlan: {
+          style: formatRelightStyle, disclosed: true,
+          comparePlainGrade: true } } };
+      default:
+        return {};
+    }
+  }
+
   async function handleServerFfmpegExport(includeMusic: boolean) {
+    const formatReq = buildFormatSeamRequest();
+    if (formatReq.error) { setExportMessage(formatReq.error); return; }
     setServerRendering(true);
     setExportMessage('Rendering 9:16 .webm on server with FFmpeg zoompan, xfade transitions & libass caption animations...');
     try {
@@ -1015,6 +1710,7 @@ export function ReelCanvasPlayer({
               effectiveCaptionAnimOverride === 'auto' ? undefined : effectiveCaptionAnimOverride,
             transitionOverride:
               effectiveTransitionOverride === 'auto' ? undefined : effectiveTransitionOverride,
+            formatSeam: formatReq.request,
           }),
         }
       );
@@ -1093,6 +1789,9 @@ export function ReelCanvasPlayer({
             <span className="text-[#B92C14]">{showSafeZone ? 'IG SAFE ZONES ON' : '9:16 MONITOR'}</span>
             <span>{totalDuration.toFixed(1)}s</span>
           </div>
+          {karaokeDisclosure && (
+            <p className="text-[10px] text-[#454B66]">{karaokeDisclosure}</p>
+          )}
         </div>
       </div>
 
@@ -1253,6 +1952,313 @@ export function ReelCanvasPlayer({
         <p className="text-[10px] font-mono text-[#4E5570]">
           Brand Kit: {activeBrandKit.fontFamily} · {activeBrandKit.backgroundHex}/{activeBrandKit.accentHex} · Ken Burns + Zoom Punch-In ON
         </p>
+      </div>
+
+
+      {/* Format treatment: auto-selected shown, user override,
+          placement window, approval before render (15 Dec 2026) */}
+      <div className="max-w-[310px] mx-auto border border-[#C6CCE4] bg-[#E7EAF6] p-2.5 space-y-2">
+        <div className="flex items-center justify-between text-[11px] font-mono">
+          <strong className="text-[#171A2E]">Format Treatment</strong>
+          <span className="text-[#B92C14]">
+            {effectiveFormat
+              ? FORMAT_OPTIONS.find((o) => o.id === effectiveFormat)?.label
+              : 'None'}
+            {formatChoice === 'auto' && effectiveFormat ? ' (auto)' : ''}
+          </span>
+        </div>
+        <div>
+          <label htmlFor="player-format" className="block text-[10px] font-mono text-[#454B66] mb-0.5">
+            Format (auto from this reel, override any time)
+          </label>
+          <select
+            id="player-format"
+            value={formatChoice}
+            onChange={(e) => {
+              setFormatChoice(e.target.value as 'auto' | 'none' | FormatSeamId);
+              setFormatApproved(false);
+            }}
+            className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+          >
+            <option value="auto">
+              Auto{autoFormat
+                ? ` — ${FORMAT_OPTIONS.find((o) => o.id === autoFormat)?.label}`
+                : ' — none matched'}
+            </option>
+            <option value="none">No format</option>
+            {FORMAT_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+        {effectiveFormat && (
+          <>
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label htmlFor="player-format-placement" className="block text-[10px] font-mono text-[#454B66] mb-0.5">
+                  Placement
+                </label>
+                <select
+                  id="player-format-placement"
+                  value={formatPlacementMode}
+                  onChange={(e) => {
+                    setFormatPlacementMode(e.target.value as FormatPlacementMode);
+                    setFormatApproved(false);
+                  }}
+                  className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+                >
+                  <option value="opening">Opening</option>
+                  <option value="scene">One scene</option>
+                  <option value="range">Scene range</option>
+                  <option value="full_reel">Full reel</option>
+                </select>
+              </div>
+              {formatPlacementMode === 'scene' && (
+                <div>
+                  <label htmlFor="player-format-scene" className="block text-[10px] font-mono text-[#454B66] mb-0.5">
+                    Scene
+                  </label>
+                  <select
+                    id="player-format-scene"
+                    value={formatSceneIndex}
+                    onChange={(e) => setFormatSceneIndex(Number(e.target.value))}
+                    className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+                  >
+                    {run.scenes.map((sc, i) => (
+                      <option key={sc.sceneNumber} value={i}>
+                        Scene {sc.sceneNumber} ({sc.durationSec.toFixed(1)}s)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {formatPlacementMode === 'range' && (
+                <div className="flex gap-1">
+                  <select
+                    aria-label="Format range start scene"
+                    value={formatRangeStart}
+                    onChange={(e) => setFormatRangeStart(Number(e.target.value))}
+                    className="w-full px-1 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+                  >
+                    {run.scenes.map((sc, i) => (
+                      <option key={sc.sceneNumber} value={i}>From {sc.sceneNumber}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Format range end scene"
+                    value={formatRangeEnd}
+                    onChange={(e) => setFormatRangeEnd(Number(e.target.value))}
+                    className="w-full px-1 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+                  >
+                    {run.scenes.map((sc, i) => (
+                      <option key={sc.sceneNumber} value={i}>To {sc.sceneNumber}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+            {(effectiveFormat === 'manga_panel'
+              || effectiveFormat === 'depth_transition') && (
+              <div>
+                <label htmlFor="player-format-caption-band" className="block text-[10px] font-mono text-[#454B66] mb-0.5">
+                  Caption band footage
+                </label>
+                <select
+                  id="player-format-caption-band"
+                  value={formatCaptionBandMode}
+                  onChange={(e) => {
+                    setFormatCaptionBandMode(
+                      e.target.value as FormatCaptionBandMode);
+                    setFormatApproved(false);
+                  }}
+                  className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+                >
+                  <option value="full_frame_disclosed">
+                    Full frame (default, disclosed)
+                  </option>
+                  <option value="split_reserve">
+                    Split reserve — original footage in caption band
+                  </option>
+                </select>
+                <p className="text-[10px] font-mono text-[#4E5570] mt-0.5">
+                  {formatCaptionBandMode === 'split_reserve'
+                    ? 'Split reserve: original footage stays in the spoken-caption band; the grid/transition overlays only above and below it, so it is interrupted by the band.'
+                    : 'Full frame (disclosed): this format overlays through the caption band; format labels stay out of the band and spoken captions burn on top.'}
+                  {' '}Changing this resets approval.
+                </p>
+              </div>
+            )}
+            {effectiveFormat === 'sorted_bar_reveal' && (
+              <div className="space-y-1">
+                <label htmlFor="player-format-rows" className="block text-[10px] font-mono text-[#454B66]">
+                  Your rows — one "Label, value" per line
+                </label>
+                <textarea
+                  id="player-format-rows"
+                  value={formatRowsText}
+                  onChange={(e) => setFormatRowsText(e.target.value)}
+                  rows={3}
+                  className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E]"
+                />
+                <input
+                  aria-label="Sorted bars source label"
+                  value={formatSourceLabel}
+                  onChange={(e) => setFormatSourceLabel(e.target.value)}
+                  placeholder="Source label"
+                  className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E]"
+                />
+                <input
+                  aria-label="Sorted bars source date"
+                  value={formatSourceDate}
+                  onChange={(e) => setFormatSourceDate(e.target.value)}
+                  placeholder="Source date"
+                  className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E]"
+                />
+              </div>
+            )}
+            {effectiveFormat === 'diegetic_wall_text' && (
+              <input
+                aria-label="Wall title text"
+                value={formatTitleText}
+                onChange={(e) => setFormatTitleText(e.target.value)}
+                placeholder="Wall title"
+                className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#FFFFFF] text-[#171A2E]"
+              />
+            )}
+            {effectiveFormat === 'relight_pass' && (
+              <select
+                aria-label="Relight style"
+                value={formatRelightStyle}
+                onChange={(e) => setFormatRelightStyle(e.target.value)}
+                className="w-full px-2 py-1 text-[11px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]"
+              >
+                <option value="window_soft">Window soft</option>
+                <option value="golden_hour">Golden hour</option>
+                <option value="rembrandt">Rembrandt</option>
+                <option value="venetian_blind">Venetian blind</option>
+                <option value="neon_practical">Neon practical</option>
+              </select>
+            )}
+            {(effectiveFormat === 'pip_zoom_photo'
+              || effectiveFormat === 'manga_panel') && (() => {
+              const maxAssets = effectiveFormat === 'manga_panel' ? 6 : 8;
+              const pickerMaterials = materials.filter((m) => m.mediaUrl
+                && m.mediaKind !== 'audio');
+              const move = (id: string, dir: -1 | 1) => {
+                setFormatAssetIds((ids) => {
+                  const i = ids.indexOf(id);
+                  const j = i + dir;
+                  if (i < 0 || j < 0 || j >= ids.length) return ids;
+                  const next = [...ids];
+                  [next[i], next[j]] = [next[j], next[i]];
+                  return next;
+                });
+                setFormatApproved(false);
+              };
+              return (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-mono text-[#454B66]">
+                    Pick 2-{maxAssets} images in order ({formatAssetIds.length} picked).
+                    Declare each buyer-owned; licence shown verbatim, never cleared.
+                  </p>
+                  {pickerMaterials.length === 0 && (
+                    <p className="text-[10px] font-mono text-[#B92C14]">
+                      No image materials on this reel yet.
+                    </p>
+                  )}
+                  {pickerMaterials.map((m) => {
+                    const order = formatAssetIds.indexOf(m.id);
+                    const picked = order >= 0;
+                    return (
+                      <div key={m.id}
+                        className="border border-[#C6CCE4] bg-[#FFFFFF] p-1.5 space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          {m.mediaKind === 'image' && m.mediaUrl ? (
+                            <img src={m.mediaUrl} alt=""
+                              className="w-8 h-10 object-cover border border-[#C6CCE4]" />
+                          ) : (
+                            <span className="w-8 h-10 border border-[#C6CCE4] bg-[#DDE2F2]" />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[10px] font-mono text-[#171A2E] truncate">
+                              {picked ? `#${order + 1} ` : ''}{m.title || m.id}
+                            </p>
+                            <p className="text-[9px] font-mono text-[#454B66] truncate">
+                              {m.source} · {m.licence || 'licence unknown'}
+                            </p>
+                          </div>
+                          <button type="button"
+                            disabled={!picked && formatAssetIds.length >= maxAssets}
+                            onClick={() => {
+                              setFormatAssetIds((ids) => picked
+                                ? ids.filter((x) => x !== m.id)
+                                : [...ids, m.id].slice(0, maxAssets));
+                              setFormatApproved(false);
+                            }}
+                            className="px-1.5 py-0.5 text-[10px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E] disabled:opacity-40">
+                            {picked ? 'Remove' : 'Pick'}
+                          </button>
+                        </div>
+                        {picked && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <button type="button" onClick={() => move(m.id, -1)}
+                              className="px-1 py-0.5 text-[9px] font-mono border border-[#8B93B8] bg-[#DDE2F2]">Up</button>
+                            <button type="button" onClick={() => move(m.id, 1)}
+                              className="px-1 py-0.5 text-[9px] font-mono border border-[#8B93B8] bg-[#DDE2F2]">Down</button>
+                            <select aria-label={`Replace ${m.title || m.id}`}
+                              value=""
+                              onChange={(e) => {
+                                const replacement = e.target.value;
+                                if (!replacement) return;
+                                setFormatAssetIds((ids) => ids.map(
+                                  (x) => x === m.id ? replacement : x));
+                                setFormatApproved(false);
+                              }}
+                              className="px-1 py-0.5 text-[9px] font-mono border border-[#8B93B8] bg-[#DDE2F2] text-[#171A2E]">
+                              <option value="">Replace with…</option>
+                              {pickerMaterials
+                                .filter((x) => !formatAssetIds.includes(x.id))
+                                .map((x) => (
+                                  <option key={x.id} value={x.id}>
+                                    {x.title || x.id}
+                                  </option>
+                                ))}
+                            </select>
+                            <label className="flex items-center gap-1 text-[9px] font-mono text-[#454B66]">
+                              <input type="checkbox"
+                                checked={Boolean(formatAssetDeclared[m.id])}
+                                onChange={(e) => {
+                                  setFormatAssetDeclared((d) => ({
+                                    ...d, [m.id]: e.target.checked }));
+                                  setFormatApproved(false);
+                                }} />
+                              Mine / buyer-owned
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+            <p className="text-[10px] font-mono text-[#4E5570]">
+              {FORMAT_OPTIONS.find((o) => o.id === effectiveFormat)?.needs}{' '}
+              {FORMAT_OPTIONS.find((o) => o.id === effectiveFormat)?.disclosure}{' '}
+              Format labels stay out of the caption band; duration, voice
+              and caption timing do not change. Nothing auto-publishes.
+            </p>
+            <label className="flex items-start gap-1.5 text-[11px] font-mono text-[#171A2E]">
+              <input
+                type="checkbox"
+                checked={formatApproved}
+                onChange={(e) => setFormatApproved(e.target.checked)}
+                className="mt-0.5"
+              />
+              Approve applying this format at this placement
+            </label>
+          </>
+        )}
       </div>
 
       {/* Honest Audio, Ducking Mix & Scene Visual Provenance Summary near Player */}

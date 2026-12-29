@@ -102,10 +102,13 @@ describe('temp cleanup expiry + size/disk guards', () => {
       checkUploadCapacity({ sizeBytes: 500 * 1024 ** 2, maxBytes: max, freeBytes: 10 ** 12 }).ok,
       true
     );
-    // Unknown free space (statfs failed) must not block uploads.
+    // Batch 38: unknown free space is unmeasured, never unlimited —
+    // Infinity/null/NaN free space blocks instead of passing ok.
     assert.equal(
       checkUploadCapacity({ sizeBytes: 1024, maxBytes: max, freeBytes: Number.POSITIVE_INFINITY }).ok,
-      true
+      false
     );
+    assert.equal(checkUploadCapacity({ sizeBytes: 1024, maxBytes: max, freeBytes: null }).status, 507);
+    assert.equal(checkUploadCapacity({ sizeBytes: 1024, maxBytes: NaN, freeBytes: 10 ** 12 }).ok, false);
   });
 });

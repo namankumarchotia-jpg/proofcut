@@ -20,6 +20,8 @@ function baseInput(overrides: Partial<LintSceneInput> = {}): LintSceneInput {
     voiceLineStartSec: 0.1,
     voiceLineEndSec: 2.4,
     voiceTimingSource: 'measured_stt',
+    // Batch 17B: measured_stt passes L1 only with script-alignment evidence.
+    voiceScriptMatch: 'matched',
     concreteNouns: ['phone', 'savings'],
     assetTags: ['phone', 'person', 'screen'],
     eyesDescription: 'a close-up of a phone on a desk',
@@ -30,6 +32,10 @@ function baseInput(overrides: Partial<LintSceneInput> = {}): LintSceneInput {
     musicBpm: 92,
     assetVerified: true,
     isTextCard: false,
+    transitionDurationSec: 0.2,
+    nextTransitionDurationSec: 0.2,
+    onScreenCaption: 'rent paid stall',
+    voiceoverLine: 'I paid rent for the stall',
     recipe: createRecipe('serious_explainer', 'auto', 'test'),
     ...overrides,
   };
@@ -41,7 +47,7 @@ describe('Coherence lint L1–L6 (deterministic, not a score)', () => {
     assert.equal(report.passed, true, report.results.map((r) => `${r.rule}:${r.reason}`).join(' | '));
     assert.deepEqual(
       report.results.map((r) => r.rule),
-      ['L1', 'L2', 'L3', 'L4', 'L5', 'L6']
+      ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'T1', 'C1']
     );
   });
 
@@ -79,8 +85,10 @@ describe('Coherence lint L1–L6 (deterministic, not a score)', () => {
     assert.equal(report2.results.find((r) => r.rule === 'L4')?.passed, false);
   });
 
-  it('L5 passes when no music BPM is measured and fails outside the recipe range', () => {
-    assert.equal(lintSceneCoherence(baseInput({ musicBpm: null })).results.find((r) => r.rule === 'L5')?.passed, true);
+  it('L5 is unverified when no music BPM is measured and fails outside the recipe range', () => {
+    const missing = lintSceneCoherence(baseInput({ musicBpm: null })).results.find((r) => r.rule === 'L5');
+    assert.equal(missing?.passed, false);
+    assert.equal(missing?.status, 'unverified');
     assert.equal(lintSceneCoherence(baseInput({ musicBpm: 140 })).results.find((r) => r.rule === 'L5')?.passed, false);
   });
 
@@ -227,5 +235,72 @@ describe('Gap-only beat snap', () => {
     const res = snapCutToBeatGap(3.0, [2.61, 5.22], []);
     assert.equal(res.snapped, false);
     assert.equal(res.snappedSec, 3.0);
+  });
+});
+
+describe('batch34 empty run fails closed at source', () => {
+  it('lintRunCoherence([]) is unmeasured, not allPassed', () => {
+    const report = lintRunCoherence([]);
+    assert.equal(report.allPassed, false);
+    assert.equal(report.scenes.length, 0);
+    assert.match(report.runIssues?.join(' ') ?? '', /unmeasured/);
+    assert.equal(lintBlocksApproval(report), true);
+  });
+});
+
+describe('batch45 coherence owner fixes', () => {
+  it('forged allPassed reports block approval (recomputed)', () => {
+    assert.equal(lintBlocksApproval({
+      allPassed: true, scenes: [],
+      failedRules: [{ sceneNumber: 1, rule: 'L6', reason: 'x' }],
+      checkedAt: '2026-12-14T00:00:00Z',
+    } as never), true);
+    assert.equal(lintBlocksApproval({ allPassed: 'yes' } as never), true);
+    const clean = lintRunCoherence([baseInput()]);
+    assert.equal(lintBlocksApproval({ ...clean, allPassed: false }), true);
+    assert.equal(lintBlocksApproval(clean), false);
+  });
+
+  it('string booleans and missing evidence never pass', () => {
+    const s = lintSceneCoherence(baseInput({
+      isTextCard: 'yes', assetVerified: 'yes', hasVoiceTrack: 'yes',
+      assetMoodTag: undefined, musicBpm: null,
+      onScreenCaption: undefined, voiceoverLine: undefined,
+      transitionDurationSec: undefined, nextTransitionDurationSec: undefined,
+    } as never));
+    assert.equal(s.passed, false);
+    for (const rule of ['L1', 'L2', 'L3', 'L5', 'L6', 'T1', 'C1'] as const) {
+      assert.equal(s.results.find((r) => r.rule === rule)?.passed, false, rule);
+    }
+    assert.equal(s.results.find((r) => r.rule === 'L5')?.status, 'unverified');
+    assert.equal(s.results.find((r) => r.rule === 'T1')?.status, 'unverified');
+    assert.equal(s.results.find((r) => r.rule === 'C1')?.status, 'unverified');
+  });
+
+  it('duplicate sceneNumbers and corrupt input degrade, never throw', () => {
+    const dup = lintRunCoherence([baseInput(), baseInput()]);
+    assert.equal(dup.allPassed, false);
+    assert.match(dup.runIssues?.join(' ') ?? '', /Duplicate/);
+    assert.equal(lintBlocksApproval(dup), true);
+    assert.equal(lintSceneCoherence(null as never).passed, false);
+    assert.equal(lintSceneCoherence(baseInput({ recipe: null } as never)).passed, false);
+    assert.equal(deriveVoiceLineDurations([null] as never, 10), null);
+    assert.equal(deriveVoiceLineDurations(null as never, 10), null);
+  });
+
+  it('snap validates cut, tolerance and windows', () => {
+    assert.equal(snapCutToBeatGap(5, [95], [], Infinity).snapped, false);
+    assert.equal(snapCutToBeatGap(5, [5.1], [{ startSec: NaN, endSec: NaN }]).snapped, false);
+    assert.equal(snapCutToBeatGap(0.05, [-0.05], []).snapped, false);
+    assert.equal(snapCutToBeatGap(NaN, [1], []).snapped, false);
+  });
+
+  it('derived timings end at the measured total, sensitive text refused', () => {
+    const out = deriveVoiceLineDurations(
+      Array.from({ length: 20 }, () => ({ text: 'word', pauseBeforeSec: 0, pauseAfterSec: 0 })), 1);
+    assert.ok(out);
+    assert.ok(Math.abs(out.timings.at(-1)!.endSec - 1) < 0.05);
+    assert.equal(deriveVoiceLineDurations(
+      [{ text: 'call 9876543210 now please' }], 5), null);
   });
 });

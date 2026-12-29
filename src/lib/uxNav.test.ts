@@ -43,7 +43,7 @@ describe('plain-language navigation', () => {
   it('production sub-tabs lead with the jobs, not the batch queue', () => {
     assert.deepEqual(
       PRODUCTION_SUBTABS.map((t) => t.id),
-      ['upload', 'agency', 'batch', 'reframe', 'brand', 'schedule']
+      ['upload', 'agency', 'modes', 'batch', 'reframe', 'brand', 'schedule']
     );
     assert.match(productionSubTab('upload').label, /Turn my video/);
     assert.match(productionSubTab('agency').label, /client/);

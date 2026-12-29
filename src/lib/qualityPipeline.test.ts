@@ -99,7 +99,9 @@ describe('buildAssCaptions', () => {
 
 describe('parseLoudnormJson', () => {
   it('parses measured loudness', () => {
-    const stderr = 'noise\n{\n"input_i" : "-23.50",\n"input_tp" : "-4.20",\n"input_lra" : "6.10",\n"input_thresh" : "-34.00"\n}\n';
+    // Batch 49 flip: a complete measurement (all five fields) parses;
+    // a missing field is unmeasured, never defaulted to 0.
+    const stderr = 'noise\n{\n"input_i" : "-23.50",\n"input_tp" : "-4.20",\n"input_lra" : "6.10",\n"input_thresh" : "-34.00",\n"target_offset" : "0.30"\n}\n';
     const m = parseLoudnormJson(stderr);
     assert.equal(m?.inputI, -23.5);
     assert.equal(m?.inputTp, -4.2);

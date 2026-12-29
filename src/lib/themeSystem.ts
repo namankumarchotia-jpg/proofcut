@@ -1,7 +1,30 @@
 /**
  * Comprehensive theme system for ProofCut: 11 distinct theme packs
  * plus custom themes, governing visuals, sound, pacing, hooks, and captions.
+ *
+ * Batch 66 (batch65 hunt #7): THEME_PACKS/THEME_LIST are
+ * deep-frozen including musicTracks and exemplars (a CC0
+ * licence label was rewritable to a guarantee claim at
+ * runtime), and CustomThemeInput has owner validation
+ * (validateCustomTheme: hex colours, finite pacing,
+ * screened name/mood, extra fields stripped, no echo).
+ *
+ * Batch 117 owner fix (batch116 hunt #1, worst): themeTextBlocked
+ * belted with the ownerTextFold/proofCard screen — secret/token
+ * label+code incl. squashed/leet forms, guaranteeing and other
+ * guarantee inflections, leet clearance (cl34red),
+ * disregard/forget/override injection, spelled phone and
+ * digit-script phone — so such name/musicMood text fails generic
+ * instead of being accepted and echoed as the custom theme. Bare
+ * secret/token noun prose stays stateable. Input is snapshotted
+ * getter-safely: a throwing getter fails closed generic, never
+ * echoing. Oversize/pacing bounds kept; approval gate untouched.
  */
+import {
+  ownerClearanceClaimHit, ownerDigitPhoneHit,
+  ownerGuaranteeClaimHit, ownerInjectionClaimHit,
+  ownerSecretTokenLabelHit, ownerSpelledPhoneHit,
+} from './ownerTextFold';
 
 export type AspectRatioId = '9:16' | '1:1' | '16:9';
 
@@ -359,7 +382,17 @@ export const THEME_PACKS: Record<ThemeId, ThemePack> = {
   },
 };
 
-export const THEME_LIST = Object.values(THEME_PACKS);
+const deepFreeze = <T>(value: T): T => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+};
+deepFreeze(THEME_PACKS);
+
+export const THEME_LIST: readonly ThemePack[] =
+  Object.freeze(Object.values(THEME_PACKS));
 
 export interface CustomThemeInput {
   name: string;
@@ -368,4 +401,84 @@ export interface CustomThemeInput {
   bgHex: string;
   musicMood: string;
   pacingSecondsPerScene: number;
+}
+
+const THEME_INVISIBLE =
+  /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/u;
+const THEME_FORMAT_STRIP =
+  /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufe00-\ufe0f\u{E0000}-\u{E007F}]/gu;
+export function themeTextBlocked(v: unknown): boolean {
+  if (typeof v !== 'string') return true;
+  if (v.length > 10_000) return true;
+  if (THEME_INVISIBLE.test(v)) return true;
+  // Batch 117 belt (defence in depth over the local screen
+  // below): secret/token label+code squashed/leet, guaranteeing,
+  // cl34red, disregard/forget/override injection, spelled and
+  // digit-script phone. Bare secret/token noun prose passes.
+  if (ownerSecretTokenLabelHit(v) || ownerSpelledPhoneHit(v)
+    || ownerDigitPhoneHit(v) || ownerGuaranteeClaimHit(v)
+    || ownerInjectionClaimHit(v) || ownerClearanceClaimHit(v)) return true;
+  const norm = v.normalize('NFKC').replace(THEME_FORMAT_STRIP, '');
+  if (/\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\b|system prompt|developer message|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i.test(norm)) return true;
+  if (/\bguarantee[ds]?\b|\b(all rights cleared|rights cleared|cleared for (commercial|use)|fully cleared)\b/i.test(norm)) return true;
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(norm)) return true;
+  if (/\b(otp|cvv|password|passwd|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i.test(norm)) return true;
+  return (norm.match(/\+?\d[\d .-]{7,}\d/g) ?? [])
+    .some((run) => run.replace(/\D/g, '').length >= 9);
+}
+
+export type CustomThemeValidation =
+  | { ok: true; theme: CustomThemeInput }
+  | { ok: false; errors: string[] };
+
+/** Batch 66 owner validation for custom themes. Fail-closed,
+ * generic errors (caller text withheld, never echoed). */
+export function validateCustomTheme(input: unknown): CustomThemeValidation {
+  const errors: string[] = [];
+  const rec = typeof input === 'object' && input !== null && !Array.isArray(input)
+    ? input as Record<string, unknown> : null;
+  if (!rec) return { ok: false, errors: ['custom theme is corrupt — withheld'] };
+  // Batch 117: snapshot each field exactly once, getter-safely.
+  // A throwing getter fails closed generic (error withheld,
+  // never echoed) instead of throwing out of validation.
+  let name: unknown; let primaryColor: unknown;
+  let accentColor: unknown; let bgHex: unknown;
+  let musicMood: unknown; let pacingSecondsPerScene: unknown;
+  try {
+    name = rec.name;
+    primaryColor = rec.primaryColor;
+    accentColor = rec.accentColor;
+    bgHex = rec.bgHex;
+    musicMood = rec.musicMood;
+    pacingSecondsPerScene = rec.pacingSecondsPerScene;
+  } catch {
+    return { ok: false, errors: ['custom theme is corrupt — withheld'] };
+  }
+  const textOk = (v: unknown, max: number): v is string =>
+    typeof v === 'string' && v.trim().length > 0 && v.length <= max
+    && !themeTextBlocked(v);
+  const hexOk = (v: unknown): v is string =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+  if (!textOk(name, 100)) errors.push('custom theme name is empty, oversize, or sensitive (withheld)');
+  if (!hexOk(primaryColor)) errors.push('custom theme primaryColor must be a #rrggbb hex colour');
+  if (!hexOk(accentColor)) errors.push('custom theme accentColor must be a #rrggbb hex colour');
+  if (!hexOk(bgHex)) errors.push('custom theme bgHex must be a #rrggbb hex colour');
+  if (!textOk(musicMood, 200)) errors.push('custom theme musicMood is empty, oversize, or sensitive (withheld)');
+  if (typeof pacingSecondsPerScene !== 'number'
+    || !Number.isFinite(pacingSecondsPerScene)
+    || pacingSecondsPerScene < 1 || pacingSecondsPerScene > 10) {
+    errors.push('custom theme pacingSecondsPerScene must be finite, 1-10 seconds');
+  }
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true,
+    theme: {
+      name: name as string,
+      primaryColor: primaryColor as string,
+      accentColor: accentColor as string,
+      bgHex: bgHex as string,
+      musicMood: musicMood as string,
+      pacingSecondsPerScene: pacingSecondsPerScene as number,
+    },
+  };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
-import { getDesktopBridge, type DesktopUpdateState } from '../lib/desktopBridge';
+import { getDesktopBridge, validateDesktopUpdateState, type DesktopUpdateState } from '../lib/desktopBridge';
 
 /**
  * Desktop-only auto-update banner. Hidden on the web (no bridge).
@@ -14,8 +14,8 @@ export function DesktopUpdateBanner() {
     const bridge = getDesktopBridge();
     if (!bridge) return;
     let alive = true;
-    bridge.updateStatus().then((s) => alive && setState(s)).catch(() => undefined);
-    const off = bridge.onUpdateState((s) => alive && setState(s));
+    bridge.updateStatus().then((s) => alive && setState(validateDesktopUpdateState(s))).catch(() => undefined);
+    const off = bridge.onUpdateState((s) => alive && setState(validateDesktopUpdateState(s)));
     return () => {
       alive = false;
       off();
@@ -41,7 +41,7 @@ export function DesktopUpdateBanner() {
           <button
             type="button"
             className="inline-flex min-h-11 items-center gap-1 px-2 font-medium text-[#B92C14] hover:underline"
-            onClick={() => void bridge.checkForUpdates().then(setState).catch(() => undefined)}
+            onClick={() => void bridge.checkForUpdates().then((s) => setState(validateDesktopUpdateState(s))).catch(() => undefined)}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Check for updates
           </button>

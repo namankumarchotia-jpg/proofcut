@@ -10,13 +10,130 @@ import { probeGeminiConnection } from './geminiPipeline';
 import { resolveCloudflareConfig, resolveMetaModelApiKey, resolveYouTubeApiKey } from './multiLlm';
 import { checkElevenLabsBalanceBeforeRun, isEdgeTtsInstalled } from './voiceChain';
 import { applyProviderVerifications, recordProviderVerification } from './providerVerification';
+import { fetchPinnedDownload } from './pinnedDownloadFetch';
+import type { DnsResolver, PinnedConnector } from './dnsPin';
 
 const providerProbeCache = new Map<string, ProviderProbeResult>();
 
-/** Cache a probe and persist successful verifications across restarts. */
+/* Batch 85 provider-probe hardening. A cached row is health evidence
+ * only when every field validates: known id, enum status, boolean
+ * configured, bounded screened detail, sane checkedAt (never future),
+ * bounded httpStatus/latency. Forged Working rows are refused at
+ * cache time and purged on read; probe detail is screened before
+ * return/cache/persist; live probes reserve a per-provider rate
+ * budget before any provider call. */
+const KNOWN_PROVIDER_IDS85 = new Set([
+  'gemini-tts', 'openverse', 'pexels', 'pixabay', 'elevenlabs',
+  'instagram', 'youtube', 'google-drive', 'meta', 'openai', 'grok',
+  'groq', 'cloudflare', 'openrouter', 'anthropic', 'edge-tts',
+  'piper', 'buffer', 'cardboard', 'descript', 'google-docs', 'notion',
+]);
+const PROVIDER_STATUSES85 = new Set([
+  'Working', 'Needs key', 'Fallback', 'Unavailable',
+  'Not connected yet', 'Failed', 'File import only',
+  'Not set — intentionally skipped',
+]);
+const DIGIT_BASES85 = [0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6,
+  0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20,
+  0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+  0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
+  0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x11066, 0x110f0, 0x11136,
+  0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730,
+  0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60,
+  0x16ac0, 0x16b50, 0x1e140, 0x1e2f0];
+const foldDigits85 = (t: string): string =>
+  t.normalize('NFKC').replace(/./gu, (ch) => {
+    const cp = ch.codePointAt(0) ?? 0;
+    for (const base of DIGIT_BASES85) {
+      if (cp >= base && cp <= base + 9) return String(cp - base);
+    }
+    return ch;
+  });
+function sensitive85(text: string): boolean {
+  const folded = foldDigits85(text)
+    .replace(/\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g, '0')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g,
+      (m) => (m.split('.').every((o) => Number(o) <= 255) ? '0' : m));
+  return /guarante|guar[a4]nte|clearance|rights[ -]cleared/i.test(text)
+    || /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\+?\(?\d[\d ().-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9)
+    || /\b(zero|one|two|three|four|five|six|seven|eight|nine)\b(\s+\b(zero|one|two|three|four|five|six|seven|eight|nine)\b){4,}/i.test(text)
+    || /\b(bearer\s+\S{8,}|(api[_-]?key|password|otp|cvv)\s*[:=]\s*\S+)/i.test(text);
+}
+const INVISIBLE85 = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/u;
+/** Bound + screen probe detail; sensitive text is withheld whole. */
+function cleanDetail85(v: unknown, max = 900): string {
+  if (typeof v !== 'string' || !v.trim()) return 'Provider detail withheld.';
+  const text = v.replace(/\s+/g, ' ').trim().slice(0, max);
+  return sensitive85(text) || INVISIBLE85.test(text)
+    ? 'Provider detail withheld (sensitive text screened).'
+    : text;
+}
+/** Getter-safe validated copy of a probe row, or null if forged/corrupt. */
+function validProbeRow85(raw: unknown): ProviderProbeResult | null {
+  try {
+    if (!raw || typeof raw !== 'object') return null;
+    const r = raw as Record<string, unknown>;
+    const row = {
+      id: r.id, name: r.name, category: r.category, status: r.status,
+      envVar: r.envVar, configured: r.configured, maskedKey: r.maskedKey,
+      commercialNote: r.commercialNote, detail: r.detail,
+      httpStatus: r.httpStatus, latencyMs: r.latencyMs, checkedAt: r.checkedAt,
+    };
+    if (typeof row.id !== 'string' || !KNOWN_PROVIDER_IDS85.has(row.id)) return null;
+    if (typeof row.status !== 'string' || !PROVIDER_STATUSES85.has(row.status)) return null;
+    if (typeof row.configured !== 'boolean') return null;
+    if (typeof row.detail !== 'string' || !row.detail.trim()
+      || row.detail.length > 900 || sensitive85(row.detail)
+      || INVISIBLE85.test(row.detail)) return null;
+    if (typeof row.checkedAt !== 'string') return null;
+    const checkedMs = Date.parse(row.checkedAt);
+    if (!Number.isFinite(checkedMs) || checkedMs < Date.parse('2020-01-01')
+      || checkedMs > Date.now() + 300_000) return null;
+    if (row.httpStatus !== undefined
+      && (!Number.isInteger(row.httpStatus)
+        || (row.httpStatus as number) < 100 || (row.httpStatus as number) > 599)) return null;
+    if (row.latencyMs !== undefined
+      && (typeof row.latencyMs !== 'number' || !Number.isFinite(row.latencyMs)
+        || row.latencyMs < 0 || row.latencyMs > 600_000)) return null;
+    for (const f of ['name', 'envVar', 'commercialNote'] as const) {
+      if (typeof row[f] !== 'string' || (row[f] as string).length > 600
+        || sensitive85(row[f] as string)) return null;
+    }
+    if (row.maskedKey !== null
+      && (typeof row.maskedKey !== 'string' || row.maskedKey.length > 200
+        || sensitive85(row.maskedKey))) return null;
+    return row as ProviderProbeResult;
+  } catch {
+    return null;
+  }
+}
+/** Live-probe rate budget: at most 3 probes/provider/minute. */
+export const MAX_PROVIDER_PROBES_PER_MINUTE = 3;
+const probeRate85 = new Map<string, number[]>();
+export function _resetProviderProbeRateForTests(): void {
+  probeRate85.clear();
+}
+function reserveProviderProbe85(id: string): boolean {
+  const now = Date.now();
+  const recent = (probeRate85.get(id) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= MAX_PROVIDER_PROBES_PER_MINUTE) {
+    probeRate85.set(id, recent);
+    return false;
+  }
+  recent.push(now);
+  probeRate85.set(id, recent);
+  return true;
+}
+
+/** Cache a probe and persist successful verifications across restarts.
+ * Batch 85: only a validated copy is cached/persisted. */
 function cacheProviderProbe(result: ProviderProbeResult): void {
-  providerProbeCache.set(result.id, result);
-  try { recordProviderVerification(result); } catch { /* health memory must never break a probe */ }
+  const valid = validProbeRow85(result);
+  if (!valid) return;
+  providerProbeCache.set(valid.id, valid);
+  try { recordProviderVerification(valid); } catch { /* health memory must never break a probe */ }
 }
 
 function isPiperInstalled(): boolean {
@@ -52,7 +169,14 @@ function getEnvValue(name: string): string | null {
   return raw;
 }
 
-export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): ProviderProbeResult[] {
+export function getAllProvidersStatus(rawKeySource: GeminiKeySource = 'platform'): ProviderProbeResult[] {
+  const keySource: GeminiKeySource = rawKeySource === 'user_env' ? 'user_env' : 'platform';
+  // Batch 85 defence-in-depth: a forged/corrupt cached row (future
+  // checkedAt, unscreened detail, bad status) is dropped, never
+  // served as live health.
+  for (const [id, row] of [...providerProbeCache]) {
+    if (!validProbeRow85(row)) providerProbeCache.delete(id);
+  }
   const now = new Date().toISOString();
   const geminiEnvVar = keySource === 'user_env' ? 'USER_GEMINI_API_KEY' : 'GEMINI_API_KEY';
   const geminiVal = getEnvValue(geminiEnvVar);
@@ -372,30 +496,30 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
     },
     {
       id: 'edge-tts',
-      name: 'edge-tts (Free Local Voiceover Fallback)',
+      name: 'edge-tts (Microsoft online voice via local CLI — free fallback)',
       category: 'voice',
       status: edgeInstalled ? 'Working' : 'Unavailable',
-      envVar: 'Local CLI (no API key needed)',
+      envVar: 'Local CLI to Microsoft online service (no API key needed)',
       configured: edgeInstalled,
-      maskedKey: edgeInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
-      commercialNote: 'Free fallback voiceover path when ElevenLabs Paid and Gemini TTS are unavailable.',
+      maskedKey: edgeInstalled ? 'CLI installed locally' : 'Not installed in AI Studio preview',
+      commercialNote: 'Free fallback voiceover path when ElevenLabs Paid and Gemini TTS are unavailable. Synthesis is Microsoft\'s online Edge service, not local/offline synthesis; script text goes to that service.',
       detail: edgeInstalled
-        ? 'edge-tts CLI detected locally and ready as free fallback.'
-        : 'Unavailable in this AI Studio cloud preview container (install edge-tts locally on desktop). Gemini TTS is active.',
+        ? 'edge-tts CLI detected locally and ready as free fallback (Microsoft online synthesis via the local CLI, not local synthesis).'
+        : 'Unavailable in this AI Studio cloud preview container (install the edge-tts CLI locally on desktop; synthesis is Microsoft\'s online service). Gemini TTS is active.',
       checkedAt: now,
     },
     {
       id: 'piper',
-      name: 'Piper Local Neural TTS (Offline Voiceover Fallback)',
+      name: 'Piper Local Neural TTS (detected only — not in default voice chain)',
       category: 'voice',
       status: piperInstalled ? 'Working' : 'Unavailable',
       envVar: 'Local binary / Python piper-tts (no API key needed)',
       configured: piperInstalled,
       maskedKey: piperInstalled ? 'Installed locally' : 'Not installed in AI Studio preview',
-      commercialNote: 'Fast offline open-source neural TTS for desktop runs. Gemini TTS handles narration in cloud preview.',
+      commercialNote: 'Offline open-source neural TTS binary; detection/listing only — Piper is not a default and not wired into the default voice chain. Gemini TTS handles narration in cloud preview.',
       detail: piperInstalled
-        ? 'Piper TTS binary detected locally and ready.'
-        : 'Unavailable in this AI Studio cloud preview container (not installed on host). Gemini TTS is active.',
+        ? 'Piper TTS binary detected locally (detection only; not in the default voice chain).'
+        : 'Unavailable in this AI Studio cloud preview container (not installed on host; not in the default voice chain either way). Gemini TTS is active.',
       checkedAt: now,
     },
     {
@@ -517,16 +641,95 @@ export function getAllProvidersStatus(keySource: GeminiKeySource = 'platform'): 
  * NEVER fakes Working — returns Not connected yet if env key is missing,
  * or Failed with exact HTTP/error details if the live probe fails.
  */
+export interface ProviderProbeDeps {
+  /** Injectable fetch (tests). Batch 34: supplied = UNPINNED, disclosed in detail. */
+  fetchImpl?: typeof fetch;
+  pinnedResolver?: DnsResolver;
+  pinnedConnector?: PinnedConnector;
+}
+
 export async function probeSingleProvider(
-  providerId: string,
-  keySource: GeminiKeySource = 'platform'
+  rawProviderId: string,
+  rawKeySource: GeminiKeySource = 'platform',
+  rawDeps?: ProviderProbeDeps
 ): Promise<ProviderProbeResult> {
+  // Batch 85: unknown/garbage ids fail generic, never echoed;
+  // deps are snapshotted getter-safe.
+  const providerId = typeof rawProviderId === 'string' ? rawProviderId : '';
+  if (!KNOWN_PROVIDER_IDS85.has(providerId)) {
+    throw new Error('Unknown provider ID.');
+  }
+  const keySource: GeminiKeySource = rawKeySource === 'user_env' ? 'user_env' : 'platform';
+  let deps: ProviderProbeDeps | undefined;
+  try {
+    deps = rawDeps ? {
+      fetchImpl: rawDeps.fetchImpl,
+      pinnedResolver: rawDeps.pinnedResolver,
+      pinnedConnector: rawDeps.pinnedConnector,
+    } : undefined;
+  } catch {
+    throw new Error('Provider probe options were corrupt/unreadable — withheld.');
+  }
+  if (deps?.fetchImpl !== undefined && typeof deps.fetchImpl !== 'function') {
+    throw new Error('Provider probe options were corrupt/unreadable — withheld.');
+  }
+  // Batch 34: every direct provider probe goes through the
+  // DNS-pinned download transport (redirect hops re-planned,
+  // sensitive headers/query stripped cross-host, body capped).
+  // Keys never enter the disclosure/detail — label + host only.
+  let transportDisclosure = '';
+  const probeFetch = (
+    label: string,
+    url: string,
+    init?: { headers?: Record<string, string>; method?: 'GET' | 'POST'; body?: string }
+  ) => fetchPinnedDownload(url, {
+    label: `${label} provider probe`,
+    headers: init?.headers,
+    method: init?.method,
+    body: init?.body,
+    timeoutMs: 8_000,
+    maxBytes: 512 * 1024,
+    fetchImpl: deps?.fetchImpl,
+    pinnedResolver: deps?.pinnedResolver,
+    pinnedConnector: deps?.pinnedConnector,
+    onDisclosure: (note) => { transportDisclosure = note; },
+  });
+  const finish = (result: ProviderProbeResult): ProviderProbeResult => {
+    // Batch 85: every probe detail (provider error text, usernames,
+    // transport notes) is bounded + screened before return/cache.
+    const out: ProviderProbeResult = {
+      ...result,
+      detail: cleanDetail85(
+        transportDisclosure ? `${result.detail} ${transportDisclosure}` : result.detail),
+      httpStatus: Number.isInteger(result.httpStatus)
+        && (result.httpStatus as number) >= 100 && (result.httpStatus as number) <= 599
+        ? result.httpStatus : undefined,
+      latencyMs: typeof result.latencyMs === 'number'
+        && Number.isFinite(result.latencyMs)
+        ? Math.min(600_000, Math.max(0, Math.round(result.latencyMs))) : undefined,
+    };
+    cacheProviderProbe(out);
+    return out;
+  };
   const baseList = getAllProvidersStatus(keySource);
   const template = baseList.find((p) => p.id === providerId);
   if (!template) {
-    throw new Error(`Unknown provider ID: ${providerId}`);
+    throw new Error('Unknown provider ID.');
   }
   const checkedAt = new Date().toISOString();
+  // Batch 85: reserve the per-provider rate budget before any live
+  // probe call. Local-only rows (anthropic/edge/piper) make no
+  // provider call and are not charged. A rate-limited probe is NOT
+  // re-tested and never mints Working: it returns the last known
+  // row with its original checkedAt, disclosed.
+  if (!['anthropic', 'edge-tts', 'piper'].includes(providerId)
+    && !reserveProviderProbe85(providerId)) {
+    return {
+      ...template,
+      detail: cleanDetail85(
+        `Probe rate budget reached (${MAX_PROVIDER_PROBES_PER_MINUTE}/minute for this provider) — not re-tested, no provider call made. Last known status from ${template.checkedAt}: ${template.detail}`),
+    };
+  }
 
   if (providerId === 'gemini-tts') {
     const t0 = Date.now();
@@ -540,16 +743,14 @@ export async function probeSingleProvider(
       latencyMs,
       checkedAt,
     };
-    cacheProviderProbe(result);
-    return result;
+    return finish(result);
   }
 
   if (providerId === 'openverse') {
     const t0 = Date.now();
     try {
-      const imgResp = await fetch('https://api.openverse.org/v1/images/?q=city&page_size=1', {
+      const imgResp = await probeFetch('Openverse', 'https://api.openverse.org/v1/images/?q=city&page_size=1', {
         headers: { 'User-Agent': 'creator-studio-local/1.0' },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const imagesOk = imgResp.ok;
@@ -563,8 +764,7 @@ export async function probeSingleProvider(
         latencyMs,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -573,8 +773,7 @@ export async function probeSingleProvider(
         latencyMs: Date.now() - t0,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -585,8 +784,7 @@ export async function probeSingleProvider(
       detail: 'ANTHROPIC_API_KEY is intentionally skipped (paid model; not in multi-LLM council: Gemini → Meta (opt-in paid) → OpenAI → Grok → OpenRouter).',
       checkedAt,
     };
-    cacheProviderProbe(result);
-    return result;
+    return finish(result);
   }
 
   if (providerId === 'pexels') {
@@ -598,14 +796,12 @@ export async function probeSingleProvider(
         detail: 'Needs key: PEXELS_API_KEY is not set on free API tier. Add PEXELS_API_KEY to enable live Pexels probes.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://api.pexels.com/v1/search?query=night&per_page=1', {
+      const resp = await probeFetch('Pexels', 'https://api.pexels.com/v1/search?query=night&per_page=1', {
         headers: { Authorization: key },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -618,8 +814,7 @@ export async function probeSingleProvider(
           : `Pexels API returned HTTP ${resp.status}. Check PEXELS_API_KEY.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -628,8 +823,7 @@ export async function probeSingleProvider(
         detail: `Pexels probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -642,14 +836,13 @@ export async function probeSingleProvider(
         detail: 'Needs key: PIXABAY_API_KEY is not set in local server .env.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch(
-        `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=night&per_page=3`,
-        { signal: AbortSignal.timeout(8000) }
+      const resp = await probeFetch(
+        'Pixabay',
+        `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=night&per_page=3`
       );
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -662,8 +855,7 @@ export async function probeSingleProvider(
           : `Pixabay API returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -672,8 +864,7 @@ export async function probeSingleProvider(
         detail: `Pixabay probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -690,8 +881,7 @@ export async function probeSingleProvider(
       detail: bal.plainMessage,
       checkedAt,
     };
-    cacheProviderProbe(result);
-    return result;
+    return finish(result);
   }
 
   if (['meta', 'openai', 'grok', 'groq', 'cloudflare', 'openrouter'].includes(providerId)) {
@@ -735,14 +925,12 @@ export async function probeSingleProvider(
         detail: `${cfg.name} key is not set in server environment. Multi-LLM chain skips cleanly to the next provider.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch(cfg.url, {
+      const resp = await probeFetch(cfg.name, cfg.url, {
         headers: { Authorization: `Bearer ${cfg.key}` },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -755,8 +943,7 @@ export async function probeSingleProvider(
           : `${cfg.name} API returned HTTP ${resp.status} — check key or balance.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -765,8 +952,7 @@ export async function probeSingleProvider(
         detail: `${cfg.name} probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -779,12 +965,11 @@ export async function probeSingleProvider(
       ...template,
       status: installed ? 'Working' : 'Unavailable',
       detail: installed
-        ? 'edge-tts binary verified locally.'
-        : 'Unavailable: edge-tts is not installed in AI Studio preview container (available on local desktop).',
+        ? 'edge-tts CLI verified locally (synthesis is Microsoft\'s online service, not local synthesis).'
+        : 'Unavailable: edge-tts CLI is not installed in AI Studio preview container (install the CLI on local desktop; synthesis is Microsoft\'s online service).',
       checkedAt,
     };
-    cacheProviderProbe(result);
-    return result;
+    return finish(result);
   }
 
   if (providerId === 'piper') {
@@ -793,12 +978,11 @@ export async function probeSingleProvider(
       ...template,
       status: installed ? 'Working' : 'Unavailable',
       detail: installed
-        ? 'Piper TTS binary verified locally.'
-        : 'Unavailable: Piper TTS is not installed in AI Studio preview container (available on local desktop).',
+        ? 'Piper TTS binary verified locally (detection only; not in the default voice chain).'
+        : 'Unavailable: Piper TTS is not installed in AI Studio preview container (detection only; not in the default voice chain).',
       checkedAt,
     };
-    cacheProviderProbe(result);
-    return result;
+    return finish(result);
   }
 
   if (providerId === 'instagram') {
@@ -811,29 +995,29 @@ export async function probeSingleProvider(
           'INSTAGRAM_ACCESS_TOKEN is not set. Stage 1 remains manual handover + manual Results entry (zero auto-publishing).',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch(
-        `https://graph.instagram.com/v26.0/me?fields=id,username&access_token=${encodeURIComponent(token)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
+      const resp = await probeFetch('Instagram Graph', `https://graph.instagram.com/v26.0/me?fields=id,username&access_token=${encodeURIComponent(token)}`);
       const latencyMs = Date.now() - t0;
-      const body = (await resp.json().catch(() => ({}))) as { username?: string; error?: { message?: string } };
+      const body = ((): unknown => { try { return resp.json(); } catch { return {}; } })() as { username?: unknown; error?: { message?: unknown } };
+      const igUsername = typeof body.username === 'string'
+        && /^[A-Za-z0-9._]{1,30}$/.test(body.username)
+        && !sensitive85(body.username) ? body.username : 'unknown';
+      const igError = typeof body.error?.message === 'string'
+        ? cleanDetail85(body.error.message, 300) : 'invalid or expired token';
       const result: ProviderProbeResult = {
         ...template,
         status: resp.ok ? 'Working' : 'Failed',
         httpStatus: resp.status,
         latencyMs,
         detail: resp.ok
-          ? `Connected read-only to Instagram Graph v26.0 (@${body.username || 'unknown'}) in ${latencyMs}ms. Auto-publish remains OFF.`
-          : `Instagram Graph v26.0 returned HTTP ${resp.status}: ${body.error?.message || 'invalid or expired token'}.`,
+          ? `Connected read-only to Instagram Graph v26.0 (@${igUsername}) in ${latencyMs}ms. Auto-publish remains OFF.`
+          : `Instagram Graph v26.0 returned HTTP ${resp.status}: ${igError}.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -842,8 +1026,7 @@ export async function probeSingleProvider(
         detail: `Instagram Graph probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -858,8 +1041,7 @@ export async function probeSingleProvider(
           'YOUTUBE_API_KEY / YOUTUBE_CLIENT_ID not set. Studio still generates full manual YouTube Shorts handover copy.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     if (!apiKey && clientId) {
       const result: ProviderProbeResult = {
@@ -869,15 +1051,11 @@ export async function probeSingleProvider(
           'YOUTUBE_CLIENT_ID is present, but no OAuth token or YOUTUBE_API_KEY is available to verify live YouTube Data API v3 access.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch(
-        `https://www.googleapis.com/youtube/v3/videoCategories?part=snippet&regionCode=IN&key=${encodeURIComponent(apiKey!)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
+      const resp = await probeFetch('YouTube', `https://www.googleapis.com/youtube/v3/videoCategories?part=snippet&regionCode=IN&key=${encodeURIComponent(apiKey!)}`);
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
         ...template,
@@ -889,8 +1067,7 @@ export async function probeSingleProvider(
           : `YouTube Data API v3 returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -899,8 +1076,7 @@ export async function probeSingleProvider(
         detail: `YouTube probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -914,14 +1090,12 @@ export async function probeSingleProvider(
           'GOOGLE_DRIVE_ACCESS_TOKEN is not set. Local creator storage (data/creators/<id>/) is active instead.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://www.googleapis.com/drive/v3/about?fields=user', {
+      const resp = await probeFetch('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', {
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -934,8 +1108,7 @@ export async function probeSingleProvider(
           : `Google Drive API returned HTTP ${resp.status}.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -944,8 +1117,7 @@ export async function probeSingleProvider(
         detail: `Google Drive probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -959,15 +1131,11 @@ export async function probeSingleProvider(
           'Not connected — add your own Buffer key (BUFFER_ACCESS_TOKEN) in Setup to enable auto-scheduling. Manual handover scheduling works locally without it.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch(
-        `https://api.bufferapp.com/1/user.json?access_token=${encodeURIComponent(token)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
+      const resp = await probeFetch('Buffer', `https://api.bufferapp.com/1/user.json?access_token=${encodeURIComponent(token)}`);
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
         ...template,
@@ -979,8 +1147,7 @@ export async function probeSingleProvider(
           : `Buffer API returned HTTP ${resp.status}. Manual handover scheduling remains active.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -989,8 +1156,7 @@ export async function probeSingleProvider(
         detail: `Buffer probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -1004,12 +1170,11 @@ export async function probeSingleProvider(
           'Not connected — sign in at cardboard.ai (requires OAuth sign-in for https://mcp.cardboard.ai/mcp). Built-in FFmpeg handles all edits.',
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://mcp.cardboard.ai/mcp', {
+      const resp = await probeFetch('Cardboard MCP', 'https://mcp.cardboard.ai/mcp', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1017,7 +1182,6 @@ export async function probeSingleProvider(
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -1030,8 +1194,7 @@ export async function probeSingleProvider(
           : `Cardboard MCP returned HTTP ${resp.status}. Not connected — sign in at cardboard.ai; built-in FFmpeg remains active.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -1040,8 +1203,7 @@ export async function probeSingleProvider(
         detail: `Cardboard MCP probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -1055,14 +1217,12 @@ export async function probeSingleProvider(
           "Not connected — sign in / add API key. No live call made. Fallback: ProofCut's built-in script step + FFmpeg.",
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://descriptapi.com/v1/status', {
+      const resp = await probeFetch('Descript', 'https://descriptapi.com/v1/status', {
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -1075,8 +1235,7 @@ export async function probeSingleProvider(
           : `Descript API returned HTTP ${resp.status}. Not connected — sign in / add API key.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -1085,8 +1244,7 @@ export async function probeSingleProvider(
         detail: `Descript API probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -1100,14 +1258,11 @@ export async function probeSingleProvider(
           "Not connected — sign in with Google (requires documents.readonly scope). No live call made. Fallback: ProofCut's built-in script step.",
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=' + encodeURIComponent(token), {
-        signal: AbortSignal.timeout(8000),
-      });
+      const resp = await probeFetch('Google Docs', 'https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=' + encodeURIComponent(token));
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
         ...template,
@@ -1119,8 +1274,7 @@ export async function probeSingleProvider(
           : `Google Docs token check returned HTTP ${resp.status}. Not connected — sign in with Google.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -1129,8 +1283,7 @@ export async function probeSingleProvider(
         detail: `Google Docs probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -1144,17 +1297,15 @@ export async function probeSingleProvider(
           "Not connected — add Notion integration (Bearer token + Notion-Version header). No live call made. Fallback: ProofCut's built-in script step.",
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
     const t0 = Date.now();
     try {
-      const resp = await fetch('https://api.notion.com/v1/users/me', {
+      const resp = await probeFetch('Notion', 'https://api.notion.com/v1/users/me', {
         headers: {
           Authorization: `Bearer ${token}`,
           'Notion-Version': '2026-12-01',
         },
-        signal: AbortSignal.timeout(8000),
       });
       const latencyMs = Date.now() - t0;
       const result: ProviderProbeResult = {
@@ -1167,8 +1318,7 @@ export async function probeSingleProvider(
           : `Notion API returned HTTP ${resp.status}. Not connected — add Notion integration.`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     } catch (err) {
       const result: ProviderProbeResult = {
         ...template,
@@ -1177,8 +1327,7 @@ export async function probeSingleProvider(
         detail: `Notion API probe error: ${err instanceof Error ? err.message : 'network error'}`,
         checkedAt,
       };
-      cacheProviderProbe(result);
-      return result;
+      return finish(result);
     }
   }
 
@@ -1186,5 +1335,6 @@ export async function probeSingleProvider(
 }
 
 export function setCachedProviderProbe(result: ProviderProbeResult): void {
+  // Batch 85: validated in cacheProviderProbe; forged rows refused.
   cacheProviderProbe(result);
 }

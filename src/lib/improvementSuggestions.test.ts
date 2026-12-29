@@ -77,6 +77,25 @@ describe('improvement suggestions engine', () => {
     assert.equal(buildImprovementSuggestions({ runs, limit: 1 }).length, 1);
   });
 
+  test('signal integrity: duplicates flagged, corrupt QA/limit disclosed, state conflicts resolved', () => {
+    const pending = run({ id: 'p1', approvalStatus: 'pending_creator_approval' });
+    // Batch 69 flip: duplicate run ids flag as corrupt instead of
+    // silently deduping (batch68 hunt #7).
+    assert.match(buildImprovementSuggestions({ runs: [pending, pending] })[0].title, /corrupt/);
+    const conflict = buildImprovementSuggestions({ runs: [pending, { ...pending, title: 'Other' }] });
+    assert.equal(conflict.length, 1);
+    assert.match(conflict[0].title, /corrupt/);
+    const repair = run({ id: 'r9', generationRepairs: ['fixed hook 3', 'fixed hook 5'] });
+    assert.ok(!buildImprovementSuggestions({ runs: [repair] }).some((x) => x.source === 'generation_repair'));
+    const lufs = run({ id: 'e9', lastExport: { presetId: 'vertical', durationSec: NaN, measuredLufs: NaN, hasAudio: true } });
+    const qa = buildImprovementSuggestions({ runs: [lufs] });
+    assert.ok(qa.some((x) => /loudness QA is unmeasured/.test(x.title)));
+    assert.ok(qa.some((x) => /duration QA is unmeasured/.test(x.title)));
+    assert.match(buildImprovementSuggestions({ runs: [pending], limit: NaN })[0].title, /corrupt/);
+    assert.deepEqual(parseSuggestionState('{"dismissed":["x"],"accepted":["x"]}'), { dismissed: ['x'], accepted: [] });
+    assert.deepEqual(parseSuggestionState(JSON.stringify({ dismissed: ['y'.repeat(301)], accepted: [] })), { dismissed: [], accepted: [] });
+  });
+
   test('dismiss/accept state round-trips and tolerates garbage', () => {
     let state = parseSuggestionState('not json');
     assert.deepEqual(state, { dismissed: [], accepted: [] });

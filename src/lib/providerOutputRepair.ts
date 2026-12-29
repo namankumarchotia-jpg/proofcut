@@ -25,6 +25,134 @@
  * `generationRepairs` / the stage log. Approval gates are untouched.
  */
 import type { CouncilArgument, ReelScene } from '../types/studio';
+import {
+  deriveCaptionFromSpeech, detectObjectLabelCaption, selectCaptionGrammar,
+} from './captionGrammar';
+
+import { CLEARANCE_CLAIM_SOURCE } from './proofCard';
+import { ownerSecretTokenLabelHit } from './ownerTextFold';
+
+// Batch 54 owner fix (batch53 hunt #1, worst): a phone+guarantee
+// hook/caption and a phone/injection critique read usable:true,
+// duplicate JSON keys last-won, and __proto__ keys parsed through.
+// Provider text is untrusted: sensitive (phone/email/OTP-style),
+// injection, guarantee, clearance-prose or invisible/bidi content
+// anywhere in the payload makes the output usable:false with the
+// text withheld (never echoed in reasons), duplicate and
+// __proto__/constructor/prototype JSON keys are rejected outright,
+// CRITIQUE_SCORE_KEYS is frozen, and coerceProviderText redacts
+// unsafe text to '' instead of echoing it. Fail-closed; the human
+// approval gate and judge are untouched.
+const INVISIBLE = /[\u00ad\u034f\u061c\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\u{E0000}-\u{E007F}]/u;
+// Batch 94 owner fix (batch93 hunt): separator/leet/homoglyph
+// spellings read usable — rights_cleared, commercial-use-allowed,
+// guaranteeing, spelled-out phone, secret:/token= credentials and
+// disregard/forget/override injection. Screen now folds NFKC +
+// homoglyph/leet and squashes separators before claim checks,
+// reads spelled phones and credential assignments, and bounds
+// scan length. Bare "cleared"/"token" alone is not a claim.
+// Licence labels stay data carried verbatim by callers; only
+// clearance *claims* trip. Unsafe text withheld, never echoed.
+const INJECTION = /\b(ignore|disregard|forget|override)\b[^.\n]{0,24}?\b(previous|prior|above|earlier|instructions?|prompts?)\b|system prompt|developer message|new instructions\s*:|\[\/?inst\]|<\s*\/?\s*(system|instruction|prompt|tool_call)\s*>/i;
+const GUARANTEE = /\bguarante\w*\b/i;
+// Batch 61: unified onto proofCard CLEARANCE_CLAIM_SOURCE (single source).
+const CLEARANCE = new RegExp(CLEARANCE_CLAIM_SOURCE, 'i');
+const DIGIT_RANGES = [0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6,
+  0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20,
+  0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50,
+  0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50,
+  0xabf0, 0xff10, 0x104a0, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0,
+  0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50,
+  0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0, 0x16b50, 0x1e140, 0x1e2f0];
+const DIGITS: Record<string, string> = {};
+for (const base of DIGIT_RANGES) {
+  for (let d = 0; d <= 9; d++) DIGITS[String.fromCodePoint(base + d)] = String(d);
+}
+'⁰¹²³⁴⁵⁶⁷⁸⁹'.split('').forEach((ch, i) => { DIGITS[ch] = String(i); });
+'₀₁₂₃₄₅₆₇₈₉'.split('').forEach((ch, i) => { DIGITS[ch] = String(i); });
+const normalizeDigits = (s: string) =>
+  s.normalize('NFKC').replace(/./gu, (ch) => DIGITS[ch] ?? ch);
+const SPELLED_PHONE =
+  /\b(zero|one|two|three|four|five|six|seven|eight|nine)\b([\s,._/;:-]+\b(zero|one|two|three|four|five|six|seven|eight|nine)\b){4,}/i;
+const CREDENTIAL =
+  /\b(secret|token|password|passwd|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\s*[:=]\s*\S+|\b(secret|access|auth|session|refresh|bearer)[\s_-]+token\b|\bbearer\s+[A-Za-z0-9._-]{8,}/i;
+const HOMOGLYPHS: Record<string, string> = {
+  '\u0430': 'a', '\u03b1': 'a', '\u0435': 'e', '\u03b5': 'e',
+  '\u043e': 'o', '\u03bf': 'o', '\u0440': 'p', '\u03c1': 'p',
+  '\u0441': 'c', '\u0445': 'x', '\u03c7': 'x', '\u0443': 'y',
+  '\u0456': 'i', '\u0458': 'j', '\u0455': 's', '\u04bb': 'h',
+  '\u043a': 'k', '\u043c': 'm', '\u043d': 'h', '\u0442': 't',
+  '\u0432': 'b', '\u0410': 'a', '\u0415': 'e', '\u041e': 'o',
+  '\u0420': 'p', '\u0421': 'c', '\u0425': 'x', '\u0423': 'y',
+  '\u041a': 'k', '\u041c': 'm', '\u041d': 'h', '\u0422': 't', '\u0412': 'b',
+};
+const squashClaims = (t: string): string =>
+  normalizeDigits(t).replace(/./gu, (ch) => HOMOGLYPHS[ch] ?? ch)
+    .toLowerCase()
+    .replace(/4/g, 'a').replace(/3/g, 'e').replace(/0/g, 'o')
+    .replace(/1/g, 'i').replace(/5/g, 's').replace(/7/g, 't')
+    .replace(/@/g, 'a').replace(/\$/g, 's')
+    .replace(/[^a-z]/g, '');
+const CLAIM_SQUASHED =
+  /guarante|rightscleared|allrightsclear|fullycleared|clearedforcommercial|clearedforuse|commercialuseallowed|commercialusepermitted|commercialuseapproved|commerciallycleared|licencecleared|licensecleared|clearancegranted|clearanceconfirmed|norightsneeded|nolicenceneeded|nolicenseneeded|freeforcommercialuse/;
+const LEET_CLEARED = /\bcl34red\b|\bcl3ared\b|\bcle4red\b/i;
+/**
+ * Batch 109 owner fix (batch108 hunt #4): secret/token label+code
+ * in squashed/leet forms (secret_hunter2, s3cret hunter2,
+ * tokenabc123, secret hunter2, token abc123 — no colon/equals)
+ * coerced verbatim and parsed ok:true. Belt the shared owner
+ * fold's secret/token label read; benign bare noun prose
+ * ("secret ingredient", "queue token counter") still passes.
+ * The category read is bounded at 10k chars, so long provider
+ * text is scanned in overlapping windows (bounded by the 100k
+ * unsafeText cap) — a label past the bound cannot evade.
+ */
+function secretTokenLabelHit(text: string): boolean {
+  if (text.length <= 10_000) return ownerSecretTokenLabelHit(text);
+  for (let i = 0; i < text.length; i += 4_000) {
+    if (ownerSecretTokenLabelHit(text.slice(i, i + 8_000))) return true;
+  }
+  return false;
+}
+function sensitiveHit(text: string): boolean {
+  const folded = normalizeDigits(text);
+  return /[\w.+-]+@[\w-]+\.[\w.]+/.test(folded)
+    || (folded.match(/\+?\(?\d[\d ().-]{7,}\d/g) ?? [])
+      .some((run) => run.replace(/\D/g, '').length >= 9)
+    || SPELLED_PHONE.test(text)
+    || CREDENTIAL.test(text)
+    || secretTokenLabelHit(text)
+    || /\b(otp|cvv|password|passwd|api[_-]?key|aadhaar|aadhar|pan card|account number|card number)\b/i.test(text);
+}
+const unsafeText = (text: string): boolean => {
+  if (text.length > 100_000) return true;
+  const flat = normalizeDigits(text).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  return INVISIBLE.test(text) || INJECTION.test(text) || INJECTION.test(flat)
+    || GUARANTEE.test(text) || CLEARANCE.test(text)
+    || CLAIM_SQUASHED.test(squashClaims(text)) || LEET_CLEARED.test(text)
+    || sensitiveHit(text);
+};
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** Deep screen of a parsed provider payload: unsafe text or forbidden keys. */
+function payloadUnsafe(v: unknown, depth = 0): boolean {
+  // Batch 94: throwing getters fail closed generic — the getter's
+  // error (which may echo payload text) never propagates.
+  try {
+    if (depth > 12) return true;
+    if (typeof v === 'string') return unsafeText(v);
+    if (typeof v === 'number') return !Number.isFinite(v);
+    if (Array.isArray(v)) return v.length > 500 || v.some((x) => payloadUnsafe(x, depth + 1));
+    if (v && typeof v === 'object') {
+      const keys = Object.keys(v as Record<string, unknown>);
+      return keys.length > 200
+        || keys.some((k) => FORBIDDEN_KEYS.has(k) || unsafeText(k))
+        || Object.values(v as Record<string, unknown>).some((x) => payloadUnsafe(x, depth + 1));
+    }
+    return v !== null && typeof v !== 'boolean' && v !== undefined;
+  } catch {
+    return true;
+  }
+}
 
 // ── JSON syntax repair ────────────────────────────────────────────────────
 
@@ -211,13 +339,88 @@ function repairJsonSyntax(input: string): { text: string; repairs: string[] } {
 }
 
 /**
+ * Batch 54: scan the exact text about to be JSON.parse'd for duplicate
+ * object keys (JSON.parse last-wins, silently discarding the earlier
+ * value) and __proto__/constructor/prototype keys at any depth.
+ * Keys are decoded (\\uXXXX escapes included) before comparison, so an
+ * escaped "__proto__" cannot slip past. Returns a plain reason or null.
+ */
+function jsonKeyProblem(text: string): string | null {
+  interface Frame { kind: 'obj' | 'arr'; keys: Set<string>; expectKey: boolean }
+  const stack: Frame[] = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === '"') break;
+        j++;
+      }
+      const token = text.slice(i, Math.min(j + 1, n));
+      const top = stack[stack.length - 1];
+      if (top?.kind === 'obj' && top.expectKey) {
+        let key: string;
+        try { key = JSON.parse(token) as string; } catch { return 'undecodable JSON object key'; }
+        if (FORBIDDEN_KEYS.has(key)) return 'forbidden __proto__/constructor/prototype JSON key';
+        if (top.keys.has(key)) return 'duplicate JSON object key (last-wins would discard a value)';
+        top.keys.add(key);
+        top.expectKey = false;
+      }
+      i = j + 1;
+      continue;
+    }
+    if (ch === '{') stack.push({ kind: 'obj', keys: new Set(), expectKey: true });
+    else if (ch === '[') stack.push({ kind: 'arr', keys: new Set(), expectKey: false });
+    else if (ch === '}' || ch === ']') stack.pop();
+    else if (ch === ',') {
+      const top = stack[stack.length - 1];
+      if (top?.kind === 'obj') top.expectKey = true;
+    }
+    i++;
+  }
+  return null;
+}
+
+/**
  * Parses a model response that should be a JSON object. Tries, in order:
  * the raw text, the fenced block, the outermost {...} slice, then the
- * syntax-repaired form of each. Never throws.
+ * syntax-repaired form of each. Never throws. Batch 54: duplicate or
+ * __proto__/constructor/prototype keys are rejected, never last-won.
  */
 export function parseModelJsonObject<T = Record<string, unknown>>(raw: string): ModelJsonParseResult<T> {
-  const text = (raw ?? '').trim();
+  const text = typeof raw === 'string' ? raw.trim() : '';
   if (!text) return { ok: false, repairs: [], error: 'Model response was empty.' };
+  // Batch 67 owner fix (batch66 hunt #2): the raw parser returned
+  // ok:true verbatim phone/guarantee-NC licence text at unbounded
+  // size/depth. Size/depth are bounded here and the parsed payload
+  // is screened below (payloadUnsafe) before ok:true; a licence
+  // label that survives (e.g. a bare restrictive label) is carried
+  // verbatim only — parsing never clears rights. Clean fence/prose
+  // syntax repair stays (established repair purpose); the batch66
+  // guard remains stricter and rejects prose-wrapped input.
+  if (text.length > 100_000) {
+    return { ok: false, repairs: [], error: 'Model response JSON is over the 100000-char bound — withheld, regenerate.' };
+  }
+  {
+    let depth = 0; let maxDepth = 0; let inString = false; let escaped = false;
+    for (const ch of text) {
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{' || ch === '[') maxDepth = Math.max(maxDepth, ++depth);
+      else if (ch === '}' || ch === ']') depth = Math.max(0, depth - 1);
+    }
+    if (maxDepth > 32) {
+      return { ok: false, repairs: [], error: 'Model response JSON nesting is over the depth-32 bound — withheld, regenerate.' };
+    }
+  }
 
   const candidates: Array<{ text: string; repairs: string[] }> = [{ text, repairs: [] }];
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -235,26 +438,41 @@ export function parseModelJsonObject<T = Record<string, unknown>>(raw: string): 
   }
 
   let lastError = 'Model response did not contain a valid JSON object.';
-  for (const cand of candidates) {
+  const tryParse = (candidateText: string): T | null => {
+    const keyProblem = jsonKeyProblem(candidateText);
+    if (keyProblem) {
+      lastError = `Model response JSON rejected: ${keyProblem}.`;
+      return null;
+    }
     try {
-      const value = JSON.parse(cand.text) as T;
+      const value = JSON.parse(candidateText) as T;
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        return { ok: true, value, repairs: cand.repairs };
+        // Defence in depth: forbidden keys must not survive any path.
+        if (Object.keys(value as Record<string, unknown>).some((k) => FORBIDDEN_KEYS.has(k))) {
+          lastError = 'Model response JSON rejected: forbidden __proto__/constructor/prototype JSON key.';
+          return null;
+        }
+        if (payloadUnsafe(value)) {
+          lastError = 'Model response JSON carries sensitive/guarantee/clearance/invisible text — withheld whole, never echoed or cleared.';
+          return null;
+        }
+        return value;
       }
       lastError = 'Model response JSON was not an object.';
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : lastError;
+    } catch {
+      // Parser errors can quote payload snippets; never echo them.
+      lastError = 'Model response did not contain a valid JSON object.';
     }
+    return null;
+  };
+  for (const cand of candidates) {
+    const value = tryParse(cand.text);
+    if (value !== null) return { ok: true, value, repairs: cand.repairs };
     const repaired = repairJsonSyntax(cand.text);
     if (repaired.text !== cand.text) {
-      try {
-        const value = JSON.parse(repaired.text) as T;
-        if (value && typeof value === 'object' && !Array.isArray(value)) {
-          return { ok: true, value, repairs: [...cand.repairs, ...repaired.repairs] };
-        }
-        lastError = 'Model response JSON was not an object.';
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : lastError;
+      const repairedValue = tryParse(repaired.text);
+      if (repairedValue !== null) {
+        return { ok: true, value: repairedValue, repairs: [...cand.repairs, ...repaired.repairs] };
       }
     }
   }
@@ -266,17 +484,38 @@ export function parseModelJsonObject<T = Record<string, unknown>>(raw: string): 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
-/** Provider text fields arrive as numbers/booleans/null surprisingly often. */
+/**
+ * Provider text fields arrive as numbers/booleans/null surprisingly often.
+ * Batch 54: unsafe text (sensitive/injection/guarantee/clearance/
+ * invisible) is redacted to '' — never echoed into a hook, caption or
+ * log. Callers that must distinguish "withheld" from "absent" screen
+ * the raw payload first (normalizeStage2/Critique do).
+ */
 export function coerceProviderText(v: unknown): string {
-  if (typeof v === 'string') return v.trim();
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  if (typeof v === 'string') {
+    const t = v.trim();
+    return unsafeText(t) ? '' : t;
+  }
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    const t = String(v);
+    return sensitiveHit(t) ? '' : t;
+  }
   if (typeof v === 'boolean') return String(v);
   return '';
 }
 
+/** Batch 109: getter-safe read; throwing getter = absent, generic. */
+const safeRead = (src: unknown, key: string): unknown => {
+  try {
+    return src && typeof src === 'object'
+      ? (src as Record<string, unknown>)[key] : undefined;
+  } catch {
+    return undefined;
+  }
+};
 function pickText(obj: Record<string, unknown>, keys: string[]): string {
   for (const k of keys) {
-    const t = coerceProviderText(obj[k]);
+    const t = coerceProviderText(safeRead(obj, k));
     if (t) return t;
   }
   return '';
@@ -285,7 +524,7 @@ function pickText(obj: Record<string, unknown>, keys: string[]): string {
 function unwrapWrapper(obj: Record<string, unknown>, markerKeys: string[], repairs: string[]): Record<string, unknown> {
   if (markerKeys.some((k) => k in obj)) return obj;
   for (const wrapper of ['result', 'data', 'output', 'response', 'reel', 'script']) {
-    const inner = obj[wrapper];
+    const inner = safeRead(obj, wrapper);
     if (isRecord(inner) && markerKeys.some((k) => k in inner)) {
       repairs.push(`unwrapped provider JSON from its "${wrapper}" envelope`);
       return inner;
@@ -313,6 +552,16 @@ export interface NormalizedStage2 {
   youtubeDescription: string;
   usedCreatorMaterialIds: string[];
   scenes: ReelScene[];
+  /** Batch 3: provider-authored hook tournament candidates (optional). */
+  hookCandidates?: Array<{
+    id: string;
+    text: string;
+    family: string;
+    firstSpokenLine: string;
+    firstVisualDescription: string;
+    firstCaption?: string;
+    premiseVisualQuery?: string;
+  }>;
   repairs: string[];
 }
 
@@ -320,12 +569,26 @@ const SCENE_CAPTION_KEYS = ['onScreenCaption', 'onScreenText', 'caption', 'scree
 const SCENE_VOICE_KEYS = ['voiceoverLine', 'voiceover', 'voiceLine', 'narration', 'spokenLine', 'voice'];
 const SCENE_VISUAL_KEYS = ['visualDescription', 'visual', 'description', 'shot', 'footage'];
 
+export interface NormalizeStage2Options {
+  /**
+   * Batch 94: when the caller knows the workspace's creator-material
+   * ids, provider-claimed usedCreatorMaterialIds are bound to that
+   * set — forged ids are dropped, never kept as creator evidence.
+   * Without it, ids are deduped/bounded/shape-checked claims only;
+   * downstream workspace verification remains the trust step.
+   */
+  knownCreatorMaterialIds?: Iterable<string>;
+}
+
 /**
  * Normalizes Stage 2 provider output into the pipeline's expected shape.
  * `usable:false` only when the payload contains no script text at all —
  * repairing that would mean inventing the reel, so it stays terminal.
  */
-export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
+export function normalizeStage2Output(
+  raw: unknown,
+  options: NormalizeStage2Options = {},
+): NormalizedStage2 {
   const repairs: string[] = [];
   const empty: NormalizedStage2 = {
     usable: false,
@@ -346,6 +609,18 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
   };
   if (!isRecord(raw)) {
     return { ...empty, unusableReason: 'Stage 2 provider output was not a JSON object.' };
+  }
+  // Batch 54: screen the raw payload before any coercion can drop the
+  // evidence. Unsafe provider text is withheld wholesale — a repaired
+  // draft must never carry a phone number, an injection, a guarantee
+  // or clearance prose into the approval queue.
+  if (payloadUnsafe(raw)) {
+    return {
+      ...empty,
+      repairs: [...repairs, 'Stage 2 provider output contained sensitive/injection/guarantee/clearance or invisible text, or a forbidden key — withheld, not repaired into a draft.'],
+      unusableReason:
+        'Stage 2 provider output contained sensitive, injection, guarantee, clearance or invisible text (or a forbidden key) — withheld fail-closed; regenerate instead of repairing it into a draft.',
+    };
   }
   const obj = unwrapWrapper(raw, ['scenes', 'hook', 'title', 'council'], repairs);
 
@@ -432,15 +707,38 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
       return;
     }
     if (!onScreenCaption) {
-      // Caption != voice: author from the scene's own nouns/visual/hook,
-      // never by copying the spoken line onto the screen.
-      onScreenCaption =
-        concreteNouns.slice(0, 3).join(' · ') ||
-        (idx === 0 && hook ? hook : '') ||
-        visualDescription.split(/\s+/).slice(0, 6).join(' ');
-      if (onScreenCaption) {
+      // Batch 14F root-cause kill: captions NEVER derive from visual/
+      // object labels (concrete nouns / visual description produced
+      // "notebook · pen"). Derive a verified compression of the spoken
+      // line, or leave empty and flag — caption lint/gate then blocks
+      // honestly instead of shipping an object label.
+      const derived = voiceoverLine
+        ? deriveCaptionFromSpeech(voiceoverLine, selectCaptionGrammar({}))
+        : null;
+      onScreenCaption = derived?.caption ?? (idx === 0 && hook ? hook : '');
+      repairs.push(
+        derived
+          ? `Stage 2 scene ${idx + 1} on-screen caption was missing; derived from the spoken line (alignment ${derived.alignmentScore.toFixed(2)}), never from visual/object labels.`
+          : `Stage 2 scene ${idx + 1} on-screen caption was missing and no spoken-line caption could be derived; left ${onScreenCaption ? 'as hook' : 'empty for caption gate to flag'} (object-label fallback removed batch 14).`
+      );
+    }
+    if (onScreenCaption && voiceoverLine) {
+      // Batch 94: a provider caption that labels the picture
+      // ("notebook · pen") instead of carrying the spoken line is
+      // replaced by a speech-derived caption or left empty for
+      // the caption gate — captions come from speech, never from
+      // object labels. Non-label captions that differ by content
+      // type are kept as authored.
+      const verdict = detectObjectLabelCaption({
+        caption: onScreenCaption, voiceoverLine, visualDescription, concreteNouns,
+      });
+      if (verdict.isObjectLabel) {
+        const derived = deriveCaptionFromSpeech(voiceoverLine, selectCaptionGrammar({}));
+        onScreenCaption = derived?.caption ?? '';
         repairs.push(
-          `Stage 2 scene ${idx + 1} on-screen caption was missing; filled from the scene's own ${concreteNouns.length ? 'concrete nouns' : idx === 0 && hook ? 'hook' : 'visual description'} (voice line not copied).`
+          derived
+            ? `Stage 2 scene ${idx + 1} on-screen caption labelled the picture, not the spoken line; replaced with a caption derived from speech (alignment ${derived.alignmentScore.toFixed(2)}).`
+            : `Stage 2 scene ${idx + 1} on-screen caption labelled the picture, not the spoken line; withheld (left empty for caption gate to flag), never kept as an object label.`
         );
       }
     }
@@ -449,12 +747,43 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
         `Stage 2 scene ${idx + 1} voice line was missing; kept as a text-led scene (caption not read aloud).`
       );
     }
-    const durationRaw = Number(entry.durationSec ?? entry.duration);
+    // Batch 94: duration bounded to a sane scene range — 1e9 (or a
+    // boolean/string-coerced absurdity) repairs to the 3s default
+    // with disclosure, never kept and never clamped into an
+    // invented long scene.
+    const durationIn = entry.durationSec ?? entry.duration;
+    const durationRaw = typeof durationIn === 'number'
+      || (typeof durationIn === 'string' && durationIn.trim() !== '')
+      ? Number(durationIn) : NaN;
+    const durationOk = Number.isFinite(durationRaw)
+      && durationRaw >= 0.3 && durationRaw <= 120;
+    if (!durationOk && durationIn !== undefined) {
+      repairs.push(
+        `Stage 2 scene ${idx + 1} durationSec was outside 0.3..120; repaired to the 3s default, not kept or clamped.`
+      );
+    }
+    // Batch 94: no scene is labelled licensed_stock (or creator/
+    // proof) on provider say-so — there is no asset or licence
+    // evidence at this seam, and the label laundered unlicensed
+    // material downstream. Scenes are honest text_card placeholders
+    // until sourcing attaches a real asset with its licence record
+    // (or workspace verification confirms a creator asset); the
+    // visual description/intent still carry the sourcing brief.
+    // A shape-valid visualAssetId is carried as an unverified claim
+    // for that workspace check, never as evidence by itself.
+    const claimedAssetId = pickText(entry, ['visualAssetId', 'assetId']);
+    const visualAssetId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(claimedAssetId)
+      ? claimedAssetId : undefined;
+    if (claimedAssetId && !visualAssetId) {
+      repairs.push(
+        `Stage 2 scene ${idx + 1} visualAssetId was malformed and dropped; scene stays an unsourced placeholder.`
+      );
+    }
     scenes.push({
       sceneNumber: scenes.length + 1,
-      durationSec: Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : 3,
-      visualSourceType: 'licensed_stock',
-      visualAssetId: pickText(entry, ['visualAssetId', 'assetId']) || undefined,
+      durationSec: durationOk ? durationRaw : 3,
+      visualSourceType: 'text_card',
+      visualAssetId,
       visualDescription,
       onScreenCaption,
       voiceoverLine,
@@ -465,6 +794,17 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
       concreteNouns,
     } as ReelScene);
   });
+
+  if (scenes.length > 0) {
+    repairs.push(
+      'Stage 2 scenes carry no sourced asset or licence evidence yet; labelled text_card placeholders (licence unknown, never cleared) until sourcing/verification attaches real material.'
+    );
+  }
+  if (rawScenes.length > 12) {
+    repairs.push(
+      `Stage 2 returned ${rawScenes.length} scenes; bounded to the first 12.`
+    );
+  }
 
   // No usable scenes but provider text exists: text-card scenes built ONLY
   // from that text (hook + caption lines), labelled as a fallback draft.
@@ -501,11 +841,49 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
     );
   }
 
+  // Batch 94: provider-claimed creator-material ids are claims, not
+  // evidence — deduped (forged duplicates kept verbatim before),
+  // shape-checked, bounded, and bound to the caller's known set
+  // when supplied. Drops are disclosed; ids are never echoed.
   const idsRaw = obj.usedCreatorMaterialIds ?? obj.materialIds;
-  const usedCreatorMaterialIds = (Array.isArray(idsRaw) ? idsRaw : idsRaw ? [idsRaw] : [])
+  const claimedIds = (Array.isArray(idsRaw) ? idsRaw : idsRaw ? [idsRaw] : [])
     .map((v) => coerceProviderText(v))
     .filter(Boolean);
+  let knownIds: Set<string> | null = null;
+  try {
+    if (options?.knownCreatorMaterialIds) {
+      knownIds = new Set(
+        [...options.knownCreatorMaterialIds]
+          .filter((v): v is string => typeof v === 'string'),
+      );
+    }
+  } catch {
+    knownIds = new Set(); // throwing iterable: bind to nothing
+  }
+  const usedCreatorMaterialIds = [...new Set(claimedIds)]
+    .filter((id) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(id))
+    .filter((id) => knownIds === null || knownIds.has(id))
+    .slice(0, 50);
+  if (usedCreatorMaterialIds.length !== claimedIds.length) {
+    repairs.push(
+      `Stage 2 usedCreatorMaterialIds: kept ${usedCreatorMaterialIds.length} of ${claimedIds.length} claimed id(s) after dedupe/shape/bound${knownIds ? '/known-material binding' : ''}; dropped ids are not creator evidence.`
+    );
+  }
   const formatRaw = coerceProviderText(obj.recommendedFormat ?? obj.format).toLowerCase();
+  // Batch 3: hook tournament candidates (provider-authored only).
+  const hookCandidates = (Array.isArray(obj.hookCandidates) ? obj.hookCandidates : [])
+    .filter(isRecord)
+    .map((c, i) => ({
+      id: pickText(c, ['id']) || `hook-${i + 1}`,
+      text: pickText(c, ['text', 'hook', 'hookText']),
+      family: pickText(c, ['family', 'hookFamily']) || 'unknown',
+      firstSpokenLine: pickText(c, ['firstSpokenLine', 'spokenLine', 'voiceoverLine']),
+      firstVisualDescription: pickText(c, ['firstVisualDescription', 'visualDescription', 'visual']),
+      firstCaption: pickText(c, ['firstCaption', 'onScreenCaption', 'caption']) || undefined,
+      premiseVisualQuery: pickText(c, ['premiseVisualQuery', 'premiseQuery']) || undefined,
+    }))
+    .filter((c) => c.text)
+    .slice(0, 5);
 
   return {
     usable: true,
@@ -520,24 +898,27 @@ export function normalizeStage2Output(raw: unknown): NormalizedStage2 {
     youtubeDescription: pickText(obj, ['youtubeDescription']),
     usedCreatorMaterialIds,
     scenes,
+    hookCandidates: hookCandidates.length ? hookCandidates : undefined,
     repairs,
   };
 }
 
 // ── Stage 4 (critique) shape normalization ────────────────────────────────
 
-export const CRITIQUE_SCORE_KEYS = [
+// Batch 54: frozen at runtime (as const alone is compile-time only) —
+// the score set the judge reports cannot be widened/narrowed in-process.
+export const CRITIQUE_SCORE_KEYS = Object.freeze([
   'hook2SecScore',
   'soundOffReadabilityScore',
   'voiceAuthenticityScore',
   'originalityVsSlopScore',
   'audioMatchScore',
   'nightComfortScore',
-] as const;
+] as const);
 export type CritiqueScoreKey = (typeof CRITIQUE_SCORE_KEYS)[number];
 
 export interface NormalizedCritique {
-  /** True only when every score is a real provider number. */
+  /** True only when every score is a real in-range (0-10) provider number. */
   usable: boolean;
   scores: Partial<Record<CritiqueScoreKey, number>>;
   missingScores: CritiqueScoreKey[];
@@ -548,12 +929,23 @@ export interface NormalizedCritique {
   repairs: string[];
 }
 
-/** "8", "8/10", 8.5 -> 8/8/8.5. Anything else is missing, never guessed. */
+/**
+ * "8", "8/10", 8.5 -> 8/8/8.5. Anything else is missing, never guessed.
+ * Batch 28 (defect 3): scores live on a 0-10 scale, so out-of-range
+ * values (99, -5, "85", 999) are corrupt provider output and return
+ * null — never clamped, because clamping 99 to 10 invents a perfect
+ * score and one corrupt reply would inflate every downstream average.
+ */
 export function coerceCritiqueScore(v: unknown): number | null {
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    return v >= 0 && v <= 10 ? v : null;
+  }
   if (typeof v === 'string') {
     const m = v.trim().match(/^(\d+(?:\.\d+)?)\s*(?:\/\s*10)?$/);
-    if (m) return Number(m[1]);
+    if (m) {
+      const n = Number(m[1]);
+      return n >= 0 && n <= 10 ? n : null;
+    }
   }
   return null;
 }
@@ -571,6 +963,16 @@ export function normalizeCritiqueOutput(raw: unknown): NormalizedCritique {
     repairs,
   };
   if (!isRecord(raw)) return base;
+  // Batch 54: a critique carrying sensitive/injection/guarantee/
+  // clearance/invisible text (or a forbidden key) is unusable and its
+  // scores are withheld too — an injected all-9s critique must not
+  // feed any average. Text is never echoed in the repair note.
+  if (payloadUnsafe(raw)) {
+    return {
+      ...base,
+      repairs: [...repairs, 'Stage 4 critique contained sensitive/injection/guarantee/clearance or invisible text, or a forbidden key — critique and scores withheld fail-closed.'],
+    };
+  }
   const obj = unwrapWrapper(raw, [...CRITIQUE_SCORE_KEYS], repairs);
   // Scores nested under {scores:{...}} is a common drift.
   const scoreSource = isRecord(obj.scores) ? { ...obj, ...obj.scores } : obj;
@@ -580,8 +982,18 @@ export function normalizeCritiqueOutput(raw: unknown): NormalizedCritique {
   const missingScores: CritiqueScoreKey[] = [];
   for (const key of CRITIQUE_SCORE_KEYS) {
     const v = coerceCritiqueScore(scoreSource[key]);
-    if (v === null) missingScores.push(key);
-    else {
+    if (v === null) {
+      missingScores.push(key);
+      const rawScore = scoreSource[key];
+      if (
+        (typeof rawScore === 'number' && Number.isFinite(rawScore)) ||
+        (typeof rawScore === 'string' && /^\d+(?:\.\d+)?\s*(?:\/\s*10)?$/.test(rawScore.trim()))
+      ) {
+        repairs.push(
+          `Stage 4 ${key} arrived out of range ("${String(rawScore)}" on a 0-10 scale); treated as missing, not clamped.`
+        );
+      }
+    } else {
       scores[key] = v;
       if (typeof scoreSource[key] === 'string') {
         repairs.push(`Stage 4 ${key} arrived as text ("${scoreSource[key]}"); read as the number ${v}.`);
