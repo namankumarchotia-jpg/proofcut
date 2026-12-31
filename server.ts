@@ -193,6 +193,13 @@ import {
   assignEditingCraftToScenes,
 } from './src/lib/editingEffects';
 import { renderRunToServerWebm } from './server/serverRender';
+import {
+  getAdapterStatuses,
+  materialsToLicenceAssets,
+  runExportQaWiring,
+  runLicenceWiring,
+  runRenderLogWiring,
+} from './server/adapters/wiring';
 import { describeGroundingProbe, scanUnverifiedClaims } from './src/lib/groundingPolicy';
 import { relintRun } from './src/lib/lintInputs';
 import { refreshScriptAudit, scriptGateForRun } from './src/lib/scriptAuditGate';
@@ -6320,6 +6327,25 @@ for(const action of ['approve','rework','reject']){
         res.status(409).json({ error: `Rights/identity gate blocked commercial export before rendering: ${preVerdict.blockedReasons.join(' ')}`, code: 'RIGHTS_GATE_BLOCKED', exportManifest: pendingManifest });
         return;
       }
+      // Phase 4 wiring (flag-gated off by default): licence register
+      // gate over referenced materials before encoding spend. Agency
+      // blocks unknown/EXAMPLE/missing-proof assets; personal warns
+      // disclosed. Flag off = no decision, flow unchanged.
+      const licenceWiring = runLicenceWiring({
+        assets: materialsToLicenceAssets(
+          (ws.materials ?? []) as unknown as Array<Record<string, unknown>>,
+          referencedAssetIds,
+        ),
+        mode: renderMode === 'agency' ? 'agency' : 'personal',
+      });
+      if (licenceWiring.decision === 'block') {
+        res.status(409).json({
+          error: `Licence register gate blocked this export: ${licenceWiring.detail}`,
+          code: 'LICENCE_GATE_BLOCKED',
+          licenceGate: licenceWiring,
+        });
+        return;
+      }
       (run as any).pendingExportManifest = pendingManifest;
       saveCreatorWorkspace(ws);
 
@@ -6398,6 +6424,42 @@ for(const action of ['approve','rework','reject']){
         const fp = path.resolve(process.cwd(), 'data', 'creators', ws.id, sub, rendered.filename);
         if (fs.existsSync(fp)) { outputSha256 = createHash('sha256').update(fs.readFileSync(fp)).digest('hex'); break; }
       }
+      // Phase 4 wiring (flag-gated off by default): FFmpeg preset QA
+      // over the rendered file. Flag on + vertical preset: preset
+      // re-encode beside the render (1080x1920 H.264 CFR30 AAC
+      // 48kHz faststart, loudnorm -14 LUFS) and QA on that output.
+      // Agency blocks on QA fail; personal warns disclosed. Missing
+      // ffmpeg is an honest status, never a render failure.
+      let renderedFilePath = '';
+      for (const sub of ['media', 'videos']) {
+        const fp = path.resolve(process.cwd(), 'data', 'creators', ws.id, sub, rendered.filename);
+        if (fs.existsSync(fp)) { renderedFilePath = fp; break; }
+      }
+      const adapterQa = renderedFilePath
+        ? await runExportQaWiring({
+            inputPath: renderedFilePath,
+            presetOutputPath: preset.id === 'vertical_9_16'
+              ? renderedFilePath.replace(/(\.[^.]+)?$/, '.preset.mp4')
+              : undefined,
+            contactSheetPath: renderedFilePath.replace(/(\.[^.]+)?$/, '.contact.jpg'),
+          })
+        : null;
+      if (adapterQa && (adapterQa.status === 'pass' || adapterQa.status === 'fail')) {
+        qaChecks.push({
+          id: 'adapter-ffmpeg-qa',
+          label: 'Adapter export preset QA (1080x1920 H.264 30fps AAC 48kHz)',
+          status: adapterQa.status === 'pass' ? 'pass' : 'fail',
+          measuredValue: adapterQa.detail,
+        } as any);
+        if (renderMode === 'agency' && adapterQa.status === 'fail') {
+          res.status(422).json({
+            error: `Adapter export QA gate blocked this render: ${adapterQa.detail}`,
+            code: 'ADAPTER_QA_BLOCKED',
+            adapterQa,
+          });
+          return;
+        }
+      }
       let exportManifest;
       try {
         exportManifest = finalizeExportManifest(pendingManifest, {
@@ -6443,6 +6505,9 @@ for(const action of ['approve','rework','reject']){
         return;
       }
       const gateWarnings = [...new Set([
+        ...(licenceWiring.decision === 'warn' ? [licenceWiring.detail] : []),
+        ...(adapterQa && adapterQa.status !== 'disabled' && adapterQa.status !== 'pass'
+          ? [adapterQa.detail] : []),
         ...(renderMode === 'personal' ? qaGate.blockedReasons : []),
         ...batch29Gate.warnings,
         ...preVerdict.warnings,
@@ -6504,9 +6569,30 @@ for(const action of ['approve','rework','reject']){
         costUsd: 0,
         costInr: 0,
       });
+      // Phase 4 wiring (flag-gated off by default): one experiment-log
+      // row per render. Unknown metrics stay empty; a log error is
+      // disclosed in the response, never a render failure.
+      const renderLog = runRenderLogWiring({
+        project: run.title ?? run.id,
+        format: preset.id,
+        hookText: typeof (run as any).hook === 'string' ? (run as any).hook : undefined,
+        captionMode: karaokeStyle ?? captionAnimationOverride,
+        musicSource: includeMusic ? 'included' : 'none',
+        toolsUsed: [
+          'server-render',
+          ...(adapterQa && adapterQa.status !== 'disabled' ? ['ffmpeg-qa'] : []),
+          ...(licenceWiring.decision !== 'disabled' ? ['licence-gate'] : []),
+        ],
+        qaPass: adapterQa && (adapterQa.status === 'pass' || adapterQa.status === 'fail')
+          ? adapterQa.status === 'pass'
+          : rendered.qa.passed,
+        notes: `${rendered.filename} ${rendered.qa.width}x${rendered.qa.height} ${rendered.qa.durationSec}s mode=${renderMode}`,
+      });
       saveCreatorWorkspace(ws);
       res.status(201).json({
         ...rendered, exportPreset: preset, run, workspace: ws, gateWarnings, mode: renderMode, exportManifest,
+        adapterQa, licenceGate: licenceWiring, renderLog,
+        adapterStatuses: getAdapterStatuses(),
         processLive: false,
         processEvents: buildCompletedTrace([
           { stageLabel: 'Server FFmpeg Render', narration: `Encoded the reel at ${rendered.qa.width}x${rendered.qa.height} with transitions and burned-in captions.` },

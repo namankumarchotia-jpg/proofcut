@@ -9,3 +9,4 @@ export * from './preprocess';
 export * from './captions';
 export * from './licenceGate';
 export * from './renderLog';
+export * from './wiring';

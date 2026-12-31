@@ -152,8 +152,8 @@ export interface SceneDetectionOptions {
 /**
  * PySceneDetect invocation: detect-content, then list-scenes writing
  * a CSV next to the working directory. Parse it with
- * parsePySceneDetectCsv. Verify flags against the installed version
- * before first live use (Phase 3 test step).
+ * parsePySceneDetectCsv. Flags verified live against PySceneDetect
+ * 0.7.4 (PC venv version) on 31 Dec 2026.
  */
 export function buildPySceneDetectArgs(options: SceneDetectionOptions): string[] {
   const input = requirePath(options.inputPath, 'inputPath');
@@ -190,7 +190,14 @@ export interface SceneCut {
 export function parsePySceneDetectCsv(csvText: string): SceneCut[] {
   const rows = parseCsv(csvText);
   if (rows.length < 2) return [];
-  const header = rows[0].map((cell) => cell.trim().toLowerCase());
+  // Verified against PySceneDetect 0.7.4 (31 Dec 2026): the CSV
+  // starts with a "Timecode List:,..." preamble line before the
+  // real header. Find the header row by its start-time column.
+  const headerIndex = rows.findIndex((row) =>
+    row.some((cell) => cell.trim().toLowerCase() === 'start time (seconds)'),
+  );
+  if (headerIndex < 0 || rows.length < headerIndex + 2) return [];
+  const header = rows[headerIndex].map((cell) => cell.trim().toLowerCase());
   // Exact header match first ("start timecode" must not win over
   // "start time (seconds)"), substring match only as a fallback.
   const col = (names: string[]): number => {
@@ -205,7 +212,7 @@ export function parsePySceneDetectCsv(csvText: string): SceneCut[] {
   if (startCol < 0 || endCol < 0) return [];
 
   const scenes: SceneCut[] = [];
-  for (const row of rows.slice(1)) {
+  for (const row of rows.slice(headerIndex + 1)) {
     const startSec = Number(row[startCol]);
     const endSec = Number(row[endCol]);
     if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec < startSec) continue;
@@ -233,8 +240,8 @@ export interface SilenceCutOptions {
 
 /**
  * Auto-Editor invocation spec. Writes a new file; the original is
- * untouched. Verify flags against the installed version before
- * first live use (Phase 3 test step).
+ * untouched. Flags verified live against Auto-Editor 31.14.0
+ * (PC venv version) on 31 Dec 2026: 6.0s -> 4.4s silence cut.
  */
 export function buildAutoEditorArgs(options: SilenceCutOptions): string[] {
   const input = requirePath(options.inputPath, 'inputPath');

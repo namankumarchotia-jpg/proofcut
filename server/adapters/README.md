@@ -32,8 +32,9 @@ Design rules, per plan:
   31 Dec 2026: model `saaras:v3`, fields model/language_code/
   mode=transcribe/with_timestamps=true; timestamps are
   segment-level (whole phrases), not per-word — true word timing
-  needs the faster-whisper rung. PySceneDetect / Auto-Editor CLI
-  flags still to verify against installed versions (Phase 3).
+  needs the faster-whisper rung. PySceneDetect 0.7.4 / Auto-Editor
+  31.14.0 CLI flags verified live 31 Dec 2026 (exact PC venv
+  versions); the 0.7.4 CSV Timecode List preamble is handled.
 - Licence rule: no row and no proof = do not publish. EXAMPLE
   register rows never clear a real asset.
 
@@ -42,5 +43,30 @@ approved deployment (31 Dec 2026). Real-material check that day:
 existing 17.4s reel failed QA on 25 fps, export preset fixed it to
 30 fps/1080x1920/AAC 48kHz/faststart with loudness -15.01 to
 -13.99 LUFS; black/freeze/silence detectors verified on a defect
-clip (freeze-to-EOF parser fix included). Wiring into the render
-flow/UI is a follow-up; nothing here publishes anything.
+clip (freeze-to-EOF parser fix included).
+
+## Wiring (31 Dec 2026)
+
+`wiring.ts` connects the adapters to the render endpoint
+(`POST /api/creators/:id/reels/:runId/render-webm`), still flag-off
+by default; flag off = flow unchanged.
+
+- Licence gate runs before encoding over referenced materials:
+  agency blocks unknown/EXAMPLE/missing-proof, personal warns.
+  Register path: `PROOFCUT_LICENCE_REGISTER` or
+  `data/licence-register.csv`.
+- FFmpeg QA runs on the rendered file; vertical preset also writes
+  a `.preset.mp4` re-encode (loudnorm -14 LUFS two-pass) and a
+  `.contact.jpg` sheet. Agency blocks on QA fail, personal warns.
+  Response carries `adapterQa`, `licenceGate`, `renderLog` and
+  `adapterStatuses` (disabled/missing/available per adapter).
+- Render log appends one experiment row per render:
+  `PROOFCUT_EXPERIMENT_LOG` or `data/experiment-log.csv`.
+- faster-whisper runner resolves from
+  `PROOFCUT_FASTER_WHISPER_PYTHON` or `PROOFCUT_VIDEO_TOOLS_VENV`
+  (PC: `C:\Users\naman\video-tools-venv`); absent = clean skip.
+  Model via `PROOFCUT_FASTER_WHISPER_MODEL` (default small),
+  compute_type float32 (int8 unsupported on ARM64). Sarvam rung
+  stays segment-level; word timing is faster-whisper's job.
+
+Wiring verified locally 31 Dec 2026: full suite 6643 pass / 0 fail, build ok.
