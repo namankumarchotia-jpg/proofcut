@@ -19,6 +19,8 @@ import { TECHNIQUE_KNOWLEDGE_BOOK_20261226 } from './techniqueKnowledgeBook20261
 import { TECHNIQUE_KNOWLEDGE_BOOK_20261227 } from './techniqueKnowledgeBook20261227';
 import { TECHNIQUE_KNOWLEDGE_BOOK_20261228 } from './techniqueKnowledgeBook20261228';
 import { TECHNIQUE_KNOWLEDGE_BOOK_20261229 } from './techniqueKnowledgeBook20261229';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261230 } from './techniqueKnowledgeBook20261230';
+import { TECHNIQUE_KNOWLEDGE_BOOK_20261231 } from './techniqueKnowledgeBook20261231';
 
 export type KnowledgeEntryType =
   | 'editing_method'
@@ -1789,6 +1791,10 @@ export const KNOWLEDGE_BOOK_ENTRIES: KnowledgeBookEntry[] = [
   // 29 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
   // src/lib/techniqueSweep20261229, wired in server/geminiPipeline).
   ...TECHNIQUE_KNOWLEDGE_BOOK_20261229,
+  // 30 Dec 2026 technique sweep (n=1 / transfer hypothesis; audits/prompt in
+  // src/lib/techniqueSweep20261230, wired in server/geminiPipeline).
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261230,
+  ...TECHNIQUE_KNOWLEDGE_BOOK_20261231,
 ];
 
 function normalizeMatchText(raw: string): string {

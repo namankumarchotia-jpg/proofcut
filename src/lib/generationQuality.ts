@@ -208,6 +208,9 @@ export interface PacingPlan {
   /** Max spoken words per scene so the voice fits the cut. */
   maxVoiceWordsPerScene: number;
   sourceAvgShotLengthSec: number;
+  /** Supplied-script mode: caller lines own scene count/durations.
+   * Validator recomputes totals/bounds; never a learned-style claim. */
+  suppliedScript?: boolean;
 }
 
 /**
@@ -256,7 +259,7 @@ export const DEFAULT_PACING_BAND = Object.freeze({
     'cross-niche medium pacing band, mean 2.84s/shot (range 2.5–3.6s), n=9 measured videos (Knowledge Book kb-distilled-medium-hardcut; several long-form sources)',
 });
 
-export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band' | 'rapid_list_format';
+export type PacingPlanSource = 'learned_style' | 'explicit_target' | 'default_medium_band' | 'rapid_list_format' | 'supplied_script';
 
 /** Always returns a plan: learned style > explicit target > cited default
  * band. Unstyled runs no longer fall back to hardcoded 4 scenes. */
@@ -342,9 +345,12 @@ function validatePacingPlanInner(plan: PacingPlan): {
     count >= 5 &&
     count <= 8 &&
     maxWords === 10;
-  if (!isLearned && !isRapidClassic && !isRapidVerdict) {
+  const isSuppliedScript =
+    (plan as Record<string, unknown>).suppliedScript === true &&
+    per >= 1.5 && per <= 12 && count >= 1 && count <= 12;
+  if (!isLearned && !isRapidClassic && !isRapidVerdict && !isSuppliedScript) {
     reasons.push(
-      'plan does not recompute to a learned, default-band, or rapid-list pacing plan'
+      'plan does not recompute to a learned, default-band, rapid-list, or supplied-script pacing plan'
     );
   }
   return { valid: reasons.length === 0, reasons };

@@ -2323,6 +2323,34 @@ const app = express();
         typeof req.body?.voiceTakeScriptHash === 'string'
           ? req.body.voiceTakeScriptHash.trim().slice(0, 64)
           : undefined;
+      // Supplied-script mode (29 Dec 2026): exact caller lines used
+      // verbatim, no LLM script generation. Shape-bounded here;
+      // placeholder/empty lines fail closed in the pipeline with the
+      // offending line named. Invalid shapes are ignored (generated
+      // path), never partially applied.
+      const suppliedScript = (() => {
+        const raw = req.body?.suppliedScript;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+        const lines = Array.isArray(raw.lines)
+          ? raw.lines.filter((l: unknown): l is string => typeof l === 'string').slice(0, 12).map((l: string) => l.slice(0, 500))
+          : undefined;
+        const scenes = Array.isArray(raw.scenes)
+          ? raw.scenes.slice(0, 12).map((sc: any) => ({
+              line: typeof sc?.line === 'string' ? sc.line.slice(0, 500) : '',
+              caption: typeof sc?.caption === 'string' ? sc.caption.slice(0, 200) : undefined,
+              visualDescription: typeof sc?.visualDescription === 'string' ? sc.visualDescription.slice(0, 400) : undefined,
+              concreteNouns: Array.isArray(sc?.concreteNouns)
+                ? sc.concreteNouns.filter((n: unknown): n is string => typeof n === 'string').slice(0, 4)
+                : undefined,
+            }))
+          : undefined;
+        if (!lines?.length && !scenes?.length) return undefined;
+        return {
+          lines, scenes,
+          title: typeof raw.title === 'string' ? raw.title.slice(0, 200) : undefined,
+          caption: typeof raw.caption === 'string' ? raw.caption.slice(0, 1000) : undefined,
+        };
+      })();
       // Learn from Video (Round 16): a learned editing style picked in the
       // Studio. Invalid values are ignored — the reel generates without it.
       // Slim payload (9 Dec 2026): distilled styles travel by id only and
@@ -2368,6 +2396,7 @@ const app = express();
         voiceTakeFilePath,
         voiceTakeScriptLines,
         voiceTakeScriptHash,
+        suppliedScript,
         visualLane: ['auto','human','screen','stock_ok'].includes(req.body?.visualLane) ? req.body.visualLane : undefined,
         // Blocker B: YouTube downloading opt-ins are exact-boolean
         // only and absent stays absent (off by default in agency

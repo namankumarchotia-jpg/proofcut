@@ -42,6 +42,12 @@ import {
   sanitizeGeminiVoiceName,
 } from '../src/lib/audioProcessing';
 import { normalizeAndLintCaption } from '../src/lib/captionRules';
+import {
+  buildSuppliedStage2,
+  SuppliedScriptError,
+  type SuppliedScriptInput,
+  type SuppliedScriptRecord,
+} from '../src/lib/suppliedScript';
 import { sanitizeUntrustedText, validateSafeInboxDraft } from '../src/lib/inboxTriage';
 import {
   buildSavedReelsPromptContext,
@@ -192,6 +198,8 @@ import { sweep20261226PromptBlock } from '../src/lib/techniqueSweep20261226';
 import { sweep20261227PromptBlock } from '../src/lib/techniqueSweep20261227';
 import { sweep20261228PromptBlock } from '../src/lib/techniqueSweep20261228';
 import { sweep20261229PromptBlock } from '../src/lib/techniqueSweep20261229';
+import { sweep20261230PromptBlock } from '../src/lib/techniqueSweep20261230';
+import { sweep20261231PromptBlock } from '../src/lib/techniqueSweep20261231';
 import {
   fundamentalsGate,
   fundamentalsJudgePromptBlock,
@@ -1502,6 +1510,11 @@ export async function generateFullReelRun(params: {
    * supplied by the human (Studio prompt or headless caller). Fed to the
    * personal-anchoring prompt verbatim; never embellished or invented. */
   buyerDetail?: string;
+  /** Supplied-script mode (29 Dec 2026): caller-supplied exact lines
+   * used VERBATIM as the run script — no LLM script generation, no
+   * rewriting. A recorded take binds via the script hash of these
+   * lines; placeholder lines fail closed. See lib/suppliedScript. */
+  suppliedScript?: SuppliedScriptInput;
   /**
    * Batch 12D: absolute job watchdog deadline (makeReelJobs context
    * via server.ts). Post-script stage budgets are computed against
@@ -1528,6 +1541,28 @@ export async function generateFullReelRun(params: {
   // cost-stopped) so later shot-list wiring reads this run's detail
   // instead of current intake. Same trim/600 cap as the payload.
   const persistedBuyerDetail = params.buyerDetail?.trim().slice(0, 600) || undefined;
+  // Supplied-script mode: validate + build deterministically BEFORE
+  // any provider spend. Invalid/placeholder lines fail closed here.
+  let supplied: { stage2: NormalizedStage2; record: SuppliedScriptRecord } | null = null;
+  if (params.suppliedScript) {
+    try {
+      supplied = buildSuppliedStage2(params.suppliedScript);
+    } catch (err) {
+      if (err instanceof SuppliedScriptError) {
+        throw new PipelineStageError({
+          stage: 'Supplied Script',
+          model: 'none (supplied-script mode, no provider call)',
+          code: 'SUPPLIED_SCRIPT_INVALID',
+          httpStatus: 400,
+          elapsedMs: 0,
+          message: err.message,
+          plainMessage: err.message,
+          nextStep: 'Fix the supplied line named in the error and run again. No script was generated and nothing was spent.',
+        });
+      }
+      throw err;
+    }
+  }
   const deadlineMs = runStartMs + PIPELINE_TOTAL_DEADLINE_MS;
   // Batch 12D whole-job deadline: the 180s pipeline deadline above
   // bounds LLM stages only; sourcing/BGM/voice/eyes/meme/critique
@@ -1727,7 +1762,11 @@ Return ONLY valid JSON:
   let groundingRecord: GroundingRunRecord;
   let groundingCallsMade = 0;
 
-  if (cachedTrends) {
+  if (supplied) {
+    trendFreshnessNote =
+      'Supplied-script mode: Search Grounding skipped — the caller supplied the exact script, so no trend stage ran and no web trends were invented.';
+    groundingRecord = buildGroundingRunRecord({ status: 'skipped', reason: trendFreshnessNote, callsMade: 0 });
+  } else if (cachedTrends) {
     trendsChecked = cachedTrends;
     trendFreshnessNote = `Reused today's ${cachedTrends.length} searched signal(s); no new grounded call.`;
     groundingRecord = buildGroundingRunRecord({
@@ -1966,6 +2005,25 @@ Return ONLY valid JSON:
         targetPacingSec,
       });
   let pacingPlan = pacing.plan;
+  if (supplied) {
+    // Supplied lines own scene count + spoken-pace durations; the
+    // take's segment alignment re-times cuts downstream. Pacing
+    // enforcement (split/merge) is skipped for supplied runs below.
+    const durations = supplied.stage2.scenes.map((sc) => sc.durationSec);
+    const total = durations.reduce((a, b) => a + b, 0);
+    const perScene = Math.round((total / durations.length) * 100) / 100;
+    pacingPlan = {
+      perSceneSec: perScene,
+      targetSceneCount: durations.length,
+      targetTotalSec: Math.round(durations.length * perScene * 100) / 100,
+      totalInRange: total >= 20 && total <= 30,
+      maxVoiceWordsPerScene: Math.max(...supplied.record.lines.map((l) => l.split(/\s+/).length)),
+      sourceAvgShotLengthSec: Math.round((total / durations.length) * 100) / 100,
+      suppliedScript: true,
+    };
+    pacing = { plan: pacingPlan, source: 'supplied_script', citation: 'supplied-script spoken pace (caller lines verbatim)' };
+    rapidListConfig = null;
+  }
   // Engine brain (2026-12-12): techniques distilled from research select
   // hook family, structure, CTA, cadence and caption mode automatically by
   // niche + goal. User choices (rapid-list toggle, caption mode) always
@@ -2101,7 +2159,7 @@ INSTRUCTIONS:
    - ZERO banned hype words ("unlock", "transform", "follow for more", "skyrocket").
    - AT MOST 1 hashtag total per caption (e.g. #deaddeeds or none).
 4. ${`Produce exactly ${pacingPlan.targetSceneCount} tight scenes of about ${pacingPlan.perSceneSec}s each (total ~${pacingPlan.targetTotalSec}s; pacing source: ${pacing.citation}). Each voiceoverLine is at most ${rapidListConfig ? rapidListVariantWordBudget(rapidListConfig.variant ?? 'classic_terse', rapidListConfig.perPointSec).maxWords : pacingPlan.maxVoiceWordsPerScene} words so the spoken line fits its cut.`} Scene 1 MUST put the specific hook on screen at 0.0s. The hook ${rapidListConfig ? 'obeys the rapid-list title length rule below' : 'is at most 9 words'}, starts on the specific conflict, and never opens with a generic opener ("Most people", "Hey guys", "Did you know", "Welcome back"). Each onScreenCaption <= 11 words. ${rapidListConfig ? 'Ending is the rapid-list follow CTA point (see format rules below) — NEVER "follow for more".' : 'Ending must earn a replay, save, or DM send to one specific friend — NEVER "follow for more".'}
-${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListVariantPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}${techniquePromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${savedInstagramPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${deferredPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261216PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261217PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261218PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261219PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261220PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261221PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261222PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261223PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261224PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261225PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261226PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261227PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261228PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261229PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${originalityPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', suppliedDetails: params.buyerDetail?.trim() ? [params.buyerDetail!.trim().slice(0, 600)] : undefined }) + '\n'}${CAPTION_AUTHORING_PROMPT_BLOCK + '\n'}${hookTournamentPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', count: 5, families: Array.from(new Set([brainPlan.hookFamily, 'premise_clip', 'mistake', 'curiosity', 'pain_point'])), buyerDetail: params.buyerDetail?.trim() || undefined, ...(rapidListConfig ? { maxTitleChars: HOOK_TITLE_MAX_CHARS, pointCount: rapidListConfig.pointCount } : {}) }) + '\n'}${nichePrior ? nichePriorPromptBlock(nichePrior) + '\n' : ''}${(() => { const nid = resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`); return nid ? nichePromptBlock(nid) + '\n' : ''; })()}${rapidListConfig ? stanceDensityPromptBlock({ niche: resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`) ?? workspace.niche, pointCount: rapidListConfig.pointCount, spokenWords: (() => { const b = rapidListConfigWordBudget(rapidListConfig); return { min: b.minWords, max: b.maxWords }; })(), surface: rapidListVariantSpec(rapidListConfig.variant).stanceSurface }) + '\n' : ''}${scriptWritingPromptBlock() + '\n'}${scriptToVideoPromptBlock() + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
+${rapidListConfig ? '' : buildPacingPromptSection(pacingPlan) + '\n'}${creativeEnginePromptBlock(pacingPlan, { topic: topicPromptSection ?? safeFocus ?? '', format: rapidListConfig ? 'rapid numbered list' : undefined }) + '\n'}${rapidListConfig ? rapidListVariantPromptBlock(rapidListConfig, { handle: workspace.handle }) + '\n' : ''}${brainPromptBlock(brainPlan) + '\n'}${techniquePromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${savedInstagramPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${deferredPromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261216PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261217PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261218PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261219PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261220PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261221PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261222PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261223PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261224PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261225PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261226PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261227PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261228PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261229PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261230PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${sweep20261231PromptBlock({ niche: workspace.niche, goal: topicPromptSection ?? safeFocus ?? '', buyerDetail: params.buyerDetail?.trim() || undefined }) + '\n'}${originalityPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', suppliedDetails: params.buyerDetail?.trim() ? [params.buyerDetail!.trim().slice(0, 600)] : undefined }) + '\n'}${CAPTION_AUTHORING_PROMPT_BLOCK + '\n'}${hookTournamentPromptBlock({ topic: topicPromptSection ?? safeFocus ?? '', count: 5, families: Array.from(new Set([brainPlan.hookFamily, 'premise_clip', 'mistake', 'curiosity', 'pain_point'])), buyerDetail: params.buyerDetail?.trim() || undefined, ...(rapidListConfig ? { maxTitleChars: HOOK_TITLE_MAX_CHARS, pointCount: rapidListConfig.pointCount } : {}) }) + '\n'}${nichePrior ? nichePriorPromptBlock(nichePrior) + '\n' : ''}${(() => { const nid = resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`); return nid ? nichePromptBlock(nid) + '\n' : ''; })()}${rapidListConfig ? stanceDensityPromptBlock({ niche: resolveNicheId(`${workspace.niche ?? ''} ${topic ?? ''} ${safeFocus}`) ?? workspace.niche, pointCount: rapidListConfig.pointCount, spokenWords: (() => { const b = rapidListConfigWordBudget(rapidListConfig); return { min: b.minWords, max: b.maxWords }; })(), surface: rapidListVariantSpec(rapidListConfig.variant).stanceSurface }) + '\n' : ''}${scriptWritingPromptBlock() + '\n'}${scriptToVideoPromptBlock() + '\n'}   ${rapidListConfig ? 'Structure is fixed: Rapid numbered list. Declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person).' : 'Choose ONE script structure first (Map / Unresolved binary / PAS / Mistake-Fix-Proof), declare one target emotion (awe, anxiety-relief, surprise, righteous anger at a mistake — never at a person), partial payoff by 5s, send-trigger ending.'}\n   VOICEOVER HARD RULES: no digits in any voiceoverLine (spell numbers out in words; digits may appear on screen only). The voiceover is never the on-screen text read aloud.
 5. Also generate YouTube Shorts handover title + description.
 6. CAPTION vs VOICE — they are different texts. The onScreenCaption is authored short text (max 11 words) that adds to the line; it is NEVER a copy of the voiceoverLine. For every scene also give:
    - visualIntent: "literal" (the footage shows the thing named), "metaphor" (the footage stands in for the idea), or "textCard" (no footage fits — the caption itself is the scene).
@@ -2438,7 +2496,7 @@ Return structured JSON matching the exact schema.`;
   // also fails, repair deterministically / labelled fallback (never a
   // terminal HOOK_NOT_FRESH 502). When the council
   // votes pass, nothing ships, so the guard does not run.
-  let stage2Data: Stage2ScriptData;
+  let stage2Data!: Stage2ScriptData;
   let stage2Multi!: Awaited<ReturnType<typeof callMultiLlmChain>>;
   let stage2Elapsed = 0;
   let activeTextModel = '';
@@ -2496,7 +2554,33 @@ Return structured JSON matching the exact schema.`;
 
   let lastGoodStage2: Awaited<ReturnType<typeof runStage2Once>> | null = null;
   let stage2RetryFallbackUsed = false;
-  for (;;) {
+  if (supplied) {
+    // No Stage 2 provider call: supplied lines are the script.
+    stage2Data = supplied.stage2;
+    normalizedCouncil = [];
+    passCheck = { passToday: false, reason: 'Supplied-script mode: no council stage; critique + approval gates decide.' };
+    recommendedFormat = 'reel';
+    pendingStage2Repairs = [...supplied.stage2.repairs];
+    hookTournamentRan = true; // hook = supplied first line; tournament must not substitute it
+    originalityResult = lintOriginality({
+      hook: stage2Data.hook ?? '',
+      title: stage2Data.title ?? '',
+      lines: supplied.record.lines,
+      buyerDetail: params.buyerDetail?.trim() || undefined,
+    });
+    originalityBeforeScore = originalityResult.score;
+    generationRepairs.push(
+      `Supplied-script hook audit (disclosed, never rewritten): hook is the supplied first line verbatim; ` +
+      `originality lint ${originalityResult.score}/10 on the supplied words as-is.`
+    );
+    logStage(runId, '2. Supplied Script', 'OK', {
+      lines: supplied.record.lines.length,
+      scriptHash: supplied.record.scriptHash,
+      providerCalls: 0,
+    });
+    onProgress?.({ stage: '2. Supplied Script', progress: 25, message: 'Supplied lines locked verbatim; no script generation.' });
+  }
+  for (; !supplied;) {
     const hookKeywordList = topicKeywords(reelTopic);
     const promptText = stage2RetryNote
       ? `${stage2Prompt}${stage2RetryNote}` +
@@ -2905,7 +2989,14 @@ Return structured JSON matching the exact schema.`;
     // designated scene before anything downstream (captions, pacing,
     // sourcing, TTS, critique) reads the script. Disclosed, never
     // invented; no detail supplied = unchanged behaviour.
-    if (params.buyerDetail?.trim()) {
+    if (supplied && params.buyerDetail?.trim()) {
+      generationRepairs.push(
+        'Buyer detail supplied with a supplied script: NOT anchored into the spoken lines (verbatim lock); ' +
+        'it may only appear on a proof card / caption surface, never as invented speech.'
+      );
+      buyerDetailUsedFinal = false;
+    }
+    if (!supplied && params.buyerDetail?.trim()) {
       const anchored = anchorBuyerDetail(params.buyerDetail, stage2Data.scenes ?? [], {
         hook: stage2Data.hook ?? '',
         reason: buyerDetailRetryFired
@@ -2934,7 +3025,7 @@ Return structured JSON matching the exact schema.`;
     // retry above could not draw.
     onProgress?.({ stage: PIPELINE_STAGE_LABELS.scriptRepairs, progress: 30 });
     generationRepairs.push(...repairAllocator.drainDisclosures());
-    if (rapidListConfig && stage2Data.scenes?.length) {
+    if (!supplied && rapidListConfig && stage2Data.scenes?.length) {
       const stanceRepair = await repairStanceFloor({
         config: rapidListConfig,
         scenes: stage2Data.scenes,
@@ -3122,7 +3213,13 @@ Return structured JSON matching the exact schema.`;
   // first), and quota unavailable/exhausted or still-failing runs
   // deterministic buyer-verbatim fallback enforcement (stake line /
   // enforced hook card carried to sourcing below).
-  if (stage2Data.scenes?.[0]) {
+  if (supplied) {
+    generationRepairs.push(
+      'First-second stake repair skipped for supplied script: scene 1 line/hook stay verbatim; ' +
+      'any stake weakness is disclosed by critique/approval gates, not rewritten.'
+    );
+  }
+  if (!supplied && stage2Data.scenes?.[0]) {
     try {
       const rapidBudget = rapidListConfig
         ? rapidListConfigWordBudget(rapidListConfig)
@@ -3212,7 +3309,12 @@ Return structured JSON matching the exact schema.`;
   // rapid-list stance verdicts preserved; every applied/refused
   // change disclosed in generationRepairs and the scriptAudit record.
   let scriptRepairRecord: ScriptAuditRecord['repair'];
-  if (stage2Data.scenes?.length) {
+  if (supplied) {
+    generationRepairs.push(
+      'Dry script repair skipped for supplied script: supplied words ship exactly as supplied; audits disclose, never edit.'
+    );
+  }
+  if (!supplied && stage2Data.scenes?.length) {
     try {
       const rapidBudget = rapidListConfig
         ? rapidListConfigWordBudget(rapidListConfig)
@@ -3397,7 +3499,7 @@ Return structured JSON matching the exact schema.`;
 
     return {
       sceneNumber: idx + 1,
-      durationSec: pacingPlan.perSceneSec,
+      durationSec: supplied ? sc.durationSec : pacingPlan.perSceneSec,
       visualSourceType: pickedCreatorAsset ? 'creator_original' : 'text_card', // batch94: no asset/licence evidence yet; sourcing attaches real record
       visualAssetId: pickedCreatorAsset?.id,
       visualDescription: sc.visualDescription,
@@ -3423,7 +3525,14 @@ Return structured JSON matching the exact schema.`;
   // caption/voice guard first (digits spelled out, copied captions
   // replaced), then learned-pacing enforcement (split/merge to the
   // target scene count at the learned per-scene seconds).
-  const captionVoiceRepair = repairCaptionVoiceScenes(rawDraftScenes);
+  const captionVoiceRepair = supplied
+    ? { scenes: rawDraftScenes, repairs: [] as { sceneNumber: number; action: string }[], flags: [] as { sceneNumber: number; action: string }[] }
+    : repairCaptionVoiceScenes(rawDraftScenes);
+  if (supplied) {
+    generationRepairs.push(
+      'Caption/voice guard repair skipped for supplied script (it can respell spoken digits); captions still linted below, spoken lines verbatim.'
+    );
+  }
   generationRepairs.push(
     ...captionVoiceRepair.repairs.map((r) => `Scene ${r.sceneNumber}: ${r.action}`),
     ...captionVoiceRepair.flags.map((r) => `Scene ${r.sceneNumber} FLAGGED: ${r.action}`)
@@ -3434,7 +3543,9 @@ Return structured JSON matching the exact schema.`;
   // the format lint (two-tier verdict captions included). Running the
   // generic caption repair here replaced labels with voice substrings,
   // which C1 then reverted to noun labels — churn with false notes.
-  const captionLint = (() => {
+  const captionLint = supplied
+    ? { scenes: captionVoiceRepair.scenes, repairs: [] as string[] }
+    : (() => {
     if (!rapidListConfig) return lintAndRepairCaptions(captionVoiceRepair.scenes);
     // Batch 7: rapid labels are no longer exempt. Repair only noun labels
     // with a sharp complete phrase that is not the voice line; unresolved
@@ -3466,7 +3577,11 @@ Return structured JSON matching the exact schema.`;
   })();
   generationRepairs.push(...captionLint.repairs);
   let draftScenes = captionLint.scenes;
-  {
+  if (supplied) {
+    generationRepairs.push(
+      `Pacing enforcement skipped for supplied script: ${draftScenes.length} supplied scene(s) kept 1:1 with the supplied lines; take alignment re-times cuts.`
+    );
+  } else {
     const paced = enforcePacingPlan(draftScenes, pacingPlan);
     draftScenes = paced.scenes;
     generationRepairs.push(...paced.repairs);
@@ -3990,6 +4105,13 @@ Return structured JSON matching the exact schema.`;
     rejectedTake,
   });
   generationRepairs.push(`Voice script binding: ${voiceScriptBinding.disclosure}`);
+  if (supplied) {
+    generationRepairs.push(
+      audioVoicePath === 'human_take' && voiceScriptBinding.status === 'matched'
+        ? `Supplied-script voice: recorded human take accepted via supplied-script hash ${supplied.record.scriptHash} (exact supplied lines).`
+        : `Supplied-script voice: human take NOT on this run (voice path ${audioVoicePath}); supplied lines still verbatim, fallback disclosed above.`
+    );
+  }
 
   // ── Re-time scenes to the voice (Round 12 §2.3) ─
   // Scene durations come from the spoken lines' measured timing, never from the
@@ -5258,7 +5380,9 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
       suggestedFix: normalizedCritique.suggestedFix || 'No suggested fix returned.',
       reviewerModel: critiqueProviderLabel,
       singleProviderNotice:
-        stage4Multi.provider !== stage2Multi.provider
+        supplied
+          ? `Supplied-script mode: no script provider ran (caller lines verbatim); Stranger Critique ran on ${critiqueProviderLabel}.`
+          : stage4Multi.provider !== stage2Multi.provider
           ? `Cross-provider review active: Script ran on ${stage2Multi.provider}/${stage2Multi.model}; Stranger Critique ran on ${critiqueProviderLabel}.`
           : stage4Multi.usedFallback
           ? `Multi-LLM fallback notice: Ran on ${critiqueProviderLabel} (${stage4Multi.fallbackSummary ?? 'primary rate-limited'}). Add Meta (MODEL_API_KEY, paid)/OpenAI/Grok/OpenRouter keys in Secrets for cross-provider review.`
@@ -5477,7 +5601,9 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
           ]),
         ])
       : [],
-    stageResilience: critiqueResilience ? [stage2Multi.resilience, critiqueResilience] : [stage2Multi.resilience],
+    stageResilience: supplied
+      ? (critiqueResilience ? [critiqueResilience] : [])
+      : critiqueResilience ? [stage2Multi.resilience, critiqueResilience] : [stage2Multi.resilience],
     recipeOverrides: [
       effectiveKaraokeStyle !== effectiveRecipe.caption.karaokeStyle
         ? `karaoke style ${effectiveKaraokeStyle} (recipe: ${effectiveRecipe.caption.karaokeStyle})`
@@ -5500,6 +5626,7 @@ ${'STRUCTURE READ (heuristic, not prediction): ' + JSON.stringify(analyseScriptS
     savedReelsUsedCount,
     batchJobId,
     generationRepairs,
+    ...(supplied ? { suppliedScript: supplied.record } : {}),
     failureFloor: failureFloorRunRecord,
     versions: [
       {
