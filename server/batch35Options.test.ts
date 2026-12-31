@@ -24,6 +24,10 @@ import {
 // instead of a fixed December date that ages into a forged clock.
 const NOW = new Date();
 const NOW_ISO = '2026-12-14T12:00:00.000Z';
+// Live recordCost rejects entries backdated >7 days (batch77), so
+// fixtures that actually record spend must stay near real time;
+// NOW_ISO remains only for pure-read/corrupt-ledger clocks.
+const RECENT_ISO = new Date(Date.now() - 3600_000).toISOString();
 const LIC = { licenceNote: 'Pixabay Content Licence', commercialAllowed: true };
 
 describe('batch35 bgmArranger', () => {
@@ -58,29 +62,31 @@ describe('batch35 costLedger', () => {
     const l = { version: 1, totalUsd: 0, unknownCostEvents: 0, byDayUsd: { '2026-12-14': 99 }, byMonthUsd: { '2026-12': 99 }, recentEntries: [] };
     expect(Number.isNaN(ledgerSpend(l as never, NOW_ISO).todayUsd)).toBe(true);
     const l2 = emptyCostLedger();
-    recordCost(l2, { at: '2026-12-13T23:30:00-05:00', stage: 'x', costUsd: 2 });
-    expect(Object.keys(l2.byDayUsd)).toEqual(['2026-12-14']); // UTC day, not local slice
+    const isoDay = new Date(Date.now() - 2 * 86400_000).toISOString().slice(0, 10);
+    recordCost(l2, { at: `${isoDay}T23:30:00-05:00`, stage: 'x', costUsd: 2 });
+    const utcDay = new Date(`${isoDay}T23:30:00-05:00`).toISOString().slice(0, 10);
+    expect(Object.keys(l2.byDayUsd)).toEqual([utcDay]); // UTC day, not local slice
     expect(() => ledgerSpend({ version: 1, totalUsd: 0, unknownCostEvents: 0 } as never, NOW_ISO)).not.toThrow();
   });
   test('strict spend blocks corrupt/contradictory, warns lower bound, caps block', () => {
     expect(strictLedgerSpend({ version: 1, totalUsd: -5, unknownCostEvents: NaN, byDayUsd: {}, byMonthUsd: {}, recentEntries: [] }, NOW_ISO).verdict).toBe('block');
     expect(strictLedgerSpend({ version: 1, totalUsd: 0, unknownCostEvents: 0, byDayUsd: { '2026-12-14': 99 }, byMonthUsd: { '2026-12': 99 }, recentEntries: [] }, NOW_ISO).verdict).toBe('block');
     const l = emptyCostLedger();
-    recordCost(l, { at: NOW_ISO, stage: 'gen', costUsd: 1.5 });
-    recordCost(l, { at: NOW_ISO, stage: 'critique', costUsd: 0, costUnknown: true });
-    const ok = strictLedgerSpend(l, NOW_ISO);
+    recordCost(l, { at: RECENT_ISO, stage: 'gen', costUsd: 1.5 });
+    recordCost(l, { at: RECENT_ISO, stage: 'critique', costUsd: 0, costUnknown: true });
+    const ok = strictLedgerSpend(l, RECENT_ISO);
     expect(ok.verdict).toBe('warn');
     expect(ok.value?.lowerBound).toBe(true);
     expect(ok.value?.todayUsd).toBe(1.5);
-    expect(strictLedgerSpend(l, NOW_ISO, { dayCapUsd: 1 }).verdict).toBe('block');
+    expect(strictLedgerSpend(l, RECENT_ISO, { dayCapUsd: 1 }).verdict).toBe('block');
   });
   test('strict record is dry (clone), blocks offset/future/negative', () => {
     const l = emptyCostLedger();
-    expect(strictRecordCost(l, { stage: 'x', costUsd: 1, at: '2026-12-14T23:30:00-05:00' }, NOW_ISO).verdict).toBe('block');
+    expect(strictRecordCost(l, { stage: 'x', costUsd: 1, at: `${RECENT_ISO.slice(0, 10)}T23:30:00-05:00` }, RECENT_ISO).verdict).toBe('block');
     expect(strictRecordCost(l, { stage: 'x', costUsd: 1, at: '2999-01-01T00:00:00Z' }, NOW_ISO).verdict).toBe('block');
     expect(strictRecordCost(l, { stage: 'x', costUsd: -3 }, NOW_ISO).verdict).toBe('block');
     expect(strictRecordCost(l, { stage: 'x', costUsd: NaN }, NOW_ISO).verdict).toBe('block');
-    const ok = strictRecordCost(l, { stage: 'gen', costUsd: 0.25, at: NOW_ISO }, NOW_ISO);
+    const ok = strictRecordCost(l, { stage: 'gen', costUsd: 0.25, at: RECENT_ISO }, RECENT_ISO);
     expect(ok.verdict).toBe('pass');
     expect(ok.value?.ledger.totalUsd).toBe(0.25);
     expect(l.totalUsd).toBe(0); // original untouched
