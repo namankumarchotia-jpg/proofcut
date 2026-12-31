@@ -1,0 +1,58 @@
+# Will Vail lane — seen URLs, 2026-12-12
+
+## Instagram @willrvail (30 recent reels listed, 28 analysed, 2 skipped)
+- 2026-12-12 — https://www.instagram.com/reel/DgxbOiSx3df/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dgu2fJCR82j/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgfcTz3hejR/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgfA5UpB0m7/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dgc08axxrgc/ skipped-promo
+- 2026-12-12 — https://www.instagram.com/reel/DgaOwXtxOas/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgX01D8p5Va/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgKzXA4RiJV/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgIS6-8B3Kw/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgF5fEzBmU0/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df97b3bxVUL/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df8zcwpPvta/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df7WoiCxfQG/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df2NAP3R7KC/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df01D8ztg_P/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dfz94Lyh98B/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfqCwFYvuZO/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfnuZFyv6eQ/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DflnW0KO9qL/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfjIpI_u27e/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfiV0mxhffV/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfaKFkJB3eD/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfYJ3-0xT2Y/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfW61h_h91b/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfV1c8mpSUi/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfSfEdIxdAw/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfP5pelxuP_/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfCmMZ7RBz4/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/De-TY15BSq7/ skipped-personal
+- 2026-12-12 — https://www.instagram.com/reel/DexYyJts2S-/ analysed
+- 2026-12-12 — https://www.instagram.com/willrvail_ugc/ skipped-empty (0 reels returned)
+
+## YouTube Will Vail (14 mined via Gemini, 8 search hits skipped)
+- 2026-12-12 — https://www.youtube.com/watch?v=FAcGcezymJ8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=D7-Ng2roC08 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DP6RTFVOHUA analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=vtsyPki1ZU4 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=wasmZ0cO08M analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DOTV4axehIk analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=OiRSkdUPQsU analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=sf3Txu-gLOc analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=_HG8IWAevI8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=mVTWYIPAsd8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DR1ObC-yEfk analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=dBSdMCiLJhU analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=Z2UNGW_kiiQ analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=jXfxXsJ6Zs8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=ZlT87ItI628 skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=rIxKg4rEgKU skipped-behindthescenes
+- 2026-12-12 — https://www.youtube.com/watch?v=mEZoN_L-kS0 skipped-film
+- 2026-12-12 — https://www.youtube.com/watch?v=D6QzBVrT-24 skipped-travel
+- 2026-12-12 — https://www.youtube.com/watch?v=O4iE6oYNEBQ skipped-showcase
+- 2026-12-12 — https://www.youtube.com/watch?v=A5_VF4kzLVc skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=qrruo5hptRc skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=vArDlnda5Xc skipped-showcase
