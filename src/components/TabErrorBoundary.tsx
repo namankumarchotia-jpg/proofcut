@@ -53,23 +53,23 @@ export class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorB
 
     const stale = isStaleModuleError(this.state.error);
     return (
-      <div role="alert" className="border border-[#B91C1C] bg-[#FEF2F2] p-5 space-y-3 text-sm text-[#111827]">
-        <p className="font-semibold text-[#B91C1C]">
+      <div role="alert" className="border border-[#991B1B] bg-[#FDECEA] p-5 space-y-3 text-sm text-[#171A2E]">
+        <p className="font-semibold text-[#991B1B]">
           {stale ? 'This screen needs a quick refresh to match the updated app.' : 'Something went wrong loading this screen.'}
         </p>
-        <p className="text-xs text-[#4B5563]">{this.state.error.message}</p>
+        <p className="text-xs text-[#454B66]">{this.state.error.message}</p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="min-h-11 px-4 py-2 text-xs font-semibold bg-[#4F46E5] text-[#FFFFFF] border border-[#4F46E5] hover:bg-[#4338CA] cursor-pointer"
+            className="min-h-11 px-4 py-2 text-xs font-semibold bg-[#B92C14] text-[#FFFFFF] border border-[#B92C14] hover:bg-[#8F210E] cursor-pointer"
           >
             Reload page
           </button>
           <button
             type="button"
             onClick={() => this.setState({ error: null })}
-            className="min-h-11 px-4 py-2 text-xs font-medium border border-[#D1D5DB] bg-[#FFFFFF] text-[#111827] hover:border-[#4F46E5] cursor-pointer"
+            className="min-h-11 px-4 py-2 text-xs font-medium border border-[#C6CCE4] bg-[#FFFFFF] text-[#171A2E] hover:border-[#B92C14] cursor-pointer"
           >
             Try again
           </button>
