@@ -68,3 +68,5 @@ by default; flag off = flow unchanged.
   Model via `PROOFCUT_FASTER_WHISPER_MODEL` (default small),
   compute_type float32 (int8 unsupported on ARM64). Sarvam rung
   stays segment-level; word timing is faster-whisper's job.
+
+Wiring verified locally 31 Dec 2026: full suite 6643 pass / 0 fail, build ok.
