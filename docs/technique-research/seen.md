@@ -1,0 +1,4807 @@
+# ProofCut Technique Research — Seen URLs
+
+Every URL processed in the 2026-12-12 sweep, including selected, corroborating, supporting-only and rejected sources. Future sweeps: skip URLs already listed here unless re-verifying a specific claim.
+
+- 2026-12-12 — http://Agunmedias.in/blog/reels-shorts-editing-retention/
+- 2026-12-12 — http://mcpbeat.com/skills/minhnv0807/04-script-video-global/
+- 2026-12-12 — http://yiha.ai/blogs/how-to-make-instagram-video-reels-with-high-viewer-retention
+- 2026-12-12 — https://aaapresets.com/en-in/blogs/davinci-resolve-color-grading-gradient-tutorials/mastering-the-vertical-canvas-your-comprehensive-2025-guide-to-grading-for-reels-tiktoks-and-social-formats
+- 2026-12-12 — https://aaskills.tech/skill/ffmpeg-lufs-voiceover-mastering/
+- 2026-12-12 — https://ads.tiktok.com/business/en-CA/blog/creative-best-practices-top-performing-ads
+- 2026-12-12 — https://ads.tiktok.com/resources/help/article/creative-best-practices
+- 2026-12-12 — https://affpapa.org/en/nevibecode/skills/ffmpeg-kinetic-captions
+- 2026-12-12 — https://affpapa.org/en/nevibecode/skills/short-form-video
+- 2026-12-12 — https://agentcut.synteq.app/templates/community/tiktok-style
+- 2026-12-12 — https://auto-caption.app/guides/word-by-word-captions
+- 2026-12-12 — https://blitzcutai.com/blog/how-to-make-captions-look-professional
+- 2026-12-12 — https://blossai.com/blog/before-and-after-videos
+- 2026-12-12 — https://brandexvideo.com/blog/jump-cuts-vs-b-roll-for-talking-head
+- 2026-12-12 — https://build-os.com/blogs/source-analyses/kallaway-6-words-hook
+- 2026-12-12 — https://build-os.com/blogs/source-analyses/kallaway-irresistible-hooks
+- 2026-12-12 — https://clip-forge.io/blog/b-roll-strategy-short-form-video
+- 2026-12-12 — https://clip-forge.io/blog/vertical-video-retention-editing-playbook-2026
+- 2026-12-12 — https://codebrix.in/guides/what-is-kinetic-typography
+- 2026-12-12 — https://coinis.com/how-to/best-way-to-design-tiktok-ad
+- 2026-12-12 — https://dev.to/aivideogt/draw-tiktok-reels-and-shorts-safe-zones-over-a-with-a-few-lines-of-css-1c4b
+- 2026-12-12 — https://domer.io/blog/seamless-scene-transitions-short-video-guide
+- 2026-12-12 — https://domer.io/blog/smooth-transition-videos-mobile-ai-workflow
+- 2026-12-12 — https://domer.io/blog/viral-tiktok-transitions-editing-workflow
+- 2026-12-12 — https://eliro.pro/blog/short-form-video-hooks-script-guide-2026
+- 2026-12-12 — https://expocut.com/blog/make-a-meme-video.html
+- 2026-12-12 — https://focalpool.com/how-to-color-grade-videos/
+- 2026-12-12 — https://foundrpodcast.podplaybooks.com/frameworks/retention-engineered-transformation-content-buttleman
+- 2026-12-12 — https://framekitstudio.com/guides/vertical-safe-zones-9x16-youtube-chapters
+- 2026-12-12 — https://github.com/anthonysurfermx/creator-knowledge-engine/blob/HEAD/skills/kallaway-storytelling/SKILL.md
+- 2026-12-12 — https://github.com/arielshad/claude-plugins/blob/HEAD/plugins/powertools/skills/shortform-content/SKILL.md
+- 2026-12-12 — https://github.com/clever-cc-plugins/cc-content/blob/7c49f2ba79641f2aedfcea8a14cb9b26962fc27d/plugins/cc-content/skills/instagram-post/format-guidelines.md
+- 2026-12-12 — https://github.com/cyryxlabs/aexos-engine/blob/HEAD/.claude/skills/AEXOS/squads/curator/mrbeast/SKILL.md
+- 2026-12-12 — https://github.com/gatoaocubo/cexai-starter/blob/HEAD/N02_marketing/P01_knowledge/p01_kc_storytelling_hooks_shorts_2026.md
+- 2026-12-12 — https://github.com/het8802/opennolan/blob/HEAD/skills/creative/second-hook-sfx.md
+- 2026-12-12 — https://github.com/iamaanahmad/agents-video-editing-skills/blob/main/skills/audio-mixing/SKILL.md
+- 2026-12-12 — https://github.com/jiliac/skills/blob/HEAD/skills/short-form-video/references/pacing-retention.md
+- 2026-12-12 — https://github.com/jo5i4swastaken/skills-locker/blob/HEAD/skills/retention-video-build/SKILL.md
+- 2026-12-12 — https://github.com/josiahsiegel/claude-plugin-marketplace/blob/HEAD/plugins/viral-video-master/skills/viral-video-hooks-retention/SKILL.md
+- 2026-12-12 — https://github.com/mas-ai-official/daena/blob/HEAD/skills/greg-isenberg-explainer/SKILL.md
+- 2026-12-12 — https://github.com/mr-heka/meta-ads-workshop/blob/HEAD/extras/video/brain-reel-sound-design-sfx-and-transitions-for-short-form-video/SKILL.md
+- 2026-12-12 — https://github.com/prabindersinghh/Kaestral-pro/blob/HEAD/skills/retention-editing/SKILL.md
+- 2026-12-12 — https://github.com/ranahaani/i-hate-editing/blob/HEAD/rules/sound.md
+- 2026-12-12 — https://github.com/sfrangulov/skills/blob/HEAD/demo-video-pipeline/rules/06-final-assembly.md
+- 2026-12-12 — https://github.com/sociilabs/claude-content-writer/blob/HEAD/references/instagram-conventions.md
+- 2026-12-12 — https://greenfroglabs.com/blog/anatomy-of-viral-hook
+- 2026-12-12 — https://hellothematic.com/how-to-sync-music-to-video/
+- 2026-12-12 — https://igly.ai/blog/beat-sync-how-to-cut-video-to-the-beat
+- 2026-12-12 — https://instadesk.netlify.app/how-to-get-more-views-on-instagram-reels
+- 2026-12-12 — https://itseasytech.com/how-to-go-viral-on-instagram-reels/
+- 2026-12-12 — https://jayderecords.com/blog/sound-design-for-short-videos/
+- 2026-12-12 — https://klaket.io/en/editor/meme-video-maker
+- 2026-12-12 — https://libi.nagellabs.com/blog/cut-every-1-4-seconds-pacing-science-folklore
+- 2026-12-12 — https://lumiflo.io/creators/instagram-reels-growth/
+- 2026-12-12 — https://manden.pages.dev/blog/instagram-reels-retention
+- 2026-12-12 — https://medium.com/@yashasvi_nurdd/episodic-short-form-series-why-creators-are-abandoning-the-one-off-reel-in-2026-bdc6aa03ed9f
+- 2026-12-12 — https://mgstudio.millsguild.com/resources/ai-video-b-roll-visual-pacing-short-form-content
+- 2026-12-12 — https://motiongist.com/guides/kinetic-typography-explained
+- 2026-12-12 — https://openclip.app/guides/caption-animation-guide
+- 2026-12-12 — https://PimpMyViews.com/blog/mrbeast-memo-youtube-editing-tips
+- 2026-12-12 — https://postpreview.github.io/serialized-content-2026
+- 2026-12-12 — https://quickreel.io/blog/pattern-interrupts-short-video
+- 2026-12-12 — https://quickreel.io/blog/word-by-word-animated-captions
+- 2026-12-12 — https://scripthooks.ai/blog/mrbeast-curiosity-loops
+- 2026-12-12 — https://scriptstorm.ai/blog/video-series-planning-how-to-keep-viewers-hooked
+- 2026-12-12 — https://selzee.com/blog/tiktok-ads-best-practices
+- 2026-12-12 — https://shortsninja.com/blog/how-to-make-a-viral-youtube-short/
+- 2026-12-12 — https://socialk.it/en/blog/instagram-reels-retention-strategy
+- 2026-12-12 — https://storytool.io/blogs/visual-freemium-funnel-for-authors
+- 2026-12-12 — https://superdirector.app/glossary/cta
+- 2026-12-12 — https://synvoice.io/blog/youtube-shorts-scripts
+- 2026-12-12 — https://Takejam.com/blog/edit-video-to-the-beat
+- 2026-12-12 — https://techvea.com/blog/viral-retention-psychology-editing-2026
+- 2026-12-12 — https://terrads.com/blog/tiktok-creative-best-practices
+- 2026-12-12 — https://typographyedit.com/tools/safe-zone-checker
+- 2026-12-12 — https://videoideas.org/blogs/day-1-vs-day-30-video-script-formula
+- 2026-12-12 — https://viewrankai.com/tools/youtube-transcript/LmXpbP7dD48
+- 2026-12-12 — https://webfluence.in/pulse/instagram-reels-algorithm-shift-india
+- 2026-12-12 — https://www.aeyho.com/blog/how-to-get-more-views-on-instagram-reels
+- 2026-12-12 — https://www.agskills.dev/JosiahSiegel/claude-plugin-marketplace/ffmpeg-kinetic-captions
+- 2026-12-12 — https://www.autocap.studio/guides/caption-style-guide-short-form-video/
+- 2026-12-12 — https://www.autocaptions.video/blog/word-by-word-animated-captions
+- 2026-12-12 — https://www.biogpt.io/hook-formulas-every-content-creator-should-know/
+- 2026-12-12 — https://www.capcut.com/create/ai-video-generator/delayed-punchline-video
+- 2026-12-12 — https://www.createthat.ai/blog/reels-tiktok-shorts-safe-zones
+- 2026-12-12 — https://www.cutdex.com/s/7
+- 2026-12-12 — https://www.film.fun/academy/motion-graphics-and-type/typography-for-video
+- 2026-12-12 — https://www.inditubedb.com/creator/nsb-pictures
+- 2026-12-12 — https://www.influencers-time.com/brief-creators-on-before-and-after-transformation-content/
+- 2026-12-12 — https://www.influking.com/color-grading/
+- 2026-12-12 — https://www.instagram.com/reel/Da0JCgryokx/
+- 2026-12-12 — https://www.instagram.com/reel/Da3BpuQPb8e/
+- 2026-12-12 — https://www.instagram.com/reel/Da4n2JWR0lJ/
+- 2026-12-12 — https://www.instagram.com/reel/DaAnS1osLHZ/
+- 2026-12-12 — https://www.instagram.com/reel/DaBfqL-M9L_/
+- 2026-12-12 — https://www.instagram.com/reel/DaCaTFpIgiL/
+- 2026-12-12 — https://www.instagram.com/reel/DaDLFNhJb0a/
+- 2026-12-12 — https://www.instagram.com/reel/DaIlUFChgYF/
+- 2026-12-12 — https://www.instagram.com/reel/DaJ83xAIvmA/
+- 2026-12-12 — https://www.instagram.com/reel/DaK0X4shRBf/
+- 2026-12-12 — https://www.instagram.com/reel/Dak_yE2B0aj/
+- 2026-12-12 — https://www.instagram.com/reel/DaKw9hhhQW0/
+- 2026-12-12 — https://www.instagram.com/reel/DalKU34oMV2/
+- 2026-12-12 — https://www.instagram.com/reel/DaLNbh0sLgC/
+- 2026-12-12 — https://www.instagram.com/reel/DaNfdf1D3cX/
+- 2026-12-12 — https://www.instagram.com/reel/DaSivZ_lA0E/
+- 2026-12-12 — https://www.instagram.com/reel/DavJBoWMZte/
+- 2026-12-12 — https://www.instagram.com/reel/Dax2WyWtBTM/
+- 2026-12-12 — https://www.instagram.com/reel/DayWgUPRFPo/
+- 2026-12-12 — https://www.instagram.com/reel/Db5iUYeN-rv/
+- 2026-12-12 — https://www.instagram.com/reel/DbA4Yy_ocRW/
+- 2026-12-12 — https://www.instagram.com/reel/DbajwJix8wD/
+- 2026-12-12 — https://www.instagram.com/reel/DbGVAdKPEka/
+- 2026-12-12 — https://www.instagram.com/reel/DbJNRWBCT4-/
+- 2026-12-12 — https://www.instagram.com/reel/DbK4apBzb9j/
+- 2026-12-12 — https://www.instagram.com/reel/DbLRraExwRw/
+- 2026-12-12 — https://www.instagram.com/reel/DbmN1MiymMb/
+- 2026-12-12 — https://www.instagram.com/reel/Dbnvj-ss6h7/
+- 2026-12-12 — https://www.instagram.com/reel/DbODX9-x_Uu/
+- 2026-12-12 — https://www.instagram.com/reel/Dbqc5QTRjlA/
+- 2026-12-12 — https://www.instagram.com/reel/DbqLTOdONbR/
+- 2026-12-12 — https://www.instagram.com/reel/DbqTcbDhIOP/
+- 2026-12-12 — https://www.instagram.com/reel/DbqYdXUzpAK/
+- 2026-12-12 — https://www.instagram.com/reel/Dbs0xSuoBLs/
+- 2026-12-12 — https://www.instagram.com/reel/DbUAJTexsEi/
+- 2026-12-12 — https://www.instagram.com/reel/Dbx-5UAusRs/
+- 2026-12-12 — https://www.instagram.com/reel/DbyUfVQpG8U/
+- 2026-12-12 — https://www.instagram.com/reel/DbYXArpRNTp/
+- 2026-12-12 — https://www.instagram.com/reel/Dc-uUB6snWQ/
+- 2026-12-12 — https://www.instagram.com/reel/Dc3nz54I0J0/
+- 2026-12-12 — https://www.instagram.com/reel/Dc4LCrnzsQx/
+- 2026-12-12 — https://www.instagram.com/reel/DcDh-iHhZWP/
+- 2026-12-12 — https://www.instagram.com/reel/DceIdZTg_sF/
+- 2026-12-12 — https://www.instagram.com/reel/DcJ4MMluQOI/
+- 2026-12-12 — https://www.instagram.com/reel/DcjhW3ohg-9/
+- 2026-12-12 — https://www.instagram.com/reel/DcJzXTRRvCo/
+- 2026-12-12 — https://www.instagram.com/reel/DcL8QDGMncn/
+- 2026-12-12 — https://www.instagram.com/reel/DcMEh4mKgF0/
+- 2026-12-12 — https://www.instagram.com/reel/DcMFlfTs7uV/
+- 2026-12-12 — https://www.instagram.com/reel/DcmHinHSZ4U/
+- 2026-12-12 — https://www.instagram.com/reel/DcmYxR6sqNW/
+- 2026-12-12 — https://www.instagram.com/reel/DcPGOzkS5S6/
+- 2026-12-12 — https://www.instagram.com/reel/DcRmaz_JwDh/
+- 2026-12-12 — https://www.instagram.com/reel/DcWC58Xvl3f/
+- 2026-12-12 — https://www.instagram.com/reel/DcXgWNdtLYu/
+- 2026-12-12 — https://www.instagram.com/reel/DcxzcFGSLQb/
+- 2026-12-12 — https://www.instagram.com/reel/Dczk4ghSadz/
+- 2026-12-12 — https://www.instagram.com/reel/DD-YhxeuECb/
+- 2026-12-12 — https://www.instagram.com/reel/Dd0-6MbRd-p/
+- 2026-12-12 — https://www.instagram.com/reel/DD1xgkmTjeG/
+- 2026-12-12 — https://www.instagram.com/reel/Dd2WutaOG8d/
+- 2026-12-12 — https://www.instagram.com/reel/Dd9C3CyRy3K/
+- 2026-12-12 — https://www.instagram.com/reel/Dd_WqBjt8W8/
+- 2026-12-12 — https://www.instagram.com/reel/DdCNcx-OlQM/
+- 2026-12-12 — https://www.instagram.com/reel/DDcNh7sPBb6/
+- 2026-12-12 — https://www.instagram.com/reel/DDh2-8WTUZo/
+- 2026-12-12 — https://www.instagram.com/reel/DdHNRo4CJd1/
+- 2026-12-12 — https://www.instagram.com/reel/DdjpZv_ijc-/
+- 2026-12-12 — https://www.instagram.com/reel/DdjXMwjIYYE/
+- 2026-12-12 — https://www.instagram.com/reel/DdkQpMys7tY/
+- 2026-12-12 — https://www.instagram.com/reel/Ddm7P9IAanP/
+- 2026-12-12 — https://www.instagram.com/reel/DdmaFXmitjb/
+- 2026-12-12 — https://www.instagram.com/reel/Ddn-BdrFM91/
+- 2026-12-12 — https://www.instagram.com/reel/DdRcK-JO7R9/
+- 2026-12-12 — https://www.instagram.com/reel/DdRQqPJRSxl/
+- 2026-12-12 — https://www.instagram.com/reel/DDwmCmXv6IP/
+- 2026-12-12 — https://www.instagram.com/reel/DdX3CVXAkCv/
+- 2026-12-12 — https://www.instagram.com/reel/DDx3SCXvTob/
+- 2026-12-12 — https://www.instagram.com/reel/DDxEeqdPibB/
+- 2026-12-12 — https://www.instagram.com/reel/De7dzsiS5mv/
+- 2026-12-12 — https://www.instagram.com/reel/De9BMY9DwlY/
+- 2026-12-12 — https://www.instagram.com/reel/DE9rT-wsakH/
+- 2026-12-12 — https://www.instagram.com/reel/DeaG6ajs8Mf/
+- 2026-12-12 — https://www.instagram.com/reel/DECkIP9pfeM/
+- 2026-12-12 — https://www.instagram.com/reel/DeFWY8IxOaL/
+- 2026-12-12 — https://www.instagram.com/reel/DeIFvqAtoMM/
+- 2026-12-12 — https://www.instagram.com/reel/DELsB0tStDu/
+- 2026-12-12 — https://www.instagram.com/reel/DeM3KIRqsN5/
+- 2026-12-12 — https://www.instagram.com/reel/DeOIJi3idIo/
+- 2026-12-12 — https://www.instagram.com/reel/DeR2ulssqKj/
+- 2026-12-12 — https://www.instagram.com/reel/Der7NXWRhQk/
+- 2026-12-12 — https://www.instagram.com/reel/DeRWjlezElR/
+- 2026-12-12 — https://www.instagram.com/reel/DettOiFFFUh/
+- 2026-12-12 — https://www.instagram.com/reel/DEWjRT1RsKn/
+- 2026-12-12 — https://www.instagram.com/reel/DewkoEPhOXA/
+- 2026-12-12 — https://www.instagram.com/reel/DF1F7RqSULy/
+- 2026-12-12 — https://www.instagram.com/reel/DF25w8HAqay/
+- 2026-12-12 — https://www.instagram.com/reel/Df8Kv3OOfSt/
+- 2026-12-12 — https://www.instagram.com/reel/DFAZLsfICID/
+- 2026-12-12 — https://www.instagram.com/reel/DfcGlF2TXHO
+- 2026-12-12 — https://www.instagram.com/reel/DfcGlF2TXHO/
+- 2026-12-12 — https://www.instagram.com/reel/DFcRBdMycDk/
+- 2026-12-12 — https://www.instagram.com/reel/DFd28iGP9x9/
+- 2026-12-12 — https://www.instagram.com/reel/DfdHpPgDZE4/
+- 2026-12-12 — https://www.instagram.com/reel/Dfh0mCnv3d7/
+- 2026-12-12 — https://www.instagram.com/reel/DfhOdT8tdui/
+- 2026-12-12 — https://www.instagram.com/reel/DFjqP7Rznku/
+- 2026-12-12 — https://www.instagram.com/reel/DfK4mPfNNPC/
+- 2026-12-12 — https://www.instagram.com/reel/DfkSYNyPGXL/
+- 2026-12-12 — https://www.instagram.com/reel/DfKYrRhxLtG/
+- 2026-12-12 — https://www.instagram.com/reel/DFN0ODHq1xK/
+- 2026-12-12 — https://www.instagram.com/reel/DFNSGR_yyBD/
+- 2026-12-12 — https://www.instagram.com/reel/DfpaAgaNlGJ/
+- 2026-12-12 — https://www.instagram.com/reel/DfPvEDjheCM/
+- 2026-12-12 — https://www.instagram.com/reel/Dfr87fXBgTw/
+- 2026-12-12 — https://www.instagram.com/reel/DfRvcM2STbE/
+- 2026-12-12 — https://www.instagram.com/reel/DfryXadBkU0/
+- 2026-12-12 — https://www.instagram.com/reel/DFSvbJ0PnBs/
+- 2026-12-12 — https://www.instagram.com/reel/DFTUw-9TBCa/
+- 2026-12-12 — https://www.instagram.com/reel/DfUmDI2Py8Z/
+- 2026-12-12 — https://www.instagram.com/reel/DfvJ1cnyeAb/
+- 2026-12-12 — https://www.instagram.com/reel/DFVlTE9vjuB/
+- 2026-12-12 — https://www.instagram.com/reel/DFVniE2vz_9/
+- 2026-12-12 — https://www.instagram.com/reel/DfVW7RSD7j1/
+- 2026-12-12 — https://www.instagram.com/reel/DfwOsXeSWzu/
+- 2026-12-12 — https://www.instagram.com/reel/DfWUQ5XJeH3/
+- 2026-12-12 — https://www.instagram.com/reel/DfY5mEtTX5L/
+- 2026-12-12 — https://www.instagram.com/reel/DfzoG8vsEUG/
+- 2026-12-12 — https://www.instagram.com/reel/Dg1iVCCz9rw
+- 2026-12-12 — https://www.instagram.com/reel/Dg1iVCCz9rw/
+- 2026-12-12 — https://www.instagram.com/reel/DgaIuYYPzp1/
+- 2026-12-12 — https://www.instagram.com/reel/DgalX9nNW0D/
+- 2026-12-12 — https://www.instagram.com/reel/DgaPn4gOX3W/
+- 2026-12-12 — https://www.instagram.com/reel/DgcvdSYpACV/
+- 2026-12-12 — https://www.instagram.com/reel/DgcX6TQIVUS/
+- 2026-12-12 — https://www.instagram.com/reel/DgDh2ghiv8K/
+- 2026-12-12 — https://www.instagram.com/reel/DGdLF8Rx57N/
+- 2026-12-12 — https://www.instagram.com/reel/DGfghUVSCCq/
+- 2026-12-12 — https://www.instagram.com/reel/DgglTmgu5Tq/
+- 2026-12-12 — https://www.instagram.com/reel/Dgh0T2_KxNa/
+- 2026-12-12 — https://www.instagram.com/reel/DGHN8qxyvUV/
+- 2026-12-12 — https://www.instagram.com/reel/DGIeVJUh2yt/
+- 2026-12-12 — https://www.instagram.com/reel/DgjfRWgMJih/
+- 2026-12-12 — https://www.instagram.com/reel/DGo-ba4pmq_/
+- 2026-12-12 — https://www.instagram.com/reel/DgSlksBooqW/
+- 2026-12-12 — https://www.instagram.com/reel/DGvx8tGxsMn/
+- 2026-12-12 — https://www.instagram.com/reel/DGWgmyyIJVP/
+- 2026-12-12 — https://www.instagram.com/reel/DgYilWvtJlC/
+- 2026-12-12 — https://www.instagram.com/reel/DH0bGaHxZrc/
+- 2026-12-12 — https://www.instagram.com/reel/DH59yvXpBtc/
+- 2026-12-12 — https://www.instagram.com/reel/DH_CvLVC3oR/
+- 2026-12-12 — https://www.instagram.com/reel/DHb8h5zR8CW/
+- 2026-12-12 — https://www.instagram.com/reel/DHCGTx2xeJB/
+- 2026-12-12 — https://www.instagram.com/reel/DHEIqORtNz2/
+- 2026-12-12 — https://www.instagram.com/reel/DHM-M1ls9Wg/
+- 2026-12-12 — https://www.instagram.com/reel/DHmNyZSTbvL/
+- 2026-12-12 — https://www.instagram.com/reel/DHPWDT-SDw7/
+- 2026-12-12 — https://www.instagram.com/reel/DHVv2aWSPF1/
+- 2026-12-12 — https://www.instagram.com/reel/DHWdQI1PhUT/
+- 2026-12-12 — https://www.instagram.com/reel/DHWJe0LPhpW/
+- 2026-12-12 — https://www.instagram.com/reel/DHWKG6AxhpU/
+- 2026-12-12 — https://www.instagram.com/reel/DHyd9qJprdB/
+- 2026-12-12 — https://www.instagram.com/reel/DI1hU5EgxMJ/
+- 2026-12-12 — https://www.instagram.com/reel/DI6f3aTIzxl/
+- 2026-12-12 — https://www.instagram.com/reel/DI955Wyzlr6/
+- 2026-12-12 — https://www.instagram.com/reel/DI_ttc_oed3/
+- 2026-12-12 — https://www.instagram.com/reel/DIEc0z9TVLz/
+- 2026-12-12 — https://www.instagram.com/reel/DIeP-UzJDMv/
+- 2026-12-12 — https://www.instagram.com/reel/DIeRdEkgm8Z/
+- 2026-12-12 — https://www.instagram.com/reel/DILDB5hsIoC/
+- 2026-12-12 — https://www.instagram.com/reel/DImHQY7MrSy/
+- 2026-12-12 — https://www.instagram.com/reel/DIMIm05RjRG/
+- 2026-12-12 — https://www.instagram.com/reel/DIpPLk2PuvA/
+- 2026-12-12 — https://www.instagram.com/reel/DITy9y1Rh3T/
+- 2026-12-12 — https://www.instagram.com/reel/DIVWAqtSa-o/
+- 2026-12-12 — https://www.instagram.com/reel/DIWIOFHMAqZ/
+- 2026-12-12 — https://www.instagram.com/reel/DJcSP2spjP9/
+- 2026-12-12 — https://www.instagram.com/reel/DJmzckfRUZ8/
+- 2026-12-12 — https://www.instagram.com/reel/DJova-Ps9cV/
+- 2026-12-12 — https://www.instagram.com/reel/DJovy17THaW/
+- 2026-12-12 — https://www.instagram.com/reel/DJpi7hLJKHa/
+- 2026-12-12 — https://www.instagram.com/reel/DJZtOJXMI2V/
+- 2026-12-12 — https://www.instagram.com/reel/DK1Yfl4SLjR/
+- 2026-12-12 — https://www.instagram.com/reel/DK8t6umPAFD/
+- 2026-12-12 — https://www.instagram.com/reel/DK9V5CNTTn_/
+- 2026-12-12 — https://www.instagram.com/reel/DK9YZsbpWLW/
+- 2026-12-12 — https://www.instagram.com/reel/DKe2wbTTJlM/
+- 2026-12-12 — https://www.instagram.com/reel/DKj8g6-J58U/
+- 2026-12-12 — https://www.instagram.com/reel/DKPJihXBkYF/
+- 2026-12-12 — https://www.instagram.com/reel/DKPuqX-P0ts/
+- 2026-12-12 — https://www.instagram.com/reel/DKxEX95qiIn/
+- 2026-12-12 — https://www.instagram.com/reel/DKYncVvoJs1/
+- 2026-12-12 — https://www.instagram.com/reel/DL-JYvxxuDc/
+- 2026-12-12 — https://www.instagram.com/reel/DLFZWuXNSiW/
+- 2026-12-12 — https://www.instagram.com/reel/DLhjKyVtv_V/
+- 2026-12-12 — https://www.instagram.com/reel/DLJZuwWN1w9/
+- 2026-12-12 — https://www.instagram.com/reel/DLkaYaWhKiF/
+- 2026-12-12 — https://www.instagram.com/reel/DLkZvWTNSkv/
+- 2026-12-12 — https://www.instagram.com/reel/DLPmKi2oDa-/
+- 2026-12-12 — https://www.instagram.com/reel/DLt2uRyssn4/
+- 2026-12-12 — https://www.instagram.com/reel/DLtxN8Ev2BU/
+- 2026-12-12 — https://www.instagram.com/reel/DLXihrtPAA5/
+- 2026-12-12 — https://www.instagram.com/reel/DM-JvWtMJgm/
+- 2026-12-12 — https://www.instagram.com/reel/DM2S7nNsL4p/
+- 2026-12-12 — https://www.instagram.com/reel/DM758eOyk1W/
+- 2026-12-12 — https://www.instagram.com/reel/DM_XuUySdDs/
+- 2026-12-12 — https://www.instagram.com/reel/DMciBCdp6Ch/
+- 2026-12-12 — https://www.instagram.com/reel/DMfWnaWuQti/
+- 2026-12-12 — https://www.instagram.com/reel/DMkeQULh14P/
+- 2026-12-12 — https://www.instagram.com/reel/DML95RgOcNh/
+- 2026-12-12 — https://www.instagram.com/reel/DMlEkMiPOOs/
+- 2026-12-12 — https://www.instagram.com/reel/DMLLJHHvu2u/
+- 2026-12-12 — https://www.instagram.com/reel/DMnBAzezU43/
+- 2026-12-12 — https://www.instagram.com/reel/DMpmbtqRruI/
+- 2026-12-12 — https://www.instagram.com/reel/DMZ-TZOyLE4/
+- 2026-12-12 — https://www.instagram.com/reel/DN0dHTZXvCO/
+- 2026-12-12 — https://www.instagram.com/reel/DN5sutcjfVZ/
+- 2026-12-12 — https://www.instagram.com/reel/DN8rsixCL77/
+- 2026-12-12 — https://www.instagram.com/reel/DNbwcpLyI5j/
+- 2026-12-12 — https://www.instagram.com/reel/DNctNN-PMHO/
+- 2026-12-12 — https://www.instagram.com/reel/DNGQniSOElC/
+- 2026-12-12 — https://www.instagram.com/reel/DNGRduYTkmK/
+- 2026-12-12 — https://www.instagram.com/reel/DNhGYRzBREV/
+- 2026-12-12 — https://www.instagram.com/reel/DNIas0gImQi/
+- 2026-12-12 — https://www.instagram.com/reel/DNNJ9cqNoC1/
+- 2026-12-12 — https://www.instagram.com/reel/DNTNWTyOjEg/
+- 2026-12-12 — https://www.instagram.com/reel/DO-7PzBD3bE/
+- 2026-12-12 — https://www.instagram.com/reel/DO3l8VHDfSI/
+- 2026-12-12 — https://www.instagram.com/reel/DO6wPhjkic5/
+- 2026-12-12 — https://www.instagram.com/reel/DO9z_uOEylC/
+- 2026-12-12 — https://www.instagram.com/reel/DO_32bKEpQg/
+- 2026-12-12 — https://www.instagram.com/reel/DOD_g74kin3/
+- 2026-12-12 — https://www.instagram.com/reel/DOdj2OaDAXP/
+- 2026-12-12 — https://www.instagram.com/reel/DODyZadjRNi/
+- 2026-12-12 — https://www.instagram.com/reel/DOG-E4DCL2V/
+- 2026-12-12 — https://www.instagram.com/reel/DOLk-rpD2yV/
+- 2026-12-12 — https://www.instagram.com/reel/DOoKYcfE5QK/
+- 2026-12-12 — https://www.instagram.com/reel/DOp4wa3ESRB/
+- 2026-12-12 — https://www.instagram.com/reel/DOpk3AigsKX/
+- 2026-12-12 — https://www.instagram.com/reel/DOrWLiiET6i/
+- 2026-12-12 — https://www.instagram.com/reel/DOs8le8jY4c/
+- 2026-12-12 — https://www.instagram.com/reel/DOukK52jmuK/
+- 2026-12-12 — https://www.instagram.com/reel/DP2D9HZjYAh/
+- 2026-12-12 — https://www.instagram.com/reel/DPjGEcBkzmU/
+- 2026-12-12 — https://www.instagram.com/reel/DPoukV5jOQ-/
+- 2026-12-12 — https://www.instagram.com/reel/DPP0U_UD0YM/
+- 2026-12-12 — https://www.instagram.com/reel/DPqxVJLjJJz/
+- 2026-12-12 — https://www.instagram.com/reel/DPR4jx5jRXc/
+- 2026-12-12 — https://www.instagram.com/reel/DPRcp80AVFG/
+- 2026-12-12 — https://www.instagram.com/reel/DPt6J7GCYnL/
+- 2026-12-12 — https://www.instagram.com/reel/DPTIv3kDae6/
+- 2026-12-12 — https://www.instagram.com/reel/DPv8U1BEqfG/
+- 2026-12-12 — https://www.instagram.com/reel/DPwJoExDDhe/
+- 2026-12-12 — https://www.instagram.com/reel/DPYz8R6ldDE/
+- 2026-12-12 — https://www.instagram.com/reel/DQ1-YdLEuB8/
+- 2026-12-12 — https://www.instagram.com/reel/DQbEXvgEuS0/
+- 2026-12-12 — https://www.instagram.com/reel/DQRsHr4Dlkf/
+- 2026-12-12 — https://www.instagram.com/reel/DR7FrRRksPZ/
+- 2026-12-12 — https://www.instagram.com/reel/DR7oHikgbzh/
+- 2026-12-12 — https://www.instagram.com/reel/DR9llamEQDB/
+- 2026-12-12 — https://www.instagram.com/reel/DRG8TDCDqlP/
+- 2026-12-12 — https://www.instagram.com/reel/DRGXE4YDl8J/
+- 2026-12-12 — https://www.instagram.com/reel/DRHfDgLk2jT/
+- 2026-12-12 — https://www.instagram.com/reel/DRKN6OoD6tg/
+- 2026-12-12 — https://www.instagram.com/reel/DRLkCBZD0MN/
+- 2026-12-12 — https://www.instagram.com/reel/DRpF5e2iSKw/
+- 2026-12-12 — https://www.instagram.com/reel/DRR0ENyE49i/
+- 2026-12-12 — https://www.instagram.com/reel/DRW7No3E4rQ/
+- 2026-12-12 — https://www.instagram.com/reel/DRwzGxzk9Y2/
+- 2026-12-12 — https://www.instagram.com/reel/DS-WuGtjY5F/
+- 2026-12-12 — https://www.instagram.com/reel/DS2HMnvDzbl/
+- 2026-12-12 — https://www.instagram.com/reel/DS4mUCcitFx/
+- 2026-12-12 — https://www.instagram.com/reel/DSbrPK9Exbl/
+- 2026-12-12 — https://www.instagram.com/reel/DSGBM1qEUlx/
+- 2026-12-12 — https://www.instagram.com/reel/DSjbBnEiXER/
+- 2026-12-12 — https://www.instagram.com/reel/DSjw-PhDUyp/
+- 2026-12-12 — https://www.instagram.com/reel/DSm5t0jj6Dx/
+- 2026-12-12 — https://www.instagram.com/reel/DST4pqOiG7L/
+- 2026-12-12 — https://www.instagram.com/reel/DStI4CIkqOC/
+- 2026-12-12 — https://www.instagram.com/reel/DStJXDFkj3t/
+- 2026-12-12 — https://www.instagram.com/reel/DSxAjOtE7dE/
+- 2026-12-12 — https://www.instagram.com/reel/DSxWp8bE-hL/
+- 2026-12-12 — https://www.instagram.com/reel/DT08--lALF_/
+- 2026-12-12 — https://www.instagram.com/reel/DT2mX8uCf7h/
+- 2026-12-12 — https://www.instagram.com/reel/DT9swF0jW-A/
+- 2026-12-12 — https://www.instagram.com/reel/DTaRryCkW3I/
+- 2026-12-12 — https://www.instagram.com/reel/DTDKcndgQkg/
+- 2026-12-12 — https://www.instagram.com/reel/DTf4ywZDjGU/
+- 2026-12-12 — https://www.instagram.com/reel/DTfjl5_D78k/
+- 2026-12-12 — https://www.instagram.com/reel/DTgGRdSDI8O/
+- 2026-12-12 — https://www.instagram.com/reel/DTMLRB2gQnp/
+- 2026-12-12 — https://www.instagram.com/reel/DTPgXlBDr2-/
+- 2026-12-12 — https://www.instagram.com/reel/DTPSYhVE7P2/
+- 2026-12-12 — https://www.instagram.com/reel/DTS0W8lDJOJ/
+- 2026-12-12 — https://www.instagram.com/reel/DTsg_PWCBgL/
+- 2026-12-12 — https://www.instagram.com/reel/DTvG1zAEp-E/
+- 2026-12-12 — https://www.instagram.com/reel/DU28wRFDC0A/
+- 2026-12-12 — https://www.instagram.com/reel/DU5_W1EDApb/
+- 2026-12-12 — https://www.instagram.com/reel/DUAiDL_k8eZ/
+- 2026-12-12 — https://www.instagram.com/reel/DUAKCsVEpWP/
+- 2026-12-12 — https://www.instagram.com/reel/DUEXNt9jTvu/
+- 2026-12-12 — https://www.instagram.com/reel/DUfbTnZCK0S/
+- 2026-12-12 — https://www.instagram.com/reel/DUGikRmDa1a/
+- 2026-12-12 — https://www.instagram.com/reel/DUIgknEDbtS/
+- 2026-12-12 — https://www.instagram.com/reel/DULX3KpDGEI/
+- 2026-12-12 — https://www.instagram.com/reel/DUR_4acD2pr/
+- 2026-12-12 — https://www.instagram.com/reel/DUTNiPyj6Ud/
+- 2026-12-12 — https://www.instagram.com/reel/DUTRV22iPqA/
+- 2026-12-12 — https://www.instagram.com/reel/DUx4cRWjA1t/
+- 2026-12-12 — https://www.instagram.com/reel/DUz-Lb9kbr-/
+- 2026-12-12 — https://www.instagram.com/reel/DUZ07wSgfUl/
+- 2026-12-12 — https://www.instagram.com/reel/DV1xJMUkj_i/
+- 2026-12-12 — https://www.instagram.com/reel/DV5zr7tk2h5/
+- 2026-12-12 — https://www.instagram.com/reel/DV6M-9upG2-/
+- 2026-12-12 — https://www.instagram.com/reel/DVa13xpiHtG/
+- 2026-12-12 — https://www.instagram.com/reel/DVaYqjRjlxc/
+- 2026-12-12 — https://www.instagram.com/reel/DVd71kgDb2I/
+- 2026-12-12 — https://www.instagram.com/reel/DVfirIfDCEz/
+- 2026-12-12 — https://www.instagram.com/reel/DVG_mTyEdhh/
+- 2026-12-12 — https://www.instagram.com/reel/DVgf9wmjvSL/
+- 2026-12-12 — https://www.instagram.com/reel/DVgRpJ1jfDi/
+- 2026-12-12 — https://www.instagram.com/reel/DVLY4a1iJ5o/
+- 2026-12-12 — https://www.instagram.com/reel/DVMK1frjMqf/
+- 2026-12-12 — https://www.instagram.com/reel/DVPdG0LDt7j/
+- 2026-12-12 — https://www.instagram.com/reel/DVREs3DES-K/
+- 2026-12-12 — https://www.instagram.com/reel/DVsB9CdlQQ8/
+- 2026-12-12 — https://www.instagram.com/reel/DVTckT7DorO/
+- 2026-12-12 — https://www.instagram.com/reel/DVXVPnJAowi/
+- 2026-12-12 — https://www.instagram.com/reel/DW4Fb9HkvU-/
+- 2026-12-12 — https://www.instagram.com/reel/DW8Zkmlguxa/
+- 2026-12-12 — https://www.instagram.com/reel/DW92M6PD-OY/
+- 2026-12-12 — https://www.instagram.com/reel/DWA6liJgJMk/
+- 2026-12-12 — https://www.instagram.com/reel/DWAlK1Wkxk5/
+- 2026-12-12 — https://www.instagram.com/reel/DWd6rDYjw-j/
+- 2026-12-12 — https://www.instagram.com/reel/DWO3LQmjyBg/
+- 2026-12-12 — https://www.instagram.com/reel/DWqRE6RDPPF/
+- 2026-12-12 — https://www.instagram.com/reel/DWs_nNtgVvx/
+- 2026-12-12 — https://www.instagram.com/reel/DWSKlJqkZOU/
+- 2026-12-12 — https://www.instagram.com/reel/DWtRpNiCJoY/
+- 2026-12-12 — https://www.instagram.com/reel/DWtUd3QgbVN/
+- 2026-12-12 — https://www.instagram.com/reel/DWUjZDGk2fd/
+- 2026-12-12 — https://www.instagram.com/reel/DWvk_lAjfLM/
+- 2026-12-12 — https://www.instagram.com/reel/DX35nC2CEfp/
+- 2026-12-12 — https://www.instagram.com/reel/DX9O0QXuhwU/
+- 2026-12-12 — https://www.instagram.com/reel/DX_0405OqtS/
+- 2026-12-12 — https://www.instagram.com/reel/DXbsA9JDOV2/
+- 2026-12-12 — https://www.instagram.com/reel/DXcJKbOEc2M/
+- 2026-12-12 — https://www.instagram.com/reel/DXeqiv5slp2/
+- 2026-12-12 — https://www.instagram.com/reel/DXeZ_uyzqCI/
+- 2026-12-12 — https://www.instagram.com/reel/DXfvssmyBhw/
+- 2026-12-12 — https://www.instagram.com/reel/DXg1AXJOtC9/
+- 2026-12-12 — https://www.instagram.com/reel/DXg_5hVjavX/
+- 2026-12-12 — https://www.instagram.com/reel/DXhKZJwCFut/
+- 2026-12-12 — https://www.instagram.com/reel/DXhzcsAiJRd/
+- 2026-12-12 — https://www.instagram.com/reel/DXIdJAYjazX/
+- 2026-12-12 — https://www.instagram.com/reel/DXMxDhUIzhh/
+- 2026-12-12 — https://www.instagram.com/reel/DXO3ta8DDUp/
+- 2026-12-12 — https://www.instagram.com/reel/DXrUd3YAHC7/
+- 2026-12-12 — https://www.instagram.com/reel/DXWrxQkEyz5/
+- 2026-12-12 — https://www.instagram.com/reel/DXyO7gwoTVX/
+- 2026-12-12 — https://www.instagram.com/reel/DY0gHT1RQI_/
+- 2026-12-12 — https://www.instagram.com/reel/DY2qINFgwXF/
+- 2026-12-12 — https://www.instagram.com/reel/DY4l034zNHP/
+- 2026-12-12 — https://www.instagram.com/reel/DY6rlRICfYh/
+- 2026-12-12 — https://www.instagram.com/reel/DY7IVo9JytG/
+- 2026-12-12 — https://www.instagram.com/reel/DYBDcHKvsSG/
+- 2026-12-12 — https://www.instagram.com/reel/DYfoqVUxlaZ/
+- 2026-12-12 — https://www.instagram.com/reel/DYHb5vdt4iR/
+- 2026-12-12 — https://www.instagram.com/reel/DYHkE_VuIx_/
+- 2026-12-12 — https://www.instagram.com/reel/DYIBqQGIPiB/
+- 2026-12-12 — https://www.instagram.com/reel/DYkCTRihgvE/
+- 2026-12-12 — https://www.instagram.com/reel/DYkXAgUgBwY/
+- 2026-12-12 — https://www.instagram.com/reel/DYm2d-JteUs/
+- 2026-12-12 — https://www.instagram.com/reel/DYmcfFbhYna/
+- 2026-12-12 — https://www.instagram.com/reel/DYNtl4wseEc/
+- 2026-12-12 — https://www.instagram.com/reel/DYRs7YByB3x/
+- 2026-12-12 — https://www.instagram.com/reel/DYrtv5lPpsH/
+- 2026-12-12 — https://www.instagram.com/reel/DYSN4puoEtA/
+- 2026-12-12 — https://www.instagram.com/reel/DYV8ccAN5qn/
+- 2026-12-12 — https://www.instagram.com/reel/DYV9yHXNqjT/
+- 2026-12-12 — https://www.instagram.com/reel/DYw2r3ZMfik/
+- 2026-12-12 — https://www.instagram.com/reel/DYw5FpwSN9O/
+- 2026-12-12 — https://www.instagram.com/reel/DYXfJ2nT0Kg/
+- 2026-12-12 — https://www.instagram.com/reel/DZ-Q_W4mdP9/
+- 2026-12-12 — https://www.instagram.com/reel/DZ4zVNxz2td/
+- 2026-12-12 — https://www.instagram.com/reel/DZ__Zu7Akz3/
+- 2026-12-12 — https://www.instagram.com/reel/DZaFEphRhBv/
+- 2026-12-12 — https://www.instagram.com/reel/DZasWz6xQ5K/
+- 2026-12-12 — https://www.instagram.com/reel/DZH2Y_FJYiC/
+- 2026-12-12 — https://www.instagram.com/reel/DZKrVL7BYPj/
+- 2026-12-12 — https://www.instagram.com/reel/DZnvJhXirTu/
+- 2026-12-12 — https://www.instagram.com/reel/DZPyg8xoxjv/
+- 2026-12-12 — https://www.instagram.com/reel/DZPz1qFs6z6/
+- 2026-12-12 — https://www.instagram.com/reel/DZsBOxGMqzR/
+- 2026-12-12 — https://www.instagram.com/reel/DZsHVeooue5/
+- 2026-12-12 — https://www.kometmedia.com/tutorials/pacing-and-cuts-for-high-retention-short-video
+- 2026-12-12 — https://www.markstudios.com/blog/color-grading-guide-cinematic-look-for-creators
+- 2026-12-12 — https://www.markstudios.com/guide
+- 2026-12-12 — https://www.monty.fast/blog/how-to-edit-talking-head-videos/
+- 2026-12-12 — https://www.nsbpictures.com/50-viral-hook-videos-for-instagram-reels/
+- 2026-12-12 — https://www.nsbpictures.com/category/video-editing/
+- 2026-12-12 — https://www.nsbpictures.com/latest-cb-backgrounds/
+- 2026-12-12 — https://www.revid.ai/blog/jump-cuts-example
+- 2026-12-12 — https://www.scientificdev.net/courses/capcut-from-basics-to-professional/on-screen-text-that-improves-clarity/
+- 2026-12-12 — https://www.speaksay.com/blog/background-music-voiceover-mixing-guide-2026
+- 2026-12-12 — https://www.strategia-x.com/blog/2026-04-02-b-roll-strategy-business-video-watch-time/
+- 2026-12-12 — https://www.swipestory.click/en/blog/youtube-shorts-script-templates
+- 2026-12-12 — https://www.videotto.com/blog/add-sound-effects-and-meme-edits
+- 2026-12-12 — https://www.youtube.com/watch?v=<id
+- 2026-12-12 — https://www.youtube.com/watch?v=_1FOJwqpZk8
+- 2026-12-12 — https://www.youtube.com/watch?v=LTXpNz_ymrs
+- 2026-12-12 — https://www.youtube.com/watch?v=X9N0TcL8otg
+- 2026-12-12 — https://www.youtube.com/watch?v=XKpAIESf6m4&pp=ugUHEgVlbi1VUw%3D%3D
+- 2026-12-12 — https://www.zainameen.com/tools/youtube-shorts-script-generator
+- 2026-12-12 — https://youtubesummary.com/summary/nok9rnFQcb4
+- 2026-12-12 — https://zellahq.com/blog/how-to-sync-video-cuts-to-the-beat-of-a-song/
+- 2026-12-12 https://www.instagram.com/reel/DfC8uAyytMp/ (@andcutit — recommendation reel sent by Naman; three YouTube videos below queued as priority sources)
+- 2026-12-12 https://www.youtube.com/watch?v=ttdBbHyK7yE (Under The Radar — How to Create Content No One Else Can; priority source via @andcutit reel)
+- 2026-12-12 https://www.youtube.com/watch?v=T6VLsGIYqeQ (Ritu Solanki — Struggling With Ideas? Watch This Before You Start Editing in 2026; priority source via @andcutit reel)
+- 2026-12-12 https://www.youtube.com/watch?v=UZ_peeloxAA (Nextcore — How to generate the most Creative Ideas; priority source via @andcutit reel)
+- 2026-12-12 https://www.instagram.com/p/DgzSZnBDV5j/ (@animetro.in Mela schedule — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgyyFC6hPdr/ (@iamraj4u_ Antigravity plugins — saved-reels check, dev-tooling)
+- 2026-12-12 https://www.instagram.com/reel/DgwXo0ctJaK/ (@scalebysarthak AI sales agent — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/p/DgusFoKCKRk/ (@collabkaroo creator campaign — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DguolqKN3HD/ (@airboomworld comedy gift — saved-reels check, entertainment)
+- 2026-12-12 https://www.instagram.com/p/DguDbxntq6W/ (@csr_india hiring — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/p/DgtrZVLTaaD/ (@vidhangamingg Antigravity promo — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgsqxtNz93c/ (@matebreton creativity inputs — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/p/DgsK1IaDVUl/ (@huescreative.eg hiring — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgrmWrVSsPi/ (@hansel.o7 mindset — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/Dg5Qem-BS6g/ (@jerryjhlee AI job tips — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgqvhiiJedW/ (@sacred_knowledge_kenny ancient texts — saved-reels check, entertainment)
+- 2026-12-12 https://www.instagram.com/reel/Dgp9hDUSqeX/ (@siddharthempowered ADHD exercise — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgoQJnxt4pA/ (@bendoescareer 18 text animations — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/p/DgnH8Iik5Uw/ (@connect.yourcollegehangout creator recruitment — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/p/DgjLRBBDczL/ (@pmchindi hiring — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/Dgg4wPFhn8T/ (@nick_saraev clipping stack — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/p/Dge8omyMsSe/ (@abhay.biz hiring — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/p/DgU6n95jCeh/ (@scholarshipspage fellowships — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgBABKayud0/ (@willasvlogs J/L-cut B-roll fix — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/reel/Df9QsuthtEA/ (@techworldmatrix Instagram SEO keywords — saved-reels check, backlog, claim flagged)
+- 2026-12-12 https://www.instagram.com/reel/Df2q9FtuPc1/ (@mr.pynk code-rendered motion graphics — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/reel/DfWuPg8p5Ho/ (@alok.ai_ open-source AI studio — saved-reels check, backlog lead)
+- 2026-12-12 https://www.instagram.com/reel/De0isd0pD-C/ (@jxframes composition — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/reel/DexGAQfNdkl/ (@edits.by_arshad editing fundamentals — saved-reels check, backlog)
+- 2026-12-12 https://www.instagram.com/reel/Deh4GM9tIO-/ (@angus.sewell clone coaching funnels — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/Dedk4wxRjI6/ (@rahuliyer.ai agent simulation — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/p/DZhDfCSANc1/ (@hack2skill vibe code challenge — saved-reels check, unrelated)
+- 2026-12-12 https://www.instagram.com/reel/DgOzzqyOu-H/ (@robertmckeaveney format remix — saved-reels check 2, backlog)
+- 2026-12-12 https://www.instagram.com/reel/DfV1c8mpSUi/ (@willrvail match cut — saved-reels check 2, backlog)
+- 2026-12-12 https://www.instagram.com/reel/De08hepxtGF/ (@diana19890202 colour cast — saved-reels check 2, backlog)
+- 2026-12-12 https://www.instagram.com/reel/Dd_ZVdoI-iV/ (@thethinkschool breaking belief — saved-reels check 2, backlog)
+- 2026-12-12 https://www.instagram.com/reel/DbDycA8BskH/ (@multiply.sound tonal SFX — saved-reels check 2, backlog)
+# Will Vail lane — seen URLs, 2026-12-12
+
+## Instagram @willrvail (30 recent reels listed, 28 analysed, 2 skipped)
+- 2026-12-12 — https://www.instagram.com/reel/DgxbOiSx3df/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dgu2fJCR82j/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgfcTz3hejR/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgfA5UpB0m7/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dgc08axxrgc/ skipped-promo
+- 2026-12-12 — https://www.instagram.com/reel/DgaOwXtxOas/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgX01D8p5Va/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgKzXA4RiJV/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgIS6-8B3Kw/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DgF5fEzBmU0/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df97b3bxVUL/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df8zcwpPvta/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df7WoiCxfQG/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df2NAP3R7KC/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Df01D8ztg_P/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/Dfz94Lyh98B/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfqCwFYvuZO/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfnuZFyv6eQ/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DflnW0KO9qL/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfjIpI_u27e/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfiV0mxhffV/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfaKFkJB3eD/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfYJ3-0xT2Y/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfW61h_h91b/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfV1c8mpSUi/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfSfEdIxdAw/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfP5pelxuP_/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/DfCmMZ7RBz4/ analysed
+- 2026-12-12 — https://www.instagram.com/reel/De-TY15BSq7/ skipped-personal
+- 2026-12-12 — https://www.instagram.com/reel/DexYyJts2S-/ analysed
+- 2026-12-12 — https://www.instagram.com/willrvail_ugc/ skipped-empty (0 reels returned)
+
+## YouTube Will Vail (14 mined via Gemini, 8 search hits skipped)
+- 2026-12-12 — https://www.youtube.com/watch?v=FAcGcezymJ8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=D7-Ng2roC08 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DP6RTFVOHUA analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=vtsyPki1ZU4 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=wasmZ0cO08M analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DOTV4axehIk analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=OiRSkdUPQsU analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=sf3Txu-gLOc analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=_HG8IWAevI8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=mVTWYIPAsd8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=DR1ObC-yEfk analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=dBSdMCiLJhU analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=Z2UNGW_kiiQ analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=jXfxXsJ6Zs8 analysed
+- 2026-12-12 — https://www.youtube.com/watch?v=ZlT87ItI628 skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=rIxKg4rEgKU skipped-behindthescenes
+- 2026-12-12 — https://www.youtube.com/watch?v=mEZoN_L-kS0 skipped-film
+- 2026-12-12 — https://www.youtube.com/watch?v=D6QzBVrT-24 skipped-travel
+- 2026-12-12 — https://www.youtube.com/watch?v=O4iE6oYNEBQ skipped-showcase
+- 2026-12-12 — https://www.youtube.com/watch?v=A5_VF4kzLVc skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=qrruo5hptRc skipped-personal
+- 2026-12-12 — https://www.youtube.com/watch?v=vArDlnda5Xc skipped-showcase
+
+# Sweep 2026-12-13 — seen URLs
+
+## YouTube lane (44)
+- 2026-12-13 — https://www.youtube.com/watch?v=QsQhaatwSnU
+- 2026-12-13 — https://www.youtube.com/watch?v=LR-uQxkUJXw
+- 2026-12-13 — https://www.youtube.com/watch?v=AROGVvDV4w0
+- 2026-12-13 — https://www.youtube.com/watch?v=8Qxqi4hDTnk
+- 2026-12-13 — https://www.youtube.com/watch?v=58QVAGbuhFo
+- 2026-12-13 — https://www.youtube.com/watch?v=jCD3z2QgPEc
+- 2026-12-13 — https://www.youtube.com/watch?v=O0Lv80Arp1M
+- 2026-12-13 — https://www.youtube.com/watch?v=rVL3mO68LOU
+- 2026-12-13 — https://www.youtube.com/watch?v=q-Vfv2O9_DA
+- 2026-12-13 — https://www.youtube.com/watch?v=1FUcniACzmc
+- 2026-12-13 — https://www.youtube.com/watch?v=KZf5_hgchyI
+- 2026-12-13 — https://www.youtube.com/watch?v=Edj_zj4U_9s
+- 2026-12-13 — https://www.youtube.com/watch?v=_Mm_q0X-R1c
+- 2026-12-13 — https://www.youtube.com/watch?v=eh5_2K1-baE
+- 2026-12-13 — https://www.youtube.com/watch?v=vcqu6nUc51E
+- 2026-12-13 — https://www.youtube.com/watch?v=ao_zCpGfbo8
+- 2026-12-13 — https://www.youtube.com/watch?v=NeTJRCycYXQ
+- 2026-12-13 — https://www.youtube.com/watch?v=tvqjp1CxxD8
+- 2026-12-13 — https://www.youtube.com/watch?v=4PqGPZtyFtw
+- 2026-12-13 — https://www.youtube.com/watch?v=ZmNpeXTj2c4
+- 2026-12-13 — https://www.youtube.com/watch?v=MB4sEOU1oGg
+- 2026-12-13 — https://www.youtube.com/watch?v=nzDdjIPn4TI
+- 2026-12-13 — https://www.youtube.com/watch?v=zSVYfQsHUxU
+- 2026-12-13 — https://www.youtube.com/watch?v=dhpazqW_OaU
+- 2026-12-13 — https://www.youtube.com/watch?v=pirnGDCZD3Y
+- 2026-12-13 — https://www.youtube.com/watch?v=hE9D6Rv2qbg
+- 2026-12-13 — https://www.youtube.com/watch?v=1EC5R46tZtU
+- 2026-12-13 — https://www.youtube.com/watch?v=HIpPpynbWuc
+- 2026-12-13 — https://www.youtube.com/watch?v=E04Alnarfm4
+- 2026-12-13 — https://www.youtube.com/watch?v=ALl1QE5rRfY
+- 2026-12-13 — https://www.youtube.com/watch?v=HGZnMJFLuqE
+- 2026-12-13 — https://www.youtube.com/watch?v=gxbKPQqKmmQ
+- 2026-12-13 — https://www.youtube.com/watch?v=2Rcspfht8dI
+- 2026-12-13 — https://www.youtube.com/watch?v=ZpjGGbrcC8E
+- 2026-12-13 — https://www.youtube.com/watch?v=NTF-dxnkRuk
+- 2026-12-13 — https://www.youtube.com/watch?v=jx3YYDyA_R8
+- 2026-12-13 — https://www.youtube.com/watch?v=xNC8gPIMv6U
+- 2026-12-13 — https://www.youtube.com/watch?v=VBxQi4FvqoA
+- 2026-12-13 — https://www.youtube.com/watch?v=upibaDHY36Y
+- 2026-12-13 — https://www.youtube.com/watch?v=XyB3SdYnlvU
+- 2026-12-13 — https://www.youtube.com/watch?v=rJce-lL_lj8
+- 2026-12-13 — https://www.youtube.com/watch?v=Q3pernpHIuI
+- 2026-12-13 — https://www.youtube.com/watch?v=w-QQeQzCPWs
+- 2026-12-13 — https://www.youtube.com/watch?v=5yw4IG_yrYc
+
+## Readings lane (opened/used + reviewed-rejected)
+- 2026-12-13 — https://handlepilot.com/blog/instagram-algorithm
+- 2026-12-13 — https://thumbnailpeak.com/blog/instagram-reel-cover
+- 2026-12-13 — https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html
+- 2026-12-13 — https://waehq.com/platform-guides/instagram-original-content/
+- 2026-12-13 — https://www.captioncraft.studio/guides/subtitle-guidelines
+- 2026-12-13 — https://www.ucop.edu/electronic-accessibility/standards-and-best-practices/ecourse-accessibility-checklist/captioning-best-practices.html
+- 2026-12-13 — https://growup.app/blog/instagram-trial-reels
+- 2026-12-13 — https://captson.com/guides/tiktok-seo
+- 2026-12-13 — https://support.google.com/youtube/answer/12220281?hl=en-gb
+- 2026-12-13 — https://support.google.com/youtube/answer/12220281?hl=en-MK&ref_topic=12221641
+- 2026-12-13 — https://support.google.com/youtube/thread/345727739/my-short-video-can-t-viral-pliz-viral-my-short-video-pliz-solve-my-problem?hl=en
+- 2026-12-13 — https://support.google.com/youtube/answer/12220281?hl=en-au
+- 2026-12-13 — https://support.google.com/youtube/answer/12220281?co=GENIE.Platform%3DiOS&hl=en-BJ
+- 2026-12-13 — https://support.google.com/youtube/answer/12220281?hl=en-uk
+- 2026-12-13 — https://auto-caption.app/blog/subtitle-guidelines
+- 2026-12-13 — https://blablascribe.ai/blog/how-long-should-a-subtitle-line-be
+- 2026-12-13 — https://aiee.uk/guides/accurate-subtitles-bad-readability/
+- 2026-12-13 — https://capsai.co/blogs/what-makes-a-good-subtitle
+- 2026-12-13 — https://www.zyntaflow.com/blog/instagram-algorithm
+- 2026-12-13 — https://horizonrift.com/articles/instagram-algorithm-2027.html
+- 2026-12-13 — https://keywordseverywhere.com/news/instagram-algorithm-updates/
+- 2026-12-13 — https://socialpanda.io/blog/instagram-algorithm-explained-how-it-works-in-2026/
+- 2026-12-13 — https://usepostnod.com/guides/instagram-reel-cover-size
+- 2026-12-13 — https://www.zyntaflow.com/blog/instagram-reels-size-dimensions
+- 2026-12-13 — https://burncaps.app/instagram-grid-size
+- 2026-12-13 — https://www.reelxo.tech/blog/reel-cover-size
+- 2026-12-13 — https://support.google.com/youtube/answer/12942217?hl=en-GB
+- 2026-12-13 — https://support.google.com/youtube/answer/9314415?hl=en-gb
+- 2026-12-13 — https://support.google.com/youtube/answer/16559650
+- 2026-12-13 — https://support.google.com/youtube/answer/12942217?co=YOUTUBE._YTVideoType%3Dvideo&visit_id=639261859260872575-322532199&p=video_content_tab_analytics_tips&rd=1
+- 2026-12-13 — https://support.google.com/youtube/answer/9314415
+- 2026-12-13 — https://support.google.com/youtube/answer/9314415?co=GENIE.Platform%3DiOS
+- 2026-12-13 — https://support.google.com/youtube/thread/345708914/not-getting-views?hl=en
+- 2026-12-13 — https://www.w3.org/WAI/GL/2013/WD-UNDERSTANDING-WCAG20-20130314/seizure-does-not-violate
+- 2026-12-13 — https://accessibility.build/wcag/2-3-1
+- 2026-12-13 — https://w3c.github.io/wcag/understanding/three-flashes.html
+- 2026-12-13 — https://viralis.space/articles/instagram-originality-rules
+- 2026-12-13 — https://more.you/blog/original-content-and-watermarks/
+- 2026-12-13 — https://vexo.club/blog/instagram-algorithm-changes-brand-content
+- 2026-12-13 — https://www.smartpostly.com/blogs/tiktok-seo-a-creators-guide-to-getting-discovered/
+- 2026-12-13 — https://www.postreadygo.com/blog/tiktok-seo
+- 2026-12-13 — https://myseoexperts.com/tiktok-seo/
+- 2026-12-13 — https://socialfyy.com/en/blog/instagram-trial-reels/
+- 2026-12-13 — https://abondy.app/guides/instagram-trial-reels
+- 2026-12-13 — https://mindfullmarketing.com/blog/instagram-trial-reels-growth-playbook-for-creators/
+- 2026-12-13 — https://prezi.com/page/bx8XfnMkA6KqL8hxKRp6AF/the-digital-silence-effect
+- 2026-12-13 — https://forumsocialmedia.com/social-media-community-research/
+- 2026-12-13 — https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0346413
+- 2026-12-13 — http://people.csail.mit.edu/kp/icwsm11.pdf
+- 2026-12-13 — https://captson.com/guides/youtube-shorts-seo
+- 2026-12-13 — https://www.sycamore.to/blog/video/how-to-write-descriptions-and-titles-for-youtube-shorts-that-get-found
+- 2026-12-13 — https://shortsmith.kr/en/blog/shorts-title-hashtags-description
+- 2026-12-13 — https://www.clyper.io/guides/youtube-shorts-seo
+- 2026-12-13 — https://www.versely.studio/blog/speaker-ids-and-non-speech-in-caption-files
+- 2026-12-13 — https://www.usu.edu/accessibility/policy/standards/caption-quality-standards
+- 2026-12-13 — https://dap.berkeley.edu/node/68
+
+## Instagram lane (89 processed; 4 already seen in earlier sweep, willrvail newest already seen)
+- 2026-12-13 — https://www.instagram.com/reel/DblDCc5h4tV/
+- 2026-12-13 — https://www.instagram.com/reel/DRgiElkgW6f/
+- 2026-12-13 — https://www.instagram.com/reel/DUvk-bXklG3/
+- 2026-12-13 — https://www.instagram.com/reel/Dd6DXkqz9LP/
+- 2026-12-13 — https://www.instagram.com/reel/DIfSQrISRoH/
+- 2026-12-13 — https://www.instagram.com/reel/DTD-QZMDG1_/
+- 2026-12-13 — https://www.instagram.com/reel/DY88YwiIraK/
+- 2026-12-13 — https://www.instagram.com/reel/DYG66rASF51/
+- 2026-12-13 — https://www.instagram.com/reel/DIGugfRgJAM/
+- 2026-12-13 — https://www.instagram.com/reel/DMlqKjERYqG/
+- 2026-12-13 — https://www.instagram.com/reel/DLnjedZIp6z/
+- 2026-12-13 — https://www.instagram.com/reel/DSDQVH0kjAA/
+- 2026-12-13 — https://www.instagram.com/reel/DYhpFJ1sa97/
+- 2026-12-13 — https://www.instagram.com/reel/DEj6zYyzBFm/
+- 2026-12-13 — https://www.instagram.com/reel/DUo6k19j95x/
+- 2026-12-13 — https://www.instagram.com/reel/DZVgnoNxZv-/
+- 2026-12-13 — https://www.instagram.com/reel/DYeaagTI4_m/
+- 2026-12-13 — https://www.instagram.com/reel/DVtiN1VAqn3/
+- 2026-12-13 — https://www.instagram.com/reel/DcToaNrCX9Y/
+- 2026-12-13 — https://www.instagram.com/reel/DYLDWo3sdD-/
+- 2026-12-13 — https://www.instagram.com/reel/DPKDaXEgUeT/
+- 2026-12-13 — https://www.instagram.com/reel/DZxD8vZy_vC/
+- 2026-12-13 — https://www.instagram.com/reel/DPEDotdjGab/
+- 2026-12-13 — https://www.instagram.com/reel/DVfYR37kuZU/
+- 2026-12-13 — https://www.instagram.com/reel/DUomaFjD2S8/
+- 2026-12-13 — https://www.instagram.com/reel/DMag3WQNtOl/
+- 2026-12-13 — https://www.instagram.com/reel/Dan52WXtS9Q/
+- 2026-12-13 — https://www.instagram.com/reel/DTg9AbkEfzS/
+- 2026-12-13 — https://www.instagram.com/reel/DQtswxKiHGp/
+- 2026-12-13 — https://www.instagram.com/reel/DPAY-drEWPN/
+- 2026-12-13 — https://www.instagram.com/reel/DXcHZgZjVaG/
+- 2026-12-13 — https://www.instagram.com/reel/DL7xQ3FtpTT/
+- 2026-12-13 — https://www.instagram.com/reel/DHkR_bBzuTA/
+- 2026-12-13 — https://www.instagram.com/reel/DZAw997Mkyb/
+- 2026-12-13 — https://www.instagram.com/reel/DH3tDUvu5NE/
+- 2026-12-13 — https://www.instagram.com/reel/DeaVkzCIkHf/
+- 2026-12-13 — https://www.instagram.com/reel/DZDqanYIidZ/
+- 2026-12-13 — https://www.instagram.com/reel/DZtv3zlo3AE/
+- 2026-12-13 — https://www.instagram.com/reel/DSBW2jKknyB/
+- 2026-12-13 — https://www.instagram.com/reel/DTk-uqQDOyJ/
+- 2026-12-13 — https://www.instagram.com/reel/DUupnLqEwxu/
+- 2026-12-13 — https://www.instagram.com/reel/DSsV_AmCIcM/
+- 2026-12-13 — https://www.instagram.com/reel/DVFPmOQkpje/
+- 2026-12-13 — https://www.instagram.com/reel/DGxoOoIS61a/
+- 2026-12-13 — https://www.instagram.com/reel/DGqDK4qyTKQ/
+- 2026-12-13 — https://www.instagram.com/reel/DVtckx5k8JX/
+- 2026-12-13 — https://www.instagram.com/reel/Dc31rE2Rs85/
+- 2026-12-13 — https://www.instagram.com/reel/DVRjp-qAV7T/
+- 2026-12-13 — https://www.instagram.com/reel/DHLD0kfxjGy/
+- 2026-12-13 — https://www.instagram.com/reel/DSFzqxcjGZU/
+- 2026-12-13 — https://www.instagram.com/reel/DanLSUPs58_/
+- 2026-12-13 — https://www.instagram.com/reel/De4aGojBRSc/
+- 2026-12-13 — https://www.instagram.com/reel/DcUrv6dqxJu/
+- 2026-12-13 — https://www.instagram.com/reel/DSFT-MDkvp3/
+- 2026-12-13 — https://www.instagram.com/reel/DJWgZAzvWXj/
+- 2026-12-13 — https://www.instagram.com/reel/DZ87cy_BH7a/
+- 2026-12-13 — https://www.instagram.com/reel/DFePomJREoe/
+- 2026-12-13 — https://www.instagram.com/reel/Da7-YTlShD_/
+- 2026-12-13 — https://www.instagram.com/reel/DcxzcFGSLQb/
+- 2026-12-13 — https://www.instagram.com/reel/Dd96V3nTUL0/
+- 2026-12-13 — https://www.instagram.com/reel/DHmZbn2okF9/
+- 2026-12-13 — https://www.instagram.com/reel/DcjhW3ohg-9/
+- 2026-12-13 — https://www.instagram.com/reel/DeRp2vqzIG3/
+- 2026-12-13 — https://www.instagram.com/reel/DavaMZEvKiU/
+- 2026-12-13 — https://www.instagram.com/reel/Db5iUYeN-rv/
+- 2026-12-13 — https://www.instagram.com/reel/DY3qTuZvcS7/
+- 2026-12-13 — https://www.instagram.com/reel/DOaU9unjDNT/
+- 2026-12-13 — https://www.instagram.com/reel/DOTSA3ok_y/
+- 2026-12-13 — https://www.instagram.com/reel/DHsYOIvIFQK/
+- 2026-12-13 — https://www.instagram.com/reel/DMhMBFxh5qL/
+- 2026-12-13 — https://www.instagram.com/reel/DM-x-afx7j6/
+- 2026-12-13 — https://www.instagram.com/reel/DHtSpGbMcGZ/
+- 2026-12-13 — https://www.instagram.com/reel/DWRWCqDk8JX/
+- 2026-12-13 — https://www.instagram.com/reel/DL_5EiIyGXP/
+- 2026-12-13 — https://www.instagram.com/reel/DMV-IN-S9pd/
+- 2026-12-13 — https://www.instagram.com/reel/DUF92BrCb5G/
+- 2026-12-13 — https://www.instagram.com/reel/Dei-kaBirnG/
+- 2026-12-13 — https://www.instagram.com/reel/DaU2_lTuGvr/
+- 2026-12-13 — https://www.instagram.com/reel/DELC9G_J4Tw/
+- 2026-12-13 — https://www.instagram.com/reel/DYkP_GjxYYp/
+- 2026-12-13 — https://www.instagram.com/reel/DOCLjUhEbdU/
+- 2026-12-13 — https://www.instagram.com/reel/DEhFzrJg-Lh/
+- 2026-12-13 — https://www.instagram.com/reel/DHsA-3Gx2Wm/
+- 2026-12-13 — https://www.instagram.com/reel/DdG9rOKBfSZ/
+- 2026-12-13 — https://www.instagram.com/reel/DUIarHOkWSl/
+- 2026-12-13 — https://www.instagram.com/reel/DTae0CdDLh9/
+- 2026-12-13 — https://www.instagram.com/reel/DSAtheSk-Tj/
+- 2026-12-13 — https://www.instagram.com/reel/DTDczVdgYYW/
+
+# Sweep 2026-12-14 — seen URLs
+
+## YouTube lane (25)
+- 2026-12-14 — https://www.youtube.com/watch?v=3dK1Pg-NeYw
+- 2026-12-14 — https://www.youtube.com/watch?v=OIpb3FSWXK0
+- 2026-12-14 — https://www.youtube.com/watch?v=_23brTdQKVw
+- 2026-12-14 — https://www.youtube.com/watch?v=PqsB0caF7Gk
+- 2026-12-14 — https://www.youtube.com/watch?v=i1rmvL0GKAI
+- 2026-12-14 — https://www.youtube.com/watch?v=eD-LDaRdr1c
+- 2026-12-14 — https://www.youtube.com/watch?v=LUmjBtINiYs
+- 2026-12-14 — https://www.youtube.com/watch?v=aUBPWT-D5_U
+- 2026-12-14 — https://www.youtube.com/watch?v=k4sUjTIM8fE
+- 2026-12-14 — https://www.youtube.com/watch?v=HxsLSWx5slw
+- 2026-12-14 — https://www.youtube.com/watch?v=Zr18CvodQL8
+- 2026-12-14 — https://www.youtube.com/watch?v=fDYjnb452KM
+- 2026-12-14 — https://www.youtube.com/watch?v=VAJ5PSuBiKA
+- 2026-12-14 — https://www.youtube.com/watch?v=Nqhsy4A-mv0
+- 2026-12-14 — https://www.youtube.com/watch?v=La4PNTiZp8s
+- 2026-12-14 — https://www.youtube.com/watch?v=bobDUSOgbu8
+- 2026-12-14 — https://www.youtube.com/watch?v=fyQqwwhK2Xw
+- 2026-12-14 — https://www.youtube.com/watch?v=EWRgqWO73Hw
+- 2026-12-14 — https://www.youtube.com/watch?v=RUNdRlvTpYU
+- 2026-12-14 — https://www.youtube.com/watch?v=YQ4Khs6sTvo
+- 2026-12-14 — https://www.youtube.com/watch?v=jRv68zADDYA
+- 2026-12-14 — https://www.youtube.com/watch?v=An2-aYktXVU
+- 2026-12-14 — https://www.youtube.com/watch?v=KLmACnpS_uE
+- 2026-12-14 — https://www.youtube.com/watch?v=FPdFz_IBIvc
+- 2026-12-14 — https://www.youtube.com/watch?v=geJoh28Lp3I
+
+## Readings lane (opened/used + reviewed-rejected)
+- 2026-12-14 — https://website.latenta.com/resources/behavioural-science/applications/word-of-mouth-and-referral-why-people-share
+- 2026-12-14 — https://datafield.dev/why-they-watch/part-05/chapter-25/key-takeaways.html
+- 2026-12-14 — https://www.swiftgrasp.com/humor/
+- 2026-12-14 — https://reachgrows.com/blog/what-are-instagram-saves
+- 2026-12-14 — https://www.scro.io/posts/board-for-saves-structure-teach-reels-people-bookmark
+- 2026-12-14 — https://pmc.ncbi.nlm.nih.gov/articles/PMC3361411/
+- 2026-12-14 — https://support.google.com/youtube/answer/10623810?nohelpkit=1&hl=en&co=GENIE.Platform%3DAndroid&oco=0#zippy=%2Chow-do-i-restrict-the-use-of-my-content-in-others-shorts
+- 2026-12-14 — https://help.instagram.com/iphone-app/5861247717337470
+- 2026-12-14 — https://www.mellow.world/hub/answers/youtube-shorts-ideas
+- 2026-12-14 — http://leeds-faculty.colorado.edu/mcgrawp/pdf/mcgraw.warren.2014.pdf
+- 2026-12-14 — https://y10.ai/blog/viral-marketing-psychology/
+- 2026-12-14 — https://datafield.dev/why-they-watch/part-02/chapter-09/
+- 2026-12-14 — https://viraltoolhub.com/blog/viral-content-psychology
+- 2026-12-14 — https://skillmd.com/skills/fabioc-aloha/comedy-writing-2
+- 2026-12-14 — https://skillmd.com/skills/ferroxlabs/comedy-writer
+- 2026-12-14 — https://storystructure.io/members/latest/reference-library/comic-timing.html
+- 2026-12-14 — https://www.zyntaflow.com/blog/instagram-algorithm
+- 2026-12-14 — https://socialpanda.io/blog/instagram-algorithm-explained-how-it-works-in-2026/
+- 2026-12-14 — https://www.postreadygo.com/blog/how-the-instagram-algorithm-works
+- 2026-12-14 — https://codex-plugin-stats.com/artifacts/306935/file?path=skills%2Finstagram%2Freferences%2Franking.md
+- 2026-12-14 — https://www.lilachbullock.com/how-to-collab-on-youtube-shorts/
+- 2026-12-14 — https://www.searchenginejournal.com/youtube-challenges-tiktok-duets-with-collab-for-shorts/509620/
+- 2026-12-14 — https://www.creatoressentials.com/glossary/collab-remix/
+- 2026-12-14 — https://bigfollowers.in/blog/how-to-get-more-saves-instagram/
+- 2026-12-14 — https://www.yzoms.com/instagram-save-metric/
+- 2026-12-14 — https://grokipedia.opelly.me/articles/instagram-saves
+- 2026-12-14 — https://archive.org/download/wikipedia-scholarly-sources-corpus/10.1177%252F0951692898010004002.zip/10.1177%252F0956797610376073.pdf
+- 2026-12-14 — https://www.scribd.com/document/621170776/Benign-Violations-Making-Immoral-Behavior-Funny
+- 2026-12-14 — https://leeds-faculty.colorado.edu/mcgrawp/pdf/warren.mcgraw.2015.pdf
+- 2026-12-14 — https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1592027&rec=1&srcabs=1554057&pos=3
+- 2026-12-14 — https://www.reachlee.co/guides/how-to-collaborate-on-instagram/
+- 2026-12-14 — https://aliremote.com/blog/instagram-collab-post
+- 2026-12-14 — https://veridiancode.com/guides/how-to-collaborate-on-instagram
+- 2026-12-14 — https://www.creatorsdream.in/blogs/how-to-collaborate-on-instagram
+- 2026-12-14 — https://www.thewhyweproject.com/articles/why-self-disclosure-feels-so-good
+- 2026-12-14 — https://www.researchgate.net/publication/224919007_Disclosing_information_about_the_self_is_intrinsically_rewarding
+- 2026-12-14 — https://www.scientificamerican.com/article/enchanted-by-our-own-words/?mobileFormat=true
+- 2026-12-14 — https://medicalxpress.com/news/2012-05-people-brain-scans.html
+- 2026-12-14 — https://instaboo.st/blog/tpost/oj7fp4iy21-this-one-frame-makes-tiktoks-instantly-m
+- 2026-12-14 — https://macmyths.com/how-to-screenshot-tiktok-on-iphone-and-android-and-save-videos-or-photos/
+- 2026-12-14 — https://snagfit.me/guides/shop-the-screen
+- 2026-12-14 — https://extendervideo.com/tools/multi-shot-tiktok-freeze-frame-template/
+
+## Instagram lane (435 processed; 9 selected, rest rejected off-topic/close variants)
+- 2026-12-14 — https://www.instagram.com/reel/DVA5WV-DRtm/
+- 2026-12-14 — https://www.instagram.com/reel/DXZuu__DGrD/
+- 2026-12-14 — https://www.instagram.com/reel/DYlsXXBp3f9/
+- 2026-12-14 — https://www.instagram.com/reel/DW88ARHDUre/
+- 2026-12-14 — https://www.instagram.com/reel/DVaghAaEZvF/
+- 2026-12-14 — https://www.instagram.com/reel/DEPIIlQT_IH/
+- 2026-12-14 — https://www.instagram.com/reel/DU6Pc9aDGpo/
+- 2026-12-14 — https://www.instagram.com/reel/DcwKuf2ItGd/
+- 2026-12-14 — https://www.instagram.com/reel/DSFUp4skbXT/
+- 2026-12-14 — https://www.instagram.com/reel/DS2qbDBDGwr/
+- 2026-12-14 — https://www.instagram.com/reel/DVAFel0Efdv/
+- 2026-12-14 — https://www.instagram.com/reel/DT4_cY8DKzx/
+- 2026-12-14 — https://www.instagram.com/reel/DGw9zvNTEy2/
+- 2026-12-14 — https://www.instagram.com/reel/DR4h7VLCodF/
+- 2026-12-14 — https://www.instagram.com/reel/DWxuvQHjH4O/
+- 2026-12-14 — https://www.instagram.com/reel/DMDB1IdRjoS/
+- 2026-12-14 — https://www.instagram.com/reel/DXjokQoj92w/
+- 2026-12-14 — https://www.instagram.com/reel/DGlPpf7AEGL/
+- 2026-12-14 — https://www.instagram.com/reel/DRjiuBvkbaP/
+- 2026-12-14 — https://www.instagram.com/reel/DRj-VHSDxu8/
+- 2026-12-14 — https://www.instagram.com/reel/DE7V4p5yMG3/
+- 2026-12-14 — https://www.instagram.com/reel/DUFKcSAEVrH/
+- 2026-12-14 — https://www.instagram.com/reel/DL4Y68czsmD/
+- 2026-12-14 — https://www.instagram.com/reel/DUoWRFYCIj1/
+- 2026-12-14 — https://www.instagram.com/reel/DL9wnvZyLcf/
+- 2026-12-14 — https://www.instagram.com/reel/DR-KJOTgZWA/
+- 2026-12-14 — https://www.instagram.com/reel/DGkEcClxXN2/
+- 2026-12-14 — https://www.instagram.com/reel/DRtmjgVEqoR/
+- 2026-12-14 — https://www.instagram.com/reel/DKFodNMR-UL/
+- 2026-12-14 — https://www.instagram.com/reel/DVBRJGNE3Y8/
+- 2026-12-14 — https://www.instagram.com/reel/DTX4zY0k-C8/
+- 2026-12-14 — https://www.instagram.com/reel/DSnVvEKDIBB/
+- 2026-12-14 — https://www.instagram.com/reel/DJpnrcNSCYs/
+- 2026-12-14 — https://www.instagram.com/reel/DMu0C3cSkh3/
+- 2026-12-14 — https://www.instagram.com/reel/DE7KHVyu0-4/
+- 2026-12-14 — https://www.instagram.com/reel/DMIHXF4RklS/
+- 2026-12-14 — https://www.instagram.com/reel/DRtnD8XDED7/
+- 2026-12-14 — https://www.instagram.com/reel/DHSsmS1xkpj/
+- 2026-12-14 — https://www.instagram.com/reel/DHAneK2xXnA/
+- 2026-12-14 — https://www.instagram.com/reel/DJQ08hFIhrP/
+- 2026-12-14 — https://www.instagram.com/reel/DUgImj7CAvZ/
+- 2026-12-14 — https://www.instagram.com/reel/DNpS1b3R7an/
+- 2026-12-14 — https://www.instagram.com/reel/DMcCJHwIYMc/
+- 2026-12-14 — https://www.instagram.com/reel/DRHmTFij1oD/
+- 2026-12-14 — https://www.instagram.com/reel/DU2pfGNEcRx/
+- 2026-12-14 — https://www.instagram.com/reel/DZnAjL8xHue/
+- 2026-12-14 — https://www.instagram.com/reel/DZgCt99TcN5/
+- 2026-12-14 — https://www.instagram.com/reel/DXwU4yrI4Te/
+- 2026-12-14 — https://www.instagram.com/reel/DGlGSagCI0u/
+- 2026-12-14 — https://www.instagram.com/reel/DZEoqyTERVD/
+- 2026-12-14 — https://www.instagram.com/reel/DEhgh6dyADe/
+- 2026-12-14 — https://www.instagram.com/reel/DMRglaso9Fv/
+- 2026-12-14 — https://www.instagram.com/reel/DK-K7l7TFoe/
+- 2026-12-14 — https://www.instagram.com/reel/DRkr9GDjMie/
+- 2026-12-14 — https://www.instagram.com/reel/DW8UDVXEfUC/
+- 2026-12-14 — https://www.instagram.com/reel/DDr642uy56q/
+- 2026-12-14 — https://www.instagram.com/reel/DMP8Jg9orIx/
+- 2026-12-14 — https://www.instagram.com/reel/DXqWQ42Cse2/
+- 2026-12-14 — https://www.instagram.com/reel/DFFVjkVu9DM/
+- 2026-12-14 — https://www.instagram.com/reel/DKFEOODuUmV/
+- 2026-12-14 — https://www.instagram.com/reel/DEH1KoMILeU/
+- 2026-12-14 — https://www.instagram.com/reel/DIbHCLwOKXh/
+- 2026-12-14 — https://www.instagram.com/reel/DFvPZ4bP5NB/
+- 2026-12-14 — https://www.instagram.com/reel/DKeOPxlBxyR/
+- 2026-12-14 — https://www.instagram.com/reel/DG0mEdiJaGK/
+- 2026-12-14 — https://www.instagram.com/reel/DE6z_XNv0xP/
+- 2026-12-14 — https://www.instagram.com/reel/DKcApCJMNq8/
+- 2026-12-14 — https://www.instagram.com/reel/DMwTmn7q-ru/
+- 2026-12-14 — https://www.instagram.com/reel/DX_5wHqT9hv/
+- 2026-12-14 — https://www.instagram.com/reel/DMjONNAu9gX/
+- 2026-12-14 — https://www.instagram.com/reel/DRdnXv1jfB1/
+- 2026-12-14 — https://www.instagram.com/reel/DIVh8ANp81f/
+- 2026-12-14 — https://www.instagram.com/reel/DRNbAcKjOPE/
+- 2026-12-14 — https://www.instagram.com/reel/DRcfWV9CbO2/
+- 2026-12-14 — https://www.instagram.com/reel/DJnO9MNM4yX/
+- 2026-12-14 — https://www.instagram.com/reel/DI5SDWlTFFR/
+- 2026-12-14 — https://www.instagram.com/reel/DNQn0XHsScw/
+- 2026-12-14 — https://www.instagram.com/reel/DFH7EblpORk/
+- 2026-12-14 — https://www.instagram.com/reel/DOj-xBPgauT/
+- 2026-12-14 — https://www.instagram.com/reel/DHVx1YlSjgX/
+- 2026-12-14 — https://www.instagram.com/reel/DNYkSU0TpKa/
+- 2026-12-14 — https://www.instagram.com/reel/DMCogphT3Y1/
+- 2026-12-14 — https://www.instagram.com/reel/DLh5mlRSBFO/
+- 2026-12-14 — https://www.instagram.com/reel/DKY88QmBgA2/
+- 2026-12-14 — https://www.instagram.com/reel/DQRfUU0CBu4/
+- 2026-12-14 — https://www.instagram.com/reel/DOS0EewkxKW/
+- 2026-12-14 — https://www.instagram.com/reel/DQsf8dDDDxn/
+- 2026-12-14 — https://www.instagram.com/reel/DRn5GECiocb/
+- 2026-12-14 — https://www.instagram.com/reel/DY34dgSPi8l/
+- 2026-12-14 — https://www.instagram.com/reel/DHTOVDITGso/
+- 2026-12-14 — https://www.instagram.com/reel/DHNhbFpIAgr/
+- 2026-12-14 — https://www.instagram.com/reel/DGvlIavONLE/
+- 2026-12-14 — https://www.instagram.com/reel/DIHGzx_pprQ/
+- 2026-12-14 — https://www.instagram.com/reel/DN-5sA_Cm9J/
+- 2026-12-14 — https://www.instagram.com/reel/DRPgeaQEslM/
+- 2026-12-14 — https://www.instagram.com/reel/DTYEtY6k8OA/
+- 2026-12-14 — https://www.instagram.com/reel/DSH7J7hgkcl/
+- 2026-12-14 — https://www.instagram.com/reel/DNgMGbLIGrW/
+- 2026-12-14 — https://www.instagram.com/reel/DbvMDTrzWBK/
+- 2026-12-14 — https://www.instagram.com/reel/DJO9ajVy4dY/
+- 2026-12-14 — https://www.instagram.com/reel/DYyonu2Rp10/
+- 2026-12-14 — https://www.instagram.com/reel/DUK8LM2EbyO/
+- 2026-12-14 — https://www.instagram.com/reel/DWOwwiIjT-b/
+- 2026-12-14 — https://www.instagram.com/reel/DQoj0aqE6d4/
+- 2026-12-14 — https://www.instagram.com/reel/DOgFW-CkmvA/
+- 2026-12-14 — https://www.instagram.com/reel/DKrZT5zJeOk/
+- 2026-12-14 — https://www.instagram.com/reel/DPwgMLzEqhl/
+- 2026-12-14 — https://www.instagram.com/reel/DKy3mE9o22V/
+- 2026-12-14 — https://www.instagram.com/reel/DJjt81iJXSv/
+- 2026-12-14 — https://www.instagram.com/reel/DGnjvf0IUPE/
+- 2026-12-14 — https://www.instagram.com/reel/DTdRDbHEuff/
+- 2026-12-14 — https://www.instagram.com/reel/DQeojiDiIHp/
+- 2026-12-14 — https://www.instagram.com/reel/DQwjnvajZ-f/
+- 2026-12-14 — https://www.instagram.com/reel/DR9EWyugYMF/
+- 2026-12-14 — https://www.instagram.com/reel/DcuJWnqBJql/
+- 2026-12-14 — https://www.instagram.com/reel/DUDj-bSDPgX/
+- 2026-12-14 — https://www.instagram.com/reel/DTVy30VjMrI/
+- 2026-12-14 — https://www.instagram.com/reel/Dc03vbnSHzu/
+- 2026-12-14 — https://www.instagram.com/reel/DEy1tEAII4w/
+- 2026-12-14 — https://www.instagram.com/reel/DIgor8WSwdy/
+- 2026-12-14 — https://www.instagram.com/reel/DTxZHVaCAbh/
+- 2026-12-14 — https://www.instagram.com/reel/DR09g1uAKCs/
+- 2026-12-14 — https://www.instagram.com/reel/DQ8k86Bk___/
+- 2026-12-14 — https://www.instagram.com/reel/DdFEOD5yVxq/
+- 2026-12-14 — https://www.instagram.com/reel/DV5xXJ3ktac/
+- 2026-12-14 — https://www.instagram.com/reel/DVJXW2kiKd3/
+- 2026-12-14 — https://www.instagram.com/reel/DScdX0lka7I/
+- 2026-12-14 — https://www.instagram.com/reel/DZentf2IcC_/
+- 2026-12-14 — https://www.instagram.com/reel/DVZ7qaLin1T/
+- 2026-12-14 — https://www.instagram.com/reel/DV5btbYAZMJ/
+- 2026-12-14 — https://www.instagram.com/reel/DOA2k1OEhr4/
+- 2026-12-14 — https://www.instagram.com/reel/DQH07FnktWA/
+- 2026-12-14 — https://www.instagram.com/reel/DTu8p-PDAUZ/
+- 2026-12-14 — https://www.instagram.com/reel/DVtYkmBDj9I/
+- 2026-12-14 — https://www.instagram.com/reel/DS2e4LQkwYc/
+- 2026-12-14 — https://www.instagram.com/reel/DT0v8h3AuAB/
+- 2026-12-14 — https://www.instagram.com/reel/DVyijYjDLfY/
+- 2026-12-14 — https://www.instagram.com/reel/DQrOxO_Eh5b/
+- 2026-12-14 — https://www.instagram.com/reel/DVKy92Qj2I2/
+- 2026-12-14 — https://www.instagram.com/reel/DS-GBRAk08L/
+- 2026-12-14 — https://www.instagram.com/reel/DXhG_QLE641/
+- 2026-12-14 — https://www.instagram.com/reel/DT778zCkf56/
+- 2026-12-14 — https://www.instagram.com/reel/DUlDUbQjEIC/
+- 2026-12-14 — https://www.instagram.com/reel/DQERF-dkgeT/
+- 2026-12-14 — https://www.instagram.com/reel/DJ6fsRlvtr9/
+- 2026-12-14 — https://www.instagram.com/reel/DRwZiwzj_Jk/
+- 2026-12-14 — https://www.instagram.com/reel/DfFINyYtZGG/
+- 2026-12-14 — https://www.instagram.com/reel/DbGEvpHMBZ7/
+- 2026-12-14 — https://www.instagram.com/reel/DXC5iOzMKzJ/
+- 2026-12-14 — https://www.instagram.com/reel/DI18sTLy0Af/
+- 2026-12-14 — https://www.instagram.com/reel/DK8Q6KSSaNZ/
+- 2026-12-14 — https://www.instagram.com/reel/DO8v9S8jWx0/
+- 2026-12-14 — https://www.instagram.com/reel/DZdPd30zb-P/
+- 2026-12-14 — https://www.instagram.com/reel/DIi1zuSMnTH/
+- 2026-12-14 — https://www.instagram.com/reel/DKGop6IMd1K/
+- 2026-12-14 — https://www.instagram.com/reel/DJeknP3xZ1q/
+- 2026-12-14 — https://www.instagram.com/reel/DNeG75uR5XC/
+- 2026-12-14 — https://www.instagram.com/reel/DTiduSOCHeR/
+- 2026-12-14 — https://www.instagram.com/reel/Dchzs-UIXE3/
+- 2026-12-14 — https://www.instagram.com/reel/DOY1mQbDPf2/
+- 2026-12-14 — https://www.instagram.com/reel/DUFFUY9gFyu/
+- 2026-12-14 — https://www.instagram.com/reel/DM-vPjLqjjd/
+- 2026-12-14 — https://www.instagram.com/reel/DSkjO6YjTor/
+- 2026-12-14 — https://www.instagram.com/reel/DgnbtZYB_rd/
+- 2026-12-14 — https://www.instagram.com/reel/DLh5JkaOvBa/
+- 2026-12-14 — https://www.instagram.com/reel/DLoIeVkyB-w/
+- 2026-12-14 — https://www.instagram.com/reel/DFMKVF0vB1P/
+- 2026-12-14 — https://www.instagram.com/reel/DIjZLHFP5Z8/
+- 2026-12-14 — https://www.instagram.com/reel/DRhiwExj7w9/
+- 2026-12-14 — https://www.instagram.com/reel/Dg43kstzt8r/
+- 2026-12-14 — https://www.instagram.com/reel/DMzjTS6RncZ/
+- 2026-12-14 — https://www.instagram.com/reel/DR9y1tSDL-W/
+- 2026-12-14 — https://www.instagram.com/reel/DMxsicyNAVk/
+- 2026-12-14 — https://www.instagram.com/reel/DNL-Z-HIUlR/
+- 2026-12-14 — https://www.instagram.com/reel/DF6nPN2TtO3/
+- 2026-12-14 — https://www.instagram.com/reel/DcJdaV5O8CM/
+- 2026-12-14 — https://www.instagram.com/reel/DaJCZ6qAa2D/
+- 2026-12-14 — https://www.instagram.com/reel/DQ_9QHJDT3I/
+- 2026-12-14 — https://www.instagram.com/reel/DYxoz_eOOLM/
+- 2026-12-14 — https://www.instagram.com/reel/DLNRTDSyo2r/
+- 2026-12-14 — https://www.instagram.com/reel/Ddj6qB4y7EE/
+- 2026-12-14 — https://www.instagram.com/reel/DgSLUzKT3pP/
+- 2026-12-14 — https://www.instagram.com/reel/DHBzpiRIWLy/
+- 2026-12-14 — https://www.instagram.com/reel/Dgcnaj1gTby/
+- 2026-12-14 — https://www.instagram.com/reel/DUn1GHmjYOa/
+- 2026-12-14 — https://www.instagram.com/reel/DJeR_3tvsri/
+- 2026-12-14 — https://www.instagram.com/reel/DXZ4o-Oj6z3/
+- 2026-12-14 — https://www.instagram.com/reel/Dd5ge9iTsdo/
+- 2026-12-14 — https://www.instagram.com/reel/DHOVqlwtvET/
+- 2026-12-14 — https://www.instagram.com/reel/DgICdxBSU2y/
+- 2026-12-14 — https://www.instagram.com/reel/DN7BeM2k48H/
+- 2026-12-14 — https://www.instagram.com/reel/DRyu8c1EqyH/
+- 2026-12-14 — https://www.instagram.com/reel/DGjpsHqI4Ar/
+- 2026-12-14 — https://www.instagram.com/reel/DTDGf3dCFCa/
+- 2026-12-14 — https://www.instagram.com/reel/DaSQBmYRjCX/
+- 2026-12-14 — https://www.instagram.com/reel/DXBYnHTgVbQ/
+- 2026-12-14 — https://www.instagram.com/reel/DgXdcwVg1Wh/
+- 2026-12-14 — https://www.instagram.com/reel/DPf35FIjefP/
+- 2026-12-14 — https://www.instagram.com/reel/DPL5Smsk4V3/
+- 2026-12-14 — https://www.instagram.com/reel/DMNBvp_ylvM/
+- 2026-12-14 — https://www.instagram.com/reel/DZmyzUzPRSD/
+- 2026-12-14 — https://www.instagram.com/reel/DIGlo9byHvG/
+- 2026-12-14 — https://www.instagram.com/reel/DHdL0g-siTP/
+- 2026-12-14 — https://www.instagram.com/reel/DFW4uP9TGfM/
+- 2026-12-14 — https://www.instagram.com/reel/DS30U-sjGQ4/
+- 2026-12-14 — https://www.instagram.com/reel/DXHHnXzEdDL/
+- 2026-12-14 — https://www.instagram.com/reel/DHk-bQ8tQKi/
+- 2026-12-14 — https://www.instagram.com/reel/DaiFQ8dTt05/
+- 2026-12-14 — https://www.instagram.com/reel/DLUhuPxNA8Q/
+- 2026-12-14 — https://www.instagram.com/reel/DH3JPe6s6CL/
+- 2026-12-14 — https://www.instagram.com/reel/DLaB2KeNHJ0/
+- 2026-12-14 — https://www.instagram.com/reel/DLudvLBTpwk/
+- 2026-12-14 — https://www.instagram.com/reel/DL_0x7aNAcR/
+- 2026-12-14 — https://www.instagram.com/reel/DItLxxxKqXo/
+- 2026-12-14 — https://www.instagram.com/reel/DZuwyinzIwX/
+- 2026-12-14 — https://www.instagram.com/reel/DY9SfFLyM08/
+- 2026-12-14 — https://www.instagram.com/reel/DMj0opCS6nF/
+- 2026-12-14 — https://www.instagram.com/reel/DKMh-qUvYdM/
+- 2026-12-14 — https://www.instagram.com/reel/DSARTviCb-P/
+- 2026-12-14 — https://www.instagram.com/reel/DD33bCVSTxV/
+- 2026-12-14 — https://www.instagram.com/reel/DYUh54itxpj/
+- 2026-12-14 — https://www.instagram.com/reel/DGPSV9hTHmg/
+- 2026-12-14 — https://www.instagram.com/reel/DZ9PYNMxOX3/
+- 2026-12-14 — https://www.instagram.com/reel/DOyRq6qAZc1/
+- 2026-12-14 — https://www.instagram.com/reel/DYHgMpAyecc/
+- 2026-12-14 — https://www.instagram.com/reel/DNA-PkCPTi8/
+- 2026-12-14 — https://www.instagram.com/reel/DMcxAJKTZEn/
+- 2026-12-14 — https://www.instagram.com/reel/DJjaPoBvjAR/
+- 2026-12-14 — https://www.instagram.com/reel/DKoPy9CBA5h/
+- 2026-12-14 — https://www.instagram.com/reel/DXQ-LYJDuhB/
+- 2026-12-14 — https://www.instagram.com/reel/DXZQesEAYtP/
+- 2026-12-14 — https://www.instagram.com/reel/DTz5w3liOEm/
+- 2026-12-14 — https://www.instagram.com/reel/DQ_shW8jHMW/
+- 2026-12-14 — https://www.instagram.com/reel/DShgIquCENE/
+- 2026-12-14 — https://www.instagram.com/reel/DXbybX5j9Xy/
+- 2026-12-14 — https://www.instagram.com/reel/DXJBUnqEUqQ/
+- 2026-12-14 — https://www.instagram.com/reel/DTK2WX_DdST/
+- 2026-12-14 — https://www.instagram.com/reel/DXI9NcmBVHt/
+- 2026-12-14 — https://www.instagram.com/reel/DOG4K8WDZsk/
+- 2026-12-14 — https://www.instagram.com/reel/DSS-RTqjZC5/
+- 2026-12-14 — https://www.instagram.com/reel/DeeJC_JPhlV/
+- 2026-12-14 — https://www.instagram.com/reel/DOx8e9Ek_vj/
+- 2026-12-14 — https://www.instagram.com/reel/DeIdubcOHgx/
+- 2026-12-14 — https://www.instagram.com/reel/DHOmoxYO1Db/
+- 2026-12-14 — https://www.instagram.com/reel/DcoKfR9OyLa/
+- 2026-12-14 — https://www.instagram.com/reel/DePhxTrpDhT/
+- 2026-12-14 — https://www.instagram.com/reel/DdHU57xj1SL/
+- 2026-12-14 — https://www.instagram.com/reel/DOGrL0nDPyA/
+- 2026-12-14 — https://www.instagram.com/reel/DZ700EkMsuV/
+- 2026-12-14 — https://www.instagram.com/reel/DbIgheXxin6/
+- 2026-12-14 — https://www.instagram.com/reel/DZ58OLYxylr/
+- 2026-12-14 — https://www.instagram.com/reel/DdYZbBIyTdW/
+- 2026-12-14 — https://www.instagram.com/reel/DQ9zdZsDgMY/
+- 2026-12-14 — https://www.instagram.com/reel/DF6Gw2txR3Y/
+- 2026-12-14 — https://www.instagram.com/reel/DdZGZ1pNvP3/
+- 2026-12-14 — https://www.instagram.com/reel/DcZlsPhRDi_/
+- 2026-12-14 — https://www.instagram.com/reel/DYZr6I0xmjS/
+- 2026-12-14 — https://www.instagram.com/reel/DHBk55CpBDB/
+- 2026-12-14 — https://www.instagram.com/reel/DU1KNFrkvX9/
+- 2026-12-14 — https://www.instagram.com/reel/DU9T9wXEVbm/
+- 2026-12-14 — https://www.instagram.com/reel/DP1WPsAgEGW/
+- 2026-12-14 — https://www.instagram.com/reel/Dgki-oYC0X9/
+- 2026-12-14 — https://www.instagram.com/reel/DfF_MNwNVb9/
+- 2026-12-14 — https://www.instagram.com/reel/DQMMV8KiKYj/
+- 2026-12-14 — https://www.instagram.com/reel/DWFqlO5DvmW/
+- 2026-12-14 — https://www.instagram.com/reel/DRROxpRATSO/
+- 2026-12-14 — https://www.instagram.com/reel/DdiXW3BuxDY/
+- 2026-12-14 — https://www.instagram.com/reel/DHc8WSMADO_/
+- 2026-12-14 — https://www.instagram.com/reel/DXrgQKVEX9n/
+- 2026-12-14 — https://www.instagram.com/reel/Deh7ggXyIhd/
+- 2026-12-14 — https://www.instagram.com/reel/DQ9w-7TE6ml/
+- 2026-12-14 — https://www.instagram.com/reel/DUUlI3wjfQg/
+- 2026-12-14 — https://www.instagram.com/reel/DSDHSYxiTP9/
+- 2026-12-14 — https://www.instagram.com/reel/DWRU_sIRu0T/
+- 2026-12-14 — https://www.instagram.com/reel/DQcBOkckfUw/
+- 2026-12-14 — https://www.instagram.com/reel/Db3EjPzDLnj/
+- 2026-12-14 — https://www.instagram.com/reel/Dd5KdJ8OGyu/
+- 2026-12-14 — https://www.instagram.com/reel/DeDD7a5xN00/
+- 2026-12-14 — https://www.instagram.com/reel/Df5BKxmAPjJ/
+- 2026-12-14 — https://www.instagram.com/reel/DH5fGYZSNFF/
+- 2026-12-14 — https://www.instagram.com/reel/DMGmpzJz9FM/
+- 2026-12-14 — https://www.instagram.com/reel/DRgnph9jPHF/
+- 2026-12-14 — https://www.instagram.com/reel/DWhKzgaj7T_/
+- 2026-12-14 — https://www.instagram.com/reel/DT5xtgij_k5/
+- 2026-12-14 — https://www.instagram.com/reel/DTjPcIRkrhx/
+- 2026-12-14 — https://www.instagram.com/reel/DQpgV4qjiFs/
+- 2026-12-14 — https://www.instagram.com/reel/Da78euKSYwn/
+- 2026-12-14 — https://www.instagram.com/reel/DWvQ3djiFwc/
+- 2026-12-14 — https://www.instagram.com/reel/DSRjK7fj6cr/
+- 2026-12-14 — https://www.instagram.com/reel/DLA_kJuTQoa/
+- 2026-12-14 — https://www.instagram.com/reel/DRbUhPeEjV5/
+- 2026-12-14 — https://www.instagram.com/reel/DNA4qrNIKjE/
+- 2026-12-14 — https://www.instagram.com/reel/DGa__tcTLRt/
+- 2026-12-14 — https://www.instagram.com/reel/DTASDIIEjQQ/
+- 2026-12-14 — https://www.instagram.com/reel/DYHEAxrtk9E/
+- 2026-12-14 — https://www.instagram.com/reel/DYl4NehvCJX/
+- 2026-12-14 — https://www.instagram.com/reel/DGimQnzNbR2/
+- 2026-12-14 — https://www.instagram.com/reel/DDwhaxUMRMQ/
+- 2026-12-14 — https://www.instagram.com/reel/DYXFallAFky/
+- 2026-12-14 — https://www.instagram.com/reel/DJN561FTmAd/
+- 2026-12-14 — https://www.instagram.com/reel/DFxYh13TY6v/
+- 2026-12-14 — https://www.instagram.com/reel/DZ9WKTrMF7B/
+- 2026-12-14 — https://www.instagram.com/reel/Dac_OWqIawY/
+- 2026-12-14 — https://www.instagram.com/reel/DY7DER5hq0D/
+- 2026-12-14 — https://www.instagram.com/reel/DHa9WNczAi_/
+- 2026-12-14 — https://www.instagram.com/reel/DbDYx_oAR7r/
+- 2026-12-14 — https://www.instagram.com/reel/DerFdn0BLJ8/
+- 2026-12-14 — https://www.instagram.com/reel/DNIu5CezclL/
+- 2026-12-14 — https://www.instagram.com/reel/DcaqPajz7VT/
+- 2026-12-14 — https://www.instagram.com/reel/DSMpUXbjJhg/
+- 2026-12-14 — https://www.instagram.com/reel/DXBW8eqiMeJ/
+- 2026-12-14 — https://www.instagram.com/reel/DQOxNmKkmIk/
+- 2026-12-14 — https://www.instagram.com/reel/DYCnd8tBiV4/
+- 2026-12-14 — https://www.instagram.com/reel/DaQBr3nCoWz/
+- 2026-12-14 — https://www.instagram.com/reel/DE4BMuuPxdd/
+- 2026-12-14 — https://www.instagram.com/reel/DMdEo4lPKjM/
+- 2026-12-14 — https://www.instagram.com/reel/DZs8pCWNIA1/
+- 2026-12-14 — https://www.instagram.com/reel/DdZaDzlIVIe/
+- 2026-12-14 — https://www.instagram.com/reel/DX6b-gwoADB/
+- 2026-12-14 — https://www.instagram.com/reel/Dd_c95tpa5h/
+- 2026-12-14 — https://www.instagram.com/reel/DOTVW3PEeYq/
+- 2026-12-14 — https://www.instagram.com/reel/DKPFN2aMZv9/
+- 2026-12-14 — https://www.instagram.com/reel/DRoLyuDj_1q/
+- 2026-12-14 — https://www.instagram.com/reel/Dc_Uy8_JRej/
+- 2026-12-14 — https://www.instagram.com/reel/DOnmN1TEZqu/
+- 2026-12-14 — https://www.instagram.com/reel/DXzWHYHSMXC/
+- 2026-12-14 — https://www.instagram.com/reel/DMh62-9vLZS/
+- 2026-12-14 — https://www.instagram.com/reel/DLeaEdZRCLh/
+- 2026-12-14 — https://www.instagram.com/reel/DJblZC4tUk-/
+- 2026-12-14 — https://www.instagram.com/reel/DY4Mm5rt-Ah/
+- 2026-12-14 — https://www.instagram.com/reel/DIJXCEBPgFI/
+- 2026-12-14 — https://www.instagram.com/reel/DaSYvDrtQXG/
+- 2026-12-14 — https://www.instagram.com/reel/DXOPjURj1lk/
+- 2026-12-14 — https://www.instagram.com/reel/DT0Api8DzEq/
+- 2026-12-14 — https://www.instagram.com/reel/DTQCjiagc_9/
+- 2026-12-14 — https://www.instagram.com/reel/DU0MQEVkswP/
+- 2026-12-14 — https://www.instagram.com/reel/DYr6Fxehch6/
+- 2026-12-14 — https://www.instagram.com/reel/Dblrpw0IpO-/
+- 2026-12-14 — https://www.instagram.com/reel/DYkUDKjNco_/
+- 2026-12-14 — https://www.instagram.com/reel/DMkEZwAsiJL/
+- 2026-12-14 — https://www.instagram.com/reel/DZPaEQ_Pnpo/
+- 2026-12-14 — https://www.instagram.com/reel/Da0jXPMR8OI/
+- 2026-12-14 — https://www.instagram.com/reel/DZPiWOUSwed/
+- 2026-12-14 — https://www.instagram.com/reel/DFhhkQ2zSMR/
+- 2026-12-14 — https://www.instagram.com/reel/DLf4-y4BjR0/
+- 2026-12-14 — https://www.instagram.com/reel/DFuBLsaxQKs/
+- 2026-12-14 — https://www.instagram.com/reel/DXF4gYZiSBN/
+- 2026-12-14 — https://www.instagram.com/reel/DIOOOcISG1x/
+- 2026-12-14 — https://www.instagram.com/reel/DPRa57ZkTzo/
+- 2026-12-14 — https://www.instagram.com/reel/DWbV7eJjTPW/
+- 2026-12-14 — https://www.instagram.com/reel/DNrXpDwwsUn/
+- 2026-12-14 — https://www.instagram.com/reel/DETzpLFRx3E/
+- 2026-12-14 — https://www.instagram.com/reel/DaA6mtqIiKs/
+- 2026-12-14 — https://www.instagram.com/reel/DfXahPJDAEa/
+- 2026-12-14 — https://www.instagram.com/reel/DU3JLSlEnzS/
+- 2026-12-14 — https://www.instagram.com/reel/DOcCTSFgce9/
+- 2026-12-14 — https://www.instagram.com/reel/DGtQuPtNMpf/
+- 2026-12-14 — https://www.instagram.com/reel/DZLnZ4UPjJR/
+- 2026-12-14 — https://www.instagram.com/reel/DRRu_EdjDEe/
+- 2026-12-14 — https://www.instagram.com/reel/DSny7z2j767/
+- 2026-12-14 — https://www.instagram.com/reel/DMcIAO0uxzP/
+- 2026-12-14 — https://www.instagram.com/reel/DTL6ZY5kvhI/
+- 2026-12-14 — https://www.instagram.com/reel/DL0AF0zPs6r/
+- 2026-12-14 — https://www.instagram.com/reel/DKgEtRXxce9/
+- 2026-12-14 — https://www.instagram.com/reel/DK4ghYrsKDx/
+- 2026-12-14 — https://www.instagram.com/reel/DQUch48CB3y/
+- 2026-12-14 — https://www.instagram.com/reel/DFiIRWMowtQ/
+- 2026-12-14 — https://www.instagram.com/reel/De1xtroATEi/
+- 2026-12-14 — https://www.instagram.com/reel/DGQm4gXsblG/
+- 2026-12-14 — https://www.instagram.com/reel/DZZiad6i6vB/
+- 2026-12-14 — https://www.instagram.com/reel/DZSnG2bPmiS/
+- 2026-12-14 — https://www.instagram.com/reel/DEIiY5lSODV/
+- 2026-12-14 — https://www.instagram.com/reel/DLRgpeoTDd8/
+- 2026-12-14 — https://www.instagram.com/reel/DgO3S9yIs3k/
+- 2026-12-14 — https://www.instagram.com/reel/DFEnar4zrN9/
+- 2026-12-14 — https://www.instagram.com/reel/DQ_ESykiGmn/
+- 2026-12-14 — https://www.instagram.com/reel/DLTbAF1yYVs/
+- 2026-12-14 — https://www.instagram.com/reel/DfZPKczzZlA/
+- 2026-12-14 — https://www.instagram.com/reel/DQNRNgYkpJb/
+- 2026-12-14 — https://www.instagram.com/reel/DMvqhrRStuX/
+- 2026-12-14 — https://www.instagram.com/reel/DUFk1BakgO_/
+- 2026-12-14 — https://www.instagram.com/reel/DE0jWZcsAqQ/
+- 2026-12-14 — https://www.instagram.com/reel/Ddggk45Igr3/
+- 2026-12-14 — https://www.instagram.com/reel/DVucjfCAgzr/
+- 2026-12-14 — https://www.instagram.com/reel/DR9KAhOE6WX/
+- 2026-12-14 — https://www.instagram.com/reel/DfpAepwjdAr/
+- 2026-12-14 — https://www.instagram.com/reel/DVZYWLJjAMq/
+- 2026-12-14 — https://www.instagram.com/reel/DfqdFFZvxts/
+- 2026-12-14 — https://www.instagram.com/reel/DJ4MZGrMkop/
+- 2026-12-14 — https://www.instagram.com/reel/DHUUe9aurpT/
+- 2026-12-14 — https://www.instagram.com/reel/Dd2Vmnrp3ev/
+- 2026-12-14 — https://www.instagram.com/reel/DOn-bd-lRzu/
+- 2026-12-14 — https://www.instagram.com/reel/DPCBLBpifw-/
+- 2026-12-14 — https://www.instagram.com/reel/DEl2ydNx7tH/
+- 2026-12-14 — https://www.instagram.com/reel/DXuYYPujPBN/
+- 2026-12-14 — https://www.instagram.com/reel/DOeCVoPjpro/
+- 2026-12-14 — https://www.instagram.com/reel/DePuGrNBpCu/
+- 2026-12-14 — https://www.instagram.com/reel/DEql_BBsSTI/
+- 2026-12-14 — https://www.instagram.com/reel/DbImOZcpptf/
+- 2026-12-14 — https://www.instagram.com/reel/DUd4pfIjW-H/
+- 2026-12-14 — https://www.instagram.com/reel/DSTexo0iZiS/
+- 2026-12-14 — https://www.instagram.com/reel/Dcdsk1YgPOU/
+- 2026-12-14 — https://www.instagram.com/reel/DXm07pVD3j3/
+- 2026-12-14 — https://www.instagram.com/reel/DcbYPrICSza/
+- 2026-12-14 — https://www.instagram.com/reel/DWNaqKPCPXP/
+- 2026-12-14 — https://www.instagram.com/reel/DZ6r5wKt_x-/
+- 2026-12-14 — https://www.instagram.com/reel/Daity_QkQHx/
+- 2026-12-14 — https://www.instagram.com/reel/Df7B8hMnWWd/
+- 2026-12-14 — https://www.instagram.com/reel/DIoWvr7uZgJ/
+- 2026-12-14 — https://www.instagram.com/reel/DJmaRcyOMvm/
+- 2026-12-14 — https://www.instagram.com/reel/DaQ14IaIJZd/
+- 2026-12-14 — https://www.instagram.com/reel/DRcLJSOCjxe/
+- 2026-12-14 — https://www.instagram.com/reel/DHBlhpeqRP3/
+- 2026-12-14 — https://www.instagram.com/reel/DOwNsSLjrjS/
+- 2026-12-14 — https://www.instagram.com/reel/DESK0R5CWPq/
+- 2026-12-14 — https://www.instagram.com/reel/Dfj3e64sS_E/
+- 2026-12-14 — https://www.instagram.com/reel/DOWOK-KAP_w/
+- 2026-12-14 — https://www.instagram.com/reel/DOY1lXnEYfY/
+- 2026-12-14 — https://www.instagram.com/reel/DUCg_3NEn24/
+- 2026-12-14 — https://www.instagram.com/reel/DFBD6Fdoi7_/
+- 2026-12-14 — https://www.instagram.com/reel/DeSeYFeBPNR/
+- 2026-12-14 — https://www.instagram.com/reel/DaRdlndPo-2/
+- 2026-12-14 — https://www.instagram.com/reel/DGLij1oBXSq/
+- 2026-12-14 — https://www.instagram.com/reel/Dejg-NPx33g/
+- 2026-12-14 — https://www.instagram.com/reel/DZQqKE7u9_N/
+- 2026-12-14 — https://www.instagram.com/reel/DatOHgDhIYv/
+- 2026-12-14 — https://www.instagram.com/reel/DRESs0iksCX/
+- 2026-12-14 — https://www.instagram.com/reel/Dcdstv5FS7i/
+- 2026-12-14 — https://www.instagram.com/reel/DahrBuPnQYF/
+- 2026-12-14 — https://www.instagram.com/reel/DY-lgxBz6bS/
+- 2026-12-14 — https://www.instagram.com/reel/DQBF3b6jKeI/
+- 2026-12-14 — https://www.instagram.com/reel/DXRiLcOlBSW/
+- 2026-12-14 — https://www.instagram.com/reel/DdrjnFUhtTk/
+- 2026-12-14 — https://www.instagram.com/reel/Db2L_nZiYec/
+- 2026-12-14 — https://www.instagram.com/reel/DSNT_uUkcX4/
+
+# Sweep 2026-12-15 — seen URLs
+- 2026-12-15 — https://www.instagram.com/reel/DDwsI2nTL-8/
+- 2026-12-15 — https://www.instagram.com/reel/DEsTmzGTczJ/
+- 2026-12-15 — https://www.instagram.com/reel/DFRfaswJ-l6/
+- 2026-12-15 — https://www.instagram.com/reel/DFfujnUtkp-/
+- 2026-12-15 — https://www.instagram.com/reel/DG3dS_uOa8i/
+- 2026-12-15 — https://www.instagram.com/reel/DGO-IW_NWuD/
+- 2026-12-15 — https://www.instagram.com/reel/DGhWEI9CMGt/
+- 2026-12-15 — https://www.instagram.com/reel/DGvLelxTPDG/
+- 2026-12-15 — https://www.instagram.com/reel/DH8xW7oOXo_/
+- 2026-12-15 — https://www.instagram.com/reel/DHIWcobT-1D/
+- 2026-12-15 — https://www.instagram.com/reel/DHJaugzthVC/
+- 2026-12-15 — https://www.instagram.com/reel/DHWZsymMOUl/
+- 2026-12-15 — https://www.instagram.com/reel/DH_edNFp0r4/
+- 2026-12-15 — https://www.instagram.com/reel/DI4f7Y8I85T/
+- 2026-12-15 — https://www.instagram.com/reel/DIVsNYNhesN/
+- 2026-12-15 — https://www.instagram.com/reel/DJTR2LCvO1a/
+- 2026-12-15 — https://www.instagram.com/reel/DJjfKvzBpii/
+- 2026-12-15 — https://www.instagram.com/reel/DJv_MEEInTQ/
+- 2026-12-15 — https://www.instagram.com/reel/DJwk8zoSL4H/
+- 2026-12-15 — https://www.instagram.com/reel/DKF-hUtTYL4/
+- 2026-12-15 — https://www.instagram.com/reel/DKb8dJAsxAR/
+- 2026-12-15 — https://www.instagram.com/reel/DKeGeLZPT51/
+- 2026-12-15 — https://www.instagram.com/reel/DKkwTfazrjI/
+- 2026-12-15 — https://www.instagram.com/reel/DKy-d38N0eQ/
+- 2026-12-15 — https://www.instagram.com/reel/DLKe0o7JgIf/
+- 2026-12-15 — https://www.instagram.com/reel/DLSLirmsF1O/
+- 2026-12-15 — https://www.instagram.com/reel/DLpYcQiojrv/
+- 2026-12-15 — https://www.instagram.com/reel/DLryndHTpFO/
+- 2026-12-15 — https://www.instagram.com/reel/DLvR0mzhlcO/
+- 2026-12-15 — https://www.instagram.com/reel/DLypZYVCX7b/
+- 2026-12-15 — https://www.instagram.com/reel/DMFpD70zAp-/
+- 2026-12-15 — https://www.instagram.com/reel/DMOLhuuxawS/
+- 2026-12-15 — https://www.instagram.com/reel/DMXdUMhNx5U/
+- 2026-12-15 — https://www.instagram.com/reel/DMh0yVdTIsV/
+- 2026-12-15 — https://www.instagram.com/reel/DMiNw-YA4yY/
+- 2026-12-15 — https://www.instagram.com/reel/DMnLcdKo5-d/
+- 2026-12-15 — https://www.instagram.com/reel/DN8sBD_gesM/
+- 2026-12-15 — https://www.instagram.com/reel/DNTfTrhsFTh/
+- 2026-12-15 — https://www.instagram.com/reel/DNU40blOMuI/
+- 2026-12-15 — https://www.instagram.com/reel/DNjTGaExm-k/
+- 2026-12-15 — https://www.instagram.com/reel/DNk1-_SCgSm/
+- 2026-12-15 — https://www.instagram.com/reel/DNq4OteI37I/
+- 2026-12-15 — https://www.instagram.com/reel/DNvWa7h2gC5/
+- 2026-12-15 — https://www.instagram.com/reel/DOL4VfoDr64/
+- 2026-12-15 — https://www.instagram.com/reel/DOOpNl_gDoM/
+- 2026-12-15 — https://www.instagram.com/reel/DOZ4IfBkWaF/
+- 2026-12-15 — https://www.instagram.com/reel/DOn6zduCTW6/
+- 2026-12-15 — https://www.instagram.com/reel/DPEJwpXD4ik/
+- 2026-12-15 — https://www.instagram.com/reel/DPv7BHlDS8M/
+- 2026-12-15 — https://www.instagram.com/reel/DQ8hqMuDF_S/
+- 2026-12-15 — https://www.instagram.com/reel/DQAI3UQjW5t/
+- 2026-12-15 — https://www.instagram.com/reel/DQSyDwUkvHx/
+- 2026-12-15 — https://www.instagram.com/reel/DQYDJjdD5_R/
+- 2026-12-15 — https://www.instagram.com/reel/DQcEAo7EhOR/
+- 2026-12-15 — https://www.instagram.com/reel/DQhgzzLiebe/
+- 2026-12-15 — https://www.instagram.com/reel/DQt27QKEQko/
+- 2026-12-15 — https://www.instagram.com/reel/DR5LG60kYmf/
+- 2026-12-15 — https://www.instagram.com/reel/DRGcR80DIz_/
+- 2026-12-15 — https://www.instagram.com/reel/DRH-KMPD7z3/
+- 2026-12-15 — https://www.instagram.com/reel/DRIbT_4CLPd/
+- 2026-12-15 — https://www.instagram.com/reel/DRR_6GijtXn/
+- 2026-12-15 — https://www.instagram.com/reel/DRmz8jpEzPl/
+- 2026-12-15 — https://www.instagram.com/reel/DRo_B8fDod2/
+- 2026-12-15 — https://www.instagram.com/reel/DRusVKBk7sv/
+- 2026-12-15 — https://www.instagram.com/reel/DSMq8-qgXeg/
+- 2026-12-15 — https://www.instagram.com/reel/DShIJ0bkq3V/
+- 2026-12-15 — https://www.instagram.com/reel/DSpXH6-iKrC/
+- 2026-12-15 — https://www.instagram.com/reel/DSvk26djHrR/
+- 2026-12-15 — https://www.instagram.com/reel/DSwbxWoDZJ1/
+- 2026-12-15 — https://www.instagram.com/reel/DT0OIVeAZ-Y/
+- 2026-12-15 — https://www.instagram.com/reel/DT4m62JDL7Y/
+- 2026-12-15 — https://www.instagram.com/reel/DTCrFSzFGg9/
+- 2026-12-15 — https://www.instagram.com/reel/DTIIem1kZw4/
+- 2026-12-15 — https://www.instagram.com/reel/DTeQ8jakvjJ/
+- 2026-12-15 — https://www.instagram.com/reel/DUVpeAljq9f/
+- 2026-12-15 — https://www.instagram.com/reel/DUWcM8SCXa_/
+- 2026-12-15 — https://www.instagram.com/reel/DUYx-BWkWpo/
+- 2026-12-15 — https://www.instagram.com/reel/DUvawwDgcQV/
+- 2026-12-15 — https://www.instagram.com/reel/DUyEAWdiVqw/
+- 2026-12-15 — https://www.instagram.com/reel/DV6Dn8dAg3H/
+- 2026-12-15 — https://www.instagram.com/reel/DVCX5vdElSw/
+- 2026-12-15 — https://www.instagram.com/reel/DVHJAn0Abkm/
+- 2026-12-15 — https://www.instagram.com/reel/DVcnggfEQDD/
+- 2026-12-15 — https://www.instagram.com/reel/DVtUvEzGgCC/
+- 2026-12-15 — https://www.instagram.com/reel/DWBbIy-ggBh/
+- 2026-12-15 — https://www.instagram.com/reel/DWcIFs7EVIh/
+- 2026-12-15 — https://www.instagram.com/reel/DWeIXC3DFc_/
+- 2026-12-15 — https://www.instagram.com/reel/DWk1GMMkuze/
+- 2026-12-15 — https://www.instagram.com/reel/DX1lO3BjNBE/
+- 2026-12-15 — https://www.instagram.com/reel/DX3IJkXvVid/
+- 2026-12-15 — https://www.instagram.com/reel/DXEeLuhg4DJ/
+- 2026-12-15 — https://www.instagram.com/reel/DXH1b2kkcVc/
+- 2026-12-15 — https://www.instagram.com/reel/DXJzrgcj3yT/
+- 2026-12-15 — https://www.instagram.com/reel/DXKju6IEZ_S/
+- 2026-12-15 — https://www.instagram.com/reel/DXO9VNBCMzq/
+- 2026-12-15 — https://www.instagram.com/reel/DXla-ETkw3N/
+- 2026-12-15 — https://www.instagram.com/reel/DY25Zd0TCSk/
+- 2026-12-15 — https://www.instagram.com/reel/DY4F5ycTGkz/
+- 2026-12-15 — https://www.instagram.com/reel/DY5SPASumP8/
+- 2026-12-15 — https://www.instagram.com/reel/DY9TXxWzkhO/
+- 2026-12-15 — https://www.instagram.com/reel/DY9W2CDAaiM/
+- 2026-12-15 — https://www.instagram.com/reel/DYCm2tJChgi/
+- 2026-12-15 — https://www.instagram.com/reel/DYOsTPbCO3Q/
+- 2026-12-15 — https://www.instagram.com/reel/DYR59VEiOBZ/
+- 2026-12-15 — https://www.instagram.com/reel/DYyicE3pEHb/
+- 2026-12-15 — https://www.instagram.com/reel/DZL4uzsIetq/
+- 2026-12-15 — https://www.instagram.com/reel/DZTB4MNjSkS/
+- 2026-12-15 — https://www.instagram.com/reel/DZUo4jrsdjb/
+- 2026-12-15 — https://www.instagram.com/reel/DZooVXJkSWt/
+- 2026-12-15 — https://www.instagram.com/reel/DZvXegQAf5j/
+- 2026-12-15 — https://www.instagram.com/reel/Da26e9CCpWX/
+- 2026-12-15 — https://www.instagram.com/reel/DaHqpstT6fj/
+- 2026-12-15 — https://www.instagram.com/reel/DaX9kSrzGy1/
+- 2026-12-15 — https://www.instagram.com/reel/Darb8XCBxeQ/
+- 2026-12-15 — https://www.instagram.com/reel/DasBG24KmCz/
+- 2026-12-15 — https://www.instagram.com/reel/Db0pv5hgxYS/
+- 2026-12-15 — https://www.instagram.com/reel/Db3vF3WvZql/
+- 2026-12-15 — https://www.instagram.com/reel/DbGP9GIq2gC/
+- 2026-12-15 — https://www.instagram.com/reel/DbTuF3KiL-I/
+- 2026-12-15 — https://www.instagram.com/reel/DbUsx0zSO6V/
+- 2026-12-15 — https://www.instagram.com/reel/DbahXKHvMeR/
+- 2026-12-15 — https://www.instagram.com/reel/DbaiIaiM6c0/
+- 2026-12-15 — https://www.instagram.com/reel/DbluAQ2TvDP/
+- 2026-12-15 — https://www.instagram.com/reel/DbnSiZYs-LC/
+- 2026-12-15 — https://www.instagram.com/reel/DbyIzEHjQjM/
+- 2026-12-15 — https://www.instagram.com/reel/Dc-T7edgc-b/
+- 2026-12-15 — https://www.instagram.com/reel/Dc5JTEvxs0X/
+- 2026-12-15 — https://www.instagram.com/reel/DcAjxPgp6DF/
+- 2026-12-15 — https://www.instagram.com/reel/DcCJ9QETOkk/
+- 2026-12-15 — https://www.instagram.com/reel/DcH40rHzPBp/
+- 2026-12-15 — https://www.instagram.com/reel/DcHDs1ulluA/
+- 2026-12-15 — https://www.instagram.com/reel/DcgRc7CgSlX/
+- 2026-12-15 — https://www.instagram.com/reel/Dct6_sNTh1d/
+- 2026-12-15 — https://www.instagram.com/reel/DctUHVfJaBd/
+- 2026-12-15 — https://www.instagram.com/reel/Dcvdt-DMKgx/
+- 2026-12-15 — https://www.instagram.com/reel/DcxY7rZv-_P/
+- 2026-12-15 — https://www.instagram.com/reel/Dd2JVxmOJAo/
+- 2026-12-15 — https://www.instagram.com/reel/DdD4fPODWNW/
+- 2026-12-15 — https://www.instagram.com/reel/DdLBiZ3BrQM/
+- 2026-12-15 — https://www.instagram.com/reel/DdMjuxPjZo8/
+- 2026-12-15 — https://www.instagram.com/reel/DdPKANpCXBE/
+- 2026-12-15 — https://www.instagram.com/reel/DdTrC4uKrig/
+- 2026-12-15 — https://www.instagram.com/reel/DdXUkzPE40f/
+- 2026-12-15 — https://www.instagram.com/reel/De2SADUxHgw/
+- 2026-12-15 — https://www.instagram.com/reel/De5dsuzDx6X/
+- 2026-12-15 — https://www.instagram.com/reel/De6cx6MRxbZ/
+- 2026-12-15 — https://www.instagram.com/reel/De8U1GOP4J6/
+- 2026-12-15 — https://www.instagram.com/reel/De9nXY4zTP1/
+- 2026-12-15 — https://www.instagram.com/reel/DeE_ecpDFNV/
+- 2026-12-15 — https://www.instagram.com/reel/DeGVfTOqDlu/
+- 2026-12-15 — https://www.instagram.com/reel/Dea3h-jz7w3/
+- 2026-12-15 — https://www.instagram.com/reel/DeemfnmhFES/
+- 2026-12-15 — https://www.instagram.com/reel/DegbPrKjC13/
+- 2026-12-15 — https://www.instagram.com/reel/Deibz1qFJBr/
+- 2026-12-15 — https://www.instagram.com/reel/DemG3KsJGSr/
+- 2026-12-15 — https://www.instagram.com/reel/Deo8_K2J_hh/
+- 2026-12-15 — https://www.instagram.com/reel/DepeXLvggV5/
+- 2026-12-15 — https://www.instagram.com/reel/DevlBpNzkA3/
+- 2026-12-15 — https://www.instagram.com/reel/DewLrXWILrD/
+- 2026-12-15 — https://www.instagram.com/reel/DewiDckJw7I/
+- 2026-12-15 — https://www.instagram.com/reel/Dey1TbdMVM1/
+- 2026-12-15 — https://www.instagram.com/reel/Dey8EwBgmnr/
+- 2026-12-15 — https://www.instagram.com/reel/DezZsD7oGUi/
+- 2026-12-15 — https://www.instagram.com/reel/Df4w92yu7-k/
+- 2026-12-15 — https://www.instagram.com/reel/Df7I02Gsj5L/
+- 2026-12-15 — https://www.instagram.com/reel/Df7PFjqoKwN/
+- 2026-12-15 — https://www.instagram.com/reel/Df7kbGbGcVi/
+- 2026-12-15 — https://www.instagram.com/reel/DfLTRAnjYMz/
+- 2026-12-15 — https://www.instagram.com/reel/DfacvOBtIqW/
+- 2026-12-15 — https://www.instagram.com/reel/DfaexJAigAP/
+- 2026-12-15 — https://www.instagram.com/reel/DfcTha3tVPW/
+- 2026-12-15 — https://www.instagram.com/reel/DfcWM8gDOea/
+- 2026-12-15 — https://www.instagram.com/reel/DfczSkhKKNe/
+- 2026-12-15 — https://www.instagram.com/reel/DfdhtpODJB2/
+- 2026-12-15 — https://www.instagram.com/reel/DfhX83Hsh36/
+- 2026-12-15 — https://www.instagram.com/reel/DfprGKevvg3/
+- 2026-12-15 — https://www.instagram.com/reel/Dfs2pMOAwwc/
+- 2026-12-15 — https://www.instagram.com/reel/DfsVYvhHrha/
+- 2026-12-15 — https://www.instagram.com/reel/Dfxe65kTmRN/
+- 2026-12-15 — https://www.instagram.com/reel/DfxjJckMDGF/
+- 2026-12-15 — https://www.instagram.com/reel/DfySUNTKrYL/
+- 2026-12-15 — https://www.instagram.com/reel/Dg0r3Xzp9k3/
+- 2026-12-15 — https://www.instagram.com/reel/Dg3TMIHzXs-/
+- 2026-12-15 — https://www.instagram.com/reel/Dg3bmUzTOBV/
+- 2026-12-15 — https://www.instagram.com/reel/Dg5JjTrIMnD/
+- 2026-12-15 — https://www.instagram.com/reel/Dg81CRDBpHf/
+- 2026-12-15 — https://www.instagram.com/reel/DgGFddboAHS/
+- 2026-12-15 — https://www.instagram.com/reel/DgJyLkNmuRI/
+- 2026-12-15 — https://www.instagram.com/reel/DgLRVdyRjSj/
+- 2026-12-15 — https://www.instagram.com/reel/DgQmcBIP_HQ/
+- 2026-12-15 — https://www.instagram.com/reel/DgRC2UpJdbq/
+- 2026-12-15 — https://www.instagram.com/reel/DgSi8NcOEw_/
+- 2026-12-15 — https://www.instagram.com/reel/DgSy16bpJIk/
+- 2026-12-15 — https://www.instagram.com/reel/DgSy8iSSv42/
+- 2026-12-15 — https://www.instagram.com/reel/DgZRVmQFhvD/
+- 2026-12-15 — https://www.instagram.com/reel/DgcnwYfS6t_/
+- 2026-12-15 — https://www.instagram.com/reel/DgfzwqIO7l7/
+- 2026-12-15 — https://www.instagram.com/reel/DgoKZAUtQ9I/
+- 2026-12-15 — https://www.instagram.com/reel/DgtvHmspRsd/
+- 2026-12-15 — https://www.instagram.com/reel/Dgvy-aOgp7u/
+- 2026-12-15 — https://www.youtube.com/watch?v=9jBic4IDfxA
+- 2026-12-15 — https://www.youtube.com/watch?v=HqPDRa7i97s
+- 2026-12-15 — https://www.youtube.com/watch?v=Wcxw3BPSt3A
+- 2026-12-15 — https://www.youtube.com/watch?v=I66_LmOTlSk
+- 2026-12-15 — https://www.youtube.com/watch?v=cNdMOXCvkZU
+- 2026-12-15 — https://www.youtube.com/watch?v=FjpnOstqBvs
+- 2026-12-15 — https://www.youtube.com/watch?v=9HMLRfEDt04
+- 2026-12-15 — https://www.youtube.com/watch?v=PLZRzKMxsqE
+- 2026-12-15 — https://www.youtube.com/watch?v=94o1KR4_kZ4
+- 2026-12-15 — https://www.youtube.com/watch?v=CdyTIng0M8Q
+- 2026-12-15 — https://www.youtube.com/watch?v=fH_6iL2EmHM
+- 2026-12-15 — https://www.youtube.com/watch?v=eraB3u3e7aM
+- 2026-12-15 — https://www.youtube.com/watch?v=IEzXnUx77xI
+- 2026-12-15 — https://www.youtube.com/watch?v=yqmd1KL8-3A
+- 2026-12-15 — https://www.youtube.com/watch?v=pvdhQnetu9o
+- 2026-12-15 — https://www.youtube.com/watch?v=WV62H7BAeFs
+- 2026-12-15 — https://www.youtube.com/watch?v=eSpXBitApjY
+- 2026-12-15 — https://www.youtube.com/watch?v=wuwRxGX3Wv4
+- 2026-12-15 — https://www.youtube.com/watch?v=J0ydlAqg6_8
+- 2026-12-15 — https://www.youtube.com/watch?v=UrdttNHq9tg
+- 2026-12-15 — https://www.youtube.com/watch?v=nxZHcKhU-cI
+- 2026-12-15 — https://www.youtube.com/watch?v=e4z8_dpCogQ
+- 2026-12-15 — https://www.youtube.com/watch?v=vVdHxadCuNM
+- 2026-12-15 — https://www.youtube.com/watch?v=v0t5EGhqEF4
+- 2026-12-15 — https://www.youtube.com/watch?v=Ucw34zTL2lM
+- 2026-12-15 — https://www.youtube.com/watch?v=_ztZOkHpaD4
+- 2026-12-15 — https://www.youtube.com/watch?v=9jRZIqPQHm8
+- 2026-12-15 — https://www.youtube.com/watch?v=jN3TIBIQlac
+- 2026-12-15 — https://www.youtube.com/watch?v=pW4WBaIGqqg
+- 2026-12-15 — https://www.youtube.com/watch?v=6OQHNez-dIg
+- 2026-12-15 — https://www.youtube.com/watch?v=FSmeb2A--cw
+- 2026-12-15 — https://www.youtube.com/watch?v=GssTJHcgS3E
+- 2026-12-15 — https://www.youtube.com/watch?v=KM1RVmkrazA
+- 2026-12-15 — https://www.youtube.com/watch?v=ckgvwH6bNv4
+- 2026-12-15 — https://www.youtube.com/watch?v=qLmNqRTddIM
+- 2026-12-15 — https://www.youtube.com/watch?v=wkKqXQsRl_c
+- 2026-12-15 — https://www.youtube.com/watch?v=aahLI1bIe-c
+- 2026-12-15 — https://www.youtube.com/watch?v=LWQ1OGAvJqc
+- 2026-12-15 — https://www.youtube.com/watch?v=MLpnSBoAODw
+- 2026-12-15 — https://www.youtube.com/watch?v=fTcxpb1n6zs
+- 2026-12-15 — https://www.youtube.com/watch?v=2N4hEbcX2N8
+- 2026-12-15 — https://www.youtube.com/watch?v=WEkiiN9pqOs
+- 2026-12-15 — https://www.youtube.com/watch?v=HiJ0bUTLFTE
+- 2026-12-15 — https://www.youtube.com/watch?v=PE-K1uoq35c
+- 2026-12-15 — https://www.youtube.com/watch?v=NyD3gWx608k
+- 2026-12-15 — https://www.youtube.com/watch?v=bA45FGVrr2s
+- 2026-12-15 — https://www.youtube.com/watch?v=MF3tJv0qL9Q
+- 2026-12-15 — https://www.youtube.com/watch?v=cRbD1WPpDuo
+- 2026-12-15 — https://www.youtube.com/watch?v=ZbVmyH9NVnk
+- 2026-12-15 — https://www.youtube.com/watch?v=4fgJDNb2XdQ
+- 2026-12-15 — https://www.youtube.com/watch?v=ircaXlm45vw
+- 2026-12-15 — https://www.youtube.com/watch?v=09SIc6HLw4w
+- 2026-12-15 — https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0199331
+- 2026-12-15 — https://www.cambridge.org/core/journals/applied-psycholinguistics/article/abs/why-subtitle-speed-matters-evidence-from-word-skipping-and-rereading/A7DB0CBF5910353143738CF9C1721317
+- 2026-12-15 — https://research-management.mq.edu.au/ws/portalfiles/portal/184846364/178461165_AV.pdf
+- 2026-12-15 — https://ausit.org/blog/fast-subtitles-cause-superficial-reading-evidence-from-eye-movements/
+- 2026-12-15 — https://discovery.ucl.ac.uk/10227951/1/The%20impact%20of%20subtitle%20speed%20on%20viewers%20%20a%20mixed-methods%20eye-tracking%20study%20on%20Chinese%20interlingual%20subtitling.pdf
+- 2026-12-15 — https://www.sawanyadesign.com/read/what-reading-research-says-about-type
+- 2026-12-15 — https://www.superside.com/knowledge/easiest-to-read-fonts
+- 2026-12-15 — https://muffingroup.com/blog/easiest-fonts-to-read/
+- 2026-12-15 — https://prestoreader.com/blog/best-font-for-reading/
+- 2026-12-15 — https://tryclew.io/tools/color-contrast-checker
+- 2026-12-15 — https://accessibility.build/guides/apca-vs-wcag-contrast
+- 2026-12-15 — https://skillmd.com/skills/izynu/contrast-auditor
+- 2026-12-15 — https://coolcolor.space/guides/apca-vs-wcag
+- 2026-12-15 — https://lucky.graphics/learn/apca-vs-wcag-contrast-ratio-guide-2026/
+- 2026-12-15 — https://pypi.org/project/sprezzature-colors/1.5.0/
+- 2026-12-15 — https://www.alibaba.com/product-insights/ai-powered-color-blindness-simulators-for-designers-vs-browser-extensions-do-they-model-real-world-screen-variance-accurately.html
+- 2026-12-15 — https://web.dev/learn/design/accessibility?authuser=3&%3Bhl=vi
+- 2026-12-15 — https://toolsana.com/tools/color-blindness-simulator/
+- 2026-12-15 — https://thinking-framework-skills.productonpurpose.com/library/forced-connections/
+- 2026-12-15 — https://sparks-education.app/guides/forced-connections-technique/
+- 2026-12-15 — https://creativitydrills.com/blog/idea-generation
+- 2026-12-15 — https://fourweekmba.com/forced-connections/
+- 2026-12-15 — https://www.edgechat.ai/all-caps.
+- 2026-12-15 — http://punctumreader.com/en/blog/does-all-caps-slow-reading
+- 2026-12-15 — https://www.syrahdesign.com/blog/why-are-all-caps-harder-to-read
+- 2026-12-15 — https://pmc.ncbi.nlm.nih.gov/articles/PMC2016788/
+- 2026-12-15 — https://sajjad.me/blog/why-avoid-all-caps-text
+- 2026-12-15 — https://thinking-framework-skills.productonpurpose.com/frameworks/think-scamper/
+- 2026-12-15 — https://www.edgepedia.org/scamper
+- 2026-12-15 — https://www.researchgate.net/publication/358115689_Stimulating_Creativity_Examining_the_Effectiveness_of_Four_Cognitive-based_Creativity_Techniques
+- 2026-12-15 — https://www.tandfonline.com/doi/epdf/10.1080/02635143.2025.2575910
+- 2026-12-15 — https://www.researchgate.net/publication/373453665_Sparking_creativity_in_Entrepreneurship_courses_The_effect_of_using_the_SCAMPER_technique_in_Brainstorming_sessions
+- 2026-12-15 — https://creativitydrills.com/blog/morphological-analysis
+- 2026-12-15 — https://www.si-labs.com/en/articles/morphological-box
+- 2026-12-15 — https://umbrex.com/resources/frameworks/problem-solving-frameworks/morphological-analysis/
+- 2026-12-15 — https://www.thinknavi.ai/en/tools-en/morphological-analysis-explore-combinations/
+- 2026-12-15 — https://thelaunchpadincubator.com/blog/brainstorming-doesnt-work
+- 2026-12-15 — https://research.mental-momentum.ai/r/what-research-says-about-brainstorming-jbngs4
+- 2026-12-15 — https://dev.to/mahmudhasan/how-to-run-a-brainstorming-session-that-actually-works-4o14
+- 2026-12-15 — https://thelaunchpadincubator.com/blog/brainstorming-techniques
+- 2026-12-15 — https://library.imaging.org/admin/apis/public/api/ist/website/downloadArticle/ei/38/10/HVEI-223
+- 2026-12-15 — https://theoffkeybard.com/bards-desk/technology/why-are-some-phone-screens-easy-to-see-in-sunlight-while-others-become-mirrors
+- 2026-12-15 — https://tzroms.tzlabs.in/articles/ips-contrast-ratio-1500-vs-oled-infinity.html
+- 2026-12-15 — https://cs.uwaterloo.ca/~dvogel/gi2026/papers/1075b.pdf
+- 2026-12-15 — https://www.instagram.com/reel/DeKK17BEZtb/
+- 2026-12-15 — https://www.instagram.com/p/DgmvSkbk6K8/
+- 2026-12-15 — https://www.instagram.com/reel/Dfhn9wszBhR/
+- 2026-12-15 — https://www.instagram.com/reel/Dfc59rPsETD/
+- 2026-12-15 — https://www.instagram.com/p/DgP0JTdE3KX/
+- 2026-12-15 — https://www.instagram.com/reel/DfFMDYdqipD/
+- 2026-12-15 — https://www.instagram.com/reel/De9rQeqt-R9/
+- 2026-12-15 — https://www.instagram.com/reel/DewnDxboesp/
+- 2026-12-15 — https://www.instagram.com/reel/Dg4K_CNPQYE/
+- 2026-12-15 — https://www.instagram.com/p/Dgupqf1kz4J/
+- 2026-12-15 — https://www.instagram.com/reel/Dfh6qaPp-yg/
+- 2026-12-15 — https://www.instagram.com/p/DgZiNgdk3Dv/
+- 2026-12-15 — https://www.instagram.com/reel/Df4WV8tRrVU/
+- 2026-12-15 — https://www.instagram.com/reel/Dg8OFQ4Cz11/
+- 2026-12-15 — https://www.instagram.com/reel/DgXzJNySAXZ/
+- 2026-12-15 — https://www.instagram.com/p/DgR9WW9k6qJ/
+- 2026-12-15 — https://www.instagram.com/reel/DfsfkA6Tzmy/
+- 2026-12-15 — https://www.instagram.com/p/Dge_8VUkxE_/
+- 2026-12-15 — https://www.instagram.com/reel/DgFxBgPSniv/
+- 2026-12-15 — https://www.instagram.com/reel/Dg7hTKJolxP/
+- 2026-12-15 — https://www.instagram.com/reel/DgsLr5Eo71L/
+- 2026-12-15 — https://www.instagram.com/reel/DgQXYkcCiYm/
+- 2026-12-15 — https://www.instagram.com/reel/DfG0fgEtkdf/
+- 2026-12-15 — https://www.instagram.com/reel/DebBygxvtPy/
+- 2026-12-15 — https://www.instagram.com/reel/DdTJToehue1/
+- 2026-12-15 — https://www.instagram.com/reel/Dah99y1JsBG/
+- 2026-12-15 — https://www.instagram.com/reel/Dgz5-tyBbLy/
+- 2026-12-15 — https://www.instagram.com/p/DgcAFRzBzax/
+- 2026-12-15 — https://www.instagram.com/reel/Dfh0GtttgsF/
+- 2026-12-15 — https://www.instagram.com/reel/DfG6rPDNwq5/
+- 2026-12-15 — https://www.instagram.com/reel/DeB9vyposfu/
+- 2026-12-15 — https://www.instagram.com/reel/DbR4syfRHbs/
+- 2026-12-15 — https://www.instagram.com/reel/Dg6YaKoQf1p/
+- 2026-12-15 — https://www.instagram.com/p/Dgy8SoqEtLe/
+- 2026-12-15 — https://www.instagram.com/reel/DgXd06jMSO0/
+- 2026-12-15 — https://www.instagram.com/reel/DdB5FNTMaUR/
+- 2026-12-15 — https://www.instagram.com/reel/DgnjnnnFM1F/
+- 2026-12-15 — https://www.instagram.com/p/Df0F8jckUVP/
+- 2026-12-15 — https://www.instagram.com/p/DfvtkWWkyJf/
+- 2026-12-15 — https://www.instagram.com/p/DfxhwT0ltip/
+- 2026-12-15 — https://www.instagram.com/p/Dfb1Ql0jJ8t/
+- 2026-12-15 — https://www.instagram.com/reel/DWwTv07E3YX/
+- 2026-12-15 — https://www.instagram.com/reel/DdeH6agIzty/
+- 2026-12-15 — https://www.instagram.com/reel/Dgfmsz9uBed/
+- 2026-12-15 — https://www.instagram.com/p/DgcVf-IExZs/
+- 2026-12-15 — https://www.instagram.com/reel/DdjEJgeodsS/
+- 2026-12-15 — https://www.instagram.com/reel/DaiZb4cIIPE/
+- 2026-12-15 — https://www.instagram.com/reel/DYvEyl7zKto/
+- 2026-12-15 — https://www.instagram.com/reel/DZEY3ddyKJD/
+- 2026-12-15 — https://www.instagram.com/reel/DVwMP9sj9Lx/
+- 2026-12-15 — https://www.instagram.com/reel/DSg3IXaEmGe/
+- 2026-12-15 — https://www.instagram.com/reel/Dg6dpNXM7no/
+- 2026-12-15 — https://www.instagram.com/reel/DgFh7ies87v/
+- 2026-12-15 — https://www.instagram.com/p/Df6oVKzgCEa/
+- 2026-12-15 — https://www.instagram.com/reel/DepN5upILPk/
+- 2026-12-15 — https://www.instagram.com/reel/Dcdj2jhpdT5/
+- 2026-12-15 — https://www.instagram.com/reel/DaX6wC7Kn4p/
+- 2026-12-15 — https://www.instagram.com/reel/DYDBc8YT99G/
+- 2026-12-15 — https://www.instagram.com/reel/DZJxDiQyw2Z/
+- 2026-12-15 — https://www.instagram.com/reel/DYwXoBSui5p/
+- 2026-12-15 — https://www.instagram.com/reel/DYHn59WK30d/
+- 2026-12-15 — https://www.instagram.com/reel/DWVeZH-kYyT/
+- 2026-12-15 — https://www.instagram.com/reel/DVbJFSfE5UN/
+- 2026-12-15 — https://www.instagram.com/reel/DVTRQR5DWDp/
+- 2026-12-15 — https://www.instagram.com/reel/DVIdO9IDQwT/
+- 2026-12-15 — https://www.instagram.com/reel/DUhwL5sDEQc/
+- 2026-12-15 — https://www.instagram.com/reel/DUDEIJIEbuH/
+- 2026-12-15 — https://www.instagram.com/reel/DTmxUX_Eqq4/
+- 2026-12-15 — https://www.instagram.com/reel/DR2jJfpDaBb/
+- 2026-12-15 — https://www.instagram.com/reel/DS8_ritkwhJ/
+- 2026-12-15 — https://www.instagram.com/reel/DS5KwTpErJA/
+- 2026-12-15 — https://www.instagram.com/reel/DSDYcwXDa3d/
+- 2026-12-15 — https://www.instagram.com/reel/Dg4K06nAR9K/
+- 2026-12-15 — https://www.instagram.com/reel/Dg2yJxASPNV/
+- 2026-12-15 — https://www.instagram.com/reel/DgJxKegKnP6/
+- 2026-12-15 — https://www.instagram.com/reel/DemeFMVoXxc/
+- 2026-12-15 — https://www.instagram.com/reel/DgiG9xXtVQy/
+- 2026-12-15 — https://www.instagram.com/p/Dfu1v5SRJzx/
+- 2026-12-15 — https://www.instagram.com/reel/Dc_3QnWoiSu/
+- 2026-12-15 — https://www.instagram.com/reel/DgHSXaxguQn/
+- 2026-12-15 — https://www.instagram.com/reel/DgHGIfBo2Ih/
+- 2026-12-15 — https://www.instagram.com/reel/DgDZhszkdxo/
+- 2026-12-15 — https://www.instagram.com/p/DfufP31EkoV/
+- 2026-12-15 — https://www.instagram.com/p/DfjvOWBj9aC/
+- 2026-12-15 — https://www.instagram.com/reel/DeZzNXlTELF/
+- 2026-12-15 — https://www.instagram.com/reel/Dbda2xnRa4t/
+- 2026-12-15 — https://www.instagram.com/reel/DbGfSu9vN3I/
+- 2026-12-15 — https://www.instagram.com/reel/DapcJLfRx6K/
+- 2026-12-15 — https://www.instagram.com/reel/DaUjTI6s7Yh/
+- 2026-12-15 — https://www.instagram.com/reel/DaNU3QgTHfX/
+- 2026-12-15 — https://www.instagram.com/reel/DZmz2jVSUd3/
+- 2026-12-15 — https://www.instagram.com/reel/DYcrNmiBli3/
+- 2026-12-15 — https://www.instagram.com/reel/DYBtWWxp6sD/
+- 2026-12-15 — https://www.instagram.com/reel/DX1VISEP7Pj/
+- 2026-12-15 — https://www.instagram.com/reel/DZaOr9mxjUd/
+- 2026-12-15 — https://www.instagram.com/reel/DWy5l7CxpUm/
+- 2026-12-15 — https://www.instagram.com/reel/DWb4KsYiImc/
+- 2026-12-15 — https://www.instagram.com/reel/DVBCXMECGkC/
+- 2026-12-15 — https://www.instagram.com/reel/DUal_wWkg4X/
+- 2026-12-15 — https://www.instagram.com/reel/DTdOsniiXv7/
+- 2026-12-15 — https://www.instagram.com/reel/DS_7Y9KCRbn/
+- 2026-12-15 — https://www.instagram.com/reel/DVqBRfdkWDa/
+- 2026-12-15 — https://www.instagram.com/reel/DVbyPlJDVdM/
+- 2026-12-15 — https://www.instagram.com/reel/DVTLhsbDbWj/
+- 2026-12-15 — https://www.instagram.com/reel/DVNqhx3EyCG/
+- 2026-12-15 — https://www.instagram.com/reel/DVLXkCxD96H/
+- 2026-12-15 — https://www.instagram.com/reel/DVB5HOdDFnR/
+- 2026-12-15 — https://www.instagram.com/reel/DUdFdTekzOa/
+- 2026-12-15 — https://www.instagram.com/reel/DUH2Mg-E89v/
+- 2026-12-15 — https://www.instagram.com/reel/DT5fXiTEuVK/
+- 2026-12-15 — https://www.instagram.com/reel/DTDJrgYE5tk/
+- 2026-12-15 — https://www.instagram.com/reel/DRY_4HpD66L/
+- 2026-12-15 — https://www.instagram.com/reel/DQzGOzhjVla/
+- 2026-12-15 — https://www.instagram.com/reel/DR-Oiisk7vh/
+- 2026-12-15 — https://www.instagram.com/reel/DPOkRpLEuDd/
+- 2026-12-15 — https://www.instagram.com/reel/DLxUVcGTJE6/
+- 2026-12-15 — https://www.instagram.com/reel/DfWt_wpPQzN/
+- 2026-12-15 — https://www.instagram.com/reel/Df9ImhIupsP/
+- 2026-12-15 — https://www.instagram.com/reel/DfrvfXJhGFB/
+- 2026-12-15 — https://www.instagram.com/reel/DdiKs-QuVbs/
+
+## Sweep 2026-12-16
+- 2026-12-16 — https://www.instagram.com/reel/DZftVtnFNZi/
+- 2026-12-16 — https://www.instagram.com/reel/DXZMO7bklZD/
+- 2026-12-16 — https://www.instagram.com/reel/DXCEnV_R-Qm/
+- 2026-12-16 — https://www.instagram.com/reel/DZpkqWjMGpJ/
+- 2026-12-16 — https://www.instagram.com/reel/DOdINx6Eaud/
+- 2026-12-16 — https://www.instagram.com/reel/DPiedAGkjFp/
+- 2026-12-16 — https://www.instagram.com/reel/DNxSvvcVGq7/
+- 2026-12-16 — https://www.instagram.com/reel/DYACgLRxfVZ/
+- 2026-12-16 — https://www.instagram.com/reel/DKHc5CYhHVs/
+- 2026-12-16 — https://www.instagram.com/reel/DWys6QHk8Ld/
+- 2026-12-16 — https://www.instagram.com/reel/DKoMXAopdfZ/
+- 2026-12-16 — https://www.instagram.com/reel/DIASuOcSHJH/
+- 2026-12-16 — https://www.instagram.com/reel/DSE_1uWDfxf/
+- 2026-12-16 — https://www.instagram.com/reel/DQO-0ANkUy9/
+- 2026-12-16 — https://www.instagram.com/reel/DHWAbu3KJ8J/
+- 2026-12-16 — https://www.instagram.com/reel/DT-5ostDIYx/
+- 2026-12-16 — https://www.instagram.com/reel/DHB0yXUvE-N/
+- 2026-12-16 — https://www.instagram.com/reel/DIJrriLpljr/
+- 2026-12-16 — https://www.instagram.com/reel/DLImgsSCP8M/
+- 2026-12-16 — https://www.instagram.com/reel/DJRN95Jpi3b/
+- 2026-12-16 — https://www.instagram.com/reel/DHd5stTyiTP/
+- 2026-12-16 — https://www.instagram.com/reel/DYBk64pRQ5q/
+- 2026-12-16 — https://www.instagram.com/reel/DLZc8oJzWKO/
+- 2026-12-16 — https://www.instagram.com/reel/DaSwTEWSav1/
+- 2026-12-16 — https://www.instagram.com/reel/DRY_uRRE12s/
+- 2026-12-16 — https://www.instagram.com/reel/DK2R4OEzpvJ/
+- 2026-12-16 — https://www.instagram.com/reel/DH5B_JvJbMs/
+- 2026-12-16 — https://www.instagram.com/reel/DKh0vLnzWHK/
+- 2026-12-16 — https://www.instagram.com/reel/DMcjfFqonyr/
+- 2026-12-16 — https://www.instagram.com/reel/DNm3YBvKuof/
+- 2026-12-16 — https://www.instagram.com/reel/DW6IYLBDT1L/
+- 2026-12-16 — https://www.instagram.com/reel/DM7Gt72ysdR/
+- 2026-12-16 — https://www.instagram.com/reel/DOlY59qgYKc/
+- 2026-12-16 — https://www.instagram.com/reel/DQiq2VpiKy8/
+- 2026-12-16 — https://www.instagram.com/reel/DM2lptnoXzR/
+- 2026-12-16 — https://www.instagram.com/reel/DMxUqV3oMuG/
+- 2026-12-16 — https://www.instagram.com/reel/DMc5gj0sLXi/
+- 2026-12-16 — https://www.instagram.com/reel/DIjLcQlTUQV/
+- 2026-12-16 — https://www.instagram.com/reel/DNlc_CnMpVL/
+- 2026-12-16 — https://www.instagram.com/reel/DE_fumkIPcG/
+- 2026-12-16 — https://www.instagram.com/reel/DIeVwtryYwp/
+- 2026-12-16 — https://www.instagram.com/reel/DEJVNBigQcd/
+- 2026-12-16 — https://www.instagram.com/reel/DJvU6y1IfLw/
+- 2026-12-16 — https://www.youtube.com/watch?v=LkpPB39UhdQ
+- 2026-12-16 — https://www.youtube.com/watch?v=V5GxWks4N_E
+- 2026-12-16 — https://www.youtube.com/watch?v=Y1m1YAsT9-M
+- 2026-12-16 — https://www.youtube.com/watch?v=mfvdXlE46ts
+- 2026-12-16 — https://www.youtube.com/watch?v=NdXggt_9QtM
+- 2026-12-16 — https://www.youtube.com/watch?v=Xqy9L-88wcw
+- 2026-12-16 — https://www.youtube.com/watch?v=LmXpbP7dD48
+- 2026-12-16 — https://www.youtube.com/watch?v=cO2F1r0XPdo
+- 2026-12-16 — https://www.youtube.com/watch?v=BLKhZBNCnYc
+- 2026-12-16 — https://www.youtube.com/watch?v=e6sTlmdqE00
+- 2026-12-16 — https://www.youtube.com/watch?v=8Mt_oCssUwA
+- 2026-12-16 — https://www.youtube.com/watch?v=UgietmMXLlI
+- 2026-12-16 — https://www.youtube.com/watch?v=KEH5jfe8J9w
+- 2026-12-16 — https://www.youtube.com/watch?v=6ICVZCvNLPY
+- 2026-12-16 — https://www.youtube.com/watch?v=Hzi9VMmS4qg
+- 2026-12-16 — https://www.youtube.com/watch?v=G6EcdTEnb2U
+- 2026-12-16 — https://www.youtube.com/watch?v=EI6dhULX18U
+- 2026-12-16 — https://www.youtube.com/watch?v=8i3WzfJgih0
+- 2026-12-16 — https://www.youtube.com/watch?v=ZqCoU6nSnrg
+- 2026-12-16 — https://www.youtube.com/watch?v=ujGAaSFY-TM
+- 2026-12-16 — https://www.youtube.com/watch?v=WlRt8Ov4kBk
+- 2026-12-16 — https://www.youtube.com/watch?v=m8J7t1JXCLA
+- 2026-12-16 — https://www.youtube.com/watch?v=2WpMXbG-gkU
+- 2026-12-16 — https://www.youtube.com/watch?v=ltpvWSExx_A
+- 2026-12-16 — https://www.youtube.com/watch?v=Og___RylEqI
+- 2026-12-16 — https://www.youtube.com/watch?v=-DKDlJ6_jpI
+- 2026-12-16 — https://www.youtube.com/watch?v=PZuPU_Qhz5Q
+- 2026-12-16 — https://www.youtube.com/watch?v=Ho5YNMibcsg
+- 2026-12-16 — https://www.youtube.com/watch?v=yBmAp049gbE
+- 2026-12-16 — https://www.youtube.com/watch?v=IPW-MF8Kp0I
+- 2026-12-16 — https://www.youtube.com/watch?v=e5lVU2jfZDs
+- 2026-12-16 — https://www.youtube.com/watch?v=rCyc1pF6hvo
+- 2026-12-16 — https://www.youtube.com/watch?v=RMBzR2DnEss
+- 2026-12-16 — https://www.youtube.com/watch?v=uGx4CzoHQpI
+- 2026-12-16 — https://www.youtube.com/watch?v=pSHzpvWx__E
+- 2026-12-16 — https://www.youtube.com/watch?v=QeatwFErqi4
+- 2026-12-16 — https://www.youtube.com/watch?v=6uadZRRVBkk
+- 2026-12-16 — https://www.youtube.com/watch?v=NHEi1Q9K58w
+- 2026-12-16 — https://www.youtube.com/watch?v=nlWcTZwKsas
+- 2026-12-16 — https://www.youtube.com/watch?v=vgq14_IqdYM
+- 2026-12-16 — https://www.youtube.com/watch?v=2byPP_9F0-Q
+- 2026-12-16 — https://www.youtube.com/watch?v=1ZwdXgm-jMI
+- 2026-12-16 — https://www.youtube.com/watch?v=onQoYdxWXdA
+- 2026-12-16 — https://www.youtube.com/watch?v=DZKFPqeuXRU
+- 2026-12-16 — https://www.youtube.com/watch?v=AOQghrebUn0
+- 2026-12-16 — https://www.youtube.com/watch?v=gE7JDxebBfw
+- 2026-12-16 — https://www.youtube.com/watch?v=AGesgObgvBs
+- 2026-12-16 — https://www.youtube.com/watch?v=zo1j15Yj53Q
+- 2026-12-16 — https://www.youtube.com/watch?v=58Tk0TaMc-A
+- 2026-12-16 — https://www.youtube.com/watch?v=DcQVivFjCx4
+- 2026-12-16 — https://www.youtube.com/watch?v=jGsYiOHpgwE
+- 2026-12-16 — https://www.youtube.com/watch?v=beDlynbadeQ
+- 2026-12-16 — https://www.youtube.com/watch?v=lNwQ-uJYmC8
+- 2026-12-16 — https://www.youtube.com/watch?v=J_jYyD5Iz08
+- 2026-12-16 — https://www.youtube.com/watch?v=0WeesXrOkk0
+- 2026-12-16 — https://www.youtube.com/watch?v=8xkEICotpOM
+- 2026-12-16 — https://www.youtube.com/watch?v=8revBMaz7vg
+- 2026-12-16 — https://www.youtube.com/watch?v=NJfsrvvCf_s
+- 2026-12-16 — https://www.youtube.com/watch?v=NubQFtJJaGY
+- 2026-12-16 — https://www.youtube.com/watch?v=2ADsgfNbpNc
+- 2026-12-16 — https://www.youtube.com/watch?v=mEm68phT3hw
+- 2026-12-16 — https://www.youtube.com/watch?v=s4xiz2e6y9Y
+- 2026-12-16 — https://www.youtube.com/watch?v=pd8v4r1IzU4
+- 2026-12-16 — https://www.youtube.com/watch?v=mNrPjPs_810
+- 2026-12-16 — https://www.youtube.com/watch?v=wWgn9wI_2lw
+- 2026-12-16 — https://www.youtube.com/watch?v=W9Nw0xPsK1g
+- 2026-12-16 — https://www.youtube.com/watch?v=h2vEhYNwt_8
+- 2026-12-16 — https://www.youtube.com/watch?v=Mg7FBhbFRpw
+- 2026-12-16 — https://www.youtube.com/watch?v=nmOPBzEQ34Y
+- 2026-12-16 — https://www.youtube.com/watch?v=R0vej3Js-Cg
+- 2026-12-16 — https://www.youtube.com/watch?v=Fro4U7iJuKE
+- 2026-12-16 — https://www.youtube.com/watch?v=u-v-R3UBcyg
+- 2026-12-16 — https://www.youtube.com/watch?v=EKRVdp-Ce3w
+- 2026-12-16 — https://www.youtube.com/watch?v=XOLCHweUDjY
+- 2026-12-16 — https://www.youtube.com/watch?v=HEchr5EsUKg
+- 2026-12-16 — https://www.youtube.com/watch?v=7I50PECz7SU
+- 2026-12-16 — https://www.youtube.com/watch?v=pNIYikmYsyw
+- 2026-12-16 — https://www.youtube.com/watch?v=As7abwNhG7Y
+- 2026-12-16 — https://www.youtube.com/watch?v=aVJUTxrRL20
+- 2026-12-16 — https://www.youtube.com/watch?v=d6AhB4teFk8
+- 2026-12-16 — https://www.youtube.com/watch?v=dru9WO90e6g
+- 2026-12-16 — https://www.youtube.com/watch?v=Hcr9lOGX0CM
+- 2026-12-16 — https://www.youtube.com/watch?v=p6kNhMeqAq8
+- 2026-12-16 — https://www.youtube.com/watch?v=iSboQJ_XFTA
+- 2026-12-16 — https://www.youtube.com/watch?v=vmoXfgujXSw
+- 2026-12-16 — https://www.youtube.com/watch?v=fxFEQdPcMUQ
+- 2026-12-16 — https://www.youtube.com/watch?v=MeXsh1De6Ns
+- 2026-12-16 — https://www.youtube.com/watch?v=bwwbBjQWVZs
+- 2026-12-16 — https://www.youtube.com/watch?v=jCmfm1XQgCc
+- 2026-12-16 — https://www.youtube.com/watch?v=TfXq606UJE4
+- 2026-12-16 — https://www.youtube.com/watch?v=fOiDpQZQZt8
+- 2026-12-16 — https://www.youtube.com/watch?v=KZGc7JUzSpo
+- 2026-12-16 — https://www.youtube.com/watch?v=-vm21dGoURs
+- 2026-12-16 — https://www.youtube.com/watch?v=C9qzMiBL96Q
+- 2026-12-16 — https://www.youtube.com/watch?v=HpSuY4fd6wc
+- 2026-12-16 — https://www.youtube.com/watch?v=264uvUnlbSU
+- 2026-12-16 — https://www.youtube.com/watch?v=gyN9_P2k1s0
+- 2026-12-16 — https://www.youtube.com/watch?v=u1Cr8HkLQdA
+- 2026-12-16 — https://www.youtube.com/watch?v=30D9NXDVNbw
+- 2026-12-16 — https://www.youtube.com/watch?v=0E5djQfk_vI
+- 2026-12-16 — https://www.youtube.com/watch?v=LdudG-_-q0s
+- 2026-12-16 — https://www.youtube.com/watch?v=TRdonDu6kT4
+- 2026-12-16 — https://www.youtube.com/watch?v=NS6Co3cuegE
+- 2026-12-16 — https://www.youtube.com/watch?v=CqiqPpcT_JU
+- 2026-12-16 — https://www.youtube.com/watch?v=o3T7S-iMcjk
+- 2026-12-16 — https://www.youtube.com/watch?v=0I1jZINb_cQ
+- 2026-12-16 — https://www.youtube.com/watch?v=0U1Fy-1UmhA
+- 2026-12-16 — https://www.youtube.com/watch?v=rBtrrG2QcaE
+- 2026-12-16 — https://www.youtube.com/watch?v=YUKjo7jr-Qw
+- 2026-12-16 — https://www.youtube.com/watch?v=kOZ_NM7w7Ac
+- 2026-12-16 — https://www.youtube.com/watch?v=t3WFEDCaexQ
+- 2026-12-16 — https://www.youtube.com/watch?v=At292rJuZT8
+- 2026-12-16 — https://www.youtube.com/watch?v=AZjHSLLa3YI
+- 2026-12-16 — https://www.youtube.com/watch?v=U_vzZ5lVODY
+- 2026-12-16 — https://www.youtube.com/watch?v=JhbYXayTLoY
+- 2026-12-16 — https://www.youtube.com/watch?v=X5C_wmyGkfE
+- 2026-12-16 — https://www.youtube.com/watch?v=HqAk7mBlHww
+- 2026-12-16 — https://www.youtube.com/watch?v=Kjf9qpPEV9w
+- 2026-12-16 — https://www.youtube.com/watch?v=H5CV5vtJn4o
+- 2026-12-16 — https://www.youtube.com/watch?v=YIn2YTYsets
+- 2026-12-16 — https://www.youtube.com/watch?v=ezI0I7hzFqM
+- 2026-12-16 — https://www.youtube.com/watch?v=EB_xswVvwpg
+- 2026-12-16 — https://www.youtube.com/watch?v=0KZBpDmewek
+- 2026-12-16 — https://www.youtube.com/watch?v=PbL_bpR2e0w
+- 2026-12-16 — https://www.youtube.com/watch?v=0XcN12uVHeQ
+- 2026-12-16 — https://www.youtube.com/watch?v=cATs6qyilhY
+- 2026-12-16 — https://www.youtube.com/watch?v=e6seLGiY_jo
+- 2026-12-16 — https://www.youtube.com/watch?v=m8EH7xjxbWk
+- 2026-12-16 — https://www.youtube.com/watch?v=t2srpMaI_Xk
+- 2026-12-16 — https://www.youtube.com/watch?v=_IjbyyN5c2A
+- 2026-12-16 — https://www.youtube.com/watch?v=Ac3ZTeWi6y8
+- 2026-12-16 — https://www.youtube.com/watch?v=pjhewV9fBh0
+- 2026-12-16 — https://www.youtube.com/watch?v=ubSNo8zns6I
+- 2026-12-16 — https://www.youtube.com/watch?v=W5RNAT7nU8E
+- 2026-12-16 — https://more.you/blog/instagram-ranking-signals/
+- 2026-12-16 — https://getkeyframes.com/blogs/guides/instagram-algorithm-2026
+- 2026-12-16 — https://naspenhq.com/journal/how-the-instagram-algorithm-works/
+- 2026-12-16 — https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach
+- 2026-12-16 — https://outformat.com/blog/youtube-shorts-algorithm/
+- 2026-12-16 — https://goviraldev.com/blog/youtube-shorts-recommendations-official
+- 2026-12-16 — https://metricool.com/youtube-shorts-algorithm/
+- 2026-12-16 — https://fliki.ai/blog/youtube-shorts-algorithm
+- 2026-12-16 — https://iamtuber.com/shorts/how-to-go-viral-on-youtube-short/
+- 2026-12-16 — https://datafield.dev/why-they-watch/part-03/chapter-17/quiz.html
+- 2026-12-16 — https://exprea.io/blog/peak-end-rule-how-a-talk-gets-remembered
+- 2026-12-16 — https://vanpelt.studio/storytelling-skill/
+- 2026-12-16 — https://westmelbournestudios.com.au/marketing/peak-end-rule-video-marketing/
+- 2026-12-16 — https://accessibility.build/wcag/2-3-3
+- 2026-12-16 — https://lucky.graphics/learn/prefers-reduced-motion-remove-replace-keep-guide-2026/
+- 2026-12-16 — https://eaa-navigator.com/blog/prefers-reduced-motion-animation-accessibility-guide
+- 2026-12-16 — https://wcagrules.com/guides/motion-and-animation
+- 2026-12-16 — https://www.icnnd.org/how-the-original-audio-algorithm-works-in-instagram.html
+- 2026-12-16 — https://slidycreator.com/blog/trending-audio-reels-reach/
+- 2026-12-16 — https://www.chartlex.com/blog/marketing/trending-audio-instagram-reels-algorithm-2026
+- 2026-12-16 — https://aubrium.com/blog/trending-audio-myth
+- 2026-12-16 — https://theresearchdeskofficial.blogspot.com/search/label/face%20perception
+- 2026-12-16 — https://skilldb.dev/skills/thumbnail-design-skills/face-expression-thumbnails
+- 2026-12-16 — https://www.thumbnailcreator.com/blog/thumbnail-performance-impact-gaze-direction
+- 2026-12-16 — https://www.thumblore.com/blogs/youtube-thumbnail-facial-expressions
+- 2026-12-16 — https://psychology.com/biases/von-restorff-effect
+- 2026-12-16 — https://cognitivebiases.academy/von-restorff-effect
+- 2026-12-16 — https://en.wikipedia.org/wiki/Von_Restorff_effect
+- 2026-12-16 — https://www.sciencedirect.com/science/article/pii/S0749596X17300864
+- 2026-12-16 — https://www.snapreelz.com/guides/reels-cover-image
+- 2026-12-16 — https://levelm.uz/en/blog/instagram-reels-cover/
+- 2026-12-16 — https://publishclip.com/blog/instagram-reel-cover
+- 2026-12-16 — https://reelisviral.com/guides/reel-cover-ideas
+- 2026-12-16 — https://www.thumbnailstudiohq.com/blog/instagram-reel-cover-size-guide/
+- 2026-12-16 — https://autobeatflow.com/blog/the-anatomy-of-the-3-second-hook-reverse-engineering-psychoacoustic-retention-for-short-form-feeds
+- 2026-12-16 — https://www.soundveo.com/blog/sound-design-short-form-video/
+- 2026-12-16 — https://kabo.sh/guides/how-to-use-sound-as-a-video-hook
+- 2026-12-16 — https://scrollproof.io/blog/audio-and-retention
+- 2026-12-16 — https://captainhook.video/blog/hook-health-audit-a-10-minute-diagnostic-to-rescue-low-performing-videos
+- 2026-12-16 — https://psychology.com/biases/mere-exposure-effect
+- 2026-12-16 — https://www.researchgate.net/publication/314280111_A_Re-Examination_of_the_Mere_Exposure_Effect_The_Influence_of_Repeated_Exposure_on_Recognition_Familiarity_and_Liking
+- 2026-12-16 — https://research.mental-momentum.ai/r/mere-exposure-effect-brand-familiarity-b2lpyv
+- 2026-12-16 — https://www.krcmic.com/exposure-effect/
+- 2026-12-16 — https://thepixtale.com/blog/instagram-algorithm/
+
+# Sweep 2026-12-17 — seen URLs
+## Instagram lane
+- 2026-12-17 — https://www.instagram.com/reel/DJtq523tHdM/
+- 2026-12-17 — https://www.instagram.com/reel/DSP76IhEkby/
+- 2026-12-17 — https://www.instagram.com/reel/DZ5fTv1ICRq/
+- 2026-12-17 — https://www.instagram.com/reel/DSfDovDEVqq/
+- 2026-12-17 — https://www.instagram.com/reel/DH2wGlzyP1q/
+- 2026-12-17 — https://www.instagram.com/reel/DXw68SKgswu/
+- 2026-12-17 — https://www.instagram.com/reel/DNh0pNMP3tk/
+- 2026-12-17 — https://www.instagram.com/reel/DXRkSIaiHJE/
+- 2026-12-17 — https://www.instagram.com/reel/DWK1hDaS4lz/
+- 2026-12-17 — https://www.instagram.com/reel/DPgwfMtjji1/
+- 2026-12-17 — https://www.instagram.com/reel/Dg4nGPvunSD/
+- 2026-12-17 — https://www.instagram.com/reel/DK2LONBt4qJ/
+- 2026-12-17 — https://www.instagram.com/reel/DXd1MNmkTpD/
+- 2026-12-17 — https://www.instagram.com/reel/DbfwSTGMvn0/
+- 2026-12-17 — https://www.instagram.com/reel/DVTf9zcEvCr/
+- 2026-12-17 — https://www.instagram.com/reel/DRSLgqmAKkr/
+- 2026-12-17 — https://www.instagram.com/reel/DZsKVZuzU-_/
+- 2026-12-17 — https://www.instagram.com/reel/DQvdXziAoPU/
+- 2026-12-17 — https://www.instagram.com/reel/DUQiwWRD5lS/
+- 2026-12-17 — https://www.instagram.com/reel/Dd3-NE6poK1/
+- 2026-12-17 — https://www.instagram.com/reel/DLr2j5jI3Nl/
+- 2026-12-17 — https://www.instagram.com/reel/DbOAgmTROmW/
+- 2026-12-17 — https://www.instagram.com/reel/DRB_hjsAC51/
+- 2026-12-17 — https://www.instagram.com/reel/DR0q0ymEm4W/
+- 2026-12-17 — https://www.instagram.com/reel/De4yncgPiQg/
+- 2026-12-17 — https://www.instagram.com/reel/DZ9fvE5ia17/
+- 2026-12-17 — https://www.instagram.com/reel/DXwQNQHJekG/
+- 2026-12-17 — https://www.instagram.com/reel/DMNP3hlongz/
+- 2026-12-17 — https://www.instagram.com/reel/DQYB8vbjErJ/
+- 2026-12-17 — https://www.instagram.com/reel/DEThnLvP9EN/
+- 2026-12-17 — https://www.instagram.com/reel/DYSbIreN5qs/
+- 2026-12-17 — https://www.instagram.com/reel/DTBH2pQjFzl/
+- 2026-12-17 — https://www.instagram.com/reel/DX4Dj8PpEGs/
+- 2026-12-17 — https://www.instagram.com/reel/DP6AVsZjrdY/
+- 2026-12-17 — https://www.instagram.com/reel/DUYoylODOYA/
+- 2026-12-17 — https://www.instagram.com/reel/DEfNiPbSj2f/
+- 2026-12-17 — https://www.instagram.com/reel/DVfCNMGj5D7/
+- 2026-12-17 — https://www.instagram.com/reel/DIG6A7kNF1b/
+- 2026-12-17 — https://www.instagram.com/reel/DK-_LQCvDEk/
+- 2026-12-17 — https://www.instagram.com/reel/DIKzpOFohuF/
+- 2026-12-17 — https://www.instagram.com/reel/DDtw-4lyiOW/
+- 2026-12-17 — https://www.instagram.com/reel/DRcOg8Mj8vs/
+- 2026-12-17 — https://www.instagram.com/reel/DTCAaKIjNv9/
+- 2026-12-17 — https://www.instagram.com/reel/DZpys0PibrC/
+- 2026-12-17 — https://www.instagram.com/reel/DJtNI0Rzzfd/
+- 2026-12-17 — https://www.instagram.com/reel/DPiYAT8EwPZ/
+- 2026-12-17 — https://www.instagram.com/reel/DO-opUzkU4y/
+- 2026-12-17 — https://www.instagram.com/reel/DaUcCT2M1_W/
+- 2026-12-17 — https://www.instagram.com/reel/DIVhYidSsfR/
+- 2026-12-17 — https://www.instagram.com/reel/DVYhxiMjE_T/
+- 2026-12-17 — https://www.instagram.com/reel/DXOs2lzjl62/
+- 2026-12-17 — https://www.instagram.com/reel/DGqDK4qyTKQ/
+- 2026-12-17 — https://www.instagram.com/reel/DQgGEsmk51L/
+- 2026-12-17 — https://www.instagram.com/reel/DEXbZOPSINl/
+- 2026-12-17 — https://www.instagram.com/reel/DKep4potj70/
+- 2026-12-17 — https://www.instagram.com/reel/DI62ziRsgEb/
+- 2026-12-17 — https://www.instagram.com/reel/DNGBZSwTpKa/
+- 2026-12-17 — https://www.instagram.com/reel/DL2d7h4gYOR/
+- 2026-12-17 — https://www.instagram.com/reel/DVJn15Pj5of/
+- 2026-12-17 — https://www.instagram.com/reel/DKlJB7ZhND1/
+- 2026-12-17 — https://www.instagram.com/reel/DGWOKhMNqlN/
+- 2026-12-17 — https://www.instagram.com/reel/DXdMmhDgpde/
+- 2026-12-17 — https://www.instagram.com/reel/DVgNuMcjyUu/
+- 2026-12-17 — https://www.instagram.com/reel/DL-KTQpJ9IC/
+- 2026-12-17 — https://www.instagram.com/reel/DPwgMLzEqhl/
+- 2026-12-17 — https://www.instagram.com/reel/DQ_xkDRCAlI/
+- 2026-12-17 — https://www.instagram.com/reel/DNQ-GlYSnfD/
+- 2026-12-17 — https://www.instagram.com/reel/DQdZevAE_i3/
+- 2026-12-17 — https://www.instagram.com/reel/DaQf3T9lDz5/
+- 2026-12-17 — https://www.instagram.com/reel/DOCrfdHiEc9/
+- 2026-12-17 — https://www.instagram.com/reel/DNtFgNZ5qeJ/
+- 2026-12-17 — https://www.instagram.com/reel/DRezrfGkXa0/
+- 2026-12-17 — https://www.instagram.com/reel/Da0J1ffhU3J/
+- 2026-12-17 — https://www.instagram.com/reel/DYtY8S3xUFA/
+- 2026-12-17 — https://www.instagram.com/reel/DdaTX8lzfQP/
+- 2026-12-17 — https://www.instagram.com/reel/DS2hVQ4E_vx/
+- 2026-12-17 — https://www.instagram.com/reel/DJqTHe0Nz32/
+- 2026-12-17 — https://www.instagram.com/reel/DZpZEWVgRHV/
+- 2026-12-17 — https://www.instagram.com/reel/Dg79LNNx3YM/
+- 2026-12-17 — https://www.instagram.com/reel/DfRWTgwv9Da/
+- 2026-12-17 — https://www.instagram.com/reel/DZ3AJEas5o7/
+- 2026-12-17 — https://www.instagram.com/reel/DZMe6MbOvQG/
+- 2026-12-17 — https://www.instagram.com/reel/DYLzOeVIFEd/
+- 2026-12-17 — https://www.instagram.com/reel/DbBjPqptXUh/
+- 2026-12-17 — https://www.instagram.com/reel/DeHSNMtJOB6/
+- 2026-12-17 — https://www.instagram.com/reel/DMUxr3stQbF/
+- 2026-12-17 — https://www.instagram.com/reel/DZSKLActZH5/
+- 2026-12-17 — https://www.instagram.com/reel/DXyJWS3BquZ/
+- 2026-12-17 — https://www.instagram.com/reel/DJpRpDgTXBQ/
+- 2026-12-17 — https://www.instagram.com/reel/DYMswd2h2Cs/
+- 2026-12-17 — https://www.instagram.com/reel/DYFEZt4IkiV/
+- 2026-12-17 — https://www.instagram.com/reel/DYkIp2OIB8W/
+- 2026-12-17 — https://www.instagram.com/reel/DY-p2mRRH12/
+## YouTube lane
+- 2026-12-17 — https://www.youtube.com/watch?v=Ormb3Z0QJVs
+- 2026-12-17 — https://www.youtube.com/watch?v=gNndYbIDLCI
+- 2026-12-17 — https://www.youtube.com/watch?v=GnZFNE4pz5I
+- 2026-12-17 — https://www.youtube.com/watch?v=ZsesUw8K-84
+- 2026-12-17 — https://www.youtube.com/watch?v=_v9_DmTCxvg
+- 2026-12-17 — https://www.youtube.com/watch?v=W79jmFexjuE
+- 2026-12-17 — https://www.youtube.com/watch?v=55EITbIorKM
+- 2026-12-17 — https://www.youtube.com/watch?v=hmmoiYLX4rc
+- 2026-12-17 — https://www.youtube.com/watch?v=KF-vKEdahXk
+- 2026-12-17 — https://www.youtube.com/watch?v=xCeEUutmoJo
+- 2026-12-17 — https://www.youtube.com/watch?v=bvuJZu3Inj0
+- 2026-12-17 — https://www.youtube.com/watch?v=-LJl0tBqd6Q
+- 2026-12-17 — https://www.youtube.com/watch?v=SxcBBHpojMU
+- 2026-12-17 — https://www.youtube.com/watch?v=JLKaa5cvhbs
+- 2026-12-17 — https://www.youtube.com/watch?v=-14_cGVgV20
+- 2026-12-17 — https://www.youtube.com/watch?v=EWbVMFruXTc
+- 2026-12-17 — https://www.youtube.com/watch?v=FVR8zz8ci2k
+- 2026-12-17 — https://www.youtube.com/watch?v=4Y9gIc3DnA8
+- 2026-12-17 — https://www.youtube.com/watch?v=a9reuDw4cnU
+- 2026-12-17 — https://www.youtube.com/watch?v=D7kz324dM4U
+- 2026-12-17 — https://www.youtube.com/watch?v=lMfLBvlaDKQ
+- 2026-12-17 — https://www.youtube.com/watch?v=zK-S_ZCdeQE
+- 2026-12-17 — https://www.youtube.com/watch?v=eSpXBitApjY
+- 2026-12-17 — https://www.youtube.com/watch?v=WOVroZM6NCo
+- 2026-12-17 — https://www.youtube.com/watch?v=u0LMJQ1QDA0
+- 2026-12-17 — https://www.youtube.com/watch?v=RqIDSdCTalg
+- 2026-12-17 — https://www.youtube.com/watch?v=0dwmvSo9FmU
+- 2026-12-17 — https://www.youtube.com/watch?v=0i1vZ3QYo1g
+- 2026-12-17 — https://www.youtube.com/watch?v=mI7cq4uHCZ4
+- 2026-12-17 — https://www.youtube.com/watch?v=s8BnWf4F738
+- 2026-12-17 — https://www.youtube.com/watch?v=XqrMMgQMUdk
+- 2026-12-17 — https://www.youtube.com/watch?v=O3HclyGJk_E
+- 2026-12-17 — https://www.youtube.com/watch?v=zW8jiE771Ek
+- 2026-12-17 — https://www.youtube.com/watch?v=zZZ4kkmFP0c
+- 2026-12-17 — https://www.youtube.com/watch?v=TnrAPi_XJZY
+- 2026-12-17 — https://www.youtube.com/watch?v=RSPXmYuAIJg
+- 2026-12-17 — https://www.youtube.com/watch?v=BQUPv6Q_Ua8
+- 2026-12-17 — https://www.youtube.com/watch?v=RmMpeXWP3I8
+- 2026-12-17 — https://www.youtube.com/watch?v=_5Uxfnmix1g
+- 2026-12-17 — https://www.youtube.com/watch?v=OkQLZ-dM1zg
+- 2026-12-17 — https://www.youtube.com/watch?v=sKD2hlhK8rE
+- 2026-12-17 — https://www.youtube.com/watch?v=4ZWmtZnsQP4
+- 2026-12-17 — https://www.youtube.com/watch?v=nnnxJg7CKBdY
+- 2026-12-17 — https://www.youtube.com/watch?v=fP2kn95pjQI
+- 2026-12-17 — https://www.youtube.com/watch?v=YKI58hrnpP4
+- 2026-12-17 — https://www.youtube.com/watch?v=UxDrTxhRGhY
+- 2026-12-17 — https://www.youtube.com/watch?v=lINVnA3rVIE
+- 2026-12-17 — https://www.youtube.com/watch?v=UbYjgJuvsDg
+- 2026-12-17 — https://www.youtube.com/watch?v=IkDONK7ECt0
+- 2026-12-17 — https://www.youtube.com/watch?v=zwLcUzHebWI
+- 2026-12-17 — https://www.youtube.com/watch?v=xUK64UkTmW0
+- 2026-12-17 — https://www.youtube.com/watch?v=R0Xs_uPkj9U
+- 2026-12-17 — https://www.youtube.com/watch?v=3BEdWGoF5s0
+- 2026-12-17 — https://www.youtube.com/watch?v=uTFhgCzi5sA
+- 2026-12-17 — https://www.youtube.com/watch?v=TKXBAaQB03U
+- 2026-12-17 — https://www.youtube.com/watch?v=cF0wTWOQE1s
+- 2026-12-17 — https://www.youtube.com/watch?v=CWcalhl86DE
+- 2026-12-17 — https://www.youtube.com/watch?v=QuZ_46G5XiI
+- 2026-12-17 — https://www.youtube.com/watch?v=A7rR0Zi9Nx0
+- 2026-12-17 — https://www.youtube.com/watch?v=25Iw10XLl4o
+- 2026-12-17 — https://www.youtube.com/watch?v=H61VgfRXxzw
+- 2026-12-17 — https://www.youtube.com/watch?v=-rBAZR6_-a8
+- 2026-12-17 — https://www.youtube.com/watch?v=-zP7SOk032s
+- 2026-12-17 — https://www.youtube.com/watch?v=jKRiib3Xzoo
+- 2026-12-17 — https://www.youtube.com/watch?v=xjWYjJyDS0A
+- 2026-12-17 — https://www.youtube.com/watch?v=CGZIkfLcilo
+- 2026-12-17 — https://www.youtube.com/watch?v=-NVy6AjhfoA
+- 2026-12-17 — https://www.youtube.com/watch?v=AizTKfnsUQ4
+- 2026-12-17 — https://www.youtube.com/watch?v=0gO4eXCsoyc
+- 2026-12-17 — https://www.youtube.com/watch?v=j3pNsq_0Hwo
+- 2026-12-17 — https://www.youtube.com/watch?v=INwEQHHF7mc
+- 2026-12-17 — https://www.youtube.com/watch?v=rGa237U94-c
+- 2026-12-17 — https://www.youtube.com/watch?v=6D4_meCMS1Q
+- 2026-12-17 — https://www.youtube.com/watch?v=bF_BFcKW8E0
+- 2026-12-17 — https://www.youtube.com/watch?v=5AylJMUVeEs
+- 2026-12-17 — https://www.youtube.com/watch?v=xceL6AGcGOc
+- 2026-12-17 — https://www.youtube.com/watch?v=_zyIW4Su4lw
+- 2026-12-17 — https://www.youtube.com/watch?v=NvnIZet0DNc
+- 2026-12-17 — https://www.youtube.com/watch?v=1-4BC2iLoOI
+- 2026-12-17 — https://www.youtube.com/watch?v=RxSBAU1KRAc
+- 2026-12-17 — https://www.youtube.com/watch?v=5z4GNMfCuQs
+- 2026-12-17 — https://www.youtube.com/watch?v=BUuWqRDnXEo
+- 2026-12-17 — https://www.youtube.com/watch?v=-v1W6-JwL4U
+- 2026-12-17 — https://www.youtube.com/watch?v=1cu8rK6eKg8
+- 2026-12-17 — https://www.youtube.com/watch?v=MNZ8KpZNZwE
+- 2026-12-17 — https://www.youtube.com/watch?v=7d-54gTAgkc
+- 2026-12-17 — https://www.youtube.com/watch?v=rAfjUOkbyr0
+- 2026-12-17 — https://www.youtube.com/watch?v=yneklbKQBhI
+- 2026-12-17 — https://www.youtube.com/watch?v=sriXfajxC1I
+- 2026-12-17 — https://www.youtube.com/watch?v=RdAEf6A7WwQ
+- 2026-12-17 — https://www.youtube.com/watch?v=7EqP4mQa36A
+- 2026-12-17 — https://www.youtube.com/watch?v=6KkYotY6CEw
+- 2026-12-17 — https://www.youtube.com/watch?v=v84wm8SZQvc
+- 2026-12-17 — https://www.youtube.com/watch?v=853KtBoJnG4
+- 2026-12-17 — https://www.youtube.com/watch?v=Os2x_HTx1jI
+- 2026-12-17 — https://www.youtube.com/watch?v=dCHo3eGw5DM
+- 2026-12-17 — https://www.youtube.com/watch?v=6qcsi3E4CeM
+- 2026-12-17 — https://www.youtube.com/watch?v=XeHBIKgekY4
+- 2026-12-17 — https://www.youtube.com/watch?v=7TzTbqhpGVM
+## Readings lane
+- 2026-12-17 — https://blossai.com/blog/duet-stitch-or-inspiration
+- 2026-12-17 — https://influencerdb.net/social-media-marketing/social-media-engagement-psychology/
+- 2026-12-17 — https://www.emerald.com/ajim/article-abstract/78/6/1779/1275502/Commenting-on-recommended-short-videos-the?redirectedFrom=fulltext
+- 2026-12-17 — https://www.sciencedirect.com/science/article/abs/pii/S0747563222001522
+- 2026-12-17 — https://pmc.ncbi.nlm.nih.gov/articles/PMC12439499/
+- 2026-12-17 — https://owlclip.app/blog/stories-beat-arguments-narrative-transportation
+- 2026-12-17 — https://terrads.com/blog/instagram-ai-label-recommendations
+- 2026-12-17 — https://www.sukudostudios.com/blog/micro-drama-sound-design-mixing-mastering
+- 2026-12-17 — https://arxiv.org/pdf/2209.15196
+- 2026-12-17 — https://www.researchgate.net/publication/8098585_The_Pleasures_of_Uncertainty_Prolonging_Positive_Moods_in_Ways_People_Do_Not_Anticipate
+- 2026-12-17 — https://help.instagram.com/iphone-app/139004934231412
+- 2026-12-17 — https://whatblag.com/guides/youtube-ai-disclosure/
+- 2026-12-17 — https://www.sandeshagrawal.tech/blog/pinned-comment-second-hook-psychology
+- 2026-12-17 — https://newshunt.io/news/77719545959375/indiatimes-psychology-says-people-who-immediately-check-the-comments-under-viral-videos-are-looking-for-something-why-the-comment-section-can-sometimes-be-more-entertaining-than-the-actual-reel-70a92b5e076a84d4
+- 2026-12-17 — https://www.conbersa.ai/learn/what-is-tiktok-comments
+- 2026-12-17 — https://www.vidcola.com/blog/tiktok-collabs
+- 2026-12-17 — https://miumiu.market/en/blog/tiktok-duet-stitch-viral-growth-guide
+- 2026-12-17 — https://api.tokportal.com/learn/learn/tiktok-duet-stitch-collaboration-content-strategy
+- 2026-12-17 — https://pmc.ncbi.nlm.nih.gov/articles/PMC13778143/
+- 2026-12-17 — https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2026.1806358/pdf
+- 2026-12-17 — https://www.sandeshagrawal.tech/blog/audio-loudness-normalization-lufs
+- 2026-12-17 — https://audioscene.org/article/adapting-dialogue-levels-for-different-listening-devices-and-environments/
+- 2026-12-17 — http://s548.ewlucm.com/article/u10marhu.html
+- 2026-12-17 — https://lacuna.tiptreesystems.com/work/continuous-gaze-tracking-with-implicit-saliency-aware
+- 2026-12-17 — https://research.vu.nl/en/publications/algorithmic-gaze-annotation-for-mobile-eye-tracking/
+- 2026-12-17 — https://lacuna.tiptreesystems.com/work/how-far-are-we-from-quantifying-visual-attention
+- 2026-12-17 — https://www.academia.edu/143330942/Mentalizing_eye_contact_with_a_face_on_a_video_Gaze_direction_does_not_influence_autonomic_arousal
+- 2026-12-17 — https://www.smallbusinesstools.org/guides/instagram-ai-label-rules-small-business
+- 2026-12-17 — https://www.laxir.us/single-post/instagram-ai-label-rules
+- 2026-12-17 — https://vantr.app/guides/publishing/instagram-ai-labeling-rules-guide
+- 2026-12-17 — https://link.springer.com/article/10.1007/s11606-024-09130-w?
+- 2026-12-17 — https://www.springerprofessional.de/en/transportation-into-narrative-worlds/19010876
+- 2026-12-17 — https://www.researchgate.net/publication/265296942_The_Role_of_Identification_and_Perception_of_Just_Outcome_in_Evoking_Emotions_in_Narrative_Persuasion_Role_of_Identification_in_Narrative_Persuasion
+- 2026-12-17 — https://soilookeditup.com/why-not-knowing-feels-irritating-curiosity/
+- 2026-12-17 — https://www.insidebehaviour.com/2026/11/psychology-and-neuroscience-of-curiosity.html
+- 2026-12-17 — https://www.dpmlab.org/papers/Thesis_Cunningham.pdf
+- 2026-12-17 — https://bigpipe.agency/ai-disclosure-requirements/youtube
+- 2026-12-17 — https://aliteq.com/youtube-altered-or-synthetic-content
+- 2026-12-17 — http://overclip.pro/ai-creators/youtube-shorts
+- 2026-12-17 — https://www.reelxo.tech/blog/how-to-remix-a-reel
+- 2026-12-17 — https://www.lilachbullock.com/how-to-use-instagram-remix-on-reels/
+- 2026-12-17 — http://itechguides.com/how-to-remix-an-instagram-reel-like-a-tiktok-duet/
+- 2026-12-17 — https://bereel.pro/blog/how-to-remix-a-reel-on-instagram
+
+# Sweep 2026-12-18 — seen URLs
+## Instagram lane (94 processed, 1 already seen DZnvJhXirTu excluded)
+- 2026-12-18 — https://www.instagram.com/reel/Db0plxxyqx-/
+- 2026-12-18 — https://www.instagram.com/reel/DhDSa0ZhCOw/
+- 2026-12-18 — https://www.instagram.com/reel/DH6r4rIzM-x/
+- 2026-12-18 — https://www.instagram.com/reel/DV07NA-CMOX/
+- 2026-12-18 — https://www.instagram.com/reel/DEnSaEBRv2q/
+- 2026-12-18 — https://www.instagram.com/reel/DJUD0IzvzH8/
+- 2026-12-18 — https://www.instagram.com/reel/DYNZl9XN6ZT/
+- 2026-12-18 — https://www.instagram.com/reel/DVu3rhhgJ3D/
+- 2026-12-18 — https://www.instagram.com/reel/DY2r1MmhayG/
+- 2026-12-18 — https://www.instagram.com/reel/DDrn3LiODkR/
+- 2026-12-18 — https://www.instagram.com/reel/DIzQVEPP1LM/
+- 2026-12-18 — https://www.instagram.com/reel/DdT5EEljYOL/
+- 2026-12-18 — https://www.instagram.com/reel/Df3EwlGvxs3/
+- 2026-12-18 — https://www.instagram.com/reel/Dfh1cJRFQFd/
+- 2026-12-18 — https://www.instagram.com/reel/Dcl0QSjpChm/
+- 2026-12-18 — https://www.instagram.com/reel/DcMHFi9ATaN/
+- 2026-12-18 — https://www.instagram.com/reel/Dg-VzqoRh8o/
+- 2026-12-18 — https://www.instagram.com/reel/DMEeNpXoaFi/
+- 2026-12-18 — https://www.instagram.com/reel/DMspSZMOS0N/
+- 2026-12-18 — https://www.instagram.com/reel/Da5TWVNvi_s/
+- 2026-12-18 — https://www.instagram.com/reel/DZtWG_UglCa/
+- 2026-12-18 — https://www.instagram.com/reel/DVtbjoSEsef/
+- 2026-12-18 — https://www.instagram.com/reel/DYID9U8x-zz/
+- 2026-12-18 — https://www.instagram.com/reel/De9cpl5BcMQ/
+- 2026-12-18 — https://www.instagram.com/reel/DZn06bgosRx/
+- 2026-12-18 — https://www.instagram.com/reel/DZlXmmbP88W/
+- 2026-12-18 — https://www.instagram.com/reel/DW2cu9-DPZL/
+- 2026-12-18 — https://www.instagram.com/reel/DZ3U-_Hs43s/
+- 2026-12-18 — https://www.instagram.com/reel/DY46G9UKN_g/
+- 2026-12-18 — https://www.instagram.com/reel/DTI_zrQEvft/
+- 2026-12-18 — https://www.instagram.com/reel/DNwdeemQkoU/
+- 2026-12-18 — https://www.instagram.com/reel/Dg7udDWBuol/
+- 2026-12-18 — https://www.instagram.com/reel/DgvZE-kxJ3o/
+- 2026-12-18 — https://www.instagram.com/reel/DQKGAdCCQ-m/
+- 2026-12-18 — https://www.instagram.com/reel/DYNIgo0RnMZ/
+- 2026-12-18 — https://www.instagram.com/reel/DZdLN13K5V8/
+- 2026-12-18 — https://www.instagram.com/reel/De1_4SLOFVZ/
+- 2026-12-18 — https://www.instagram.com/reel/Dd4yEIchWrn/
+- 2026-12-18 — https://www.instagram.com/reel/DXw7hetSi6v/
+- 2026-12-18 — https://www.instagram.com/reel/DWWsFmmDIwS/
+- 2026-12-18 — https://www.instagram.com/reel/DWPqxLyFnmH/
+- 2026-12-18 — https://www.instagram.com/reel/DYMU0QpDqVa/
+- 2026-12-18 — https://www.instagram.com/reel/Dg8QOSlvxg9/
+- 2026-12-18 — https://www.instagram.com/reel/DJu9mhygWO7/
+- 2026-12-18 — https://www.instagram.com/reel/DP9VGPUDOqy/
+- 2026-12-18 — https://www.instagram.com/reel/DV6Y12NEa0E/
+- 2026-12-18 — https://www.instagram.com/reel/DYuWpy4Tx8t/
+- 2026-12-18 — https://www.instagram.com/reel/DZsOKeLpAiJ/
+- 2026-12-18 — https://www.instagram.com/reel/DGlC4NfSVvk/
+- 2026-12-18 — https://www.instagram.com/reel/DRCUDlhjeUL/
+- 2026-12-18 — https://www.instagram.com/reel/DVGStO9iLe-/
+- 2026-12-18 — https://www.instagram.com/reel/DeTfp0FxOqX/
+- 2026-12-18 — https://www.instagram.com/reel/DdJeREOxGiT/
+- 2026-12-18 — https://www.instagram.com/reel/DPRxQ8YD1UN/
+- 2026-12-18 — https://www.instagram.com/reel/Ddv-2CSqkgk/
+- 2026-12-18 — https://www.instagram.com/reel/DXMlUbMACZ5/
+- 2026-12-18 — https://www.instagram.com/reel/DfKCNrQJ6CC/
+- 2026-12-18 — https://www.instagram.com/reel/DXxRL2zyBsu/
+- 2026-12-18 — https://www.instagram.com/reel/DZhoSJ1IpvJ/
+- 2026-12-18 — https://www.instagram.com/reel/DYF2iOUtgyB/
+- 2026-12-18 — https://www.instagram.com/reel/DGI2-rVNMko/
+- 2026-12-18 — https://www.instagram.com/reel/DFVxcNMiT1m/
+- 2026-12-18 — https://www.instagram.com/reel/DGDRrbXtR_Q/
+- 2026-12-18 — https://www.instagram.com/reel/DMKrd0isDeG/
+- 2026-12-18 — https://www.instagram.com/reel/DOJIus9CMHh/
+- 2026-12-18 — https://www.instagram.com/reel/DSf0P7LjkAP/
+- 2026-12-18 — https://www.instagram.com/reel/DIvokoQMixK/
+- 2026-12-18 — https://www.instagram.com/reel/DLA5g3WzuXw/
+- 2026-12-18 — https://www.instagram.com/reel/DUTwZ4Rkmjd/
+- 2026-12-18 — https://www.instagram.com/reel/DIWn_m6McGI/
+- 2026-12-18 — https://www.instagram.com/reel/DXgAbQ6kQco/
+- 2026-12-18 — https://www.instagram.com/reel/DU7Ry31gXpG/
+- 2026-12-18 — https://www.instagram.com/reel/DI71ZDGz6eS/
+- 2026-12-18 — https://www.instagram.com/reel/DRKEtXriJw8/
+- 2026-12-18 — https://www.instagram.com/reel/DOn69Zek_vo/
+- 2026-12-18 — https://www.instagram.com/reel/DOD-53eiKWY/
+- 2026-12-18 — https://www.instagram.com/reel/DVym4oVjPKF/
+- 2026-12-18 — https://www.instagram.com/reel/DNnl62wNwXz/
+- 2026-12-18 — https://www.instagram.com/reel/DZDOREgpaEB/
+- 2026-12-18 — https://www.instagram.com/reel/DWOQSm7DA9g/
+- 2026-12-18 — https://www.instagram.com/reel/DLAWbg9JmmC/
+- 2026-12-18 — https://www.instagram.com/reel/Ddnw6QUzYft/
+- 2026-12-18 — https://www.instagram.com/reel/DVn2_meAYqm/
+- 2026-12-18 — https://www.instagram.com/reel/DNNvkYVi64i/
+- 2026-12-18 — https://www.instagram.com/reel/DeE9fY_hWnb/
+- 2026-12-18 — https://www.instagram.com/reel/DXy9zQ4MViq/
+- 2026-12-18 — https://www.instagram.com/reel/DLPSHgQIvf7/
+- 2026-12-18 — https://www.instagram.com/reel/DNN-S-3COIf/
+- 2026-12-18 — https://www.instagram.com/reel/DLH8O8sojm5/
+- 2026-12-18 — https://www.instagram.com/reel/DNnNSBKSyLX/
+- 2026-12-18 — https://www.instagram.com/reel/DWzuJxCAJRl/
+- 2026-12-18 — https://www.instagram.com/reel/DEui7zYNSBa/
+- 2026-12-18 — https://www.instagram.com/reel/DfmFi0tRGAd/
+## YouTube lane (63 unique, 9 already seen excluded)
+- 2026-12-18 — https://www.youtube.com/watch?v=jtmstMt4WLc
+- 2026-12-18 — https://www.youtube.com/watch?v=HCf4axAnyp4
+- 2026-12-18 — https://www.youtube.com/watch?v=J1SdL0lUUgM
+- 2026-12-18 — https://www.youtube.com/watch?v=BYOMJLah1H0
+- 2026-12-18 — https://www.youtube.com/watch?v=34LYe3-gedM
+- 2026-12-18 — https://www.youtube.com/watch?v=r4EMPUguQWk
+- 2026-12-18 — https://www.youtube.com/watch?v=xeIeLk-TFaM
+- 2026-12-18 — https://www.youtube.com/watch?v=icV9rEWhEhY
+- 2026-12-18 — https://www.youtube.com/watch?v=jUuRXc42O_M
+- 2026-12-18 — https://www.youtube.com/watch?v=nx835k8Xj5s
+- 2026-12-18 — https://www.youtube.com/watch?v=SmsNAtaLR9I
+- 2026-12-18 — https://www.youtube.com/watch?v=GsfbnzN77NY
+- 2026-12-18 — https://www.youtube.com/watch?v=jlRqcGYKkm4
+- 2026-12-18 — https://www.youtube.com/watch?v=nr5twINyIZ0
+- 2026-12-18 — https://www.youtube.com/watch?v=naTbMd7c67U
+- 2026-12-18 — https://www.youtube.com/watch?v=ZD7OYFFamKo
+- 2026-12-18 — https://www.youtube.com/watch?v=PTrtyQCtWX0
+- 2026-12-18 — https://www.youtube.com/watch?v=PSCV9vzaHGA
+- 2026-12-18 — https://www.youtube.com/watch?v=C-yZlQXN3rQ
+- 2026-12-18 — https://www.youtube.com/watch?v=JRMD7NL8GkY
+- 2026-12-18 — https://www.youtube.com/watch?v=nW-1TS7NJGs
+- 2026-12-18 — https://www.youtube.com/watch?v=aMLKJQYr1Pk
+- 2026-12-18 — https://www.youtube.com/watch?v=8NP00Fpc-_8
+- 2026-12-18 — https://www.youtube.com/watch?v=tI8LYZ0MSo8
+- 2026-12-18 — https://www.youtube.com/watch?v=LnbDaoKNBcs
+- 2026-12-18 — https://www.youtube.com/watch?v=-88kss8NqEE
+- 2026-12-18 — https://www.youtube.com/watch?v=2SXOD6CdSJ0
+- 2026-12-18 — https://www.youtube.com/watch?v=yXvkvAvI9HM
+- 2026-12-18 — https://www.youtube.com/watch?v=zfiwUHibAN8
+- 2026-12-18 — https://www.youtube.com/watch?v=7628ucqpYa0
+- 2026-12-18 — https://www.youtube.com/watch?v=TW23J362_mI
+- 2026-12-18 — https://www.youtube.com/watch?v=oqy_GsGEm-M
+- 2026-12-18 — https://www.youtube.com/watch?v=TIDaRtghiF8
+- 2026-12-18 — https://www.youtube.com/watch?v=2uR-tjnvqD0
+- 2026-12-18 — https://www.youtube.com/watch?v=YWkHu85JxR4
+- 2026-12-18 — https://www.youtube.com/watch?v=FxTRKy9sUzQ
+- 2026-12-18 — https://www.youtube.com/watch?v=7eBOclRaj90
+- 2026-12-18 — https://www.youtube.com/watch?v=iGC5WsdTJ7I
+- 2026-12-18 — https://www.youtube.com/watch?v=J9KRmuOxyvo
+- 2026-12-18 — https://www.youtube.com/watch?v=Qf-XfjR7pwo
+- 2026-12-18 — https://www.youtube.com/watch?v=VCUef-pSrEI
+- 2026-12-18 — https://www.youtube.com/watch?v=zURfoRA8RoE
+- 2026-12-18 — https://www.youtube.com/watch?v=rSbmPqvAZvI
+- 2026-12-18 — https://www.youtube.com/watch?v=lGk0axnfYzc
+- 2026-12-18 — https://www.youtube.com/watch?v=f9Klf6GERd4
+- 2026-12-18 — https://www.youtube.com/watch?v=9OTmTiDG6QY
+- 2026-12-18 — https://www.youtube.com/watch?v=s23E8KX-hX8
+- 2026-12-18 — https://www.youtube.com/watch?v=BUesUzZHls4
+- 2026-12-18 — https://www.youtube.com/watch?v=8X-Vo2lyxoo
+- 2026-12-18 — https://www.youtube.com/watch?v=cyfQjH9e5lM
+- 2026-12-18 — https://www.youtube.com/watch?v=PbjitjBS3fk
+- 2026-12-18 — https://www.youtube.com/watch?v=i7d1es2S5t8
+- 2026-12-18 — https://www.youtube.com/watch?v=6ZmD2kpqpYk
+- 2026-12-18 — https://www.youtube.com/watch?v=-jCDCcW8HFY
+## Readings lane
+- 2026-12-18 — https://henify.com/blog/trending-audio-short-videos
+- 2026-12-18 — https://www.midgrow.studio/blog/reel-production-at-scale-systems
+- 2026-12-18 — https://english.mathrubhumi.com/amp/news/india/bombay-high-court-instagram-reels-music-copyright-ruling-2026-m3eiphi8
+- 2026-12-18 — https://vexo.club/blog/ai-generated-content-labelling-rules-india-brands
+- 2026-12-18 — https://ailabelfix.com/tiktok-invisible-watermark-explained/
+- 2026-12-18 — https://papereagleai.com/news/youtube-automatic-ai-labels-disclosure.html
+- 2026-12-18 — https://mubert.com/blog/instagram-content-protection-reposts-ai-copies
+- 2026-12-18 — https://primores.org/wiki/marketing/platform-originality-and-multi-account-rules/
+- 2026-12-18 — https://theytookourjob.com/blog/why-memes-die-life-cycle/
+- 2026-12-18 — https://viewmade.com/blog/shorts-cut-rhythm-measured
+- 2026-12-18 — https://valmera.io/tools/audio-loudness-targets
+- 2026-12-18 — https://www.asendify.co/blog/how-does-silence-removal-affect-viewer-retention/
+- 2026-12-18 — https://1kreach.com/blog/trending-audio-2026-sound-beats-captions-reels-tiktok
+- 2026-12-18 — https://360uniquizer.com/en/news/music-sound-creatives-tiktok-reels-2026
+- 2026-12-18 — https://gpt.social/blog/how-to-find-and-use-trending-sounds-tiktok-reels-2026
+- 2026-12-18 — https://www.viewtracker.ai/blog/same-video-tiktok-reels-shorts-originality
+- 2026-12-18 — https://www.getshadowguard.com/reupload-safety-guide
+- 2026-12-18 — https://pulsecraft.social/blog/original-content-rules
+- 2026-12-18 — https://creatortribune.com/native-vs-reupload/
+- 2026-12-18 — https://www.scientificdev.net/courses/capcut-from-basics-to-professional/pacing-for-retention/
+- 2026-12-18 — https://skillmd.ai/skills/video-pacing/
+- 2026-12-18 — https://frameandfocal.com/photography-glossary/keeping-your-videos-interesting-better-pacing-179106
+- 2026-12-18 — https://www.pext.org/research/meme_death_paper
+- 2026-12-18 — https://giveupinternet.com/blog/how-memes-die/
+- 2026-12-18 — https://giveupinternet.com/blog/is-this-meme-dead-guide/
+- 2026-12-18 — https://www.lokeshbhardwajlawoffices.com/article-ai-content-labelling-rules-in-india
+- 2026-12-18 — https://www.vdsassociates.com/blogposts/synthetically-generated-information-labelling-it-rules
+- 2026-12-18 — https://ailabelfix.com/india-ai-labelling-rules-creators/
+- 2026-12-18 — https://editlogic.io/tiktok-ai-content-checker-c2pa-capcut/
+- 2026-12-18 — https://deletesynthid.com/blog/tiktok-ai-generated-label-c2pa
+- 2026-12-18 — https://aitoolsforapps.com/tiktok-usernames-bio-covers-hooks-scripts-carousel-220/blog/labeling-ai-content-tiktok-2026
+- 2026-12-18 — https://siestasocialmedia.com/instagram-business-account-music/
+- 2026-12-18 — https://www.yieveberlins.com/blogs/trending-audio-business-finance-account/
+- 2026-12-18 — https://datafield.dev/video-production/part-06/chapter-28/key-takeaways.html
+- 2026-12-18 — https://datafield.dev/video-production/part-06/chapter-28/
+- 2026-12-18 — https://genvidatlas.com/j-l-cut/
+- 2026-12-18 — https://filmdaft.com/the-l-cut-and-j-cut-how-film-editors-use-audio-to-control-time/
+- 2026-12-18 — https://www.speaksay.com/blog/ai-voiceover-loudness-lufs-normalization-guide-2026
+- 2026-12-18 — https://www.splycerai.com/guides/audio-loudness-lufs
+- 2026-12-18 — https://www.onlineaudioedit.com/blog/best-export-settings-social-media
+- 2026-12-18 — https://www.sounddesignrv.com/en/insights/what-lufs-to-deliver-a-video-instagram-youtube-tv-cinema/
+- 2026-12-18 — https://aiaudiotoolhub.com/articles/youtube-shorts-reels-lufs-loudness-guide
+- 2026-12-18 — https://lufsdeck.com/
+- 2026-12-18 — https://northwestmediasystems.com/blog/platform-loudness-standards-cheat-sheet-editors/
+- 2026-12-18 — https://www.sandeshagrawal.tech/blog/audio-loudness-normalization-lufs
+- 2026-12-18 — https://dumbcmo.com/blog/instagram-content-protection
+- 2026-12-18 — https://tomascastano.co/blog/instagram-content-protection
+- 2026-12-18 — https://growup.app/blog/instagram-content-protection
+- 2026-12-18 — https://youtube.vi.ki/altered-or-synthetic-content/diff/5/7
+- 2026-12-18 — https://jetmotionai.com/youtube-ai-disclosure-label
+- 2026-12-18 — https://milesinsights.com/youtube-altered-or-synthetic-content-label/
+- 2026-12-18 — https://www.nadou.ai/hub/blog/blog-1xmliut
+- 2026-12-18 — https://trackbrief.fyi/when-silence-makes-a-video-stronger
+- 2026-12-18 — http://videocue.io/blog/the-silence-budget-planning-non-speech-moments-that-carry-the-story-23
+
+# Sweep 2026-12-19 — seen URLs
+## Instagram lane (10 selected, 1 deep-read rejected, 63 search-summary rejected; 6 already-seen excluded not re-added)
+- 2026-12-19 — https://www.instagram.com/reel/Denj8ENxQhp/
+- 2026-12-19 — https://www.instagram.com/reel/DMnmz4dMh8p/
+- 2026-12-19 — https://www.instagram.com/reel/DZ9b1t2xule/
+- 2026-12-19 — https://www.instagram.com/reel/DXmHNxggbZm/
+- 2026-12-19 — https://www.instagram.com/reel/DfAULswtNNR/
+- 2026-12-19 — https://www.instagram.com/reel/DFm7OcUSWFN/
+- 2026-12-19 — https://www.instagram.com/reel/DUPnU9gjvoX/
+- 2026-12-19 — https://www.instagram.com/reel/DZ5TSFxABe5/
+- 2026-12-19 — https://www.instagram.com/reel/DNBOY_KsrH9/
+- 2026-12-19 — https://www.instagram.com/reel/DNE13yUv8Z0/
+- 2026-12-19 — https://www.instagram.com/reel/DQrUiiwj1_9/
+- 2026-12-19 — https://www.instagram.com/reel/DZL2YXPiDDa/
+- 2026-12-19 — https://www.instagram.com/reel/DVR_gckEZV4/
+- 2026-12-19 — https://www.instagram.com/reel/DIoZsZCubO9/
+- 2026-12-19 — https://www.instagram.com/reel/Dd6LWzFx6XT/
+- 2026-12-19 — https://www.instagram.com/reel/DdzUHQMJlle/
+- 2026-12-19 — https://www.instagram.com/reel/DYXOX0fKIv2/
+- 2026-12-19 — https://www.instagram.com/reel/DF_au1JMtSi/
+- 2026-12-19 — https://www.instagram.com/reel/Df0ggoxv6eW/
+- 2026-12-19 — https://www.instagram.com/reel/DgrDYTXiqZ8/
+- 2026-12-19 — https://www.instagram.com/reel/DeAWmiYSqjQ/
+- 2026-12-19 — https://www.instagram.com/reel/DOljQYxjKak/
+- 2026-12-19 — https://www.instagram.com/reel/DdFF_0yshp7/
+- 2026-12-19 — https://www.instagram.com/reel/DaRixNHSX4K/
+- 2026-12-19 — https://www.instagram.com/reel/DRAAp7-jKoY/
+- 2026-12-19 — https://www.instagram.com/reel/DazeO6DB0c-/
+- 2026-12-19 — https://www.instagram.com/reel/DddP4VfSFu_/
+- 2026-12-19 — https://www.instagram.com/reel/DDuJGzts87j/
+- 2026-12-19 — https://www.instagram.com/reel/DLmjDCSq8Fc/
+- 2026-12-19 — https://www.instagram.com/reel/DdY8Pnctdsi/
+- 2026-12-19 — https://www.instagram.com/reel/DEPtp6xy6vx/
+- 2026-12-19 — https://www.instagram.com/reel/DeHIy93SUsu/
+- 2026-12-19 — https://www.instagram.com/reel/Df_q3IsBAER/
+- 2026-12-19 — https://www.instagram.com/reel/DJEXDKCScpX/
+- 2026-12-19 — https://www.instagram.com/reel/DHOMUwNzmLw/
+- 2026-12-19 — https://www.instagram.com/reel/DN3Yr6d5vzN/
+- 2026-12-19 — https://www.instagram.com/reel/DMprW6rT6cU/
+- 2026-12-19 — https://www.instagram.com/reel/DMnHv3jTFZz/
+- 2026-12-19 — https://www.instagram.com/reel/DFXosCuCTQV/
+- 2026-12-19 — https://www.instagram.com/reel/DKAJ4Y1Jj2S/
+- 2026-12-19 — https://www.instagram.com/reel/DY6iIRPp19Y/
+- 2026-12-19 — https://www.instagram.com/reel/DEXQI3NTmLB/
+- 2026-12-19 — https://www.instagram.com/reel/DdBvtQygZlF/
+- 2026-12-19 — https://www.instagram.com/reel/DdBBL1cvvn0/
+- 2026-12-19 — https://www.instagram.com/reel/DRhGwZvCSl-/
+- 2026-12-19 — https://www.instagram.com/reel/DcV3w2bB4xl/
+- 2026-12-19 — https://www.instagram.com/reel/Dcf8El9T45q/
+- 2026-12-19 — https://www.instagram.com/reel/DOTjHWZk2LI/
+- 2026-12-19 — https://www.instagram.com/reel/Dd1M-HFh3hs/
+- 2026-12-19 — https://www.instagram.com/reel/Dcr9wnjvgkQ/
+- 2026-12-19 — https://www.instagram.com/reel/DIx_HcjhV6F/
+- 2026-12-19 — https://www.instagram.com/reel/DfUhLscErw7/
+- 2026-12-19 — https://www.instagram.com/reel/DYUZldsJBlQ/
+- 2026-12-19 — https://www.instagram.com/reel/DfVOROqEX6t/
+- 2026-12-19 — https://www.instagram.com/reel/DZFimVPT7y_/
+- 2026-12-19 — https://www.instagram.com/reel/DFfSVBiTwu6/
+- 2026-12-19 — https://www.instagram.com/reel/DSCz3IWjPBl/
+- 2026-12-19 — https://www.instagram.com/reel/DeZoLZAM6Nd/
+- 2026-12-19 — https://www.instagram.com/reel/DepYmLHAYcd/
+- 2026-12-19 — https://www.instagram.com/reel/DaEPOJ9yXE0/
+- 2026-12-19 — https://www.instagram.com/reel/DPY89XYkT8w/
+- 2026-12-19 — https://www.instagram.com/reel/Dgfj9NzpBbT/
+- 2026-12-19 — https://www.instagram.com/reel/DgATMcHhjzi/
+- 2026-12-19 — https://www.instagram.com/reel/DUDG0tlkSHz/
+- 2026-12-19 — https://www.instagram.com/reel/DNGAaNUzFyq/
+- 2026-12-19 — https://www.instagram.com/reel/DMjfD8XoqKF/
+- 2026-12-19 — https://www.instagram.com/reel/DRMve-Gicv-/
+- 2026-12-19 — https://www.instagram.com/reel/DIBZs18SCMA/
+- 2026-12-19 — https://www.instagram.com/reel/DH2H28fIQ7k/
+- 2026-12-19 — https://www.instagram.com/reel/DF78fqXvxLV/
+- 2026-12-19 — https://www.instagram.com/reel/DPxpajHEUA2/
+- 2026-12-19 — https://www.instagram.com/reel/DVMOYvQEZvz/
+- 2026-12-19 — https://www.instagram.com/reel/DRZkl-vgbmU/
+- 2026-12-19 — https://www.instagram.com/reel/DVN9JngkfSI/
+## YouTube lane (12 processed in detail)
+- 2026-12-19 — https://www.youtube.com/watch?v=IBkwdqFI6FM
+- 2026-12-19 — https://www.youtube.com/watch?v=esQDdi5jBkc
+- 2026-12-19 — https://www.youtube.com/watch?v=PDgHKzQ-xKg
+- 2026-12-19 — https://www.youtube.com/watch?v=pw19xMIfAnA
+- 2026-12-19 — https://www.youtube.com/watch?v=t-8MIdkG9qs
+- 2026-12-19 — https://www.youtube.com/watch?v=fUkGGnsuDPQ
+- 2026-12-19 — https://www.youtube.com/watch?v=luTfTROc0oY
+- 2026-12-19 — https://www.youtube.com/watch?v=4hbwuha_xIE
+- 2026-12-19 — https://www.youtube.com/watch?v=qVNfRrQueMM
+- 2026-12-19 — https://www.youtube.com/watch?v=YEAOv7KjUTo
+- 2026-12-19 — https://www.youtube.com/watch?v=XVz3EUvs9To
+- 2026-12-19 — https://www.youtube.com/watch?v=kOoAnPnb9ME
+## Readings lane (8 used, 30 rejected)
+- 2026-12-19 — https://pubmed.ncbi.nlm.nih.gov/35951378/
+- 2026-12-19 — https://viralpatterns.co/blog/design-for-the-send-shareable-content-formats
+- 2026-12-19 — https://aitvar.app/guides/multilingual-shorts
+- 2026-12-19 — https://spreadkit.app/guides/translate-instagram-reel
+- 2026-12-19 — https://help.smartcat.com/video-translation-and-multilingual-ai-dubbing/
+- 2026-12-19 — https://captiongrab.com/guides/tiktok-content-ideas-from-comments/
+- 2026-12-19 — https://henify.com/blog/tiktok-replies-on-video
+- 2026-12-19 — https://www.isca-archive.org/speechprosody_2026/zhong26_speechprosody.pdf
+- 2026-12-19 — https://datafield.dev/why-they-watch/part-02/chapter-09/
+- 2026-12-19 — https://lacuna.tiptreesystems.com/work/studying-and-modeling-the-connection-between-peoples
+- 2026-12-19 — https://miumiu.market/en/blog/tiktok-sharing-psychology-viral-content-strategy
+- 2026-12-19 — https://buffer.com/resources/science-of-shareable-content/
+- 2026-12-19 — https://spreadkit.app/guides/add-audio-track-youtube-studio
+- 2026-12-19 — https://www.paypervideo.online/blog/ai-video-localization-guide
+- 2026-12-19 — https://copyme.cc/blog/youtube-multi-language-audio-advanced-features
+- 2026-12-19 — https://shortsfire.com/blog/comment-reply-videos-the-infinite-content-glitch
+- 2026-12-19 — https://getreeltok.com/guides/tiktok-comments-strategy
+- 2026-12-19 — http://eb-pub-jschol4-prd.escholarship.org/content/qt58t1w6r7/qt58t1w6r7.pdf
+- 2026-12-19 — https://research.mental-momentum.ai/r/psychology-humor-audience-rapport-public-y85g75
+- 2026-12-19 — https://vectree.io/pdf/c/cognitive-punchline-processing-mechanics
+- 2026-12-19 — https://connect.bitbytecore.com/guides/dubbing-your-business-reels-into-other-languages-with-meta-ai-voice-translation-lip-sync-the-three-day-review-and-what-viewers-see
+- 2026-12-19 — https://studioselene.app/en/articles/ai-dubbed-reels-meta-voice-translation-and-what-tiktok-translates
+- 2026-12-19 — https://spreadkit.app/guides/meta-ai-translations-vs-own-dub
+- 2026-12-19 — https://www.reeloop.video/guides/short-videos-in-two-languages-for-a-business
+- 2026-12-19 — https://microfloo.com/2026/12/01/one-video-several-languages-a-low-cost-dubbing-workflow-for-small-creators/
+- 2026-12-19 — https://new.benhalpern.com/fastlog/building-a-production-video-subtitle-translation-workflow-for-20-120-minute-videos-cps-caps-1jhf
+- 2026-12-19 — https://hridved.com/en/resources/glossary/
+- 2026-12-19 — https://dev.to/fastlog/translating-1-2-hour-videos-to-text-subtitles-and-dubbed-mp4s-whisper-chunking-segmentation-1gc2
+- 2026-12-19 — https://scriptstorm.ai/blog/shareable-video-content-scriptable-share-triggers-2026
+- 2026-12-19 — https://scriptstorm.ai/blog/shareable-video-content-script-triggers-that-spread
+- 2026-12-19 — https://viraledits.ai/blog/how-to-get-more-sends-on-reels
+- 2026-12-19 — https://support.google.com/youtube/answer/12816427?hl=en&co=GENIE.Platform=Android
+- 2026-12-19 — https://publishclip.com/blog/how-to-reply-to-comments-with-youtube-shorts
+- 2026-12-19 — https://yudochat.com/blog/how-to-reply-to-youtube-comments/
+- 2026-12-19 — https://waehq.com/platform-guides/youtube-shorts-comment-replies/
+- 2026-12-19 — https://support.google.com/youtube/answer/12816427?hl=en&co=GENIE.Platform%3DiOS
+- 2026-12-19 — https://support.google.com/youtube/answer/12816427?hl=en-WS
+- 2026-12-19 — https://shortsmith.kr/en/blog/youtube-comments-in-shorts
+
+## Sweep 2026-12-20
+### Instagram lane (88 shortcodes listed in brief, brief header says 89 — no URL invented; 3 already seen noted; no HTTP 429; provider_error on DfsWBx_vnQA, DJR2qIMqcmT)
+#### Fitness 1
+- 2026-12-20 — https://www.instagram.com/reel/DYiP808zkF4/
+- 2026-12-20 — https://www.instagram.com/reel/DXuji2HjAFD/
+- 2026-12-20 — https://www.instagram.com/reel/DdRQ9h9OZqC/
+- 2026-12-20 — https://www.instagram.com/reel/DZdPd30zb-P/
+- 2026-12-20 — https://www.instagram.com/reel/DVMGQwliC9q/
+- 2026-12-20 — https://www.instagram.com/reel/DZxLRL1NaUi/
+- 2026-12-20 — https://www.instagram.com/reel/DYMfTHxPbmT/
+- 2026-12-20 — https://www.instagram.com/reel/DM2uVd4KZXS/
+- 2026-12-20 — https://www.instagram.com/reel/DPrAbxmE7HY/
+- 2026-12-20 — https://www.instagram.com/reel/DNwM-IMYm-0/
+- 2026-12-20 — https://www.instagram.com/reel/DZgCt99TcN5/
+- 2026-12-20 — https://www.instagram.com/reel/DMz6A7Dp_V8/
+- 2026-12-20 — https://www.instagram.com/reel/DMwTmn7q-ru/
+- 2026-12-20 — https://www.instagram.com/reel/DaChR9Nh5nF/
+- 2026-12-20 — https://www.instagram.com/reel/DJR2qIMqcmT/
+#### Food 1
+- 2026-12-20 — https://www.instagram.com/reel/DWIoQiQARLb/
+- 2026-12-20 — https://www.instagram.com/reel/DD6OsHQoXre/
+- 2026-12-20 — https://www.instagram.com/reel/DVyFYpaCVDt/
+- 2026-12-20 — https://www.instagram.com/reel/DXyWnmszP-y/
+- 2026-12-20 — https://www.instagram.com/reel/DYJZ46qIMZG/
+- 2026-12-20 — https://www.instagram.com/reel/DZG2V1EyN6b/
+- 2026-12-20 — https://www.instagram.com/reel/DIbK_rAP6uO/
+- 2026-12-20 — https://www.instagram.com/reel/DZ1OApwzEl2/
+- 2026-12-20 — https://www.instagram.com/reel/DWxuvQHjH4O/ (already seen before this sweep)
+- 2026-12-20 — https://www.instagram.com/reel/DLhdV2Byj1T/
+- 2026-12-20 — https://www.instagram.com/reel/DROTuCyDP-B/
+- 2026-12-20 — https://www.instagram.com/reel/DFxV7YwMqvt/
+- 2026-12-20 — https://www.instagram.com/reel/DLr8BCMyJ-s/
+- 2026-12-20 — https://www.instagram.com/reel/DRhYILXE_Ch/
+- 2026-12-20 — https://www.instagram.com/reel/DSSL95FjPTt/
+#### Education 1
+- 2026-12-20 — https://www.instagram.com/reel/DW-fMB0j_fe/
+- 2026-12-20 — https://www.instagram.com/reel/DXt4U7Yj8Ia/
+- 2026-12-20 — https://www.instagram.com/reel/DGNiLyovUmv/
+- 2026-12-20 — https://www.instagram.com/reel/DV3gY_LE0tv/
+- 2026-12-20 — https://www.instagram.com/reel/DPyzbwWkw4-/
+- 2026-12-20 — https://www.instagram.com/reel/DGNfDFDTspf/
+- 2026-12-20 — https://www.instagram.com/reel/DTr-O1AEmQ9/
+- 2026-12-20 — https://www.instagram.com/reel/DJMNR-rsaDY/
+- 2026-12-20 — https://www.instagram.com/reel/DF8CyS2z4_8/
+- 2026-12-20 — https://www.instagram.com/reel/DVIdg71Ey21/
+- 2026-12-20 — https://www.instagram.com/reel/DEExVxNPrYa/
+- 2026-12-20 — https://www.instagram.com/reel/DRzMS0ak8x9/
+- 2026-12-20 — https://www.instagram.com/reel/DQY-gX2Eqyd/
+- 2026-12-20 — https://www.instagram.com/reel/DSkiXOdiC3p/
+#### Fitness 2
+- 2026-12-20 — https://www.instagram.com/reel/DZ_lpsFsiQ_/
+- 2026-12-20 — https://www.instagram.com/reel/Dg5lvRLPQJG/
+- 2026-12-20 — https://www.instagram.com/reel/DaN4xuiRQzE/
+- 2026-12-20 — https://www.instagram.com/reel/DgqJy_XhiV7/
+- 2026-12-20 — https://www.instagram.com/reel/DGvwVQzTlzU/
+- 2026-12-20 — https://www.instagram.com/reel/DSFyhGYkcZ3/
+- 2026-12-20 — https://www.instagram.com/reel/DeZqs9VB_Qk/
+- 2026-12-20 — https://www.instagram.com/reel/DPEi-qdgv3X/
+- 2026-12-20 — https://www.instagram.com/reel/DT_7mwVDBAT/
+- 2026-12-20 — https://www.instagram.com/reel/DfsWBx_vnQA/
+- 2026-12-20 — https://www.instagram.com/reel/DcLOcQCtuPR/
+- 2026-12-20 — https://www.instagram.com/reel/DSkjO6YjTor/
+- 2026-12-20 — https://www.instagram.com/reel/DZPpgEWRNGp/
+- 2026-12-20 — https://www.instagram.com/reel/DGlMPNfJpqK/
+- 2026-12-20 — https://www.instagram.com/reel/Dcj-iFNNdDI/
+#### Food 2
+- 2026-12-20 — https://www.instagram.com/reel/DYW51Ayt5pd/
+- 2026-12-20 — https://www.instagram.com/reel/DU8bHqqE3TQ/
+- 2026-12-20 — https://www.instagram.com/reel/DMk8xDfopLx/
+- 2026-12-20 — https://www.instagram.com/reel/DNe0K5YyOHt/
+- 2026-12-20 — https://www.instagram.com/reel/DVdhbz6jd0H/
+- 2026-12-20 — https://www.instagram.com/reel/DZwvC9BJrgH/
+- 2026-12-20 — https://www.instagram.com/reel/DE7V4p5yMG3/ (already seen before this sweep)
+- 2026-12-20 — https://www.instagram.com/reel/DXt6Sb6ARGn/
+- 2026-12-20 — https://www.instagram.com/reel/DG110jzCmyq/
+- 2026-12-20 — https://www.instagram.com/reel/DZCQT1mtt4R/
+- 2026-12-20 — https://www.instagram.com/reel/DIJQw2Ctyp1/
+- 2026-12-20 — https://www.instagram.com/reel/DR4h7VLCodF/
+- 2026-12-20 — https://www.instagram.com/reel/DUpTbJRjEoT/
+- 2026-12-20 — https://www.instagram.com/reel/DYrHiBvNbrQ/
+- 2026-12-20 — https://www.instagram.com/reel/DU6Pc9aDGpo/
+#### Education 2
+- 2026-12-20 — https://www.instagram.com/reel/DKD6xJizllC/
+- 2026-12-20 — https://www.instagram.com/reel/DVLU2KMie77/
+- 2026-12-20 — https://www.instagram.com/reel/DZfuhFmJMnO/
+- 2026-12-20 — https://www.instagram.com/reel/DFGSRSLBTwo/
+- 2026-12-20 — https://www.instagram.com/reel/DbTuF3KiL-I/ (already seen before this sweep)
+- 2026-12-20 — https://www.instagram.com/reel/DfkEZfGAw6q/
+- 2026-12-20 — https://www.instagram.com/reel/DS9gzAhEbKQ/
+- 2026-12-20 — https://www.instagram.com/reel/DHnzaM5hy-r/
+- 2026-12-20 — https://www.instagram.com/reel/DbBSc5bpAs5/
+- 2026-12-20 — https://www.instagram.com/reel/DNz-OLw0I0D/
+- 2026-12-20 — https://www.instagram.com/reel/DPHV-M4jowQ/
+- 2026-12-20 — https://www.instagram.com/reel/DKiWoESyNWB/
+- 2026-12-20 — https://www.instagram.com/reel/DGLsBBvsAeS/
+- 2026-12-20 — https://www.instagram.com/reel/DQhBGHlkfBM/
+### YouTube lane (20 processed: 14 watched via Gemini, 6 details-only; 1 already seen noted)
+- 2026-12-20 — https://www.youtube.com/watch?v=DfniX6wn3eg
+- 2026-12-20 — https://www.youtube.com/watch?v=dybxZJaWxCY
+- 2026-12-20 — https://www.youtube.com/watch?v=ToXQ2D3Ptq4
+- 2026-12-20 — https://www.youtube.com/watch?v=_i6qpcI1Nw4
+- 2026-12-20 — https://www.youtube.com/watch?v=2F94IyyQWdA
+- 2026-12-20 — https://www.youtube.com/watch?v=QCMIUuliU_U
+- 2026-12-20 — https://www.youtube.com/watch?v=BgSnmEEI7OM
+- 2026-12-20 — https://www.youtube.com/watch?v=XRuGkUznZ5I
+- 2026-12-20 — https://www.youtube.com/watch?v=eJiNoo7lWrM
+- 2026-12-20 — https://www.youtube.com/watch?v=fVMxipda81s
+- 2026-12-20 — https://www.youtube.com/watch?v=s5IDhV04e04
+- 2026-12-20 — https://www.youtube.com/watch?v=9L7gMpWvIEk
+- 2026-12-20 — https://www.youtube.com/watch?v=aRVFt79LqCM
+- 2026-12-20 — https://www.youtube.com/watch?v=IyvlgRf7u3Y
+- 2026-12-20 — https://www.youtube.com/watch?v=6m9AgPgty_0
+- 2026-12-20 — https://www.youtube.com/watch?v=NXTGXmmv8nw
+- 2026-12-20 — https://www.youtube.com/watch?v=8nb2Ljf3aho
+- 2026-12-20 — https://www.youtube.com/watch?v=nOlZuJ7icD0
+- 2026-12-20 — https://www.youtube.com/watch?v=BZNAFZcMErM
+- 2026-12-20 — https://www.youtube.com/watch?v=58QVAGbuhFo (already seen before this sweep)
+### Readings lane (9 used, 23 rejected)
+- 2026-12-20 — https://www.asendify.co/blog/how-do-i-design-a-thumbnail-and-first-frame-pair-so-click-and-retention-match/
+- 2026-12-20 — https://www.versely.studio/blog/brand-video-thumbnails-and-covers
+- 2026-12-20 — https://blog.tayfreel.com/en/why-short-drama-cliffhangers-work
+- 2026-12-20 — https://facelessvideocreator.ai/learn/how-to-make-a-youtube-shorts-series
+- 2026-12-20 — https://a11ybob.com/writing/reviews/69b0902ed94767e5c42533bc
+- 2026-12-20 — https://a11ybob.com/writing/reviews/69b08c64debc2c69dba908d0
+- 2026-12-20 — https://gloss.utah.edu/training/video-accessibility
+- 2026-12-20 — https://infinitecreation.io/tutorial-color-skin-tones
+- 2026-12-20 — https://www.yieveberlins.com/blogs/fixing-color-phone-footage-ai/
+- 2026-12-20 — https://orelon.ai/blog/short-video-thumbnail-best-practices
+- 2026-12-20 — https://neuroads.ai/articles/video-covers-first-frames-tiktok-reels-shorts
+- 2026-12-20 — https://scriptstorm.ai/blog/video-series-planning-multi-part-without-losing-viewers
+- 2026-12-20 — https://scriptstorm.ai/blog/video-series-planning-multi-part-series
+- 2026-12-20 — https://videoideas.org/blogs/youtube-shorts-series-retention-playbook
+- 2026-12-20 — https://dcmp.org/learn/static-assets/nadh125.pdf
+- 2026-12-20 — https://ui.adsabs.harvard.edu/abs/arXiv:1909.08172
+- 2026-12-20 — https://snhu.screenstepslive.com/a/1716060-best-practices-for-video-captioning-and-transcripts
+- 2026-12-20 — https://academy.filmfreebies.com/video-color-grading/skin-tones-in-video/
+- 2026-12-20 — https://editatease.com/blogs/how-to-color-grade-skin-tones
+- 2026-12-20 — https://flamenets.com/blog/davinci-resolve-color-grading-ecommerce/
+- 2026-12-20 — https://portal.qader.org/cached_uploads/download/2018/07/05/eye-movement-of-deaf-and-hard-hearing-1530791883.pdf
+- 2026-12-20 — https://portalrecerca.uab.cat/en/publications/subtitles-in-vr-360-video-results-from-an-eye-tracking-experiment/
+- 2026-12-20 — https://research.manchester.ac.uk/en/publications/dynamic-subtitles-the-user-experience/
+- 2026-12-20 — https://dl.acm.org/doi/10.1145/2745197.2745204
+- 2026-12-20 — https://www.collegesidekick.com/study-docs/2048241
+- 2026-12-20 — https://vymiry.com/en/guides/smartphone-video-production-for-business-teams/
+- 2026-12-20 — https://thepostflow.com/post-production/why-do-your-exports-look-different-on-your-iphone/
+- 2026-12-20 — https://www.usevotive.com/en/articles/video-guestbook-clips-washed-out-white-balance-fix
+- 2026-12-20 — https://distillfy.com/guides/youtube-shorts-related-video
+- 2026-12-20 — https://gta6archives.com/blog/youtube-shorts-series-gta-clips
+- 2026-12-20 — https://tsuyu.io/blog/youtube-shorts-series-guide
+- 2026-12-20 — https://capsai.co/blogs/how-to-drive-subscribers-with-youtube-shorts-strategy-guide
+
+## Sweep 2026-12-21
+### Instagram lane (13 used, 5 read-rejected, 13 already-seen excluded, 63 search-summary not read)
+- 2026-12-21 — https://www.instagram.com/reel/DHdmC-sy4uv/
+- 2026-12-21 — https://www.instagram.com/reel/DexogMttXIu/
+- 2026-12-21 — https://www.instagram.com/reel/DRKZnH_EbPY/
+- 2026-12-21 — https://www.instagram.com/reel/DbVq4mwz38L/
+- 2026-12-21 — https://www.instagram.com/reel/DdWpOmvhQp2/
+- 2026-12-21 — https://www.instagram.com/reel/DT0gwmHAKm3/
+- 2026-12-21 — https://www.instagram.com/reel/DZ4_lY5BjIU/
+- 2026-12-21 — https://www.instagram.com/reel/DgO7elqN8Nt/
+- 2026-12-21 — https://www.instagram.com/reel/De_ctDmz4XA/
+- 2026-12-21 — https://www.instagram.com/reel/DKE_c8VJcV9/
+- 2026-12-21 — https://www.instagram.com/reel/DJ1VsWoNGaC/
+- 2026-12-21 — https://www.instagram.com/reel/DVP3uquDp9j/
+- 2026-12-21 — https://www.instagram.com/reel/DL1ojFgTmUP/
+- 2026-12-21 — https://www.instagram.com/reel/DEZ3BHyTGcE/ (rejected duplicate)
+- 2026-12-21 — https://www.instagram.com/reel/DWdtQEgEqlV/ (rejected thin)
+- 2026-12-21 — https://www.instagram.com/reel/Dftnb__Kr6I/ (rejected thin)
+- 2026-12-21 — https://www.instagram.com/reel/DPGsu79jKK9/ (rejected duplicate)
+- 2026-12-21 — https://www.instagram.com/reel/DYFxaJDvzTZ/ (rejected duplicate)
+### YouTube lane (15 used watched, 9 watched-rejected, 4 details-rejected)
+- 2026-12-21 — https://www.youtube.com/watch?v=xbsiTQdep1g
+- 2026-12-21 — https://www.youtube.com/watch?v=wx2WmfRNEe4
+- 2026-12-21 — https://www.youtube.com/watch?v=U7f6Ntoo27s
+- 2026-12-21 — https://www.youtube.com/watch?v=IEgh29Sn-aA
+- 2026-12-21 — https://www.youtube.com/watch?v=u-CMWCkCtws
+- 2026-12-21 — https://www.youtube.com/watch?v=RPyjLNIolRU
+- 2026-12-21 — https://www.youtube.com/watch?v=uME3j-dATGA
+- 2026-12-21 — https://www.youtube.com/watch?v=pccIe9LgEZc
+- 2026-12-21 — https://www.youtube.com/watch?v=hZ1kBycXnCs
+- 2026-12-21 — https://www.youtube.com/watch?v=BQwvl7LG-Nw
+- 2026-12-21 — https://www.youtube.com/watch?v=2eEjcU-UeO0
+- 2026-12-21 — https://www.youtube.com/watch?v=umyaUP3qqqE
+- 2026-12-21 — https://www.youtube.com/watch?v=tzfzkTAQsnE
+- 2026-12-21 — https://www.youtube.com/watch?v=JOm_EqBoW0M
+- 2026-12-21 — https://www.youtube.com/watch?v=N_k9n_7tpFY
+- 2026-12-21 — https://www.youtube.com/watch?v=yPlPACCTXv0 (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=kmIpv2xL1aE (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=6UxgqsHAMe0 (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=i4OWw8vVCkY (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=7sl_bHZxZFg (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=-7bdZAi5zfA (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=UwkwhHNJaa8 (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=ODRJkEGTI_U (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=T7M3PpjBZzw (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=miz0qOp-q7A (rejected thin)
+- 2026-12-21 — https://www.youtube.com/watch?v=GIoNfrJK6GU (rejected duplicate)
+- 2026-12-21 — https://www.youtube.com/watch?v=n8q5W680B5g (rejected weak)
+- 2026-12-21 — https://www.youtube.com/watch?v=-nGZCB08y5k (rejected weak)
+### Readings lane (9 used, 62 rejected)
+- 2026-12-21 — https://onlinelibrary.wiley.com/doi/10.1111/tops.70100
+- 2026-12-21 — https://pubmed.ncbi.nlm.nih.gov/42365778/
+- 2026-12-21 — https://pmc.ncbi.nlm.nih.gov/articles/PMC8501102/
+- 2026-12-21 — https://pubmed.ncbi.nlm.nih.gov/15813500/
+- 2026-12-21 — https://link.springer.com/article/10.1007/s41809-024-00144-8
+- 2026-12-21 — https://pmc.ncbi.nlm.nih.gov:443/articles/PMC6729309/
+- 2026-12-21 — https://kops.uni-konstanz.de/server/api/core/bitstreams/d703c468-46e9-47fc-8900-d32d7d19c8d9/content
+- 2026-12-21 — https://wiki.learningdesignalliance.org/principles/segmenting/
+- 2026-12-21 — https://pubs.aip.org/asa/jel/article/1/11/115202/218742
+- 2026-12-21 — https://www.researchgate.net/publication/341734472 (rejected)
+- 2026-12-21 — https://www.awspntest.apa.org/record/2023-25602-001 (rejected)
+- 2026-12-21 — https://www.doaj.org/article/d403949e6314424c9ed03c7907a46c42 (rejected)
+- 2026-12-21 — https://www.link.springer.com/article/10.1007/s00426-024-01963-8?fromPaywallRec=false (rejected)
+- 2026-12-21 — https://www.hookspring.com/blog/youtube-shorts-algorithm (rejected)
+- 2026-12-21 — https://www.growvib.com/blog/youtube-shorts-algorithm-2026 (rejected)
+- 2026-12-21 — https://www.techbichar.in/youtube-shorts-algorithm-explained-2026 (rejected)
+- 2026-12-21 — https://www.zoyaapp.io/resources/youtube-shorts-algorithm (rejected)
+- 2026-12-21 — https://www.arxiv.org/pdf/2605.00143 (rejected)
+- 2026-12-21 — https://www.pmc.ncbi.nlm.nih.gov/articles/PMC9955919 (rejected)
+- 2026-12-21 — https://www.ghacks.net/2023/06/01/offcial-current-instagram-algorithm (rejected)
+- 2026-12-21 — https://www.handlepilot.com/blog/instagram-algorithm (rejected)
+- 2026-12-21 — https://www.lookfluence.com/blog/instagram-algorithm (rejected)
+- 2026-12-21 — https://www.nature.com/articles/s41598-021-99468-6 (rejected)
+- 2026-12-21 — https://www.record.umich.edu/articles/u-m-researchers-find-facebook-memes-can-evolve-genes (rejected)
+- 2026-12-21 — https://www.anakrajinovic.com/wp-content/uploads/2022/10/Krajinovic_Rodrigues_IcoSem.pdf (rejected)
+- 2026-12-21 — https://www.cmu.edu/dietrich/sds/docs/loewenstein/WickCandleLearning.pdf (rejected)
+- 2026-12-21 — https://www.g-datalabs.com/guideai/lessons/2026-08-27-self-the-half-known-thing.html (rejected)
+- 2026-12-21 — https://www.lumenlabs.works/article/recall/how-curiosity-improves-memory-why-you-remember-what-you-were-dying-to-know/ (rejected)
+- 2026-12-21 — https://www.thewhyweproject.com/articles/what-is-the-curiosity-gap (rejected)
+- 2026-12-21 — https://www.en.wikipedia.org/wiki/Orienting_response (rejected)
+- 2026-12-21 — https://www.pmc.ncbi.nlm.nih.gov/articles/PMC2718677/ (rejected)
+- 2026-12-21 — https://www.educated.space/article/orienting-response (rejected)
+- 2026-12-21 — https://www.psycnet.apa.org/record/2019-40299-001 (rejected)
+- 2026-12-21 — https://www.tensione.io/the-unheard-hand-how-film-music-manipulates-what-we-see-feel-and-remember/ (rejected)
+- 2026-12-21 — https://www.getmockly.com/blog/psychology-of-social-proof-comment-screenshots (rejected)
+- 2026-12-21 — https://www.ivehadit.app/blog/are-short-form-videos-bad-for-attention-span (rejected)
+- 2026-12-21 — https://www.zenodo.org/records/22174714 (rejected)
+- 2026-12-21 — https://www.neur.ro/en/implementation-intentions/ (rejected)
+- 2026-12-21 — https://www.learnhubplay.nl/blog/implementation-intentions-if-then-plans (rejected)
+- 2026-12-21 — https://www.behavioraleconomicslab.com/biases/mere-exposure-effect (rejected)
+- 2026-12-21 — https://www.simplypsychology.org/mere-exposure-effect.html (rejected)
+- 2026-12-21 — https://www.beyondcertainty.ca/science/mere-exposure/ (rejected)
+- 2026-12-21 — https://www.academic.oup.com/cercor/article/32/21/4885/6524018 (rejected)
+- 2026-12-21 — https://www.psycnet.apa.org/record/2000-13790-007 (rejected)
+- 2026-12-21 — https://www.sciencedaily.com/releases/2025/03/250303141708.htm (rejected)
+- 2026-12-21 — https://www.pacinghouse.com/guides/youtube-shorts-original-content/ (rejected)
+- 2026-12-21 — https://www.shortsorigin.com/guides/what-counts-as-reused-content-on-youtube-shorts (rejected)
+- 2026-12-21 — https://www.markstudios.com/blog/youtube-shorts-original-content-update-2026 (rejected)
+- 2026-12-21 — https://www.owlclip.app/blog/youtube-shorts-original-content-update-2026 (rejected)
+- 2026-12-21 — https://www.psycnet.apa.org/record/2006-00633-011 (rejected)
+- 2026-12-21 — https://www.pressbooks.bccampus.ca/teachinginadigitalagev2/chapter/9-media-design-principles/ (rejected)
+
+## Sweep 2026-12-22
+### Instagram (12 used, 9 read-rejected, 1 already-seen excluded, ~78 search-summary not read)
+- 2026-12-22 — https://www.instagram.com/reel/DHte9_ONN7l/
+- 2026-12-22 — https://www.instagram.com/reel/DNsn2iJXlZ6/
+- 2026-12-22 — https://www.instagram.com/reel/DSv2vqVk5aR/
+- 2026-12-22 — https://www.instagram.com/reel/DOz5s5wEku9/
+- 2026-12-22 — https://www.instagram.com/reel/DZC_adqA8Zf/
+- 2026-12-22 — https://www.instagram.com/reel/DdwESZQAXPl/
+- 2026-12-22 — https://www.instagram.com/reel/DZU8S_To8a8/
+- 2026-12-22 — https://www.instagram.com/reel/DZAqGHHT-OR/
+- 2026-12-22 — https://www.instagram.com/reel/DTWsg3bj09n/
+- 2026-12-22 — https://www.instagram.com/reel/DaYBftqJlOE/
+- 2026-12-22 — https://www.instagram.com/reel/DNA31dITmnk/
+- 2026-12-22 — https://www.instagram.com/reel/DQWhJc7Ccoy/
+- 2026-12-22 — https://www.instagram.com/reel/DWOTe9_jMPd/ (rejected duplicate)
+- 2026-12-22 — https://www.instagram.com/reel/DIfdiCBoNOM/ (rejected thin)
+- 2026-12-22 — https://www.instagram.com/reel/DHTaNi1Tet4/ (rejected duplicate)
+- 2026-12-22 — https://www.instagram.com/reel/DZxpEBEI-k6/ (rejected duplicate)
+- 2026-12-22 — https://www.instagram.com/reel/DWL6RxLkSx3/ (rejected duplicate)
+- 2026-12-22 — https://www.instagram.com/reel/DT7DwIbkT16/ (rejected duplicate)
+- 2026-12-22 — https://www.instagram.com/reel/DaPS5MIvu0S/ (rejected thin)
+- 2026-12-22 — https://www.instagram.com/reel/DY1om55xKTR/ (rejected thin)
+- 2026-12-22 — https://www.instagram.com/reel/DOGwnWbD_Qu/ (rejected duplicate)
+### YouTube (12 used watched, 2 watched-rejected, 40 details-rejected, 25 already-seen skipped)
+- 2026-12-22 — https://www.youtube.com/watch?v=hjNH5JUVgEw
+- 2026-12-22 — https://www.youtube.com/watch?v=ZCP2W_NTpLE
+- 2026-12-22 — https://www.youtube.com/watch?v=WaW9TJSEr_8
+- 2026-12-22 — https://www.youtube.com/watch?v=ymhPnULOTSg
+- 2026-12-22 — https://www.youtube.com/watch?v=2wGqu_fOF_c
+- 2026-12-22 — https://www.youtube.com/watch?v=Of4_uEr7A4E
+- 2026-12-22 — https://www.youtube.com/watch?v=TMnBLZy3WFg
+- 2026-12-22 — https://www.youtube.com/watch?v=wVmi89tBORc
+- 2026-12-22 — https://www.youtube.com/watch?v=5Dy1UDCvmkw
+- 2026-12-22 — https://www.youtube.com/watch?v=t5Z-Q1bg1tU
+- 2026-12-22 — https://www.youtube.com/watch?v=5fKZn5b_xCI
+- 2026-12-22 — https://www.youtube.com/watch?v=JtC6t5fZdeQ
+- 2026-12-22 — https://www.youtube.com/watch?v=RmeTb0fiJXs (rejected duplicate)
+- 2026-12-22 — https://www.youtube.com/watch?v=YtULPT1aBWM (rejected duplicate)
+- 2026-12-22 — https://www.youtube.com/watch?v=7AINFLKC7Ks (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=FlCjnhoqTHo (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=M2vdZc3hG_Q (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=l-57ww-gylg (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=rVft0Jbly2E (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=x-hBVsNgP00 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=emWwOd-LJY4 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=VY5hoS7GO60 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=xXgkL2t24O4 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=4vLwhXY0ZRw (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=KZ_75ZgnX4U (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=H0zXcYnlyjc (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=c_yUkyAdrx8 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=6ZQLtduEbZ4 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=ckCwv1yGEKg (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=c0fd5JOIPdI (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=8J-N8U2DCoI (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=Rp7W-VHqlts (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=jNApPQXyLJk (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=g2qdKprTDgg (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=_rpwrleMYbU (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=VRs-sPSDIxU (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=GI0TkynCXcQ (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=YbDRl_xugJo (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=jK_nYq4ZpgY (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=QB_GKc6LqIM (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=U3vzpYHi4R8 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=JgcTsTm3hps (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=9yigTh74zJo (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=KVws1GVHoA0 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=R9Uu0JtvyMg (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=b8ZKyIv_FC4 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=U19CfIxYJQs (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=ZRPfSuT7rCI (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=tvAGHHqZsE4 (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=tgeyH3ADN5w (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=5e9ubDgmWTs (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=LIOZpc5LgzY (rejected details)
+- 2026-12-22 — https://www.youtube.com/watch?v=UMV-A5LFJJg (rejected details)
+### Readings (9 used, 42 rejected)
+- 2026-12-22 — https://wrap.warwick.ac.uk/id/eprint/188188/1/Szarkowska_final+locked.pdf
+- 2026-12-22 — https://pmc.ncbi.nlm.nih.gov/articles/PMC10723748/
+- 2026-12-22 — https://herohuyongtao.github.io/research/publications/eye-tracking-evaluation/paper.pdf
+- 2026-12-22 — https://pubmed.ncbi.nlm.nih.gov:443/20053101/
+- 2026-12-22 — https://www.researchgate.net/publication/374756721_A_Meta-Analysis_Examining_the_Role_of_Character-Recipient_Similarity_in_Narrative_Persuasion
+- 2026-12-22 — https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0215359&q
+- 2026-12-22 — http://www.procrastin.fr/blog/images/publi/bruine%20de%20bruin%20(2005)%20acta%20psychol.pdf
+- 2026-12-22 — https://psycnet.apa.org/record/2009-17190-002
+- 2026-12-22 — https://isoglu.com/insights/journal/choice-overload-depends-on-more-than-the-number-of-options/
+- 2026-12-22 — https://psycnet.apa.org/record/2007-08076-002
+- 2026-12-22 — https://pmc.ncbi.nlm.nih.gov/articles/PMC6774957/
+- 2026-12-22 — http://abrams.wustl.edu/files/SmithAbrams2018.pdf
+- 2026-12-22 — http://www.psy.vanderbilt.edu/postdocs/cosman/Cosman_Vecera_2010_AP&P_Motion%20Onset-Load.pdf
+- 2026-12-22 — https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0199331 (rejected)
+- 2026-12-22 — https://www.researchgate.net/publication/325864139_Viewers_can_keep_up_with_fast_subtitles_Evidence_from_eye_movements (rejected)
+- 2026-12-22 — https://ennepo.ai/lecture/9f975b1c-e6ae-4a25-832f-82bbb5b03658 (rejected)
+- 2026-12-22 — https://discovery.ucl.ac.uk/id/eprint/10038976/ (rejected)
+- 2026-12-22 — https://pure.manchester.ac.uk/ws/files/31958338/FULL_TEXT.PDF (rejected)
+- 2026-12-22 — https://www.mdpi.com/2414-4088/8/6/51 (rejected)
+- 2026-12-22 — https://owlclip.app/blog/faces-and-text-gaze-magnets-first-frame (rejected)
+- 2026-12-22 — https://dailyneuron.com/gaze-brain-faces-text/ (rejected)
+- 2026-12-22 — https://prima-privire.mariuscomper.uk/en/ (rejected)
+- 2026-12-22 — https://link.springer.com/article/10.1007/s11606-024-09130-w (rejected)
+- 2026-12-22 — https://katherinemilkman.squarespace.com/s/what-makes-online-content-viral.pdf (rejected)
+- 2026-12-22 — https://biru.allbluesoftware.my/insights/what-people-share/ (rejected)
+- 2026-12-22 — https://datapsych.net/why-people-share-posts.html (rejected)
+- 2026-12-22 — https://buffer.com/resources/science-of-shareable-content/ (rejected)
+- 2026-12-22 — https://faculty.wharton.upenn.edu/wp-content/uploads/2014/05/Barasch-Berger-2014,-JMR_1.pdf (rejected)
+- 2026-12-22 — https://psycnet.apa.org/record/2014-24113-003 (rejected)
+- 2026-12-22 — https://msi.org/wp-content/uploads/2020/06/MSI_Report_13-1161.pdf (rejected)
+- 2026-12-22 — http://cognibias.com/bias/serial-position-effect (rejected)
+- 2026-12-22 — https://cxl.com/blog/serial-position-effect/ (rejected)
+- 2026-12-22 — https://en.m.wikipedia.org/wiki/Serial-position_effect (rejected)
+- 2026-12-22 — https://biasopedia.com/bias/serial-position-effect (rejected)
+- 2026-12-22 — https://biru.allbluesoftware.my/insights/serial-position/ (rejected)
+- 2026-12-22 — https://www.thewhyweproject.com/reports/evidence-reviews/the-serial-position-effect (rejected)
+- 2026-12-22 — https://pubs.asha.org/doi/abs/10.1044/1059-0889%282006/007%29 (rejected)
+- 2026-12-22 — https://www.behavioraleconomicslab.com/biases/choice-overload (rejected)
+- 2026-12-22 — https://www.thewhyweproject.com/concepts/choice-overload (rejected)
+- 2026-12-22 — https://www.researchgate.net/publication/230196125_Analysis_of_cross-cultural_color_emotion (rejected)
+- 2026-12-22 — https://www.psychologytoday.com/ie/blog/color-psychology/202501/consistent-color-emotion-correspondences-across-128-years (rejected)
+- 2026-12-22 — http://jov.arvojournals.org/view/journals/jovi/5/8/article-p505.xml (rejected)
+- 2026-12-22 — https://psycnet.apa.org/doi/10.1037/a0030419 (rejected)
+- 2026-12-22 — https://psycnet.apa.org/record/2003-07401-007 (rejected)
+- 2026-12-22 — https://www.cambridge.org/core/journals/applied-psycholinguistics/article/impact-of-task-demand-on-subtitle-reading-in-video-games-an-eyetracking-study/E17AAA747C2D7087F75C9BEAB2B40C51 (rejected)
+- 2026-12-22 — https://www.researchgate.net/publication/331570180_Six-second_rule_revisited_An_eye-tracking_study_on_the_impact_of_speech_rate_and_language_proficiency_on_subtitle_reading (rejected)
+
+## Sweep 2026-12-23
+### Instagram (12 used, 46 rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DS5SORwgUe_/
+- 2026-12-23 — https://www.instagram.com/reel/Dg2vWvrRu-2/
+- 2026-12-23 — https://www.instagram.com/reel/DcOfWzOoiMM/
+- 2026-12-23 — https://www.instagram.com/reel/DPcda9qEdVX/
+- 2026-12-23 — https://www.instagram.com/reel/DeeUUK1SsYC/
+- 2026-12-23 — https://www.instagram.com/reel/DGft42zi14O/
+- 2026-12-23 — https://www.instagram.com/reel/DdbUKBdsoxb/
+- 2026-12-23 — https://www.instagram.com/reel/DeeX9qosHIm/
+- 2026-12-23 — https://www.instagram.com/reel/DY2LXQYhOqf/
+- 2026-12-23 — https://www.instagram.com/reel/DRrJjnWCNRe/
+- 2026-12-23 — https://www.instagram.com/reel/DO3hWo0Eaif/
+- 2026-12-23 — https://www.instagram.com/reel/DS5TOQHkdlg/
+- 2026-12-23 — https://www.instagram.com/reel/DYmCahKM7Yf/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DYtuN2-hApD/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/Dbpi4jVz_6N/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DTzqLCQkyqp/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DV9-I5JDl-Q/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DIT91JgPJng/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DZtGeTnM0Ak/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DdB3Habhv1f/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DS0Rbo0DE8i/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DdCX3VxPj5o/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DMusLZWNorA/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DYkP_GjxYYp/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DMkjHugyIF8/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DMmGs-cK7G6/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/De9Fnj4owuB/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DaDwR4YtE4w/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DgYq77roSyF/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DS44fbljeXG/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DI01zxsP9ek/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DOlZUNJAWhC/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DOdUxAviIpB/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DS-HAV1DArj/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DdW1no8p_Nw/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DfhJn77xVAz/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DdMe3WHSp8q/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DarB_1SkWjG/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DfufZeTCOAl/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DbGDetuBPfK/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/Dax4LwNoL2P/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/Dd1HP2qtm7F/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DbFDDk0xJ0Z/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DYSk4cCv-vN/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DZNqjp3FBmA/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/Daa4AIktsg4/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/Df-FEXyt6mH/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DQMcS2tEZP0/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DF0stlPS9ha/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DNrQP5KZF_8/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DFWaYX5SKNC/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DVhAvTLErm9/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DRqC1HRDwvI/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DOLz2ADkfXT/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DPJt_38jqkB/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DKdNGkRIm_l/ (rejected)
+- 2026-12-23 — https://www.instagram.com/reel/DHoJyhIuK9r/ (rejected)
+### YouTube (12 entries / 9 videos used, 8 rejected watched, 7 dedup-skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=bxAdCSL-n5E
+- 2026-12-23 — https://www.youtube.com/watch?v=uTNnpkpYr0A
+- 2026-12-23 — https://www.youtube.com/watch?v=Q7RafCnJv_0
+- 2026-12-23 — https://www.youtube.com/watch?v=J0oKsStLblE
+- 2026-12-23 — https://www.youtube.com/watch?v=is7cW902oS4
+- 2026-12-23 — https://www.youtube.com/watch?v=kBLeHiWGYNg
+- 2026-12-23 — https://www.youtube.com/watch?v=Q8IeXTDZ734
+- 2026-12-23 — https://www.youtube.com/watch?v=vN4fvkfBr5Y
+- 2026-12-23 — https://www.youtube.com/watch?v=GqNuZv-GxJk
+- 2026-12-23 — https://www.youtube.com/watch?v=uxW63By-0Ks (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=-Ju5jZ5vWY8 (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=JdSiDFZ5VQg (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=ln1c3HkLTC0 (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=5rtl-kOM4Ic (rejected)
+- 2026-12-23 — https://www.youtube.com/watch?v=N-2jJx8hWmM (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=FjpnOstqBvs (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=sLgHqZSe2o0 (rejected duplicate)
+- 2026-12-23 — https://www.youtube.com/watch?v=HqPDRa7i97s (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=9jBic4IDfxA (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=tzfzkTAQsnE (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=PLZRzKMxsqE (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=JOm_EqBoW0M (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=Ormb3Z0QJVs (dedup skipped)
+- 2026-12-23 — https://www.youtube.com/watch?v=qVNfRrQueMM (dedup skipped)
+### Readings (9 used / 10 URLs, rejected below)
+- 2026-12-23 — https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2252860
+- 2026-12-23 — https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2013.00417/full
+- 2026-12-23 — https://pmc.ncbi.nlm.nih.gov/articles/PMC13088902/
+- 2026-12-23 — https://pmc.ncbi.nlm.nih.gov/articles/PMC6345893/
+- 2026-12-23 — https://psycnet.apa.org/record/2005-09539-010
+- 2026-12-23 — https://www.smithsonianmag.com/smart-news/ha-ha-study-shows-laugh-tracks-make-dad-jokes-funnier-180972718/
+- 2026-12-23 — https://citeseerx.ist.psu.edu/document?doi=af4ca710739230d281882125a9acedec2affca03&repid=rep1&type=pdf
+- 2026-12-23 — https://neur.ro/en/clickbait/
+- 2026-12-23 — https://pubmed.ncbi.nlm.nih.gov/26783880/
+- 2026-12-23 — https://about.instagram.com/blog/blog/announcements/reels-algorithm-control
+- 2026-12-23 — https://www.thewhyweproject.com/articles/the-mere-exposure-effect-has-a-ceiling (rejected)
+- 2026-12-23 — http://pdfs.semanticscholar.org/9bb8/1292958679ffc34f3b30ce4dcf7130517598.pdf (rejected)
+- 2026-12-23 — https://onlinelibrary.wiley.com/doi/10.1155/2012/846270?cookieSet=1 (rejected)
+- 2026-12-23 — https://the-examined-life-three.vercel.app/posts/you-never-decided-to-like-that-song (rejected)
+- 2026-12-23 — http://eb-pub-jschol4-prd.escholarship.org/content/qt58t1w6r7/qt58t1w6r7.pdf (rejected)
+- 2026-12-23 — https://arxiv.org/pdf/2605.00143 (rejected)
+- 2026-12-23 — https://mcp.deadbrands.co/hub/skills/humor-timing-and-delivery (rejected)
+- 2026-12-23 — https://www.frontiersin.org/journals/communication/articles/10.3389/fcomm.2021.758173/full (rejected)
+- 2026-12-23 — https://onlinelibrary.wiley.com/doi/10.1111/tops.70100 (rejected)
+- 2026-12-23 — https://www.cmu.edu/dietrich/sds/docs/loewenstein/WickCandleLearning.pdf (rejected)
+- 2026-12-23 — https://www.apa.org/pubs/journals/features/xge-xge0000140.pdf (rejected)
+- 2026-12-23 — https://pubmed.ncbi.nlm.nih.gov/42365778/ (rejected)
+- 2026-12-23 — https://satiadive.com/guides/information-gap-theory (rejected)
+- 2026-12-23 — https://modqu.com/articles/inquiry/the-information-gap-theory-of-curiosity/the-information-gap-theory-of-curiosity.pdf (rejected)
+- 2026-12-23 — https://www.reelxo.tech/blog/instagram-reels-algorithm (rejected)
+- 2026-12-23 — https://ugcapi.dev/blog/how-the-instagram-algorithm-works/ (rejected)
+- 2026-12-23 — https://www.whattoupload.com/blog/how-the-instagram-algorithm-works (rejected)
+- 2026-12-23 — https://fypspy.com/en/guides/instagram-reels-algorithm (rejected)
+- 2026-12-23 — https://www.researchgate.net/publication/229704175_Musical_Tempo_and_Waiting_Perceptions (rejected)
+- 2026-12-23 — https://link.springer.com/article/10.3758/s13414-020-02227-4 (rejected)
+- 2026-12-23 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7612662/ (rejected)
+- 2026-12-23 — https://sysmus17.qmul.ac.uk/wp-content/uploads/2017/08/schallmoser_time_estimation.pdf (rejected)
+- 2026-12-23 — https://ebellai.org/articles/why-music-moves-us-psychology (rejected)
+- 2026-12-23 — https://tryfrisson.com/blog/why-breaking-the-pattern-gives-you-chills (rejected)
+- 2026-12-23 — https://www.way2abhi.com/polymath/concept-frisson (rejected)
+- 2026-12-23 — https://hub.cissychen.com/psychology/music-emotion-day55.en.html (rejected)
+- 2026-12-23 — https://www.dievochka.com/the-psychology-behind-click-worthy-headlines/ (rejected)
+- 2026-12-23 — https://pike.psu.edu/publications/chi21.pdf?ref=raylogue.com (rejected)
+- 2026-12-23 — https://support.google.com/youtube/answer/11914225?co=YOUTUBE._YTVideoType=shorts&hl=en-GB (rejected)
+- 2026-12-23 — https://goviraldev.com/blog/youtube-shorts-recommendations-official (rejected)
+- 2026-12-23 — https://fliki.ai/blog/youtube-shorts-algorithm (rejected)
+- 2026-12-23 — https://topfluencers.co/blog/how-the-youtube-algorithm-works (rejected)
+- 2026-12-23 — https://metricool.com/youtube-shorts-algorithm/ (rejected)
+- 2026-12-23 — https://soundboardeffects.com/ (rejected)
+- 2026-12-23 — https://www.happy-neuron.com/scientific-news/are-laugh-tracks-really-effective (rejected)
+- 2026-12-23 — https://www.psy.ox.ac.uk/publication/12600 (rejected)
+- 2026-12-23 — https://jov.arvojournals.org/article.aspx?articleid=2801646 (rejected)
+- 2026-12-23 — https://www.frontiersin.org/journals/neuroscience/articles/10.3389/fnins.2023.1295010/full (rejected)
+- 2026-12-23 — https://online.ucpress.edu/collabra/article/11/1/133241/209573/Can-Sounds-Change-the-Perception-of-Pictures (rejected)
+- 2026-12-23 — https://workingmarketer.com/articles/instagram-trial-reels/ (rejected)
+- 2026-12-23 — https://www.aeyho.com/blog/trial-reels-on-instagram (rejected)
+- 2026-12-23 — https://www.reachlee.co/guides/instagram-trial-reels/ (rejected)
+- 2026-12-23 — https://mindfullmarketing.com/blog/instagram-trial-reels-growth-playbook-for-creators/ (rejected)
+- 2026-12-23 — https://socialfyy.com/en/blog/instagram-trial-reels/ (rejected)
+- 2026-12-23 — https://psycnet.apa.org/manuscript/2016-02325-001.pdf (rejected)
+- 2026-12-23 — https://www.brainscape.com/flashcards/lecture-3-curiosity-and-learning-12680062/packs/21203469 (rejected)
+- 2026-12-23 — https://www.ovid.com/journals/devs/fulltext/10.1111/desc.13005~states-of-curiosity-and-interest-enhance-memory-differently (rejected)
+- 2026-12-23 — https://www.hourlife.com/life-skills/learning-thinking-challenging-curiosity-lists (rejected)
+- 2026-12-23 — https://www.researchgate.net/publication/225530784_A_meta-analysis_of_humor_in_advertising (rejected)
+- 2026-12-23 — https://psycnet.apa.org/record/1987-33140-001 (rejected)
+- 2026-12-23 — https://psycnet.apa.org/record/2007-07771-001 (rejected)
+- 2026-12-23 — https://pubmed.ncbi.nlm.nih.gov/11506048/ (rejected)
+- 2026-12-23 — https://garuda.kemdiktisaintek.go.id/documents/detail/5735560 (rejected)
+- 2026-12-23 — https://bias-detect.com/biases/humor-effect (rejected)
+- 2026-12-23 — https://www.reachlee.co/guides/how-to-see-your-algorithm-on-instagram/ (rejected)
+- 2026-12-23 — https://postify.tech/blog/instagram-your-algorithm (rejected)
+- 2026-12-23 — https://www.engadget.com/social-media/instagram-will-let-you-control-which-topics-its-algorithm-recommends-133002612.html (rejected)
+- 2026-12-23 — https://insights.insiders.marketing/articles/instagram-your-algorithm-main-feed-watchlist/ (rejected)
+- 2026-12-23 — https://link.springer.com/article/10.1038/s41598-018-36033-8 (rejected)
+- 2026-12-23 — https://www.sciencedirect.com/science/article/abs/pii/S000689931930561X (rejected)
+- 2026-12-23 — https://www.researchgate.net/publication/10975979_Neural_Processing_of_Auditory_Looming_in_the_Human_Brain (rejected)
+- 2026-12-23 — https://pubmed.ncbi.nlm.nih.gov/12498691/ (rejected)
+
+## Sweep 2026-12-24
+- 2026-12-24 — https://www.instagram.com/reel/Dg2Tv2rggXA/
+- 2026-12-24 — https://www.instagram.com/reel/DYSMtxwI8_8/
+- 2026-12-24 — https://www.instagram.com/reel/DN5XEfTCv_s/
+- 2026-12-24 — https://www.instagram.com/reel/DRyzeOEgqmj/
+- 2026-12-24 — https://www.instagram.com/reel/DfAqma3Bc7V/
+- 2026-12-24 — https://www.instagram.com/reel/DZ8ok4tg7rI/
+- 2026-12-24 — https://www.instagram.com/reel/DQKSnQIDxAK/
+- 2026-12-24 — https://www.instagram.com/reel/DVZNB0TjVWe/
+- 2026-12-24 — https://www.instagram.com/reel/DSDWDopiOb3/
+- 2026-12-24 — https://www.instagram.com/reel/DV8e3RWiETt/
+- 2026-12-24 — https://www.instagram.com/reel/DYCaZ_Ihx7T/
+- 2026-12-24 — https://www.instagram.com/reel/DanG-rTMFuj/
+- 2026-12-24 — https://www.instagram.com/reel/DEufYtuBKAK/ (rejected)
+- 2026-12-24 — https://www.instagram.com/reel/Db7_8VsKy1D/ (rejected)
+- 2026-12-24 — https://www.instagram.com/reel/Dcn1j1OPmx1/ (rejected)
+- 2026-12-24 — https://www.instagram.com/reel/DfAtbeayWL2/ (rejected)
+- 2026-12-24 — https://www.instagram.com/reel/DJjK5DyJMVb/ (rejected)
+- 2026-12-24 — https://www.instagram.com/reel/DRNrZU6DHeb/ (rejected)
+- 2026-12-24 — https://www.youtube.com/watch?v=Ip4iE8-nFzE
+- 2026-12-24 — https://www.youtube.com/watch?v=VUZcVuLx57A
+- 2026-12-24 — https://www.youtube.com/watch?v=tx3sPoHWs-M
+- 2026-12-24 — https://www.youtube.com/watch?v=Mk6peo7W0Yc
+- 2026-12-24 — https://www.youtube.com/watch?v=gJm5wtscceg
+- 2026-12-24 — https://www.youtube.com/watch?v=MJnT1TwQFdU
+- 2026-12-24 — https://www.youtube.com/watch?v=YLzbwWumNe0
+- 2026-12-24 — https://www.youtube.com/watch?v=s6q0UWJrPSQ
+- 2026-12-24 — https://www.youtube.com/watch?v=U2TukFGyqew
+- 2026-12-24 — https://www.youtube.com/watch?v=ZYIlUR1xeVA
+- 2026-12-24 — https://www.youtube.com/watch?v=YddyvmAFxnY (dedup skipped)
+- 2026-12-24 — https://www.youtube.com/watch?v=Shgr6TkJTDI (dedup skipped)
+- 2026-12-24 — https://www.youtube.com/watch?v=-TUdBp38Ut8 (rejected)
+- 2026-12-24 — https://www.youtube.com/watch?v=xHSZsm1QqPQ (rejected)
+- 2026-12-24 — https://www.youtube.com/watch?v=MUus7vE8o28 (rejected)
+- 2026-12-24 — https://www.youtube.com/watch?v=wiZ1OLXfesY (rejected)
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC4886319/
+- 2026-12-24 — https://psycnet.apa.org/doi/10.1037/0022-0663.93.1.187
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7188700/
+- 2026-12-24 — https://dl.acm.org/doi/10.1145/3003715.3005454
+- 2026-12-24 — https://reader.openrxivlabs.org/content/10.64898/2026.12.05.771553v1
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC2915904/
+- 2026-12-24 — https://pubmed.ncbi.nlm.nih.gov/43068563/
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC13773927/
+- 2026-12-24 — https://www.researchgate.net/publication/222121244_Suspense_curiosity_and_surprise_How_discourse_structure_influences_the_affective_and_cognitive_processing_of_a_story
+- 2026-12-24 — http://thearf-org-unified-admin.s3.amazonaws.com/MSI/2020/06/MSI_Report_11-1163.pdf
+- 2026-12-24 — https://www.mdpi.com/1995-8692/19/6/140 (rejected)
+- 2026-12-24 — http://dermatology.cdlib.org/content/qt77f4h3qn/qt77f4h3qn.pdf?v=lg (rejected)
+- 2026-12-24 — https://ddd.uab.cat/pub/presentacions/2020/237680/Jan_Luis_Kruger_ET_in_MA_research_word_level_data_fin.pdf (rejected)
+- 2026-12-24 — http://lab.prd.vanderbilt.edu/marois-lab/wp-content/uploads/sites/241/2025/08/Dux_Marois_2009.pdf (rejected)
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC2072812/ (rejected)
+- 2026-12-24 — https://www.researchgate.net/publication/40026914_The_attentional_blink_A_review_of_data_and_theory (rejected)
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC2632766/ (rejected)
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC5558154/ (rejected)
+- 2026-12-24 — https://docslib.org/download/5460105/the-impact-of-continuity-editing-in-narrative-film-on-event-segmentation (rejected)
+- 2026-12-24 — https://psycnet.apa.org/record/1999-00823-001 (rejected)
+- 2026-12-24 — https://pmc.ncbi.nlm.nih.gov/articles/PMC5809541/ (rejected)
+- 2026-12-24 — https://faculty.wharton.upenn.edu/wp-content/uploads/2011/11/Virality.pdf (rejected)
+- 2026-12-24 — https://www.sciencedirect.com/science/article/abs/pii/S0003687018300681 (rejected)
+- 2026-12-24 — https://legible-typography.com/en/6-overview-of-research-typography (rejected)
+- 2026-12-24 — https://www.researchgate.net/publication/232540768_Revising_the_Redundancy_Principle_in_Multimedia_Learning (rejected)
+- 2026-12-24 — https://wiki.learningdesignalliance.org/principles/redundancy/ (rejected)
+- 2026-12-24 — https://www.csus.edu/cpns/epperson/_internal/_documents/courses/hist107/Mayer_Heiser_Lonn_2001.pdf (rejected)
+- 2026-12-24 — https://www.tandfonline.com/doi/full/10.1080/01443410.2026.2678483 (rejected)
+- 2026-12-24 — https://pdfs.semanticscholar.org/4ab6/bfb9c3098d9d672df125e632fb6d544c48e9.pdf (rejected)
+- 2026-12-24 — https://www.mdpi.com/1995-8692/6/5/19 (rejected)
+- 2026-12-24 — https://archives.christuniversity.in/items/show/14544 (rejected)
+- 2026-12-24 — https://research-management.mq.edu.au/ws/portalfiles/portal/173700125/132028936_AV.pdf (rejected)
+- 2026-12-24 — https://sosyally.com/academy/storytelling-narrative-transportation/ (rejected)
+- 2026-12-24 — https://storystructure.io/members/latest/reference-library/narrative-transportation.html (rejected)
+- 2026-12-24 — https://whennotesfly.com/concepts/communication/narrative-transportation-persuasion (rejected)
+- 2026-12-24 — https://exprea.io/blog/narrative-transportation-why-a-story-argues-better (rejected)
+- 2026-12-24 — https://www.thewhyweproject.com/articles/does-audience-size-change-what-people-share (rejected)
+- 2026-12-24 — https://faculty.wharton.upenn.edu/wp-content/uploads/2014/12/Beyond-Viral.pdf (rejected)
+- 2026-12-24 — https://pubmed.ncbi.nlm.nih.gov/41652141/ (rejected)
+- 2026-12-24 — https://link.springer.com/article/10.1007/s00426-026-02250-4 (rejected)
+- 2026-12-24 — https://dermatology.cdlib.org/content/qt8f6509tt/qt8f6509tt.pdf (rejected)
+- 2026-12-24 — https://assets-eu.researchsquare.com/files/rs-7816607/v1/b5e2a9a3-9e4d-44a5-a08a-2b76b983c14d.pdf (rejected)
+- 2026-12-24 — https://www.mpib-berlin.mpg.de/press-releases/online-discussions (rejected)
+- 2026-12-24 — https://academic.oup.com/jcmc/article/12/1/24/4582970?login=false (rejected)
+- 2026-12-24 — https://metax.kr/en/article/ai-vs (rejected)
+- 2026-12-24 — https://www.academia.edu/34624155/Universals_of_Narrative_and_Their_Cognitivist_Fortunes_II_ (rejected)
+- 2026-12-24 — https://eric.ed.gov/?id=ED222854 (rejected)
+- 2026-12-24 — https://archive.org/download/micro_IA41153103_0627/micro_IA41153103_0627.pdf (rejected)
+- 2026-12-24 — http://codex-plugin-stats.com/artifacts/320840/file?path=skills%2Fgenre-reader-audits%2Freferences%2Fgenre%2Fmystery-thriller-architecture-level-setting.md (rejected)
+- 2026-12-24 — https://daneshyari.com/article/preview/538371.pdf (rejected)
+- 2026-12-24 — https://jdobr.es/pdf/Dobres-etal-2016-Auto-UI.pdf (rejected)
+- 2026-12-24 — https://docslib.org/download/8632791/the-effects-of-chinese-typeface-design-stroke-weight-and-contrast (rejected)
+- 2026-12-24 — https://www.researchgate.net/publication/305522693_Investigating_typographic_differentiation_Italics_are_more_subtle_than_bold_for_emphasis (rejected)
+- 2026-12-24 — https://dermatology.cdlib.org/content/qt907801db/qt907801db.pdf?t=sgijn0 (rejected)
+- 2026-12-24 — http://www.blutner.de/color/Color_Words.pdf (rejected)
+- 2026-12-24 — https://linguistics.berkeley.edu/kay/tics.pdf (rejected)
+- 2026-12-24 — https://www.theask.club/nalanda/change-blindness-and-inattentional-blindness (rejected)
+- 2026-12-24 — https://website.latenta.com/resources/behavioural-science/mechanisms/most-of-whats-in-front-of-you-you-never-see (rejected)
+- 2026-12-24 — https://psycnet.apa.org:443/doi/10.1037/xhp0001452 (rejected)
+- 2026-12-24 — https://whennotesfly.com/concepts/psychology-behavior/inattentional-blindness-explained (rejected)
+- 2026-12-24 — https://www.uiuxatlas.com/lessons/foundations/attention-change-blindness-and-inattentional-blindness/ (rejected)
+
+# Sweep 2026-12-25 — seen URLs
+- 2026-12-25 — https://www.instagram.com/reel/DTtuFHajzPb/
+- 2026-12-25 — https://www.instagram.com/reel/DgX19YPIp7n/
+- 2026-12-25 — https://www.instagram.com/reel/DMGjD1koKwl/
+- 2026-12-25 — https://www.instagram.com/reel/DFDM_MRIY_o/
+- 2026-12-25 — https://www.instagram.com/reel/DV_kRxaDdyp/
+- 2026-12-25 — https://www.instagram.com/reel/DgKYVujt_Z6/
+- 2026-12-25 — https://www.instagram.com/reel/DJUHgy7yoeW/
+- 2026-12-25 — https://www.instagram.com/reel/DXwEvVzyvDm/
+- 2026-12-25 — https://www.instagram.com/reel/DMfRmEaS7Tz/
+- 2026-12-25 — https://www.instagram.com/reel/Db8pV7EMLkN/
+- 2026-12-25 — https://www.instagram.com/reel/De-CEtOolW9/
+- 2026-12-25 — https://www.instagram.com/reel/DWsdbSSkm45/
+- 2026-12-25 — https://www.instagram.com/reel/DQCxHgiktjf/
+- 2026-12-25 — https://www.instagram.com/reel/DEqtIXVPsOx/
+- 2026-12-25 — https://www.instagram.com/reel/DX7Cz01sXG_/
+- 2026-12-25 — https://www.instagram.com/reel/DMwI-LfM4Ur/
+- 2026-12-25 — https://www.instagram.com/reel/DMs-VEvR1gj/
+- 2026-12-25 — https://www.instagram.com/reel/DgFW9jqtFL_/
+- 2026-12-25 — https://www.instagram.com/reel/DTS5DySjTwk/
+- 2026-12-25 — https://www.instagram.com/reel/DSkIvDAkTP_/
+- 2026-12-25 — https://www.instagram.com/reel/DN59VrOjbKH/
+- 2026-12-25 — https://www.instagram.com/reel/DFdSVMTsCHE/
+- 2026-12-25 — https://www.instagram.com/reel/DR-eItpiIQE/
+- 2026-12-25 — https://www.instagram.com/reel/DgPpz67zj5I/
+- 2026-12-25 — https://www.instagram.com/reel/DeJ-27-BzOv/
+- 2026-12-25 — https://www.instagram.com/reel/Dgc8GSvOFO2/
+- 2026-12-25 — https://www.instagram.com/reel/DQNNkF3E705/
+- 2026-12-25 — https://www.instagram.com/reel/Dcvn2m1yKJd/
+- 2026-12-25 — https://www.instagram.com/reel/DdjMIXkJIm2/
+- 2026-12-25 — https://www.instagram.com/reel/DXE-pDzgLpj/
+- 2026-12-25 — https://www.instagram.com/reel/DVgM4-wCFNE/
+- 2026-12-25 — https://www.instagram.com/reel/DO68WnKiNke/
+- 2026-12-25 — https://www.instagram.com/reel/DRaGCndCbv_/
+- 2026-12-25 — https://www.instagram.com/reel/DSM2t0iD6wp/
+- 2026-12-25 — https://www.instagram.com/reel/DFEEYUwM9TS/
+- 2026-12-25 — https://www.instagram.com/reel/De2hAmjMFj3/
+- 2026-12-25 — https://www.instagram.com/reel/De4wDadoBTt/
+- 2026-12-25 — https://www.instagram.com/reel/DHUmYmWSUa2/
+- 2026-12-25 — https://www.instagram.com/reel/Df1jzrcIvL2/
+- 2026-12-25 — https://www.instagram.com/reel/DYud7poMVOu/
+- 2026-12-25 — https://www.instagram.com/reel/De_B8H_pGvs/
+- 2026-12-25 — https://www.instagram.com/reel/DW7N4ANibFZ/
+- 2026-12-25 — https://www.instagram.com/reel/DIT3DV4yg7J/
+- 2026-12-25 — https://www.instagram.com/reel/DfVC5I7yEza/
+- 2026-12-25 — https://www.instagram.com/reel/DTw18TACF3P/
+- 2026-12-25 — https://www.instagram.com/reel/DYX2XEfypEx/
+- 2026-12-25 — https://www.instagram.com/reel/DfXFe7zsMGo/
+- 2026-12-25 — https://www.instagram.com/reel/DchlIaMuEN6/
+- 2026-12-25 — https://www.instagram.com/reel/DagIVMZijMF/
+- 2026-12-25 — https://www.instagram.com/reel/DXuebopj62J/
+- 2026-12-25 — https://www.instagram.com/reel/DeJ_zjXyE4L/
+- 2026-12-25 — https://www.instagram.com/reel/DbocLOYNWB9/
+- 2026-12-25 — https://www.instagram.com/reel/DgEQqKJiaGB/
+- 2026-12-25 — https://www.instagram.com/reel/DRU4G5sjEZ6/
+- 2026-12-25 — https://www.instagram.com/reel/DFL_4PtNbNJ/
+- 2026-12-25 — https://www.instagram.com/reel/DS1espTjJn2/
+- 2026-12-25 — https://www.instagram.com/reel/Da5lxl-hspj/
+- 2026-12-25 — https://www.instagram.com/reel/DJPpjATMqmB/
+- 2026-12-25 — https://www.instagram.com/reel/DRuUMqRkjbn/
+- 2026-12-25 — https://www.instagram.com/reel/Dd1iImex95i/
+- 2026-12-25 — https://www.instagram.com/reel/DcJnuiiNx2A/
+- 2026-12-25 — https://www.instagram.com/reel/DeAoT9CMWwh/
+- 2026-12-25 — https://www.instagram.com/reel/DWWMOWqEitq/
+- 2026-12-25 — https://www.instagram.com/reel/DI8WL1tquUx/
+- 2026-12-25 — https://www.instagram.com/reel/DZNS64tx1XD/
+- 2026-12-25 — https://www.instagram.com/reel/DL7dhJuzdhf/
+- 2026-12-25 — https://www.instagram.com/reel/DUq0BoDiUmJ/
+- 2026-12-25 — https://www.instagram.com/reel/DdZ31E1zjOM/
+- 2026-12-25 — https://www.instagram.com/reel/DFSS2dPvJrn/
+- 2026-12-25 — https://www.instagram.com/reel/DZeomBpT8rP/
+- 2026-12-25 — https://www.instagram.com/reel/DMwo7c6pzRL/
+- 2026-12-25 — https://www.instagram.com/reel/DeHFrTeh1K1/
+- 2026-12-25 — https://www.instagram.com/reel/DJlh2qiyv75/
+- 2026-12-25 — https://www.instagram.com/reel/DKbh4ZLBdfS/
+- 2026-12-25 — https://www.instagram.com/reel/DTChLYYCQ6T/
+- 2026-12-25 — https://www.instagram.com/reel/DJ9LaQMSB2m/
+- 2026-12-25 — https://www.instagram.com/reel/DhHcZMKT0Jl/
+- 2026-12-25 — https://www.instagram.com/reel/DerNgbwBLOb/
+- 2026-12-25 — https://www.instagram.com/reel/DN7W_MRiK4h/
+- 2026-12-25 — https://www.instagram.com/reel/DVyNE7HCYvQ/
+- 2026-12-25 — https://www.instagram.com/reel/DcQ8JT0PDwi/
+- 2026-12-25 — https://www.instagram.com/reel/DUICrD_DHGC/
+- 2026-12-25 — https://www.instagram.com/reel/DTkDbSWk8jB/
+- 2026-12-25 — https://www.instagram.com/reel/DNxlVewZkgX/
+- 2026-12-25 — https://www.instagram.com/reel/DIuwDFmT3jj/
+- 2026-12-25 — https://www.instagram.com/reel/DgOiomVN5cQ/
+- 2026-12-25 — https://www.instagram.com/reel/DXob9niETEN/
+- 2026-12-25 — https://www.instagram.com/reel/DazaEB8yoCB/
+- 2026-12-25 — https://www.instagram.com/reel/DWw6pkal79d/
+- 2026-12-25 — https://www.instagram.com/reel/Dfwz1UjukS2/
+- 2026-12-25 — https://www.instagram.com/reel/DaDeu_ZMNCV/
+- 2026-12-25 — https://www.instagram.com/reel/DEXQB6gTDBk/
+- 2026-12-25 — https://www.instagram.com/reel/DF9wIV_Pr23/
+- 2026-12-25 — https://www.instagram.com/reel/DdOlu7gNfuS/
+- 2026-12-25 — https://www.instagram.com/reel/Dcd2eN1iJRr/
+- 2026-12-25 — https://www.instagram.com/reel/DMn_hZ6xr9X/
+- 2026-12-25 — https://www.instagram.com/reel/DUwnxb8jLfV/
+- 2026-12-25 — https://www.instagram.com/reel/DXZ3WPGkZKP/
+- 2026-12-25 — https://www.instagram.com/reel/DG6m2Tms-we/
+- 2026-12-25 — https://www.instagram.com/reel/DfZrHrxxmin/
+- 2026-12-25 — https://www.instagram.com/reel/DXwnxRMtTe-/
+- 2026-12-25 — https://www.instagram.com/reel/DSFsCTGDJoP/
+- 2026-12-25 — https://www.instagram.com/reel/DgXUXzft0jE/
+- 2026-12-25 — https://www.instagram.com/reel/DMpxOvYP1kN/
+- 2026-12-25 — https://www.instagram.com/reel/DX2SuScpIHC/
+- 2026-12-25 — https://www.instagram.com/reel/Df7sYMRxrDf/
+- 2026-12-25 — https://www.instagram.com/reel/Dbe0dzwKmgW/
+- 2026-12-25 — https://www.instagram.com/reel/Df9GUShIi6h/
+- 2026-12-25 — https://www.instagram.com/reel/DYvVB9EPiZt/
+- 2026-12-25 — https://www.instagram.com/reel/DbLdd1fOfbu/
+- 2026-12-25 — https://www.instagram.com/reel/DIZPXCEheed/
+- 2026-12-25 — https://www.instagram.com/reel/DX2e223sd4-/
+- 2026-12-25 — https://www.instagram.com/reel/DKxRF31P0du/
+- 2026-12-25 — https://www.instagram.com/reel/DhCFqz2AM5F/
+- 2026-12-25 — https://www.instagram.com/reel/Dey1NTslLVj/
+- 2026-12-25 — https://www.instagram.com/reel/DHgN5cWNswQ/
+- 2026-12-25 — https://www.instagram.com/reel/DfQi-cJpIBF/
+- 2026-12-25 — https://www.instagram.com/reel/DQiTh_nAPNU/
+- 2026-12-25 — https://www.instagram.com/reel/Dej4aHEoiRe/
+- 2026-12-25 — https://www.instagram.com/reel/DgTR3Y0RGXw/
+- 2026-12-25 — https://www.instagram.com/reel/Deek_raIE8o/
+- 2026-12-25 — https://www.instagram.com/reel/DgmQ7fVPMiF/
+- 2026-12-25 — https://www.youtube.com/watch?v=D9ZSwKYROVo
+- 2026-12-25 — https://www.youtube.com/watch?v=pFNnocR_gcQ
+- 2026-12-25 — https://www.youtube.com/watch?v=Mh2AR1bgQo0
+- 2026-12-25 — https://www.youtube.com/watch?v=hhzXuL5aiPA
+- 2026-12-25 — https://www.youtube.com/watch?v=cKufo14GBWw
+- 2026-12-25 — https://www.youtube.com/watch?v=6KqowON-qPA
+- 2026-12-25 — https://www.youtube.com/watch?v=meP17CBGGk4
+- 2026-12-25 — https://www.youtube.com/watch?v=OCwtDEicFgs
+- 2026-12-25 — https://www.youtube.com/watch?v=a50CONxibWw
+- 2026-12-25 — https://www.youtube.com/watch?v=AjcNKB9Qkk0
+- 2026-12-25 — https://www.youtube.com/watch?v=dqd91GSz0-Y
+- 2026-12-25 — https://www.youtube.com/watch?v=X_v3rYTWuYI
+- 2026-12-25 — https://www.youtube.com/watch?v=2iLEARE6LvM
+- 2026-12-25 — https://www.youtube.com/watch?v=niZ6Y63VuIs
+- 2026-12-25 — https://www.youtube.com/watch?v=FDOi29blAFI
+- 2026-12-25 — https://www.youtube.com/watch?v=7Y3DvzFSc4o
+- 2026-12-25 — https://www.youtube.com/watch?v=UDIYAfoqNSk
+- 2026-12-25 — https://www.youtube.com/watch?v=thqw_XSyEO0
+- 2026-12-25 — https://www.youtube.com/watch?v=wMqIQcTMlA0
+- 2026-12-25 — https://www.youtube.com/watch?v=6nLRZ5codHU
+- 2026-12-25 — https://www.youtube.com/watch?v=4E5DkR87SwI
+- 2026-12-25 — https://www.youtube.com/watch?v=OXdH6uVX42A
+- 2026-12-25 — https://www.youtube.com/watch?v=Li-XMs3zo3Q
+- 2026-12-25 — https://www.youtube.com/watch?v=N5ABKYrMlT8
+- 2026-12-25 — https://www.youtube.com/watch?v=xtyiJF0de-Q
+- 2026-12-25 — https://www.youtube.com/watch?v=KtEgj5hMEUk
+- 2026-12-25 — https://www.youtube.com/watch?v=Cz-GcIITNrs
+- 2026-12-25 — https://www.youtube.com/watch?v=_HU37rX4G1U
+- 2026-12-25 — https://www.youtube.com/watch?v=XJTCTovyfGM
+- 2026-12-25 — https://www.youtube.com/watch?v=kKa9yDJhW8M
+- 2026-12-25 — https://www.youtube.com/watch?v=NZeTZZ_SYpg
+- 2026-12-25 — https://www.youtube.com/watch?v=GR9oCRNShfg
+- 2026-12-25 — https://www.youtube.com/watch?v=UO3N_PRIgX0
+- 2026-12-25 — https://www.youtube.com/watch?v=OLgGpADfYLU
+- 2026-12-25 — https://www.youtube.com/watch?v=5hWbmn7GtDE
+- 2026-12-25 — https://www.youtube.com/watch?v=Va0syfetL4Y
+- 2026-12-25 — https://www.youtube.com/watch?v=sLJRqgRF3LA
+- 2026-12-25 — https://www.youtube.com/watch?v=uFk0mgljtns
+- 2026-12-25 — https://www.youtube.com/watch?v=O1rMZkk7fBE
+- 2026-12-25 — https://www.youtube.com/watch?v=_9YXliQTAkg
+- 2026-12-25 — https://www.youtube.com/watch?v=KkckBGX6Yho
+- 2026-12-25 — https://www.youtube.com/watch?v=NpDn8mrLcGA
+- 2026-12-25 — https://www.youtube.com/watch?v=4ke0qX4dB1M
+- 2026-12-25 — https://psycnet.apa.org:443/doi/10.1037/xap0000368
+- 2026-12-25 — http://pure.mpg.de/rest/items/item_3490253/component/file_3490254/content
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC9599198/
+- 2026-12-25 — https://www.isca-archive.org/interspeech_2018/scharenborg18_interspeech.pdf
+- 2026-12-25 — https://digitalcommons.memphis.edu/etd/3296/
+- 2026-12-25 — https://tech.ebu.ch/docs/r/r128s4.pdf
+- 2026-12-25 — https://www.dvbcontrol.com/guides/loudness-measurement/
+- 2026-12-25 — https://www.levelapi.dev/loudness-standards/
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC2677354/
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC3102160/
+- 2026-12-25 — https://pubmed.ncbi.nlm.nih.gov/3795886/
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7210003/
+- 2026-12-25 — https://w3c.github.io/wcag/understanding/audio-description-prerecorded.html
+- 2026-12-25 — https://www.ofcom.org.uk:443/siteassets/resources/documents/consultations/category-2-6-weeks/178126-review-of-access-services-code/associated-documents/provision-of-tv-access-services-guideline.pdf?v=369712
+- 2026-12-25 — https://www.adlabproject.eu/Docs/adlab%20book/index.html
+- 2026-12-25 — https://www.closedcaptioncreator.com/blog/articles/audio-description-on-screen-text.html
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC12398407/
+- 2026-12-25 — https://arxiv.org/html/2411.11835v1
+- 2026-12-25 — https://gwern.net/doc/www/uweb.cas.usf.edu/f1052ecdd92f0ecc3f57bdd890a4a6558483ec45.pdf
+- 2026-12-25 — https://citeseerx.ist.psu.edu/document?doi=cb63bd694a6f7174c4cf40ef97f2c1e7fd7492b8&repid=rep1&type=pdf
+- 2026-12-25 — https://pmc.ncbi.nlm.nih.gov/articles/PMC3631699/
+- 2026-12-25 — https://www.apa.org/pubs/journals/features/xap-xap0000087.pdf
+- 2026-12-25 — https://eric.ed.gov/?id=EJ1269127
+- 2026-12-25 — https://s3.eu-west-2.amazonaws.com/ambition-institute/documents/AMB_A4_Meta_Analysis_Dual_Coding_Full_Paper_Digital_-_Aug_26.pdf?utm_source=landing_page&utm_medium=website&utm_content=download&utm_campaign=Visuals_dual_coding_research
+- 2026-12-25 — https://www.taylorfrancis.com/chapters/edit/10.4324/9780203856826-6/handle-opposing-arguments-persuasive-messages-meta-analytic-review-effects-one-sided-two-sided-messages-daniel-keefe
+- 2026-12-25 — https://eric.ed.gov/?id=EJ437341
+- 2026-12-25 — https://www.tandfonline.com/doi/full/10.1080/00913367.2020.1765909
+- 2026-12-25 — https://research.wur.nl/en/publications/a-meta-analysis-of-the-effects-of-disclosing-sponsored-content/
+- 2026-12-25 — https://ideas.repec.org/a/kap/mktlet/v36y2025i3d10.1007_s11002-024-09757-z.html
+- 2026-12-25 — https://www.sciencedirect.com/science/article/pii/S2543925123000323
+- 2026-12-25 — https://www.psychologicalscience.org/news/were-only-human/precisely-right-no-doubt-trust-me.html
+- 2026-12-26 — https://www.instagram.com/reel/DE4xfp5vDd4/
+- 2026-12-26 — https://www.instagram.com/reel/DE7fykXMH-g/
+- 2026-12-26 — https://www.instagram.com/reel/DEAMcVkhv2V/
+- 2026-12-26 — https://www.instagram.com/reel/DET7k1QhFfb/
+- 2026-12-26 — https://www.instagram.com/reel/DETYNwYSGAO/
+- 2026-12-26 — https://www.instagram.com/reel/DEf1N-EPnhV/
+- 2026-12-26 — https://www.instagram.com/reel/DEiDOcWRvAR/
+- 2026-12-26 — https://www.instagram.com/reel/DExErruqVwb/
+- 2026-12-26 — https://www.instagram.com/reel/DF0PPOcpt5-/
+- 2026-12-26 — https://www.instagram.com/reel/DF2wvGcyiFd/
+- 2026-12-26 — https://www.instagram.com/reel/DFAFl49pRc-/
+- 2026-12-26 — https://www.instagram.com/reel/DFBeRV4z0JU/
+- 2026-12-26 — https://www.instagram.com/reel/DFBhHtvxJfz/
+- 2026-12-26 — https://www.instagram.com/reel/DFH-TgqJjfZ/
+- 2026-12-26 — https://www.instagram.com/reel/DFKCdfMPQO1/
+- 2026-12-26 — https://www.instagram.com/reel/DFMwb8zguvS/
+- 2026-12-26 — https://www.instagram.com/reel/DFX2EA3tTY1/
+- 2026-12-26 — https://www.instagram.com/reel/DFiXtK8vUYd/
+- 2026-12-26 — https://www.instagram.com/reel/DFlIX15Pbei/
+- 2026-12-26 — https://www.instagram.com/reel/DGEaqWlSJbR/
+- 2026-12-26 — https://www.instagram.com/reel/DGFefWUtGzy/
+- 2026-12-26 — https://www.instagram.com/reel/DGGPvn0NNld/
+- 2026-12-26 — https://www.instagram.com/reel/DGGxL1EM5uj/
+- 2026-12-26 — https://www.instagram.com/reel/DGHOpgrSNuF/
+- 2026-12-26 — https://www.instagram.com/reel/DGM2wiqTTk-/
+- 2026-12-26 — https://www.instagram.com/reel/DGVKKPQP3g7/
+- 2026-12-26 — https://www.instagram.com/reel/DGb0POnSWO5/
+- 2026-12-26 — https://www.instagram.com/reel/DGbNU0zA98P/
+- 2026-12-26 — https://www.instagram.com/reel/DGn0l1GzRiu/
+- 2026-12-26 — https://www.instagram.com/reel/DGsqdkyueDg/
+- 2026-12-26 — https://www.instagram.com/reel/DH-7XPEROMp/
+- 2026-12-26 — https://www.instagram.com/reel/DH3n8tjt6sN/
+- 2026-12-26 — https://www.instagram.com/reel/DH5x_bJI1GL/
+- 2026-12-26 — https://www.instagram.com/reel/DHKVABRRsJJ/
+- 2026-12-26 — https://www.instagram.com/reel/DHLwfyCJcpV/
+- 2026-12-26 — https://www.instagram.com/reel/DHMLd91OPsp/
+- 2026-12-26 — https://www.instagram.com/reel/DHMxSLoyUC_/
+- 2026-12-26 — https://www.instagram.com/reel/DHOiLsfSh64/
+- 2026-12-26 — https://www.instagram.com/reel/DHRAm8LOSKG/
+- 2026-12-26 — https://www.instagram.com/reel/DHVRV3fIYSS/
+- 2026-12-26 — https://www.instagram.com/reel/DH_22mDAB0o/
+- 2026-12-26 — https://www.instagram.com/reel/DHioRFQv5w3/
+- 2026-12-26 — https://www.instagram.com/reel/DHn_xIRSUtU/
+- 2026-12-26 — https://www.instagram.com/reel/DHo9X02yMa_/
+- 2026-12-26 — https://www.instagram.com/reel/DHqf1WctPP6/
+- 2026-12-26 — https://www.instagram.com/reel/DHqorKbqx2D/
+- 2026-12-26 — https://www.instagram.com/reel/DHtYPMkNPoJ/
+- 2026-12-26 — https://www.instagram.com/reel/DHtkEIEJtpx/
+- 2026-12-26 — https://www.instagram.com/reel/DHwr0ply4nr/
+- 2026-12-26 — https://www.instagram.com/reel/DI5z0PTAwz6/
+- 2026-12-26 — https://www.instagram.com/reel/DIRa5kcxvmv/
+- 2026-12-26 — https://www.instagram.com/reel/DISNwD0vsuQ/
+- 2026-12-26 — https://www.instagram.com/reel/DIjJF-uxSrT/
+- 2026-12-26 — https://www.instagram.com/reel/DIkgjqsJTar/
+- 2026-12-26 — https://www.instagram.com/reel/DIlvEWctiD0/
+- 2026-12-26 — https://www.instagram.com/reel/DIlxBkTzWSg/
+- 2026-12-26 — https://www.instagram.com/reel/DIn6zbJyvta/
+- 2026-12-26 — https://www.instagram.com/reel/DIpVQx5v3UD/
+- 2026-12-26 — https://www.instagram.com/reel/DJ1YulwSIB3/
+- 2026-12-26 — https://www.instagram.com/reel/DJAJ1HXoNDn/
+- 2026-12-26 — https://www.instagram.com/reel/DJCHClzNjM7/
+- 2026-12-26 — https://www.instagram.com/reel/DJDpsWIvUyO/
+- 2026-12-26 — https://www.instagram.com/reel/DJ_s3-vSUmd/
+- 2026-12-26 — https://www.instagram.com/reel/DJj71DAtSvP/
+- 2026-12-26 — https://www.instagram.com/reel/DJnHkc2RsA9/
+- 2026-12-26 — https://www.instagram.com/reel/DJxjV05Sd7r/
+- 2026-12-26 — https://www.instagram.com/reel/DKCgwQExOuG/
+- 2026-12-26 — https://www.instagram.com/reel/DKDXgscplTM/
+- 2026-12-26 — https://www.instagram.com/reel/DKIurCghC4d/
+- 2026-12-26 — https://www.instagram.com/reel/DKLALMTPk66/
+- 2026-12-26 — https://www.instagram.com/reel/DKR8FgXICM4/
+- 2026-12-26 — https://www.instagram.com/reel/DKahehuxymu/
+- 2026-12-26 — https://www.instagram.com/reel/DKdfSoKRhEV/
+- 2026-12-26 — https://www.instagram.com/reel/DKsJPAutpQz/
+- 2026-12-26 — https://www.instagram.com/reel/DKxio6BIbTj/
+- 2026-12-26 — https://www.instagram.com/reel/DL1czTRuNZz/
+- 2026-12-26 — https://www.instagram.com/reel/DL7o-J2z__f/
+- 2026-12-26 — https://www.instagram.com/reel/DL8I7szPJcX/
+- 2026-12-26 — https://www.instagram.com/reel/DLAxSSCOiAV/
+- 2026-12-26 — https://www.instagram.com/reel/DLHx8k8I3_w/
+- 2026-12-26 — https://www.instagram.com/reel/DLJulraom7x/
+- 2026-12-26 — https://www.instagram.com/reel/DLKcaKeN2qd/
+- 2026-12-26 — https://www.instagram.com/reel/DLSiAvnMrkT/
+- 2026-12-26 — https://www.instagram.com/reel/DLX3OMhP3lg/
+- 2026-12-26 — https://www.instagram.com/reel/DLXJCccMfAk/
+- 2026-12-26 — https://www.instagram.com/reel/DLjOJTIu1Gr/
+- 2026-12-26 — https://www.instagram.com/reel/DMJNAm8ux_S/
+- 2026-12-26 — https://www.instagram.com/reel/DMNXTQTBlvh/
+- 2026-12-26 — https://www.instagram.com/reel/DMQQgEtxM_6/
+- 2026-12-26 — https://www.instagram.com/reel/DMQYJX0Bqya/
+- 2026-12-26 — https://www.instagram.com/reel/DMRdikhMbJF/
+- 2026-12-26 — https://www.instagram.com/reel/DMcrEz9s-kT/
+- 2026-12-26 — https://www.instagram.com/reel/DMjRBC4JKdP/
+- 2026-12-26 — https://www.instagram.com/reel/DMl0TB0ySfH/
+- 2026-12-26 — https://www.instagram.com/reel/DMpa22luCTs/
+- 2026-12-26 — https://www.instagram.com/reel/DMuQBdgTZHp/
+- 2026-12-26 — https://www.instagram.com/reel/DN8GweCDZa3/
+- 2026-12-26 — https://www.instagram.com/reel/DNEupo1Ti-O/
+- 2026-12-26 — https://www.instagram.com/reel/DNIgYsgMKa1/
+- 2026-12-26 — https://www.instagram.com/reel/DNNQxfDSzqV/
+- 2026-12-26 — https://www.instagram.com/reel/DNdmmjHMlZ2/
+- 2026-12-26 — https://www.instagram.com/reel/DNnbGudt118/
+- 2026-12-26 — https://www.instagram.com/reel/DNrmQMeYi3v/
+- 2026-12-26 — https://www.instagram.com/reel/DOAx12QjMd2/
+- 2026-12-26 — https://www.instagram.com/reel/DOZ4iHhiW8p/
+- 2026-12-26 — https://www.instagram.com/reel/DOghgbtAlJS/
+- 2026-12-26 — https://www.instagram.com/reel/DOhwH0OkYyW/
+- 2026-12-26 — https://www.instagram.com/reel/DOyq8H7iXVJ/
+- 2026-12-26 — https://www.instagram.com/reel/DP2a5AZAUT3/
+- 2026-12-26 — https://www.instagram.com/reel/DP6w2IGEq9V/
+- 2026-12-26 — https://www.instagram.com/reel/DPBye5JDSRd/
+- 2026-12-26 — https://www.instagram.com/reel/DPGwKgtkoHO/
+- 2026-12-26 — https://www.instagram.com/reel/DPIEXHsgdzH/
+- 2026-12-26 — https://www.instagram.com/reel/DPXffl9j7wA/
+- 2026-12-26 — https://www.instagram.com/reel/DPlw3ScjL3e/
+- 2026-12-26 — https://www.instagram.com/reel/DPmvyHgAZjx/
+- 2026-12-26 — https://www.instagram.com/reel/DPzKBB0DJ_1/
+- 2026-12-26 — https://www.instagram.com/reel/DQ-O4DukmfS/
+- 2026-12-26 — https://www.instagram.com/reel/DQ1NXOikSoe/
+- 2026-12-26 — https://www.instagram.com/reel/DQ79O6jAfQU/
+- 2026-12-26 — https://www.instagram.com/reel/DQSuOIfAWZ1/
+- 2026-12-26 — https://www.instagram.com/reel/DQVuJYzj1X_/
+- 2026-12-26 — https://www.instagram.com/reel/DQZDufmEmF8/
+- 2026-12-26 — https://www.instagram.com/reel/DQkQ40_DLEk/
+- 2026-12-26 — https://www.instagram.com/reel/DQubJHdjp6z/
+- 2026-12-26 — https://www.instagram.com/reel/DR8Ug4EjjXf/
+- 2026-12-26 — https://www.instagram.com/reel/DRJsWakjHSr/
+- 2026-12-26 — https://www.instagram.com/reel/DRK56Mbkzy_/
+- 2026-12-26 — https://www.instagram.com/reel/DRO1aDLgB6Q/
+- 2026-12-26 — https://www.instagram.com/reel/DRO_zoUEa0H/
+- 2026-12-26 — https://www.instagram.com/reel/DRPYemED9Ft/
+- 2026-12-26 — https://www.instagram.com/reel/DRSnhQ2DRCu/
+- 2026-12-26 — https://www.instagram.com/reel/DRidet-ksJj/
+- 2026-12-26 — https://www.instagram.com/reel/DRjgXQeE_iH/
+- 2026-12-26 — https://www.instagram.com/reel/DRpbWttkjkg/
+- 2026-12-26 — https://www.instagram.com/reel/DRvrDqyEqX9/
+- 2026-12-26 — https://www.instagram.com/reel/DS7tt9Rifgw/
+- 2026-12-26 — https://www.instagram.com/reel/DSBMyshEunE/
+- 2026-12-26 — https://www.instagram.com/reel/DSGka_okdPZ/
+- 2026-12-26 — https://www.instagram.com/reel/DSJEoMyk8iv/
+- 2026-12-26 — https://www.instagram.com/reel/DSJeACpEeYO/
+- 2026-12-26 — https://www.instagram.com/reel/DSKR0jMDJiT/
+- 2026-12-26 — https://www.instagram.com/reel/DSKaHXrj6PC/
+- 2026-12-26 — https://www.instagram.com/reel/DSLtS--Adf_/
+- 2026-12-26 — https://www.instagram.com/reel/DSLwvHGjN_j/
+- 2026-12-26 — https://www.instagram.com/reel/DSP4ULICNxh/
+- 2026-12-26 — https://www.instagram.com/reel/DSSd2GQlFSJ/
+- 2026-12-26 — https://www.instagram.com/reel/DSSdygZjgdL/
+- 2026-12-26 — https://www.instagram.com/reel/DSXRoWMiut4/
+- 2026-12-26 — https://www.instagram.com/reel/DSZxMMfEiOh/
+- 2026-12-26 — https://www.instagram.com/reel/DSlcbz7E-zV/
+- 2026-12-26 — https://www.instagram.com/reel/DT1gmeLCdpG/
+- 2026-12-26 — https://www.instagram.com/reel/DTKSH4WiMa5/
+- 2026-12-26 — https://www.instagram.com/reel/DTKuslukdIM/
+- 2026-12-26 — https://www.instagram.com/reel/DTMYTgYD-vQ/
+- 2026-12-26 — https://www.instagram.com/reel/DTODPt8Epz5/
+- 2026-12-26 — https://www.instagram.com/reel/DTXw5INEggS/
+- 2026-12-26 — https://www.instagram.com/reel/DT_y7hUifec/
+- 2026-12-26 — https://www.instagram.com/reel/DTnDQZpjEYO/
+- 2026-12-26 — https://www.instagram.com/reel/DTnKMLxEg7h/
+- 2026-12-26 — https://www.instagram.com/reel/DTvRWF_DEmA/
+- 2026-12-26 — https://www.instagram.com/reel/DTz8dshEkQS/
+- 2026-12-26 — https://www.instagram.com/reel/DURWQ8vE62S/
+- 2026-12-26 — https://www.instagram.com/reel/DUWxfrLAUDn/
+- 2026-12-26 — https://www.instagram.com/reel/DUbHBiOEdgm/
+- 2026-12-26 — https://www.instagram.com/reel/DUdy8gDCexf/
+- 2026-12-26 — https://www.instagram.com/reel/DUl-5AdDez1/
+- 2026-12-26 — https://www.instagram.com/reel/DUnAWp6EsOk/
+- 2026-12-26 — https://www.instagram.com/reel/DUqY5zdDWN4/
+- 2026-12-26 — https://www.instagram.com/reel/DV3u1dBjUjE/
+- 2026-12-26 — https://www.instagram.com/reel/DVAI6zxiRfS/
+- 2026-12-26 — https://www.instagram.com/reel/DVHtVxJDdlQ/
+- 2026-12-26 — https://www.instagram.com/reel/DVHtbeWD5MS/
+- 2026-12-26 — https://www.instagram.com/reel/DVMg9DPEWY1/
+- 2026-12-26 — https://www.instagram.com/reel/DVXKG16Ek-b/
+- 2026-12-26 — https://www.instagram.com/reel/DVZEvJljjPe/
+- 2026-12-26 — https://www.instagram.com/reel/DVdUtQ_CO2B/
+- 2026-12-26 — https://www.instagram.com/reel/DVjRl3EjR7u/
+- 2026-12-26 — https://www.instagram.com/reel/DVkxwh9ErMu/
+- 2026-12-26 — https://www.instagram.com/reel/DVlhHIGihkM/
+- 2026-12-26 — https://www.instagram.com/reel/DVn3orBkTQ3/
+- 2026-12-26 — https://www.instagram.com/reel/DVoTgsWkxaD/
+- 2026-12-26 — https://www.instagram.com/reel/DVuRTV5DzLs/
+- 2026-12-26 — https://www.instagram.com/reel/DVv5_OwE70V/
+- 2026-12-26 — https://www.instagram.com/reel/DW5QWIHDF85/
+- 2026-12-26 — https://www.instagram.com/reel/DW5hBxyAjqo/
+- 2026-12-26 — https://www.instagram.com/reel/DWByQ5pERiH/
+- 2026-12-26 — https://www.instagram.com/reel/DWD_h08gTt2/
+- 2026-12-26 — https://www.instagram.com/reel/DWOgN4yiTkB/
+- 2026-12-26 — https://www.instagram.com/reel/DWOmn4KAcGq/
+- 2026-12-26 — https://www.instagram.com/reel/DWTy1IbD9CI/
+- 2026-12-26 — https://www.instagram.com/reel/DWUTdNXiaqe/
+- 2026-12-26 — https://www.instagram.com/reel/DWW-3ZSgRLr/
+- 2026-12-26 — https://www.instagram.com/reel/DWeCspwidne/
+- 2026-12-26 — https://www.instagram.com/reel/DWfcIMDjMXM/
+- 2026-12-26 — https://www.instagram.com/reel/DWlyWxhioOL/
+- 2026-12-26 — https://www.instagram.com/reel/DWo_RRdAJ5w/
+- 2026-12-26 — https://www.instagram.com/reel/DWps_hAiMXr/
+- 2026-12-26 — https://www.instagram.com/reel/DWsf5Rnkocd/
+- 2026-12-26 — https://www.instagram.com/reel/DWv7cGuEUph/
+- 2026-12-26 — https://www.instagram.com/reel/DX-aJYCv5mx/
+- 2026-12-26 — https://www.instagram.com/reel/DX5Ri-ZNNSc/
+- 2026-12-26 — https://www.instagram.com/reel/DX6NhL9tIpZ/
+- 2026-12-26 — https://www.instagram.com/reel/DX6yWPztgEF/
+- 2026-12-26 — https://www.instagram.com/reel/DX9KARKvP0S/
+- 2026-12-26 — https://www.instagram.com/reel/DX9j9J9NVww/
+- 2026-12-26 — https://www.instagram.com/reel/DXCqZ3-u9Qs/
+- 2026-12-26 — https://www.instagram.com/reel/DXIBfedieyj/
+- 2026-12-26 — https://www.instagram.com/reel/DXXu2xvDcfe/
+- 2026-12-26 — https://www.instagram.com/reel/DX_5qUYpiy5/
+- 2026-12-26 — https://www.instagram.com/reel/DXbXWwHjGzY/
+- 2026-12-26 — https://www.instagram.com/reel/DXg-yhMiZVS/
+- 2026-12-26 — https://www.instagram.com/reel/DXsU2B5Ae42/
+- 2026-12-26 — https://www.instagram.com/reel/DXxBOa_tu4A/
+- 2026-12-26 — https://www.instagram.com/reel/DY0me2CiD3A/
+- 2026-12-26 — https://www.instagram.com/reel/DY4gL3iAxx_/
+- 2026-12-26 — https://www.instagram.com/reel/DY8-v4_p1WV/
+- 2026-12-26 — https://www.instagram.com/reel/DYF2nD3OhTe/
+- 2026-12-26 — https://www.instagram.com/reel/DYMpegch4t7/
+- 2026-12-26 — https://www.instagram.com/reel/DYNE0Wcj7se/
+- 2026-12-26 — https://www.instagram.com/reel/DYOabrqPE4x/
+- 2026-12-26 — https://www.instagram.com/reel/DYaCioPRgEK/
+- 2026-12-26 — https://www.instagram.com/reel/DYaVFw8sRGI/
+- 2026-12-26 — https://www.instagram.com/reel/DYbm86eNtAs/
+- 2026-12-26 — https://www.instagram.com/reel/DYfxtH2hYYn/
+- 2026-12-26 — https://www.instagram.com/reel/DYgMlddutog/
+- 2026-12-26 — https://www.instagram.com/reel/DYh4V0zR--W/
+- 2026-12-26 — https://www.instagram.com/reel/DYm7vAMR6y4/
+- 2026-12-26 — https://www.instagram.com/reel/DZ-iylqKbLK/
+- 2026-12-26 — https://www.instagram.com/reel/DZ3iIwzMNWi/
+- 2026-12-26 — https://www.instagram.com/reel/DZ5ReX8JZmL/
+- 2026-12-26 — https://www.instagram.com/reel/DZ9CAD_h9xz/
+- 2026-12-26 — https://www.instagram.com/reel/DZC7NTZtGUy/
+- 2026-12-26 — https://www.instagram.com/reel/DZCUD-sMX1u/
+- 2026-12-26 — https://www.instagram.com/reel/DZFu6wIJrUD/
+- 2026-12-26 — https://www.instagram.com/reel/DZHlEXOvFor/
+- 2026-12-26 — https://www.instagram.com/reel/DZHvPuFpHe9/
+- 2026-12-26 — https://www.instagram.com/reel/DZKiAhTEcYM/
+- 2026-12-26 — https://www.instagram.com/reel/DZM1wkfGLcN/
+- 2026-12-26 — https://www.instagram.com/reel/DZMLzzlhTnG/
+- 2026-12-26 — https://www.instagram.com/reel/DZNXG9VjgJv/
+- 2026-12-26 — https://www.instagram.com/reel/DZRndtOsSeo/
+- 2026-12-26 — https://www.instagram.com/reel/DZT84kfs8Rq/
+- 2026-12-26 — https://www.instagram.com/reel/DZbulgBoXl2/
+- 2026-12-26 — https://www.instagram.com/reel/DZgJHgrP33A/
+- 2026-12-26 — https://www.instagram.com/reel/DZj3-QdRUc8/
+- 2026-12-26 — https://www.instagram.com/reel/DZluTIKjRrv/
+- 2026-12-26 — https://www.instagram.com/reel/DZqnBftPHsD/
+- 2026-12-26 — https://www.instagram.com/reel/DZsawN1JONh/
+- 2026-12-26 — https://www.instagram.com/reel/Da-v3bXIT7r/
+- 2026-12-26 — https://www.instagram.com/reel/Da2hOVyy5wi/
+- 2026-12-26 — https://www.instagram.com/reel/Da72zOBImbg/
+- 2026-12-26 — https://www.instagram.com/reel/DaEVDThPn7c/
+- 2026-12-26 — https://www.instagram.com/reel/DaKv0pTNJJB/
+- 2026-12-26 — https://www.instagram.com/reel/DaLRAKWJH7c/
+- 2026-12-26 — https://www.instagram.com/reel/DaMDhVoBI1P/
+- 2026-12-26 — https://www.instagram.com/reel/DaPo1LvNdSX/
+- 2026-12-26 — https://www.instagram.com/reel/DaPr76Jg4cC/
+- 2026-12-26 — https://www.instagram.com/reel/DaSkr9jiANs/
+- 2026-12-26 — https://www.instagram.com/reel/DaTCol5p7Zy/
+- 2026-12-26 — https://www.instagram.com/reel/DaZ7p9csNQA/
+- 2026-12-26 — https://www.instagram.com/reel/DabVk2Iyk9N/
+- 2026-12-26 — https://www.instagram.com/reel/DadsYFGTleV/
+- 2026-12-26 — https://www.instagram.com/reel/Daf4D9UAhD_/
+- 2026-12-26 — https://www.instagram.com/reel/Daff-c7BvZK/
+- 2026-12-26 — https://www.instagram.com/reel/DafhCfiFQdV/
+- 2026-12-26 — https://www.instagram.com/reel/Dah0NrCAtHv/
+- 2026-12-26 — https://www.instagram.com/reel/DaiqJWTt9Wh/
+- 2026-12-26 — https://www.instagram.com/reel/Dak3FfJOI2L/
+- 2026-12-26 — https://www.instagram.com/reel/DakkSgAn-p-/
+- 2026-12-26 — https://www.instagram.com/reel/Dap909JkbYk/
+- 2026-12-26 — https://www.instagram.com/reel/Dap91G9gWzG/
+- 2026-12-26 — https://www.instagram.com/reel/Dar8-gpgp_n/
+- 2026-12-26 — https://www.instagram.com/reel/DarUKNRxmYx/
+- 2026-12-26 — https://www.instagram.com/reel/Dau2pJaMj9G/
+- 2026-12-26 — https://www.instagram.com/reel/DayGs4MNxag/
+- 2026-12-26 — https://www.instagram.com/reel/Dazz7_rPAjH/
+- 2026-12-26 — https://www.instagram.com/reel/Db-N7axN0tV/
+- 2026-12-26 — https://www.instagram.com/reel/Db4L44AvBje/
+- 2026-12-26 — https://www.instagram.com/reel/Db5osT8vyTA/
+- 2026-12-26 — https://www.instagram.com/reel/DbEMvsSI9Sp/
+- 2026-12-26 — https://www.instagram.com/reel/DbQINMJIM2v/
+- 2026-12-26 — https://www.instagram.com/reel/DbQU015My6t/
+- 2026-12-26 — https://www.instagram.com/reel/DbQmzEFpvUb/
+- 2026-12-26 — https://www.instagram.com/reel/DbRJP5yPIf9/
+- 2026-12-26 — https://www.instagram.com/reel/DbULKoLyKkm/
+- 2026-12-26 — https://www.instagram.com/reel/DbVGDvBMzNu/
+- 2026-12-26 — https://www.instagram.com/reel/DbVsMlyNdnq/
+- 2026-12-26 — https://www.instagram.com/reel/Db_F4Sbz3RE/
+- 2026-12-26 — https://www.instagram.com/reel/Db_pry-ObNh/
+- 2026-12-26 — https://www.instagram.com/reel/DbbTzMhstAl/
+- 2026-12-26 — https://www.instagram.com/reel/DbdfA1NDtFL/
+- 2026-12-26 — https://www.instagram.com/reel/DbdwIFiSqqb/
+- 2026-12-26 — https://www.instagram.com/reel/DbfuOYyshLO/
+- 2026-12-26 — https://www.instagram.com/reel/DbicctsymAn/
+- 2026-12-26 — https://www.instagram.com/reel/DblWWGtRGNZ/
+- 2026-12-26 — https://www.instagram.com/reel/Dblt1RSx5QT/
+- 2026-12-26 — https://www.instagram.com/reel/DbmHxYAh0Ei/
+- 2026-12-26 — https://www.instagram.com/reel/Dbn8eLjCMrW/
+- 2026-12-26 — https://www.instagram.com/reel/Dbo2yZfyan8/
+- 2026-12-26 — https://www.instagram.com/reel/Dbpob_4I1Qg/
+- 2026-12-26 — https://www.instagram.com/reel/Dbq18uKAjHG/
+- 2026-12-26 — https://www.instagram.com/reel/Dbs_o4esXBC/
+- 2026-12-26 — https://www.instagram.com/reel/DbsuZpCON7h/
+- 2026-12-26 — https://www.instagram.com/reel/Dbt2kwSO2H4/
+- 2026-12-26 — https://www.instagram.com/reel/Dbt8TY2hkfA/
+- 2026-12-26 — https://www.instagram.com/reel/Dbv1MioBWBS/
+- 2026-12-26 — https://www.instagram.com/reel/DbyBk8zNxl3/
+- 2026-12-26 — https://www.instagram.com/reel/Dc0xtYCyx-M/
+- 2026-12-26 — https://www.instagram.com/reel/Dc1wHtWoXaf/
+- 2026-12-26 — https://www.instagram.com/reel/Dc2pvgkgSRT/
+- 2026-12-26 — https://www.instagram.com/reel/Dc6LY01SmrR/
+- 2026-12-26 — https://www.instagram.com/reel/Dc8z8AjtknH/
+- 2026-12-26 — https://www.instagram.com/reel/DcB06VIseDq/
+- 2026-12-26 — https://www.instagram.com/reel/DcD4V8-u1wJ/
+- 2026-12-26 — https://www.instagram.com/reel/DcEQzQypC80/
+- 2026-12-26 — https://www.instagram.com/reel/DcEjUUeFJDm/
+- 2026-12-26 — https://www.instagram.com/reel/DcGhIIZJ-NU/
+- 2026-12-26 — https://www.instagram.com/reel/DcIRg6IoUMU/
+- 2026-12-26 — https://www.instagram.com/reel/DcJER_LMR3m/
+- 2026-12-26 — https://www.instagram.com/reel/DcJJkqoI2Vv/
+- 2026-12-26 — https://www.instagram.com/reel/DcJKRxdttSK/
+- 2026-12-26 — https://www.instagram.com/reel/DcLqIGNKein/
+- 2026-12-26 — https://www.instagram.com/reel/DcM24UNvPyO/
+- 2026-12-26 — https://www.instagram.com/reel/DcMwU_op90t/
+- 2026-12-26 — https://www.instagram.com/reel/DcOTM3vI63C/
+- 2026-12-26 — https://www.instagram.com/reel/DcQvedTIaVF/
+- 2026-12-26 — https://www.instagram.com/reel/DcTczG6hVhU/
+- 2026-12-26 — https://www.instagram.com/reel/DcZYTanSU-1/
+- 2026-12-26 — https://www.instagram.com/reel/DcZwOgwBvKb/
+- 2026-12-26 — https://www.instagram.com/reel/DccyL_9Bhgy/
+- 2026-12-26 — https://www.instagram.com/reel/DcfHSvMT2Ee/
+- 2026-12-26 — https://www.instagram.com/reel/Dcft5HYMcKq/
+- 2026-12-26 — https://www.instagram.com/reel/DclgcZCtpEb/
+- 2026-12-26 — https://www.instagram.com/reel/DcqvBkIxfQX/
+- 2026-12-26 — https://www.instagram.com/reel/Dcs0p5LyMYy/
+- 2026-12-26 — https://www.instagram.com/reel/Dct4c_0T1Xw/
+- 2026-12-26 — https://www.instagram.com/reel/Dct5UYPFUuz/
+- 2026-12-26 — https://www.instagram.com/reel/DcxLptAzHVB/
+- 2026-12-26 — https://www.instagram.com/reel/DcyT9GcRPfr/
+- 2026-12-26 — https://www.instagram.com/reel/DcyTuGBT5bl/
+- 2026-12-26 — https://www.instagram.com/reel/DcyjG48SDKd/
+- 2026-12-26 — https://www.instagram.com/reel/Dd1ibsDRRAK/
+- 2026-12-26 — https://www.instagram.com/reel/Dd30E2voqm2/
+- 2026-12-26 — https://www.instagram.com/reel/Dd3Zv4hk9MD/
+- 2026-12-26 — https://www.instagram.com/reel/Dd3jnuOyJg2/
+- 2026-12-26 — https://www.instagram.com/reel/Dd6R_AahecF/
+- 2026-12-26 — https://www.instagram.com/reel/Dd8CyzTShG0/
+- 2026-12-26 — https://www.instagram.com/reel/Dd9HZlSz6jf/
+- 2026-12-26 — https://www.instagram.com/reel/DdCN6lRk3Bc/
+- 2026-12-26 — https://www.instagram.com/reel/DdD5AQYDYXD/
+- 2026-12-26 — https://www.instagram.com/reel/DdDDLs4qU0a/
+- 2026-12-26 — https://www.instagram.com/reel/DdEvT4sD6uq/
+- 2026-12-26 — https://www.instagram.com/reel/DdHUGL9Cj8L/
+- 2026-12-26 — https://www.instagram.com/reel/DdKAUq4DtGM/
+- 2026-12-26 — https://www.instagram.com/reel/DdLct2mTFBR/
+- 2026-12-26 — https://www.instagram.com/reel/DdMwe9EBGmQ/
+- 2026-12-26 — https://www.instagram.com/reel/DdPUFgBudGF/
+- 2026-12-26 — https://www.instagram.com/reel/DdQwIsvz8sd/
+- 2026-12-26 — https://www.instagram.com/reel/DdSRooMvHeR/
+- 2026-12-26 — https://www.instagram.com/reel/DdXf96ZPBFf/
+- 2026-12-26 — https://www.instagram.com/reel/DdZ_cXivfo9/
+- 2026-12-26 — https://www.instagram.com/reel/DdaJnXYtBk0/
+- 2026-12-26 — https://www.instagram.com/reel/DdcrJHgSlDV/
+- 2026-12-26 — https://www.instagram.com/reel/Ddg-mLsqLCE/
+- 2026-12-26 — https://www.instagram.com/reel/DdgTCK9AHSG/
+- 2026-12-26 — https://www.instagram.com/reel/DdhlqdCNUUi/
+- 2026-12-26 — https://www.instagram.com/reel/DdkmbaHvTR-/
+- 2026-12-26 — https://www.instagram.com/reel/DdlrKXGhBrA/
+- 2026-12-26 — https://www.instagram.com/reel/Ddq8W9AvzCJ/
+- 2026-12-26 — https://www.instagram.com/reel/DdqcrY7M7jf/
+- 2026-12-26 — https://www.instagram.com/reel/DdrXsxaKx2u/
+- 2026-12-26 — https://www.instagram.com/reel/Ddv9GbOS66r/
+- 2026-12-26 — https://www.instagram.com/reel/Ddx2M8hM5fg/
+- 2026-12-26 — https://www.instagram.com/reel/De66DcxBWzn/
+- 2026-12-26 — https://www.instagram.com/reel/De6DCoYxPOd/
+- 2026-12-26 — https://www.instagram.com/reel/DeB_XclOutu/
+- 2026-12-26 — https://www.instagram.com/reel/DeCvlYKJIJQ/
+- 2026-12-26 — https://www.instagram.com/reel/DeDFVCohO7A/
+- 2026-12-26 — https://www.instagram.com/reel/DeEWinXzkVZ/
+- 2026-12-26 — https://www.instagram.com/reel/DeGnXApvHm0/
+- 2026-12-26 — https://www.instagram.com/reel/DeH92CntAPc/
+- 2026-12-26 — https://www.instagram.com/reel/DeHCXEfpR6c/
+- 2026-12-26 — https://www.instagram.com/reel/DeQOLVwkgCV/
+- 2026-12-26 — https://www.instagram.com/reel/DeW4hWTpbeB/
+- 2026-12-26 — https://www.instagram.com/reel/DeWkx3Vux3e/
+- 2026-12-26 — https://www.instagram.com/reel/DeaQg7vDvBG/
+- 2026-12-26 — https://www.instagram.com/reel/DebZk7hjvPu/
+- 2026-12-26 — https://www.instagram.com/reel/Debh4LERUja/
+- 2026-12-26 — https://www.instagram.com/reel/Dec19VzlI-P/
+- 2026-12-26 — https://www.instagram.com/reel/DeflOMsvrxt/
+- 2026-12-26 — https://www.instagram.com/reel/DegCd5MPxqe/
+- 2026-12-26 — https://www.instagram.com/reel/Dejw9wjRcNC/
+- 2026-12-26 — https://www.instagram.com/reel/Dek4tAASCvd/
+- 2026-12-26 — https://www.instagram.com/reel/DelsBn0yLf8/
+- 2026-12-26 — https://www.instagram.com/reel/DeoWUl2Sw32/
+- 2026-12-26 — https://www.instagram.com/reel/DeqeTSsTAA2/
+- 2026-12-26 — https://www.instagram.com/reel/Dexu7zDvtzy/
+- 2026-12-26 — https://www.instagram.com/reel/DeyzwwNzf6B/
+- 2026-12-26 — https://www.instagram.com/reel/Df0N34shAyy/
+- 2026-12-26 — https://www.instagram.com/reel/Df0ZgA_iodM/
+- 2026-12-26 — https://www.instagram.com/reel/Df2PG8gokLx/
+- 2026-12-26 — https://www.instagram.com/reel/Df3TEAQBH8v/
+- 2026-12-26 — https://www.instagram.com/reel/DfAYyOuJVZ6/
+- 2026-12-26 — https://www.instagram.com/reel/DfD8PY1z_lk/
+- 2026-12-26 — https://www.instagram.com/reel/DfEisgxv0-H/
+- 2026-12-26 — https://www.instagram.com/reel/DfPc_WJzD_f/
+- 2026-12-26 — https://www.instagram.com/reel/DfRs_i9TWJ2/
+- 2026-12-26 — https://www.instagram.com/reel/DfUwByTyL0_/
+- 2026-12-26 — https://www.instagram.com/reel/DfWIwv7sVM6/
+- 2026-12-26 — https://www.instagram.com/reel/DfbAxc0hvMP/
+- 2026-12-26 — https://www.instagram.com/reel/DfhRIv5ySVK/
+- 2026-12-26 — https://www.instagram.com/reel/DfqYQo0BkMp/
+- 2026-12-26 — https://www.instagram.com/reel/DfxEf0Dxpgp/
+- 2026-12-26 — https://www.instagram.com/reel/DfxHYrONqS7/
+- 2026-12-26 — https://www.instagram.com/reel/DfzT5llyw2X/
+- 2026-12-26 — https://www.instagram.com/reel/Dg-I8rxBqeQ/
+- 2026-12-26 — https://www.instagram.com/reel/Dg0o3QqpNce/
+- 2026-12-26 — https://www.instagram.com/reel/Dg2GDViRS81/
+- 2026-12-26 — https://www.instagram.com/reel/Dg4WIwZnATL/
+- 2026-12-26 — https://www.instagram.com/reel/Dg4Ysv8IU62/
+- 2026-12-26 — https://www.instagram.com/reel/DgFpj0eDgQ9/
+- 2026-12-26 — https://www.instagram.com/reel/DgJR-kBvepc/
+- 2026-12-26 — https://www.instagram.com/reel/DgKDUuLhdaP/
+- 2026-12-26 — https://www.instagram.com/reel/DgN0TS1x_VY/
+- 2026-12-26 — https://www.instagram.com/reel/DgNSzwkIBca/
+- 2026-12-26 — https://www.instagram.com/reel/DgRxwU9J1Xp/
+- 2026-12-26 — https://www.instagram.com/reel/DgYn3Z2vWPT/
+- 2026-12-26 — https://www.instagram.com/reel/Dg_FGWMFIZq/
+- 2026-12-26 — https://www.instagram.com/reel/Dg_O3SQyuk4/
+- 2026-12-26 — https://www.instagram.com/reel/Dg_fHbTPexh/
+- 2026-12-26 — https://www.instagram.com/reel/DgfV3wxuENZ/
+- 2026-12-26 — https://www.instagram.com/reel/Dgg9sdGx4X2/
+- 2026-12-26 — https://www.instagram.com/reel/DgjBZXjPRX6/
+- 2026-12-26 — https://www.instagram.com/reel/Dgk_BRsBx_9/
+- 2026-12-26 — https://www.instagram.com/reel/Dgkfh0PML4_/
+- 2026-12-26 — https://www.instagram.com/reel/Dgna1aeJF2I/
+- 2026-12-26 — https://www.instagram.com/reel/DgreRcmy35Q/
+- 2026-12-26 — https://www.instagram.com/reel/DgrjUJNydBN/
+- 2026-12-26 — https://www.instagram.com/reel/DgryddxM1yX/
+- 2026-12-26 — https://www.instagram.com/reel/DgsxUZ6TgFQ/
+- 2026-12-26 — https://www.instagram.com/reel/DgwL6wmvG2X/
+- 2026-12-26 — https://www.instagram.com/reel/DhBKl6PojKH/
+- 2026-12-26 — https://www.instagram.com/reel/DhCPm9Hzjre/
+- 2026-12-26 — https://www.instagram.com/reel/DhKyITUuQaJ/
+- 2026-12-26 — https://www.instagram.com/reel/DhOgFpbAhge/
+- 2026-12-26 — https://www.instagram.com/reel/DhTZhvjxlUG/
+- 2026-12-26 — https://www.youtube.com/watch?v=KKp3rA0QK9A
+- 2026-12-26 — https://www.youtube.com/watch?v=u9AeDVHKBEA
+- 2026-12-26 — https://www.youtube.com/watch?v=98Ww9XX5iL8
+- 2026-12-26 — https://www.youtube.com/watch?v=lXAJNIPwQ3Y
+- 2026-12-26 — https://www.youtube.com/watch?v=M7XTE88TPZc
+- 2026-12-26 — https://www.youtube.com/watch?v=76ooeKba-pg
+- 2026-12-26 — https://www.youtube.com/watch?v=EFjDwOylvco
+- 2026-12-26 — https://www.youtube.com/watch?v=M2tIGSqSYow
+- 2026-12-26 — https://www.youtube.com/watch?v=UzCyWx5j6IM
+- 2026-12-26 — https://www.youtube.com/watch?v=Qa14SyjsklQ
+- 2026-12-26 — https://www.youtube.com/watch?v=WwwxG5zmq2A
+- 2026-12-26 — https://www.youtube.com/watch?v=tjfyM2k6Gg4
+- 2026-12-26 — https://www.youtube.com/watch?v=6PpfR92HsY0
+- 2026-12-26 — https://www.youtube.com/watch?v=iSnNledQt9Q
+- 2026-12-26 — https://www.youtube.com/watch?v=xK6PNfJszhc
+- 2026-12-26 — https://www.youtube.com/watch?v=tSsPvwCG8XY
+- 2026-12-26 — https://www.youtube.com/watch?v=dnCqcGcxyWQ
+- 2026-12-26 — https://www.youtube.com/watch?v=yTFV9BbLNK8
+- 2026-12-26 — https://www.youtube.com/watch?v=rNPJKpmp3TM
+- 2026-12-26 — https://www.youtube.com/watch?v=vXWuy5lWw3M
+- 2026-12-26 — https://www.youtube.com/watch?v=tq6Xt8SpCGU
+- 2026-12-26 — https://www.youtube.com/watch?v=9gmhdP82l3k
+- 2026-12-26 — https://www.youtube.com/watch?v=b1Fo_M_tj6w
+- 2026-12-26 — https://www.youtube.com/watch?v=ADvpe7eXYp8
+- 2026-12-26 — https://www.youtube.com/watch?v=4kLjk2jB7Eo
+- 2026-12-26 — https://www.youtube.com/watch?v=qjE7bQE_-FA
+- 2026-12-26 — https://www.youtube.com/watch?v=HLDv2uLzS-M
+- 2026-12-26 — https://www.youtube.com/watch?v=Mt1uAzcCxJ0
+- 2026-12-26 — https://www.youtube.com/watch?v=esmbqMWzrlE
+- 2026-12-26 — https://www.youtube.com/watch?v=FQ1PQSX71wg
+- 2026-12-26 — https://www.youtube.com/watch?v=G5cBBsP_0Rw
+- 2026-12-26 — https://www.youtube.com/watch?v=Dm3jfS78AQg
+- 2026-12-26 — https://www.youtube.com/watch?v=SdTuy3DtiCY
+- 2026-12-26 — https://www.youtube.com/watch?v=D5Dr2JDeOms
+- 2026-12-26 — https://www.youtube.com/watch?v=Q7APHAaqkkM
+- 2026-12-26 — https://www.youtube.com/watch?v=9UaB1Rb5Pxc
+- 2026-12-26 — https://www.youtube.com/watch?v=WDg7jFMbwzg
+- 2026-12-26 — https://www.youtube.com/watch?v=2qRaH-WyLx0
+- 2026-12-26 — https://www.youtube.com/watch?v=j3cP5N6qBEY
+- 2026-12-26 — https://www.youtube.com/watch?v=mz3baEKahDs
+- 2026-12-26 — https://www.youtube.com/watch?v=6E7AzoOxHxQ
+- 2026-12-26 — https://www.youtube.com/watch?v=mDWUpuumAuo
+- 2026-12-26 — https://www.youtube.com/watch?v=wDNkQaKD3FY
+- 2026-12-26 — https://www.youtube.com/watch?v=isZgWg6zQm4
+- 2026-12-26 — https://www.youtube.com/watch?v=9jNdyq-jkhI
+- 2026-12-26 — https://www.youtube.com/watch?v=TtBmvFin4mc
+- 2026-12-26 — https://www.youtube.com/watch?v=c2hSOwsHpyU
+- 2026-12-26 — https://www.youtube.com/watch?v=eNu28ctZraA
+- 2026-12-26 — https://www.youtube.com/watch?v=cuaqK5fTcEI
+- 2026-12-26 — https://www.youtube.com/watch?v=3Sul-Nn0XVE
+- 2026-12-26 — https://www.youtube.com/watch?v=E6dMb2Y3qsU
+- 2026-12-26 — https://www.youtube.com/watch?v=8-sje32P0J4
+- 2026-12-26 — https://www.youtube.com/watch?v=eoUHhzcX-Fc
+- 2026-12-26 — https://www.youtube.com/watch?v=k0vORrsb-yE
+- 2026-12-26 — https://www.youtube.com/watch?v=LI3TJGfjK80
+- 2026-12-26 — https://www.youtube.com/watch?v=eQoWIMZTZ3g
+- 2026-12-26 — https://www.youtube.com/watch?v=1HrHQWDOjfc
+- 2026-12-26 — https://www.youtube.com/watch?v=CIZJpwq0NdE
+- 2026-12-26 — https://www.youtube.com/watch?v=PLDiiQKSZ8A
+- 2026-12-26 — https://www.youtube.com/watch?v=CLp5xf14ZQs
+- 2026-12-26 — https://www.youtube.com/watch?v=VUg33pNa5zE
+- 2026-12-26 — https://www.youtube.com/watch?v=v30fYkFgIUo
+- 2026-12-26 — https://www.youtube.com/watch?v=7yvvDawdl3A
+- 2026-12-26 — https://www.youtube.com/watch?v=8knnM-GdaKc
+- 2026-12-26 — https://www.youtube.com/watch?v=qRRYX6HGMDM
+- 2026-12-26 — https://www.youtube.com/watch?v=uZAzQbJnN68
+- 2026-12-26 — https://www.youtube.com/watch?v=EpSPmBE9PNY
+- 2026-12-26 — https://www.youtube.com/watch?v=y3jPHU7lHXA
+- 2026-12-26 — https://www.youtube.com/watch?v=ER7CKJ5qxEQ
+- 2026-12-26 — https://www.youtube.com/watch?v=jqEwWYPBvBo
+- 2026-12-26 — https://www.youtube.com/watch?v=gpBW5yXBfBo
+- 2026-12-26 — https://www.youtube.com/watch?v=WBRFzXTGWJo
+- 2026-12-26 — https://www.youtube.com/watch?v=odrNK0Y_z-M
+- 2026-12-26 — https://www.youtube.com/watch?v=johHHBeUvH8
+- 2026-12-26 — https://www.youtube.com/watch?v=ZhmU6eZKCIE
+- 2026-12-26 — https://www.youtube.com/watch?v=TS-iWrIEjFg
+- 2026-12-26 — https://www.youtube.com/watch?v=dkQB46SoUxw
+- 2026-12-26 — https://www.youtube.com/watch?v=msBMOh03NUg
+- 2026-12-26 — https://www.youtube.com/watch?v=2YQmET0WQko
+- 2026-12-26 — https://www.youtube.com/watch?v=s8Np9dY9pts
+- 2026-12-26 — https://www.youtube.com/watch?v=dDz-w3D_47Q
+- 2026-12-26 — https://www.youtube.com/watch?v=5qdciBJOc2M
+- 2026-12-26 — https://www.youtube.com/watch?v=d_FnYQvYuKQ
+- 2026-12-26 — https://www.youtube.com/watch?v=NqfVmc8wrlU
+- 2026-12-26 — https://www.youtube.com/watch?v=EZbIx94dMeU
+- 2026-12-26 — https://www.youtube.com/watch?v=OfmgApE-igk
+- 2026-12-26 — https://www.tengence.com/en/blog/article/social-proof-ai-conversion/
+- 2026-12-26 — https://behaviouralscience.net/social-proof-psychology-examples/
+- 2026-12-26 — https://ideas.repec.org/a/eee/jobhdp/v160y2020icp51-67.html
+- 2026-12-26 — https://www.mewastudio.com/en/blog/price-psychology-how-prices-are-displayed
+- 2026-12-26 — https://nudgepatterns.com/en/ecommerce-pricing/discount-framing/
+- 2026-12-26 — https://www.thewhyweproject.com/articles/what-is-partitioned-pricing
+- 2026-12-26 — https://www.thewhyweproject.com/articles/does-price-font-size-change-how-cheap-it-feels
+- 2026-12-26 — https://link.springer.com/article/10.1023/A:1025467002310
+- 2026-12-26 — http://arno.uvt.nl/show.cgi?fid=197562
+- 2026-12-26 — https://psycnet.apa.org/record/2021-81556-001
+- 2026-12-26 — http://essay.utwente.nl/fileshare/file/109670/Friend%20or%20Just%20a%20Brand%20Comparing%20Effects%20of%20User%20vs.%20Brand%20Generated%20Short-Form%20%20Video%20Ads.pdf
+- 2026-12-26 — https://asynpulse.com/blog/social-proof-in-ads
+- 2026-12-26 — https://www.sciencedirect.com/science/article/pii/S0148296324004417
+- 2026-12-26 — https://www.behavioraleconomicslab.com/biases/decoy-effect
+- 2026-12-26 — https://sfinxagency.se/insight-44-use-the-precision-effect-to-gain-creditability/
+- 2026-12-26 — https://solotoolkit.com/blog/disclose-sponsorships-affiliate-links/
+- 2026-12-26 — https://adplaylist.com/blog/social-proof-ads
+- 2026-12-26 — https://grow-conversions.com/cro-glossary/social-proof/
+- 2026-12-26 — https://github.com/rugvedtech1/user-psychology-skill/blob/HEAD/src/principles/03-social-proof.md
+- 2026-12-26 — https://moneyandplanet.com/framing-effect-pricing-psychology/
+- 2026-12-26 — https://bytesagain.com/skill/pricing-psychology
+- 2026-12-26 — https://atticusli.com/blog/posts/psychology-of-pricing-displays/
+- 2026-12-26 — https://www.sciencedaily.com/releases/2009/02/090223221526.htm
+- 2026-12-26 — https://commons.ln.edu.hk/otd/286/
+- 2026-12-26 — https://watson.co.il/en/articles/boomerang-effect-social-norms-petrified-forest-san-marcos
+- 2026-12-26 — https://website.latenta.com/resources/behavioural-science/contexts/norms-what-others-do-vs-what-they-approve
+- 2026-12-26 — http://grist.org/wp-content/uploads/2009/12/schultz.pdf
+- 2026-12-26 — https://www.thewhyweproject.com/articles/is-a-percentage-or-an-amount-off-more-persuasive
+- 2026-12-26 — https://keferboeck.com/en-ie/articles/presenting-discounts-percent-or-amount-the-rule-of-100-and-free
+- 2026-12-26 — https://webstepper.io/woocommerce-tips/percentage-vs-dollar-discount-which-converts-better/
+- 2026-12-26 — https://disruptiveadvertising.com/blog/conversion-rate-optimization/rule-of-100-discount/
+- 2026-12-26 — https://thearf-org-unified-admin.s3.amazonaws.com/MSI/2020/06/MSI_Report_98-116.pdf
+- 2026-12-26 — https://www.taikek.com/articles/freelance-rate-partitioned-pricing.html/
+- 2026-12-26 — https://business.columbia.edu/sites/default/files-efs/pubfiles/26031/Morwitz%20Greenleaf%20Shalev%20Johnson%20JCP%2015%2000002%20R1%20April%2019%202015%20.pdf
+- 2026-12-26 — https://www.thewhyweproject.com/people/keith-s-coulter
+- 2026-12-26 — https://cdn.prod.website-files.com/69fa7c0e341ee667a0cd33dc/6a232d49bbf69bd9c74bb86a_artec_anchoring_pricing%20(1).pdf
+- 2026-12-26 — https://acumen.sg/price-to-prime-a-small-magnitude/
+- 2026-12-26 — https://www.scilit.com/publications/33ba698ff9e634ae4beabb05ff5b6dbe
+- 2026-12-26 — https://tseentertainment.com/changing-price-perceptions-when-marketing-events-2/
+- 2026-12-26 — https://www.researchgate.net/publication/340313878_When_poignant_stories_outweigh_cold_hard_facts_A_meta-analysis_of_the_anecdotal_bias
+- 2026-12-26 — https://law-journals-books.vlex.com/vid/how-narrative-persuasion-evidentiary-411853198
+- 2026-12-26 — https://www.researchgate.net/publication/230226967_Effects_of_Case_History_Versus_Abstract_Information_of_Health_Attitudes_and_Behaviors
+- 2026-12-26 — https://mymindintelligence.com/articles/why-a-vivid-story-can-outweigh-a-statistic
+- 2026-12-26 — https://harshsahu.in/decoy-effect-third-option-offer-choice-harsh-sahu/
+- 2026-12-26 — https://economienet.net/en/article/decoy-pricing-three-tier-plan-explained
+- 2026-12-26 — https://whennotesfly.com/concepts/psychology-behavior/decoy-effect-explained
+- 2026-12-26 — https://julianamendes.com/the-psychology-of-precision-why-specific-numbers-command-higher-levels-of-trust-and-compliance-in-human-interaction/
+- 2026-12-26 — https://www.jdsupra.com/post/contentViewerEmbed.aspx?fid=3e0baa52-5430-4717-808d-e46396eb36e2
+- 2026-12-26 — https://link.springer.com/article/10.1023/A:1008084712717
+- 2026-12-26 — https://psycnet.apa.org/record/1998-00507-003
+- 2026-12-26 — https://keferboeck.com/en-ie/articles/pricing-per-day-per-month-or-per-year-how-price-framing-works
+- 2026-12-26 — https://www.thewhyweproject.com/articles/does-pricing-per-day-make-things-seem-cheaper
+- 2026-12-26 — https://www.psychologytoday.com/gb/blog/the-science-behind-behavior/201904/the-powerful-influence-pennies-day-price-offers
+- 2026-12-26 — https://legalaidnyc.org/get-help/consumer-debt-taxes/what-you-need-to-know-about-social-media-for-small-business/
+- 2026-12-26 — https://observed.org/ftc-disclosure-rules-for-influencers-and-creators/
+- 2026-12-26 — https://selleropsbrief.mcstadnik.workers.dev/guides/ftc-endorsement-disclosures
+
+# Sweep 2026-12-27 — seen URLs (181 new appended, 10 already present skipped)
+- 2026-12-27 — https://www.instagram.com/reel/DMS8b5OtTI3/
+- 2026-12-27 — https://www.instagram.com/reel/DfnX8_GyjU4/
+- 2026-12-27 — https://www.instagram.com/reel/DccktXtTZ_M/
+- 2026-12-27 — https://www.instagram.com/reel/DT5iH_okUXx/
+- 2026-12-27 — https://www.instagram.com/reel/DgvPTjFJny6/
+- 2026-12-27 — https://www.instagram.com/reel/DeVDBfUsZsW/
+- 2026-12-27 — https://www.instagram.com/reel/DaZAvgEIJZo/
+- 2026-12-27 — https://www.instagram.com/reel/DcRrguskUmI/
+- 2026-12-27 — https://www.instagram.com/reel/DdBlWejhrJw/
+- 2026-12-27 — https://www.instagram.com/reel/DdUueRsOWuj/
+- 2026-12-27 — https://www.instagram.com/reel/DQFeKpjEdlr/
+- 2026-12-27 — https://www.instagram.com/reel/DZ-fjCuSJQm/
+- 2026-12-27 — https://www.instagram.com/reel/DIG-3BCKscI/
+- 2026-12-27 — https://www.instagram.com/reel/DRgBtlRjxus/
+- 2026-12-27 — https://www.instagram.com/reel/DZ53b2-BqxJ/
+- 2026-12-27 — https://www.instagram.com/reel/DT0GdyKjUhW/
+- 2026-12-27 — https://www.youtube.com/watch?v=LyAoEo4NnDc
+- 2026-12-27 — https://www.youtube.com/watch?v=MGj23Vfliso
+- 2026-12-27 — https://www.youtube.com/watch?v=Yv8lpauoBYo
+- 2026-12-27 — https://www.youtube.com/watch?v=O0qkkexHqZw
+- 2026-12-27 — https://www.youtube.com/watch?v=1A0C2Ux7ESw
+- 2026-12-27 — https://www.youtube.com/watch?v=Lk1jZKcWymA
+- 2026-12-27 — https://www.youtube.com/watch?v=3MY_DBZOIZQ
+- 2026-12-27 — https://www.youtube.com/watch?v=SJCW_zcbeq8
+- 2026-12-27 — https://www.youtube.com/watch?v=9L4I7uOnAUw
+- 2026-12-27 — https://www.youtube.com/watch?v=ZOIflHgGQVo
+- 2026-12-27 — https://www.youtube.com/watch?v=92JDjbHlgwU
+- 2026-12-27 — https://www.youtube.com/watch?v=hysRAN3T2Cc
+- 2026-12-27 — https://www.youtube.com/watch?v=yYaFRHiMwXI
+- 2026-12-27 — https://www.youtube.com/watch?v=-gbBWDdVm_8
+- 2026-12-27 — https://www.youtube.com/watch?v=EYzW3slyG24
+- 2026-12-27 — https://www.youtube.com/watch?v=Fo84zaub1Xs
+- 2026-12-27 — https://www.youtube.com/watch?v=XAR77943Jcg
+- 2026-12-27 — https://www.youtube.com/watch?v=daI2nWj0We8
+- 2026-12-27 — https://www.youtube.com/watch?v=8SiRTLIXSzE
+- 2026-12-27 — https://www.youtube.com/watch?v=YPn2eP3-on8
+- 2026-12-27 — https://www.youtube.com/watch?v=bIKloYKGIgE
+- 2026-12-27 — https://www.youtube.com/watch?v=krHxN4hebOE
+- 2026-12-27 — https://www.youtube.com/watch?v=OIFltS1PkeA
+- 2026-12-27 — https://www.youtube.com/watch?v=f0QKBPFEJwQ
+- 2026-12-27 — https://www.youtube.com/watch?v=7pG290e6Scg
+- 2026-12-27 — https://www.youtube.com/watch?v=dn9WHInXzGM
+- 2026-12-27 — https://www.youtube.com/watch?v=qA-zNJAi1-U
+- 2026-12-27 — https://www.youtube.com/watch?v=wcAOKDeat3E
+- 2026-12-27 — https://www.youtube.com/watch?v=vr6Bpw7jNs4
+- 2026-12-27 — https://www.youtube.com/watch?v=Ea4fLXdP0n8
+- 2026-12-27 — https://www.youtube.com/watch?v=RAKS5G-xCc0
+- 2026-12-27 — https://www.youtube.com/watch?v=QnwjX0zJ3hc
+- 2026-12-27 — https://www.youtube.com/watch?v=RvkrEcJF8d8
+- 2026-12-27 — https://www.youtube.com/watch?v=TG0RWzk4nK0
+- 2026-12-27 — https://www.youtube.com/watch?v=4Ucs1utHHEY
+- 2026-12-27 — https://www.youtube.com/watch?v=9YCxtEMEx6A
+- 2026-12-27 — https://www.youtube.com/watch?v=bw5ZIf2HkwU
+- 2026-12-27 — https://www.youtube.com/watch?v=nqGw-6-uTRE
+- 2026-12-27 — https://www.youtube.com/watch?v=ImZgatJAkm4
+- 2026-12-27 — https://www.youtube.com/watch?v=0FFQEQrg-hE
+- 2026-12-27 — https://www.youtube.com/watch?v=5FHRT0utvZE
+- 2026-12-27 — https://www.youtube.com/watch?v=qP5Yg-yjfq8
+- 2026-12-27 — https://www.youtube.com/watch?v=sY2AxvO3cUM
+- 2026-12-27 — https://www.youtube.com/watch?v=C_7lL0TfYVM
+- 2026-12-27 — https://www.youtube.com/watch?v=nyFex95-lkY
+- 2026-12-27 — https://www.youtube.com/watch?v=DnQUBMBAQDM
+- 2026-12-27 — https://www.youtube.com/watch?v=Wv3Hmf2Dxlo
+- 2026-12-27 — https://www.youtube.com/watch?v=sV76wNjPiuU
+- 2026-12-27 — https://www.youtube.com/watch?v=1O1chJPdiRc
+- 2026-12-27 — https://www.youtube.com/watch?v=d6GBYL-Hc6w
+- 2026-12-27 — https://www.youtube.com/watch?v=1wrAT8jCmMs
+- 2026-12-27 — https://www.youtube.com/watch?v=KbpxlBQ6tvc
+- 2026-12-27 — https://www.youtube.com/watch?v=6NE2Shwr9gk
+- 2026-12-27 — https://www.youtube.com/watch?v=3YcdmkZx7Fw
+- 2026-12-27 — https://www.youtube.com/watch?v=6PF8b1DC5YE
+- 2026-12-27 — https://www.youtube.com/watch?v=nLSUrTxquyE
+- 2026-12-27 — https://www.youtube.com/watch?v=ws6aqHNTu98
+- 2026-12-27 — https://www.youtube.com/watch?v=Q980C74SdYQ
+- 2026-12-27 — https://www.youtube.com/watch?v=exk8GrGwxGs
+- 2026-12-27 — https://www.youtube.com/watch?v=aUear4ODRpU
+- 2026-12-27 — https://www.youtube.com/watch?v=qFWMdBKXeq4
+- 2026-12-27 — https://www.youtube.com/watch?v=KehujfbRBts
+- 2026-12-27 — https://www.youtube.com/watch?v=mkiBymKZbWY
+- 2026-12-27 — https://www.youtube.com/watch?v=Zjif8sfSj2s
+- 2026-12-27 — https://www.youtube.com/watch?v=s__fJSUZJfg
+- 2026-12-27 — https://www.youtube.com/watch?v=x7DITSVQChM
+- 2026-12-27 — https://www.youtube.com/watch?v=a1Zes5R1kTA
+- 2026-12-27 — https://www.youtube.com/watch?v=_PF3CYQ24qk
+- 2026-12-27 — https://www.youtube.com/watch?v=nnAlMPd8WCI
+- 2026-12-27 — https://www.youtube.com/watch?v=38UfzsJezG4
+- 2026-12-27 — https://www.youtube.com/watch?v=AwDWSZln5hc
+- 2026-12-27 — https://www.youtube.com/watch?v=Rt7XACssIGY
+- 2026-12-27 — https://www.youtube.com/watch?v=28FUt33-DlE
+- 2026-12-27 — https://www.youtube.com/watch?v=MRxWsTOQB38
+- 2026-12-27 — https://www.youtube.com/watch?v=-51CzNhQnPE
+- 2026-12-27 — https://www.youtube.com/watch?v=CV4d03Mf5o4
+- 2026-12-27 — https://www.youtube.com/watch?v=HZM_8oFI03Q
+- 2026-12-27 — https://www.youtube.com/watch?v=eUQeT0EmvyY
+- 2026-12-27 — https://www.youtube.com/watch?v=67DdHujBPKo
+- 2026-12-27 — https://www.youtube.com/watch?v=1ToLRZ5DUes
+- 2026-12-27 — https://www.youtube.com/watch?v=7RMU-sUpPFw
+- 2026-12-27 — https://www.youtube.com/watch?v=01yU50yQvfE
+- 2026-12-27 — https://www.youtube.com/watch?v=SjGVe5cTh_M
+- 2026-12-27 — https://www.youtube.com/watch?v=SLs6GbhIrnY
+- 2026-12-27 — https://www.youtube.com/watch?v=V64UbspLcTs
+- 2026-12-27 — https://www.youtube.com/watch?v=MdT1Gp2HtCE
+- 2026-12-27 — https://www.youtube.com/watch?v=B697HIkZ-_A
+- 2026-12-27 — https://www.youtube.com/watch?v=TBdtXFeTNk4
+- 2026-12-27 — https://www.youtube.com/watch?v=xu_vC_KyqRg
+- 2026-12-27 — https://www.youtube.com/watch?v=PwPszsVk2CE
+- 2026-12-27 — https://www.youtube.com/watch?v=DKztdhKLejk
+- 2026-12-27 — https://www.youtube.com/watch?v=VLofCWfDv7I
+- 2026-12-27 — https://www.youtube.com/watch?v=LYTlnE8XoBU
+- 2026-12-27 — https://www.youtube.com/watch?v=r4sYZN4QpWA
+- 2026-12-27 — https://www.youtube.com/watch?v=TMzW-S1rmqM
+- 2026-12-27 — https://www.youtube.com/watch?v=Ex1R3rsdlms
+- 2026-12-27 — https://www.youtube.com/watch?v=rp6cTMARWkA
+- 2026-12-27 — https://www.youtube.com/watch?v=_XySZQrHPCE
+- 2026-12-27 — https://www.youtube.com/watch?v=8AUPb4nQ4EI
+- 2026-12-27 — https://www.youtube.com/watch?v=A22mm3U5RD4
+- 2026-12-27 — https://www.youtube.com/watch?v=clKVtfZLTaY
+- 2026-12-27 — https://www.youtube.com/watch?v=BeHl518lZ1g
+- 2026-12-27 — https://www.youtube.com/watch?v=C3U1YGwLopU
+- 2026-12-27 — https://www.youtube.com/watch?v=6Ty_R4sdohA
+- 2026-12-27 — https://www.youtube.com/watch?v=odYSoUZNnUY
+- 2026-12-27 — https://www.youtube.com/watch?v=V0ZK0IkI5HY
+- 2026-12-27 — https://www.youtube.com/watch?v=EFLIUm3-ewA
+- 2026-12-27 — https://becisions.com/dictionary/terms/commitment-and-consistency
+- 2026-12-27 — https://www.thewhyweproject.com/concepts/commitment-and-consistency
+- 2026-12-27 — https://www.hacksvitae.com/life-hack/influence-summary-the-key-ideas-what-holds-up-and-how-to-use-them
+- 2026-12-27 — https://slowfolio.app/en/articles/influence-cialdini/
+- 2026-12-27 — https://decisioniq.appkitekt.com/resources/reciprocity-bias-examples
+- 2026-12-27 — https://anshulgarg.in/blog/reciprocity-the-invisible-contract-that-rules-your-social-life
+- 2026-12-27 — https://www.advergize.com/reciprocity-principle-marketing/
+- 2026-12-27 — https://fleshtimer.myomumu.com/blog/reciprocity-bias-psychology-free-value-mifge
+- 2026-12-27 — https://www.thewhyweproject.com/articles/what-is-the-unity-principle-of-persuasion
+- 2026-12-27 — https://harshsahu.in/unity-principle-people-like-us-booking-harsh-sahu/
+- 2026-12-27 — http://readstacks.com/books/influence-the-psychology-of-persuasion-robert-cialdini/chapter-8-unity/
+- 2026-12-27 — https://quest.flamel.es/skills/unity
+- 2026-12-27 — https://harshsahu.in/scarcity-effect-only-slots-left-ads-harsh-sahu/
+- 2026-12-27 — https://keferboeck.com/en-ie/articles/scarcity-urgency-and-loss-aversion-the-psychology-of-now-or-never
+- 2026-12-27 — https://www.sueacademy.nl/en/blog/scarcity-principle-at-work/
+- 2026-12-27 — https://www.thetmxgroup.com/articles/scarcity-backfire/
+- 2026-12-27 — https://fleshtimer.myomumu.com/blog/paradox-of-choice-decision-architecture
+- 2026-12-27 — https://builder.aws.com/content/3MOuKu5BIardpRPW1EzIgty694s/stop-dumping-every-option-on-the-first-screen-curate-the-default-path-and-expose-the-full-set-on-demand
+- 2026-12-27 — https://www.argumentree.io/blog/decision-paralysis-paradox-choice/
+- 2026-12-27 — https://quotedmind.com/articles/choice-overload-evidence
+- 2026-12-27 — https://www.thewhyweproject.com/articles/what-is-authority-bias
+- 2026-12-27 — https://harshsahu.in/authority-principle-proof-borrows-trust-harsh-sahu/
+- 2026-12-27 — https://www.cognitigence.com/blog/authority-principle-psychology-b2b-marketing-strategy
+- 2026-12-27 — https://abhinavgautam.in/influence/
+- 2026-12-27 — https://mental-models.alejandrofernandezcamello.me/influence-and-persuasion/03-social-proof-and-authority
+- 2026-12-27 — https://pmc.ncbi.nlm.nih.gov/articles/PMC4072644/
+- 2026-12-27 — https://thumbsignal.com/en/blog/do-thumbnail-arrows-red-circles-and-shocked-faces-still-work
+- 2026-12-27 — https://par.nsf.gov/servlets/purl/10062657
+- 2026-12-27 — https://link.springer.com/article/10.1007/s11409-025-09444-y
+- 2026-12-27 — https://psychologyorbit.com/articles/197/decision-fatigue-why-too-many-choices-wear-you-down
+- 2026-12-27 — https://barriers.info/journal/decision-fatigue-household/
+- 2026-12-27 — https://healthonnews.com/essays/decision-fatigue-the-hidden-tax-on-willpower
+- 2026-12-27 — https://www.eonara.co/decision-fatigue
+- 2026-12-27 — https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1724986
+- 2026-12-27 — https://phys.org/news/2011-01-intimacy-consumers-donors.html
+- 2026-12-27 — https://beinphluential.com/blog/ask-for-advice-not-feedback
+- 2026-12-27 — https://www.sciencedaily.com/releases/2011/01/110118123513.htm
+- 2026-12-27 — https://www.inc.com/jeff-haden/harvard-research-shows-people-who-excel-at-getting-help-they-need-at-helping-others-always-use-this-word.html
+- 2026-12-27 — https://www.hexpandify.com/blog/reciprocity-in-sales-the-second-mint
+- 2026-12-27 — https://github.com/deekshak11/business-os/blob/HEAD/knowledge/copyos/01-Strategic-Foundation/Laws-09-SECTION-21-RECIPROCITY.md
+- 2026-12-27 — https://www.shahzebspeaks.com/reciprocity-in-marketing/
+- 2026-12-27 — https://www.twomints.in/our-purpose/
+- 2026-12-27 — https://www.influenceatwork.com/7-principles-of-persuasion/
+- 2026-12-27 — https://happychef.cloud/en/blog/guest-experience/reciprocity-effect-restaurant.html
+- 2026-12-27 — https://www.uni-muenster.de/imperia/md/content/psyifp/aeechterhoff/vorlesungkommunikation/worchelleeeta_suppdemanobjval_jpsp1975.pdf
+- 2026-12-27 — https://www.researchgate.net/publication/232477790_Effects_of_supply_and_demand_on_ratings_of_object_value
+- 2026-12-27 — https://www.thewhyweproject.com/articles/only-two-left-in-stock
+- 2026-12-27 — https://www.geekoutfridays.com/blog/same-cookie-different-jar-what-a-1975-experiment-says-about-scarcity
+- 2026-12-27 — https://www.medscape.com/viewarticle/832955
+- 2026-12-27 — https://orca.cardiff.ac.uk/id/eprint/96033/1/uncorrected_proof_Gruber_Curiosity_main_text.pdf
+- 2026-12-27 — https://escholarship.org/content/qt2zd605r7/qt2zd605r7_noSplash_442c2e267829848246b0ffc2e9beded1.pdf?t=rttpgp
+- 2026-12-27 — https://www.cell.com/neuron/pdf/S0896-6273(14)00804-6.pdf
+- 2026-12-27 — https://osf.io/download/kq649/?revision=1
+- 2026-12-27 — https://pmc.ncbi.nlm.nih.gov/articles/PMC10066093/
+- 2026-12-27 — https://people.socsci.tau.ac.il/mu/dominiquelamy/files/2014/07/Lamy_Tsal_Egeth_H.E_2003_Does_a_salient_distractor_capture_attention_early_in_processing.pdf
+- 2026-12-27 — https://pubmed.ncbi.nlm.nih.gov/36946491/
+- 2026-12-27 — https://academic.oup.com/cercor/article/34/4/bhae176/7659154
+- 2026-12-27 — https://psycnet.apa.org:443/doi/10.1037/e528942014-040
+- 2026-12-28 — https://www.instagram.com/reel/DbX95v5s4yi/
+- 2026-12-28 — https://www.instagram.com/reel/DdEyJFUJiX4/
+- 2026-12-28 — https://www.instagram.com/reel/DXk__5SiNSj/
+- 2026-12-28 — https://www.instagram.com/reel/DcPWpM6v0C-/
+- 2026-12-28 — https://www.instagram.com/reel/DaVZQYHiJ1s/
+- 2026-12-28 — https://www.instagram.com/reel/DZptXDht1XS/
+- 2026-12-28 — https://www.instagram.com/reel/DOEjGrnjFex/
+- 2026-12-28 — https://www.instagram.com/reel/Dbw3RSRtAeA/
+- 2026-12-28 — https://www.instagram.com/reel/DZaByxYNO4r/
+- 2026-12-28 — https://www.instagram.com/reel/DgyLUUroa5A/
+- 2026-12-28 — https://www.instagram.com/reel/DhQeF5LJiyx/
+- 2026-12-28 — https://www.instagram.com/reel/De0VPt_DLgA/
+- 2026-12-28 — https://www.instagram.com/reel/DJ_ptY3oweR/
+- 2026-12-28 — https://www.instagram.com/reel/DVD9soIE5C3/
+- 2026-12-28 — https://www.instagram.com/reel/DJtrTkJt0en/
+- 2026-12-28 — https://www.instagram.com/reel/DdwDjCtq7mU/
+- 2026-12-28 — https://www.instagram.com/reel/DOfimYPjQJh/
+- 2026-12-28 — https://www.instagram.com/reel/Ddchfb9OrGJ/
+- 2026-12-28 — https://www.instagram.com/reel/DdeW5kWJf_I/
+- 2026-12-28 — https://www.instagram.com/reel/DgP8lh5iVpV/
+- 2026-12-28 — https://www.instagram.com/reel/DTCjFrPj8_m/
+- 2026-12-28 — https://www.instagram.com/reel/DYF2BKAP17S/
+- 2026-12-28 — https://www.instagram.com/reel/DYaKj_uzW7n/
+- 2026-12-28 — https://www.instagram.com/reel/DXHom_hDkFo/
+- 2026-12-28 — https://www.instagram.com/reel/DL5e56hRUoN/
+- 2026-12-28 — https://www.instagram.com/reel/DSFtsjjj8ok/
+- 2026-12-28 — https://www.instagram.com/reel/DRVHEeDDQhF/
+- 2026-12-28 — https://www.instagram.com/reel/DOM3otZDwW5/
+- 2026-12-28 — https://www.instagram.com/reel/De7GwM5BmHG/
+- 2026-12-28 — https://www.instagram.com/reel/DMO4lWkM0R-/
+- 2026-12-28 — https://www.instagram.com/reel/DJNlAheg8s9/
+- 2026-12-28 — https://www.instagram.com/reel/DGv4BPAt4YS/
+- 2026-12-28 — https://www.instagram.com/reel/DOw5xt1Ae5f/
+- 2026-12-28 — https://www.instagram.com/reel/Dc7KTbTB0YK/
+- 2026-12-28 — https://www.instagram.com/reel/DJ7R0McgOzQ/
+- 2026-12-28 — https://www.instagram.com/reel/DH35JC1NFJR/
+- 2026-12-28 — https://www.instagram.com/reel/DX7tBcWJaQn/
+- 2026-12-28 — https://www.instagram.com/reel/DVpAt8xkWqL/
+- 2026-12-28 — https://www.instagram.com/reel/DYaQVRVNbQP/
+- 2026-12-28 — https://www.instagram.com/reel/Da_JEKPSII9/
+- 2026-12-28 — https://www.instagram.com/reel/DMQTnZ0RnpC/
+- 2026-12-28 — https://www.instagram.com/reel/DePloxbzVf7/
+- 2026-12-28 — https://www.instagram.com/reel/DWJcbcPCOpN/
+- 2026-12-28 — https://www.instagram.com/reel/DcxMmAGoBc7/
+- 2026-12-28 — https://www.instagram.com/reel/DND1yQpShus/
+- 2026-12-28 — https://www.instagram.com/reel/DdjD25qDcJP/
+- 2026-12-28 — https://www.instagram.com/reel/DRex_JQDxly/
+- 2026-12-28 — https://www.instagram.com/reel/DhD4uRLMv8x/
+- 2026-12-28 — https://www.instagram.com/reel/DaaspTxAT5c/
+- 2026-12-28 — https://www.instagram.com/reel/DWWZdIOiWOo/
+- 2026-12-28 — https://www.instagram.com/reel/DOXWmjHATUG/
+- 2026-12-28 — https://www.instagram.com/reel/DZHYyVPTPJU/
+- 2026-12-28 — https://www.instagram.com/reel/DcrDbLfCijo/
+- 2026-12-28 — https://www.instagram.com/reel/DXgwN1ejE9Y/
+- 2026-12-28 — https://www.instagram.com/reel/DeeNv69IyGk/
+- 2026-12-28 — https://www.instagram.com/reel/DSiEkn-iBOG/
+- 2026-12-28 — https://www.instagram.com/reel/DEjmFVdOXBp/
+- 2026-12-28 — https://www.instagram.com/reel/Dc1HDPwTsmY/
+- 2026-12-28 — https://www.instagram.com/reel/DYE-Ivqo4Nj/
+- 2026-12-28 — https://www.instagram.com/reel/DY2UhVkv4XR/
+- 2026-12-28 — https://www.instagram.com/reel/DOJijGSD1Ku/
+- 2026-12-28 — https://www.instagram.com/reel/DVVudLRjI1F/
+- 2026-12-28 — https://www.instagram.com/reel/DckUzz6qxnl/
+- 2026-12-28 — https://www.instagram.com/reel/Dc8-6aIB0ui/
+- 2026-12-28 — https://www.instagram.com/reel/Dc07Al1CDoF/
+- 2026-12-28 — https://www.instagram.com/reel/DF8YxFcNn08/
+- 2026-12-28 — https://www.instagram.com/reel/DVgooK_Aq4E/
+- 2026-12-28 — https://www.instagram.com/reel/DZiI8ovN5hv/
+- 2026-12-28 — https://www.instagram.com/reel/DYz4I3gO2xI/
+- 2026-12-28 — https://www.instagram.com/reel/Dbs0le2Mzi1/
+- 2026-12-28 — https://www.instagram.com/reel/DHf_mAUuArE/
+- 2026-12-28 — https://www.instagram.com/reel/DPDhRiiEdWG/
+- 2026-12-28 — https://www.instagram.com/reel/DahsA0yy3Mf/
+- 2026-12-28 — https://www.instagram.com/reel/DNXb5hoT6t4/
+- 2026-12-28 — https://www.instagram.com/reel/DctVFHuRwQN/
+- 2026-12-28 — https://www.instagram.com/reel/DZXWFfxuFXg/
+- 2026-12-28 — https://www.instagram.com/reel/DgklrvNOf0Y/
+- 2026-12-28 — https://www.instagram.com/reel/Dbs3KrAoFJO/
+- 2026-12-28 — https://www.instagram.com/reel/DLMyXlDivpo/
+- 2026-12-28 — https://www.instagram.com/reel/DaDaomtCMH3/
+- 2026-12-28 — https://www.instagram.com/reel/DXozrD5k9Dz/
+- 2026-12-28 — https://www.instagram.com/reel/Dc25h3PtiBQ/
+- 2026-12-28 — https://www.instagram.com/reel/DcL3MzWqquU/
+- 2026-12-28 — https://www.instagram.com/reel/DQtv8ldiZRM/
+- 2026-12-28 — https://www.instagram.com/reel/Dg2TvDPkhCI/
+- 2026-12-28 — https://www.youtube.com/watch?v=jTW777ENc3c
+- 2026-12-28 — https://www.youtube.com/watch?v=XDV8VuCYwLQ
+- 2026-12-28 — https://www.youtube.com/watch?v=jMoLkEcGHCo
+- 2026-12-28 — https://www.youtube.com/watch?v=wf91rEGw88Q
+- 2026-12-28 — https://www.youtube.com/watch?v=S3cAZ2sVwNA
+- 2026-12-28 — https://www.youtube.com/watch?v=WSu6TqE2mfM
+- 2026-12-28 — https://www.youtube.com/watch?v=qyNH2eiOzBg
+- 2026-12-28 — https://www.youtube.com/watch?v=9ed8be3-bs0
+- 2026-12-28 — https://www.youtube.com/watch?v=7vGca0VzgiI
+- 2026-12-28 — https://www.youtube.com/watch?v=GxWWBBU_JmM
+- 2026-12-28 — https://www.youtube.com/watch?v=pDJVXOI-q3g
+- 2026-12-28 — https://www.youtube.com/watch?v=0GxSnWSp3VM
+- 2026-12-28 — https://www.youtube.com/watch?v=dDj9F-ZYfYg
+- 2026-12-28 — https://www.youtube.com/watch?v=2PmI-wiRJNM
+- 2026-12-28 — https://www.youtube.com/watch?v=j21Dh0NL7zM
+- 2026-12-28 — https://www.youtube.com/watch?v=UYQL65T9Cs4
+- 2026-12-28 — https://www.youtube.com/watch?v=MGcmbruNT4o
+- 2026-12-28 — https://www.youtube.com/watch?v=v7SPNFgCEQU
+- 2026-12-28 — https://www.youtube.com/watch?v=tr6QgctiIDg
+- 2026-12-28 — https://www.youtube.com/watch?v=bdnVcXwvOyc
+- 2026-12-28 — https://www.youtube.com/watch?v=350Xlkvn0Ko
+- 2026-12-28 — https://www.youtube.com/watch?v=8-A9S0ZOP-s
+- 2026-12-28 — https://www.youtube.com/watch?v=-FmaF5KnJ4c
+- 2026-12-28 — https://www.youtube.com/watch?v=PTelAW-QYVI
+- 2026-12-28 — https://www.youtube.com/watch?v=rFwmSu7AIG4
+- 2026-12-28 — https://www.youtube.com/watch?v=s5gITU71i8w
+- 2026-12-28 — https://www.youtube.com/watch?v=9P4jLwAKYeI
+- 2026-12-28 — https://www.youtube.com/watch?v=fCGYxEsBS8A
+- 2026-12-28 — https://www.youtube.com/watch?v=5JRmpBMYQVY
+- 2026-12-28 — https://www.youtube.com/watch?v=VF-uaWxdkoI
+- 2026-12-28 — https://www.youtube.com/watch?v=2D9vHQOaauM
+- 2026-12-28 — https://www.youtube.com/watch?v=8Are9dDbW24
+- 2026-12-28 — https://www.youtube.com/watch?v=5zlcWdTs2-s
+- 2026-12-28 — https://www.youtube.com/watch?v=Lsim6FYtXSw
+- 2026-12-28 — https://www.youtube.com/watch?v=6LZboXFazuo
+- 2026-12-28 — https://www.youtube.com/watch?v=CjCyX6j-izg
+- 2026-12-28 — https://www.youtube.com/watch?v=bajHjc1EZjA
+- 2026-12-28 — https://www.youtube.com/watch?v=VsUr6tY-QxM
+- 2026-12-28 — https://www.youtube.com/watch?v=Uvt0vPUvLjg
+- 2026-12-28 — https://www.youtube.com/watch?v=VYVf34MUpAc
+- 2026-12-28 — https://www.youtube.com/watch?v=uJjhNVpSQzw
+- 2026-12-28 — https://www.youtube.com/watch?v=FV5YSc4TeyA
+- 2026-12-28 — https://www.youtube.com/watch?v=cOL7bGO2HDA
+- 2026-12-28 — https://www.youtube.com/watch?v=mNeR5_vzyWo
+- 2026-12-28 — https://www.youtube.com/watch?v=jhqd_wEJa9A
+- 2026-12-28 — https://www.youtube.com/watch?v=aRSlmSQXsNo
+- 2026-12-28 — https://www.youtube.com/watch?v=QPCWfhoyoaU
+- 2026-12-28 — https://www.youtube.com/watch?v=xxrCTRloPGQ
+- 2026-12-28 — https://www.youtube.com/watch?v=j2n6pXSeWA8
+- 2026-12-28 — https://www.youtube.com/watch?v=Yi72LSOW8BE
+- 2026-12-28 — https://www.youtube.com/watch?v=wV-4JFCokkQ
+- 2026-12-28 — https://www.youtube.com/watch?v=npr5FtfTDQo
+- 2026-12-28 — https://www.youtube.com/watch?v=fomV6ssKNoc
+- 2026-12-28 — https://www.youtube.com/watch?v=WDvc75hpzRM
+- 2026-12-28 — https://www.youtube.com/watch?v=svzOiuLGmGI
+- 2026-12-28 — https://www.youtube.com/watch?v=VB3RykUH2Rk
+- 2026-12-28 — https://www.youtube.com/watch?v=g28S4YFz72A
+- 2026-12-28 — https://www.youtube.com/watch?v=2e6HDC6DB3w
+- 2026-12-28 — https://www.youtube.com/watch?v=O96MiXxXz6k
+- 2026-12-28 — https://www.youtube.com/watch?v=Z6NoQ-HI3gw
+- 2026-12-28 — https://www.youtube.com/watch?v=N6fE7ukKyd0
+- 2026-12-28 — https://www.youtube.com/watch?v=DujDhBj6N5c
+- 2026-12-28 — https://www.youtube.com/watch?v=eIYMv9jrGL4
+- 2026-12-28 — https://www.youtube.com/watch?v=9917PU7CPzg
+- 2026-12-28 — https://www.youtube.com/watch?v=6E7i_7Mr_5c
+- 2026-12-28 — https://www.youtube.com/watch?v=Jq7MEZ4dcww
+- 2026-12-28 — https://www.youtube.com/watch?v=nw6e6jgfPi8
+- 2026-12-28 — https://www.youtube.com/watch?v=v1UOhfyqsx8
+- 2026-12-28 — https://www.youtube.com/watch?v=lKxPCsbfRMI
+- 2026-12-28 — https://www.youtube.com/watch?v=OYEuQZs5Tiw
+- 2026-12-28 — https://www.youtube.com/watch?v=cDOTlQgQvLY
+- 2026-12-28 — https://www.youtube.com/watch?v=TIErtlrdjfA
+- 2026-12-28 — https://www.youtube.com/watch?v=ceDrH7jP7pg
+- 2026-12-28 — https://www.youtube.com/watch?v=AjUaOa_aYHY
+- 2026-12-28 — https://www.youtube.com/watch?v=QVnaoeSIQLM
+- 2026-12-28 — https://www.youtube.com/watch?v=67ncbMWanSU
+- 2026-12-28 — https://www.youtube.com/watch?v=3DuSAIcD4x4
+- 2026-12-28 — https://www.youtube.com/watch?v=LLXO_a5nOEI
+- 2026-12-28 — https://www.youtube.com/watch?v=Pea03J56EpQ
+- 2026-12-28 — https://www.youtube.com/watch?v=lJilR-wS7gw
+- 2026-12-28 — https://www.youtube.com/watch?v=SSxUUAtoJdg
+- 2026-12-28 — https://www.youtube.com/watch?v=HrZUmflR8nU
+- 2026-12-28 — https://www.youtube.com/watch?v=Dn0CLjqaYm8
+- 2026-12-28 — https://www.youtube.com/watch?v=gLHj44i5kcA
+- 2026-12-28 — https://www.youtube.com/watch?v=GB91FuPCz_c
+- 2026-12-28 — https://www.youtube.com/watch?v=hQrOvUQbf1g
+- 2026-12-28 — https://www.youtube.com/watch?v=836wIwfWf3k
+- 2026-12-28 — https://www.youtube.com/watch?v=QBqLUzsDp-s
+- 2026-12-28 — https://www.youtube.com/watch?v=H1lcOZMYJe0
+- 2026-12-28 — https://www.youtube.com/watch?v=aepRQVYUjWE
+- 2026-12-28 — https://www.youtube.com/watch?v=-317KtVNwGU
+- 2026-12-28 — https://www.youtube.com/watch?v=NXGr8QT7IN4
+- 2026-12-28 — https://www.youtube.com/watch?v=3qW57-O5wmU
+- 2026-12-28 — https://www.youtube.com/watch?v=RBE4Ob4EfBc
+- 2026-12-28 — https://www.youtube.com/watch?v=S1gJA5Yu5KI
+- 2026-12-28 — https://www.youtube.com/watch?v=ClJUSxfS9sw
+- 2026-12-28 — https://www.youtube.com/watch?v=H_ord-rl0Gk
+- 2026-12-28 — https://www.youtube.com/watch?v=1BwGuwskUyw
+- 2026-12-28 — https://www.youtube.com/watch?v=yC92OTjnVPw
+- 2026-12-28 — https://www.youtube.com/watch?v=0I09G34arMw
+- 2026-12-28 — https://www.apa.org/news/press/releases/2015/05/altruistic-behavior
+- 2026-12-28 — https://resources.rework.com/libraries/laws-and-effects/goal-gradient-effect
+- 2026-12-28 — https://imdshakil.com/endowed-progress-effect-ux/
+- 2026-12-28 — https://www.edgepedia.org/ikea-effect
+- 2026-12-28 — https://www.researchgate.net/publication/320189847_The_Value_of_Marketing_Crowdsourced_New_Products_as_Such_Evidence_from_Two_Randomized_Field_Experiments
+- 2026-12-28 — https://neuralnudges.org/articles/fresh-start-effect
+- 2026-12-28 — https://www.nationalgeographic.com/science/article/the-power-of-nouns-tiny-word-change-increases-voter-turnout
+- 2026-12-28 — https://pubmed.ncbi.nlm.nih.gov/23127418/
+- 2026-12-28 — https://website.latenta.com/resources/behavioural-science/integrative-frameworks/construal-level-theory-distance-changes-how-you-think
+- 2026-12-28 — https://www.simplypsychology.com/articles/mere-exposure-effect
+- 2026-12-28 — https://www.thewhyweproject.com/concepts/inconspicuous-consumption
+- 2026-12-28 — https://lasermind.org/journal/spacing-effect
+- 2026-12-29 — https://www.instagram.com/reel/DfrqSi_utK5/
+- 2026-12-29 — https://www.instagram.com/reel/Df2AQduMD7_/
+- 2026-12-29 — https://www.instagram.com/reel/Dg5ojP1N8Sj/
+- 2026-12-29 — https://www.instagram.com/reel/Df7lmWRN_DI/
+- 2026-12-29 — https://www.instagram.com/reel/DGCr2LJJXog/
+- 2026-12-29 — https://www.instagram.com/reel/DPJH-X1EimU/
+- 2026-12-29 — https://www.instagram.com/reel/DRMoIHekZgq/
+- 2026-12-29 — https://www.instagram.com/reel/DHF-BYKyGp6/
+- 2026-12-29 — https://www.instagram.com/reel/DJrlfcnvQ3_/
+- 2026-12-29 — https://www.instagram.com/reel/DX_-riomQYU/
+- 2026-12-29 — https://www.instagram.com/reel/DKzSl1ysoFd/
+- 2026-12-29 — https://www.instagram.com/reel/DO_NF2akrQ1/
+- 2026-12-29 — https://www.instagram.com/reel/DYOPqxMvRRl/
+- 2026-12-29 — https://www.instagram.com/reel/DKR0btxoHF0/
+- 2026-12-29 — https://www.instagram.com/reel/DIopnbLghN5/
+- 2026-12-29 — https://www.instagram.com/reel/DJbseQ5xm5c/
+- 2026-12-29 — https://www.instagram.com/reel/DgIZTxhyEJz/
+- 2026-12-29 — https://www.instagram.com/reel/DMAlADTpYjb/
+- 2026-12-29 — https://www.instagram.com/reel/DRbiQVrCKT4/
+- 2026-12-29 — https://www.instagram.com/reel/DbYUju3JN-0/
+- 2026-12-29 — https://www.instagram.com/reel/DR4wnbFjxvt/
+- 2026-12-29 — https://www.instagram.com/reel/DIp6AGCPJE4/
+- 2026-12-29 — https://www.instagram.com/reel/DZ2kWwcNixT/
+- 2026-12-29 — https://www.instagram.com/reel/DHTCaFOhy5R/
+- 2026-12-29 — https://www.instagram.com/reel/DRgli6ZDCbe/
+- 2026-12-29 — https://www.instagram.com/reel/DE_Z7IRy0XN/
+- 2026-12-29 — https://www.youtube.com/watch?v=xSMenbNgShc
+- 2026-12-29 — https://www.youtube.com/watch?v=uFzwPU4wyvE
+- 2026-12-29 — https://www.youtube.com/watch?v=Lfh6P7lK6SA
+- 2026-12-29 — https://www.youtube.com/watch?v=ZY-rlV4NKn4
+- 2026-12-29 — https://www.youtube.com/watch?v=j4mjkb3nDec
+- 2026-12-29 — https://www.youtube.com/watch?v=Z0sZKDJd9Vg
+- 2026-12-29 — https://www.youtube.com/watch?v=3HxNEDzgIsc
+- 2026-12-29 — https://www.youtube.com/watch?v=susy8nDxCXw
+- 2026-12-29 — https://www.youtube.com/watch?v=9qLPY18FKA4
+- 2026-12-29 — https://www.youtube.com/watch?v=uVRai9yGX90
+- 2026-12-29 — https://www.youtube.com/watch?v=IMrkx7jjx80
+- 2026-12-29 — https://www.youtube.com/watch?v=STVF_EhRopI
+- 2026-12-29 — https://www.youtube.com/watch?v=5uihauQUGTQ
+- 2026-12-29 — https://www.youtube.com/watch?v=rNa-WM9vrw4
+- 2026-12-29 — https://www.youtube.com/watch?v=MavEFMspbbg
+- 2026-12-29 — https://www.youtube.com/watch?v=BrZZaqwAl7M
+- 2026-12-29 — https://www.youtube.com/watch?v=7c0B5lzBa0A
+- 2026-12-29 — https://www.youtube.com/watch?v=oclSK38BLlk
+- 2026-12-29 — https://www.youtube.com/watch?v=XoicCoKkgn8
+- 2026-12-29 — https://www.youtube.com/watch?v=h6L8W6Vg760
+- 2026-12-29 — https://www.youtube.com/watch?v=2Cjq7LXOuvc
+- 2026-12-29 — https://www.youtube.com/watch?v=hfdc31MGlfs
+- 2026-12-29 — https://www.youtube.com/watch?v=Q5Y5iqVNrls
+- 2026-12-29 — https://www.youtube.com/watch?v=1qJS0U3FCbI
+- 2026-12-29 — https://www.youtube.com/watch?v=HBjDnwiTePw
+- 2026-12-29 — https://www.youtube.com/watch?v=NuGa6EZc7f8
+- 2026-12-29 — https://www.youtube.com/watch?v=OAH0MoAv2CI
+- 2026-12-29 — https://www.youtube.com/watch?v=4yqHPh7oQBI
+- 2026-12-29 — https://www.youtube.com/watch?v=ueVYvOpBuGc
+- 2026-12-29 — https://www.youtube.com/watch?v=s0JiQqG11_U
+- 2026-12-29 — https://www.youtube.com/watch?v=YeQxX7Z6-u0
+- 2026-12-29 — https://www.youtube.com/watch?v=NYbiaP_t_9I
+- 2026-12-29 — https://www.youtube.com/watch?v=u6dEoWmvS6E
+- 2026-12-29 — https://www.youtube.com/watch?v=mkxQbezRaDU
+- 2026-12-29 — https://www.youtube.com/watch?v=rtLb-wD77PY
+- 2026-12-29 — https://www.youtube.com/watch?v=YIy8_pqy6_A
+- 2026-12-29 — https://www.youtube.com/watch?v=KmbEjy0UBT8
+- 2026-12-29 — https://www.youtube.com/watch?v=3cWswmjL_4o
+- 2026-12-29 — https://www.youtube.com/watch?v=LXSxrLIxoaA
+- 2026-12-29 — https://www.youtube.com/watch?v=cSsbIa464NE
+- 2026-12-29 — https://www.youtube.com/watch?v=4Xtf4nCN2Rs
+- 2026-12-29 — https://www.youtube.com/watch?v=7to8TC5sJVc
+- 2026-12-29 — https://www.youtube.com/watch?v=0eIN-Zdt39Q
+- 2026-12-29 — https://www.youtube.com/watch?v=2xGQoJ7kk8I
+- 2026-12-29 — https://www.youtube.com/watch?v=PMOQS9RStEw
+- 2026-12-29 — https://www.youtube.com/watch?v=OSIV6-_YwaY
+- 2026-12-29 — https://www.youtube.com/watch?v=Vcx3KqBv7lU
+- 2026-12-29 — https://www.youtube.com/watch?v=ZOEAN4uPss8
+- 2026-12-29 — https://www.youtube.com/watch?v=3QIDSv1hULw
+- 2026-12-29 — https://www.youtube.com/watch?v=5qOJfD0w7NM
+- 2026-12-29 — https://www.youtube.com/watch?v=YFHcbdCUO7M
+- 2026-12-29 — https://www.youtube.com/watch?v=au7MalbNPsw
+- 2026-12-29 — https://www.youtube.com/watch?v=VgcYlBRrhWI
+- 2026-12-29 — https://www.youtube.com/watch?v=zLAwp0V1vng
+- 2026-12-29 — https://www.youtube.com/watch?v=SYnpqCx8O_Y
+- 2026-12-29 — https://www.youtube.com/watch?v=bq6XufhM14c
+- 2026-12-29 — https://www.youtube.com/watch?v=SS1EFuVlEUc
+- 2026-12-29 — https://www.youtube.com/watch?v=zb-5DG5ySYs
+- 2026-12-29 — https://www.youtube.com/watch?v=FQSYvaQzxiQ
+- 2026-12-29 — https://www.youtube.com/watch?v=KS4GuYap7gg
+- 2026-12-29 — https://www.youtube.com/watch?v=d5cxElwUeao
+- 2026-12-29 — https://www.youtube.com/watch?v=rEjRKTJ0f6Y
+- 2026-12-29 — https://www.youtube.com/watch?v=sv3gTUtSDh4
+- 2026-12-29 — https://www.youtube.com/watch?v=35YxtT7PNes
+- 2026-12-29 — https://www.youtube.com/watch?v=LXNIs6g99M8
+- 2026-12-29 — https://www.dataslayer.ai/blog/instagram-algorithm-2025-complete-guide-for-marketers
+- 2026-12-29 — https://greenfroglabs.com/blog/tiktok-algorithm-2026-brand-strategy
+- 2026-12-29 — http://crownsocialagency.com/blog/tiktok-fyp-reverse-engineering-why-completion-rate-outweighs-everything-else
+- 2026-12-29 — https://tiktokoperator.co/posts/reading-tiktok-watch-time-and-retention-graphs
+- 2026-12-29 — https://www.dataslayer.ai/blog/tiktok-algorithm-2025-complete-guide-for-marketers
+- 2026-12-29 — https://HHF.org/blogs/captioned-isnt-the-same-as-readable
+- 2026-12-29 — https://psycnet.apa.org/record/2009-17719-004
+- 2026-12-29 — https://dcmp.org/learn/static-assets/nadh30.pdf
+- 2026-12-29 — https://pubmed.ncbi.nlm.nih.gov/8865768/
+- 2026-12-29 — https://trymimic.outrankblog.com/caption-style
+- 2026-12-29 — https://eric.ed.gov/?id=ED434446
+- 2026-12-29 — https://vidirexa.com/guides/readable-colours-and-safe-flashing
+- 2026-12-29 — http://getinstacap.com/blog/caption-color-contrast-accessibility-guide
+- 2026-12-29 — https://sosyally.com/academy/on-screen-text-readability-vertical-video/
+- 2026-12-29 — https://www.gotube.in/2026/12/shorts-reels-subtitle-readability-simulator.html
+- 2026-12-29 — https://www.scitepress.org/publishedPapers/2025/147426/pdf/index.html
+- 2026-12-29 — https://pdfs.semanticscholar.org/3f0a/295a4b836ffb4801235aa71012fdd58948db.pdf
+- 2026-12-29 — https://visualreview.net/revVISUAL/article/download/6281/4720/30144
+- 2026-12-29 — https://mdpi-res.com/d_attachment/jtaer/jtaer-20-00069/article_deploy/jtaer-20-00069.pdf?version=1744111947
+- 2026-12-29 — https://everpop.app/blog/youtube-shorts-algorithm-2026-what-actually-matters
+- 2026-12-29 — https://www.scriptsea.com/blog/how-to-get-more-views-on-youtube-shorts
+- 2026-12-29 — https://hexwave.ai/blog/youtube-shorts-recommendations
+- 2026-12-29 — https://kreatix.cc/learn/instagram-original-content/
+- 2026-12-29 — https://www.creatorchecks.com/guides/instagram-reels-not-recommended/
+- 2026-12-29 — https://musubiclip.com/blog/how-to-get-more-views-on-reels-india/
+- 2026-12-29 — https://fluno.arclair.com/guides/reels-views/
+- 2026-12-29 — https://jsm-loudness.com/articles/tiktok-loudness
+- 2026-12-29 — https://billoxd.site/articles/audio-optimization-short-form-video-lufs-limiting-guide
+- 2026-12-29 — https://magicmaster.pro/blog/tiktok-mastering-loudness
+- 2026-12-29 — https://www.soundslankamusic.com/2026/11/ai-mastering-tiktok-guide.html
+- 2026-12-29 — https://w3c.github.io/wcag21/understanding/three-flashes-or-below-threshold.html
+- 2026-12-29 — https://aitoolsforapps.com/capcut-srt-subtitles-edit-plan-png-titles-245/blog/vertical-video-subtitles-characters-per-line-cps
+- 2026-12-29 — https://fastclips.app/learn/captions-for-clips
+- 2026-12-29 — https://capsai.co/blogs/subtitle-font-size-for-reels-shorts-and-tiktok
+- 2026-12-29 — https://www.autocaption.studio/blogs/best-font-for-subtitles
+- 2026-12-29 — https://www.xicplay.com/en/blog/caption-design-video-sound-off/
+- 2026-12-29 — https://ddd.uab.cat/pub/artpub/2018/238546/joueyemov_a2018v11n3p2.pdf
+- 2026-12-29 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7901653/
+- 2026-12-29 — https://mdpi-res.com/d_attachment/jemr/jemr-11-00027/article_deploy/jemr-11-00027.pdf?version=1735118074
+- 2026-12-29 — https://bop.unibe.ch/JEMR/article/view/4267
+- 2026-12-29 — https://bop.unibe.ch/JEMR/article/view/4214
+- 2026-12-29 — https://secondtake.studio/blog/trial-reels/
+- 2026-12-29 — https://reelstud.io/en/instagram-trial-reels
+- 2026-12-29 — https://www.soundstripe.com/blogs/what-are-instagram-trial-reels
+- 2026-12-29 — https://photostretcher.com/blog/instagram-trial-reels/
+- 2026-12-29 — https://www.jatjournal.org/index.php/jat/article/download/339/148
+- 2026-12-29 — https://dl.acm.org/doi/10.1145/3772318.3791868
+- 2026-12-29 — https://www.astigmotion.com/insights/captions-subtitles-and-silent-autoplay-viewing
+- 2026-12-29 — https://dl.acm.org/doi/full/10.1145/3772318.3791868
+- 2026-12-29 — https://www.asendify.co/blog/do-emoji-in-captions-help-or-hurt-retention/
+- 2026-12-29 — https://dl.acm.org/doi/abs/10.1007/978-3-031-93730-9_13
+- 2026-12-29 — https://trendino.app/reels-export-settings/
+- 2026-12-29 — https://editstudio.pages.dev/guides/compress-video-instagram-reels-tiktok-sharp-uploads-under-limit
+- 2026-12-29 — https://reelcatch.app/guide-instagram-reels-video-encoding-bitrate
+- 2026-12-29 — https://becheloon.com/en/blog/best-instagram-reels-export-settings
+- 2026-12-29 — https://domer.io/blog/instagram-video-quality-and-captions-creator-guide
+- 2026-12-29 — https://speechstep.com/how-fast-should-you-talk
+- 2026-12-29 — https://kolaread.com/blog/best-listening-speed-for-studying
+- 2026-12-29 — https://jusnod.com/words-per-minute
+- 2026-12-29 — https://precursors.nl/articles/best-audiobook-speed/
+- 2026-12-29 — https://www.upf.edu/en/web/humanitats/noticies/-/asset_publisher/tclOfFgGUeZL/content/moderar-la-velocitat-de-la-parla-augmenta-l-efectivitat-del-missatge/10193
+- 2026-12-30 — https://www.instagram.com/reel/DgWkz52IRSc/
+- 2026-12-30 — https://www.instagram.com/reel/Dhg3CkAhHjK/
+- 2026-12-30 — https://www.instagram.com/reel/DbqdaFLNAFS/
+- 2026-12-30 — https://www.instagram.com/reel/DLpPpFFyYII/
+- 2026-12-30 — https://www.instagram.com/reel/DX6D3HOMvTU/
+- 2026-12-30 — https://www.instagram.com/reel/DeeJ0k7zND3/
+- 2026-12-30 — https://www.instagram.com/reel/De_3hwXIBYi/
+- 2026-12-30 — https://www.instagram.com/reel/Df5ec1KxkQq/
+- 2026-12-30 — https://www.instagram.com/reel/DKYaibZuXuh/
+- 2026-12-30 — https://www.instagram.com/reel/DdZLvNToE7S/
+- 2026-12-30 — https://www.instagram.com/reel/DZO7QrwCmS2/
+- 2026-12-30 — https://www.instagram.com/reel/Dc4CNCSh_U0/
+- 2026-12-30 — https://www.instagram.com/reel/DMIx4u7IzwB/
+- 2026-12-30 — https://www.instagram.com/reel/DekgPp6kTqW/
+- 2026-12-30 — https://www.instagram.com/reel/DK-xOGEyHNM/
+- 2026-12-30 — https://www.instagram.com/reel/DJ4kKYjoI1a/
+- 2026-12-30 — https://www.youtube.com/watch?v=R-BqMiBLdQs
+- 2026-12-30 — https://www.youtube.com/watch?v=eIOJ31AzQmU
+- 2026-12-30 — https://www.youtube.com/watch?v=SVikuuB2vkU
+- 2026-12-30 — https://www.youtube.com/watch?v=cvrxRInuEXE
+- 2026-12-30 — https://www.youtube.com/watch?v=Q1tKO4QrxuA
+- 2026-12-30 — https://www.youtube.com/watch?v=8M93zFGuBq0
+- 2026-12-30 — https://www.youtube.com/watch?v=O65BfiQKj1Q
+- 2026-12-30 — https://www.youtube.com/watch?v=poRzgDXLoMk
+- 2026-12-30 — https://www.youtube.com/watch?v=6L_jOjBPZKg
+- 2026-12-30 — https://www.youtube.com/watch?v=XuupdXO1Uyw
+- 2026-12-30 — https://www.youtube.com/watch?v=dpapsdQBdcw
+- 2026-12-30 — https://www.youtube.com/watch?v=4C3MH0A2Sn8
+- 2026-12-30 — https://www.youtube.com/watch?v=9dQMFksYl7s
+- 2026-12-30 — https://www.youtube.com/watch?v=bv4JFUQarV0
+- 2026-12-30 — https://www.youtube.com/watch?v=6MLH4C1wx0E
+- 2026-12-30 — https://www.youtube.com/watch?v=ZjerqaTgIe8
+- 2026-12-30 — https://www.youtube.com/watch?v=aIwyv2yhkC0
+- 2026-12-30 — https://www.youtube.com/watch?v=R_tWmWv3EvM
+- 2026-12-30 — https://www.youtube.com/watch?v=gP76Sk_P6Ng
+- 2026-12-30 — https://www.youtube.com/watch?v=eJfbN6zzA0I
+- 2026-12-30 — https://www.youtube.com/watch?v=cpZBpVtrMd0
+- 2026-12-30 — https://www.youtube.com/watch?v=mTo3dePofLo
+- 2026-12-30 — https://www.youtube.com/watch?v=ZBl5pPeTPws
+- 2026-12-30 — https://www.youtube.com/watch?v=AjI8OFKuWXE
+- 2026-12-30 — https://www.youtube.com/watch?v=bKy1wmyNI4A
+- 2026-12-30 — https://www.youtube.com/watch?v=dPzuICX_lTc
+- 2026-12-30 — https://www.youtube.com/watch?v=aJlLFBD2fLk
+- 2026-12-30 — https://www.youtube.com/watch?v=3jcUywUqb4g
+- 2026-12-30 — https://www.youtube.com/watch?v=NdGYqW-bPdc
+- 2026-12-30 — https://www.youtube.com/watch?v=L5C1Y62n-Gs
+- 2026-12-30 — https://www.youtube.com/watch?v=8YdBa9lUPs8
+- 2026-12-30 — https://www.youtube.com/watch?v=e9Yoba5oUoc
+- 2026-12-30 — https://www.youtube.com/watch?v=nS9W-wlJHPA
+- 2026-12-30 — https://www.youtube.com/watch?v=5wDGFEDx414
+- 2026-12-30 — https://www.youtube.com/watch?v=XzvrX7el-R0
+- 2026-12-30 — https://www.youtube.com/watch?v=A8PxRHQrLJ8
+- 2026-12-30 — https://www.youtube.com/watch?v=3Gkke_9WU10
+- 2026-12-30 — https://www.youtube.com/watch?v=vVKtGwfRCmU
+- 2026-12-30 — https://www.youtube.com/watch?v=QFFg6C3s_90
+- 2026-12-30 — https://www.youtube.com/watch?v=_7xrs-rQ1gk
+- 2026-12-30 — https://www.youtube.com/watch?v=ix-J3myQdIg
+- 2026-12-30 — https://www.youtube.com/watch?v=ePdcdvnXC0w
+- 2026-12-30 — https://www.youtube.com/watch?v=C6Pg8YfwwL4
+- 2026-12-30 — https://www.youtube.com/watch?v=k7iLBjvcNFs
+- 2026-12-30 — https://www.youtube.com/watch?v=5yOU7_RAPI8
+- 2026-12-30 — https://www.youtube.com/watch?v=aGqK67lXw6M
+- 2026-12-30 — https://www.youtube.com/watch?v=U-SvBBIr9Zc
+- 2026-12-30 — https://www.youtube.com/watch?v=xwkpV2EZOVo
+- 2026-12-30 — https://www.youtube.com/watch?v=hPi9WJjWxdU
+- 2026-12-30 — https://www.youtube.com/watch?v=IywTdYKncqY
+- 2026-12-30 — https://www.youtube.com/watch?v=pi6pKgTNZI4
+- 2026-12-30 — https://www.youtube.com/watch?v=cbYxyXfAj_E
+- 2026-12-30 — https://www.youtube.com/watch?v=Aaslk17iP6U
+- 2026-12-30 — https://www.youtube.com/watch?v=efun_W8IUaQ
+- 2026-12-30 — https://www.youtube.com/watch?v=zKy46_EjXWk
+- 2026-12-30 — https://www.youtube.com/watch?v=BIaXTA0kddE
+- 2026-12-30 — https://www.youtube.com/watch?v=boX-PyP51KQ
+- 2026-12-30 — https://www.youtube.com/watch?v=LBvBbqaYWc0
+- 2026-12-30 — https://www.youtube.com/watch?v=SRyMfsGhoCs
+- 2026-12-30 — https://www.youtube.com/watch?v=GbcETYQ_fZ4
+- 2026-12-30 — https://www.youtube.com/watch?v=UrjlJDHqgg4
+- 2026-12-30 — https://www.youtube.com/watch?v=AeZf01wNNks
+- 2026-12-30 — https://www.youtube.com/watch?v=Ao_wI27-U6s
+- 2026-12-30 — https://www.youtube.com/watch?v=1Jh1O8XEnpE
+- 2026-12-30 — https://www.youtube.com/watch?v=gn7vN157HK8
+- 2026-12-30 — https://www.youtube.com/watch?v=JhtbnZUU_8E
+- 2026-12-30 — https://www.youtube.com/watch?v=GBbmMY-x158
+- 2026-12-30 — https://www.youtube.com/watch?v=KE4zqD0ONDI
+- 2026-12-30 — https://www.youtube.com/watch?v=9jbWkZ7MQFA
+- 2026-12-30 — https://www.youtube.com/watch?v=c0Bg0ff6n-E
+- 2026-12-30 — https://www.youtube.com/watch?v=I8tXqqfjIX4
+- 2026-12-30 — https://www.youtube.com/watch?v=6zYjo5slBDE
+- 2026-12-30 — https://www.youtube.com/watch?v=nbHoHVYPafY
+- 2026-12-30 — https://www.youtube.com/watch?v=zYa-rdJt4TQ
+- 2026-12-30 — https://www.youtube.com/watch?v=rl9ZtPKEdRg
+- 2026-12-30 — https://www.youtube.com/watch?v=hR8QAhsF5iM
+- 2026-12-30 — https://www.youtube.com/watch?v=hbp8odPSJWA
+- 2026-12-30 — https://www.youtube.com/watch?v=pCZkgPMhyRA
+- 2026-12-30 — https://www.youtube.com/watch?v=GsJJzb3Qmxk
+- 2026-12-30 — https://www.youtube.com/watch?v=mNZrHcjUG5s
+- 2026-12-30 — https://www.youtube.com/watch?v=GgpNdYY7Z1E
+- 2026-12-30 — https://www.youtube.com/watch?v=4TpuWUn3cck
+- 2026-12-30 — https://www.youtube.com/watch?v=qEA2QjU7l2k
+- 2026-12-30 — https://www.youtube.com/watch?v=JL6Q8nl3_Gs
+- 2026-12-30 — https://www.youtube.com/watch?v=WV-ZhHqPSqU
+- 2026-12-30 — https://www.youtube.com/watch?v=3KHhluhDW3k
+- 2026-12-30 — https://www.youtube.com/watch?v=nmhRkhu9Nq8
+- 2026-12-30 — https://www.youtube.com/watch?v=eN2K3Uicj-g
+- 2026-12-30 — https://www.youtube.com/watch?v=YKixCjBXBKw
+- 2026-12-30 — https://www.youtube.com/watch?v=gauYoAXEidQ
+- 2026-12-30 — https://www.youtube.com/watch?v=hdGYWMNuxyg
+- 2026-12-30 — https://www.youtube.com/watch?v=laf7ooBmDx4
+- 2026-12-30 — https://sitem.co/book/227/contagious
+- 2026-12-30 — https://github.com/trananhtung/viral-content-skills/blob/HEAD/skills/viral-content-creator/references/contagious-stepps.md
+- 2026-12-30 — https://instazign.com/guides/instagram-reels-cover-guide/
+- 2026-12-30 — https://yiha.ai/blogs/how-to-set-thumbnail-on-instagram-reel-for-higher-reach
+- 2026-12-30 — https://bigfollowers.in/blog/instagram-reels-covers-design/
+- 2026-12-30 — https://www.krumzi.com/blog/instagram-reels-cover
+- 2026-12-30 — https://www.alibaba.com/product-insights/why-do-people-binge-watch-shows-psychological-triggers-and-rewards.html
+- 2026-12-30 — https://trying.info/the-science-of-consistent-content-why-weekly-drop-schedules-
+- 2026-12-30 — https://psycnet.apa.org/doiLanding?doi=10.1037%2Fppm0000392
+- 2026-12-30 — http://commercialtoolry.com/fashion/why-do-people-binge-watch-shows-nonstop-psychology-of-cliffhangers
+- 2026-12-30 — https://www.alibaba.com/product-insights/why-do-people-binge-watch-shows-the-psychological-pull-of-cliffhangers.html
+- 2026-12-30 — https://github.com/vyralcontent/content-skills/blob/HEAD/skills/viral-captions-and-ctas/references/pinned-comments.md
+- 2026-12-30 — https://creator-toolkit-free.pages.dev/guides/pinned-comment-ideas
+- 2026-12-30 — https://www.cloutfinder.com/blog/comments-as-a-growth-engine
+- 2026-12-30 — https://shortsfire.com/blog/pinned-comments-that-spark-real-conversations
+- 2026-12-30 — https://www.researchgate.net/publication/270406614_Broadcasting_and_Narrowcasting_How_Audience_Size_Affects_What_People_Share
+- 2026-12-30 — https://www.kostakos.org/papers/asonam13.pdf
+- 2026-12-30 — https://www.asc.upenn.edu/sites/default/files/2021-03/Decision%20making%20about%20broad%20and%20narrowcasting%20a%20neuroscientific%20perspective.pdf
+- 2026-12-30 — https://vivo.colorado.edu/display/pubid_332679
+- 2026-12-30 — https://psycnet.apa.org/doi/10.1037/e512142015-691
+- 2026-12-30 — https://thumbnailshop.com/rules
+- 2026-12-30 — https://tubersplanet.com/blog/thumbnail-design-elements
+- 2026-12-30 — https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7543822
+- 2026-12-30 — https://kadapt.com/creator/learn/the-psychology-of-a-good-video-thumbnail/
+- 2026-12-30 — https://tubenova.online/blog/anatomy-of-a-high-ctr-thumbnail
+- 2026-12-30 — https://andradepsa.github.io/dragonfly-english/articles/episode-recap-narration-english-previously-memory-serial-television/
+- 2026-12-30 — https://arxiv.org/html/2405.11487v1
+- 2026-12-30 — https://noalgo.media/articles/tv-episodes-now-spend-their-openings-recapping-themselves
+- 2026-12-30 — https://bpb-us-e2.wpmucdn.com/sites.middlebury.edu/dist/1/2557/files/2013/02/Mittell-Previously-On.pdf
+- 2026-12-30 — https://aaai.org/papers/00557-7323-quick-community-specific-learning-how-distinctive-toxicity-norms-are-maintained-in-political-subreddits/
+- 2026-12-30 — https://arxivsignals.io/papers/2211.10764
+- 2026-12-30 — https://www.gu.se/en/news/hate-more-common-in-early-reader-comments
+- 2026-12-30 — https://pmc.ncbi.nlm.nih.gov/articles/PMC10266317/
+- 2026-12-30 — https://www.hertie-school.org/en/news/detail/content/inside-the-experiment-comparing-pre-and-post-moderation-in-online-comment-sections-on-reducing-toxicity-in-digital-discourse
+- 2026-12-30 — https://www.tandfonline.com/doi/full/10.1080/15405702.2026.2633390
+- 2026-12-30 — https://greatergood.berkeley.edu/article/item/why_sending_reels_is_more_meaningful_than_you_think
+- 2026-12-30 — https://firstmonday.org/ojs/index.php/fm/article/download/12789/11017?inline=1
+- 2026-12-30 — https://www.newspipe.org/article/public/8040109
+- 2026-12-30 — https://www.thumblore.com/blogs/youtube-thumbnail-composition
+- 2026-12-30 — https://vidiq.com/blog/post/youtube-thumbnail-design-tips/
+- 2026-12-30 — https://miniatures.quentin-chaponneau.fr/en/blog/youtube-thumbnail-text/
+
+2026-12-31 — https://www.instagram.com/reel/DFDwKmtRN-h/
+2026-12-31 — https://www.instagram.com/reel/DGKIVK3uwx4/
+2026-12-31 — https://www.instagram.com/reel/DHgEA01CN2v/
+2026-12-31 — https://www.instagram.com/reel/DIL4V6AP_md/
+2026-12-31 — https://www.instagram.com/reel/DIN1HF3TP3d/
+2026-12-31 — https://www.instagram.com/reel/DIhKtwKz9hb/
+2026-12-31 — https://www.instagram.com/reel/DJyI0f0OIpw/
+2026-12-31 — https://www.instagram.com/reel/DK9jjLxSqe_/
+2026-12-31 — https://www.instagram.com/reel/DKoP5CqzXwj/
+2026-12-31 — https://www.instagram.com/reel/DLUT3vbPHvu/
+2026-12-31 — https://www.instagram.com/reel/DLur8RAunWR/
+2026-12-31 — https://www.instagram.com/reel/DN0ZDcQUhPs/
+2026-12-31 — https://www.instagram.com/reel/DOFq_heiVW2/
+2026-12-31 — https://www.instagram.com/reel/DPDkDd_kkl2/
+2026-12-31 — https://www.instagram.com/reel/DRIcNFrEZQd/
+2026-12-31 — https://www.instagram.com/reel/DTHi-9_khyG/
+2026-12-31 — https://www.instagram.com/reel/DVu8kPlkt9X/
+2026-12-31 — https://www.instagram.com/reel/DWEfYjkiaJ6/
+2026-12-31 — https://www.instagram.com/reel/DWG7vrYEyzV/
+2026-12-31 — https://www.instagram.com/reel/DWglFw7jDEd/
+2026-12-31 — https://www.instagram.com/reel/DWoOd2uAcph/
+2026-12-31 — https://www.instagram.com/reel/DWq8sOLEW77/
+2026-12-31 — https://www.instagram.com/reel/DXHACiQCmf_/
+2026-12-31 — https://www.instagram.com/reel/DY65WhUSP6-/
+2026-12-31 — https://www.instagram.com/reel/DYen0PJJSUb/
+2026-12-31 — https://www.instagram.com/reel/DYlzdF9SHWc/
+2026-12-31 — https://www.instagram.com/reel/DYoUC05z7sE/
+2026-12-31 — https://www.instagram.com/reel/DYucHbMoHUl/
+2026-12-31 — https://www.instagram.com/reel/DYzLFnYz6YS/
+2026-12-31 — https://www.instagram.com/reel/DZ0fe3BPlyn/
+2026-12-31 — https://www.instagram.com/reel/DZ273eGsq6a/
+2026-12-31 — https://www.instagram.com/reel/DZCMIZhxeq9/
+2026-12-31 — https://www.instagram.com/reel/DZbyMMSSQZg/
+2026-12-31 — https://www.instagram.com/reel/DZv4TPrRwNs/
+2026-12-31 — https://www.instagram.com/reel/DaDREiMzwKE/
+2026-12-31 — https://www.instagram.com/reel/DaNciEbhjQ1/
+2026-12-31 — https://www.instagram.com/reel/DavWYrqRnAh/
+2026-12-31 — https://www.instagram.com/reel/DbIqzPlSbEb/
+2026-12-31 — https://www.instagram.com/reel/DbaVOpOodqZ/
+2026-12-31 — https://www.instagram.com/reel/DbclNe2Jlca/
+2026-12-31 — https://www.instagram.com/reel/DdHWW0Tx7dg/
+2026-12-31 — https://www.instagram.com/reel/DdhshBrO1xH/
+2026-12-31 — https://www.instagram.com/reel/Ddje8rCoheR/
+2026-12-31 — https://www.instagram.com/reel/DdlESKAMtrn/
+2026-12-31 — https://www.instagram.com/reel/DeCJ2Caidyk/
+2026-12-31 — https://www.instagram.com/reel/DeJhO0pBMF_/
+2026-12-31 — https://www.instagram.com/reel/DeMNFfQT1I4/
+2026-12-31 — https://www.instagram.com/reel/DePGkuQTkjH/
+2026-12-31 — https://www.instagram.com/reel/Des52dXT-l-/
+2026-12-31 — https://www.instagram.com/reel/DeslV6ABuuO/
+2026-12-31 — https://www.instagram.com/reel/Df0WiSaNYOp/
+2026-12-31 — https://www.instagram.com/reel/DfW5b4mM_cf/
+2026-12-31 — https://www.instagram.com/reel/Dfgy0V3Biz9/
+2026-12-31 — https://www.instagram.com/reel/Dfj-nAGq7c9/
+2026-12-31 — https://www.instagram.com/reel/DfqCsTLoI9z/
+2026-12-31 — https://www.instagram.com/reel/DfqqztHhKGi/
+2026-12-31 — https://www.instagram.com/reel/DfxIUJYMnQT/
+2026-12-31 — https://www.instagram.com/reel/Dg8JAXdi-9d/
+2026-12-31 — https://www.instagram.com/reel/DhYLzjyus0-/
+2026-12-31 — https://www.youtube.com/watch?v=LGuo75fUPHU
+2026-12-31 — https://www.youtube.com/watch?v=gC70Ml1KQwU
+2026-12-31 — https://www.youtube.com/watch?v=o_Dt4c9NcnE
+2026-12-31 — https://www.youtube.com/watch?v=_eusx933e1E
+2026-12-31 — https://www.youtube.com/watch?v=zxFZE_-w54Y
+2026-12-31 — https://www.youtube.com/watch?v=n1N_ZIP5x3M
+2026-12-31 — https://www.youtube.com/watch?v=ChSEhsQAoYo
+2026-12-31 — https://www.youtube.com/watch?v=0q2kiYC3DEs
+2026-12-31 — https://www.youtube.com/watch?v=BdyP9wFA8Yw
+2026-12-31 — https://www.youtube.com/watch?v=iMfTKt4jSXw
+2026-12-31 — https://www.youtube.com/watch?v=4wDgJO-47wA
+2026-12-31 — https://www.youtube.com/watch?v=4eLZq5VgkBk
+2026-12-31 — https://www.youtube.com/watch?v=yk6Xj17YywM
+2026-12-31 — https://www.youtube.com/watch?v=XRQGL4YVgCo
+2026-12-31 — https://www.youtube.com/watch?v=5CKViu3o-m0
+2026-12-31 — https://www.youtube.com/watch?v=q0CwzBuZXuA
+2026-12-31 — https://www.youtube.com/watch?v=vAmPEUigOGY
+2026-12-31 — https://www.youtube.com/watch?v=9gvwhl505-o
+2026-12-31 — https://www.youtube.com/watch?v=ubDRTMexn9w
+2026-12-31 — https://www.youtube.com/watch?v=duqjB3VvzmQ
+2026-12-31 — https://www.youtube.com/watch?v=zhfxrB1c2dc
+2026-12-31 — https://www.youtube.com/watch?v=XLvYKilC1NY
+2026-12-31 — https://www.youtube.com/watch?v=2QfQRzNOPSc
+2026-12-31 — https://www.youtube.com/watch?v=o58yPtWw1js
+2026-12-31 — https://www.youtube.com/watch?v=rv76m_FnVpQ
+2026-12-31 — https://www.youtube.com/watch?v=WiJ7UtHjwcM
+2026-12-31 — https://www.youtube.com/watch?v=3ufklmre2VQ
+2026-12-31 — https://www.youtube.com/watch?v=wnKc5vIXqs0
+2026-12-31 — https://www.youtube.com/watch?v=cHRq__q0Ohg
+2026-12-31 — https://www.youtube.com/watch?v=2VGbivA-n4g
+2026-12-31 — https://www.youtube.com/watch?v=SyK87IVkKlQ
+2026-12-31 — https://www.youtube.com/watch?v=yLx3rh0BPzA
+2026-12-31 — https://www.youtube.com/watch?v=Nkg-rYDygJQ
+2026-12-31 — https://www.youtube.com/watch?v=OVtZ_iMciLI
+2026-12-31 — https://www.youtube.com/watch?v=l9JlsmzQs7Y
+2026-12-31 — https://www.youtube.com/watch?v=r6QiQt5ZMYc
+2026-12-31 — https://www.youtube.com/watch?v=Z1iXjrAMAu0
+2026-12-31 — https://www.youtube.com/watch?v=b3Axn9vpPcE
+2026-12-31 — https://www.youtube.com/watch?v=07gK7RwyEQQ
+2026-12-31 — https://www.youtube.com/watch?v=BV2pATVV5ds
+2026-12-31 — https://www.youtube.com/watch?v=hHrX5FfWon4
+2026-12-31 — https://www.youtube.com/watch?v=iLrdgFAZ-7U
+2026-12-31 — https://www.youtube.com/watch?v=hOuk3lvEtFg
+2026-12-31 — https://www.youtube.com/watch?v=RruQwInHGFE
+2026-12-31 — https://www.youtube.com/watch?v=OwuTc_mzyo8
+2026-12-31 — https://www.youtube.com/watch?v=d_gvZpQV0UA
+2026-12-31 — https://www.youtube.com/watch?v=u_HS9uj6hpU
+2026-12-31 — https://www.youtube.com/watch?v=tKcxn7D5eqk
+2026-12-31 — https://www.youtube.com/watch?v=myvh9oZwisY
+2026-12-31 — https://www.youtube.com/watch?v=4-yPwoMTzAE
+2026-12-31 — https://www.youtube.com/watch?v=2GMrRFDtSVw
+2026-12-31 — https://www.youtube.com/watch?v=fKNDlT5JbTY
+2026-12-31 — https://www.youtube.com/watch?v=A34kOSO-G_4
+2026-12-31 — https://www.youtube.com/watch?v=BxHHyGRdmvk
+2026-12-31 — https://www.youtube.com/watch?v=9DLU5D8tHO0
+2026-12-31 — https://www.youtube.com/watch?v=fVyhKfEUF8w
+2026-12-31 — https://www.youtube.com/watch?v=lKT1PPohsyA
+2026-12-31 — https://www.youtube.com/watch?v=m_KckzDSTnw
+2026-12-31 — https://www.youtube.com/watch?v=tR2RCzEJn7w
+2026-12-31 — https://www.youtube.com/watch?v=t_Nc67JWyPI
+2026-12-31 — https://www.youtube.com/watch?v=rWczAMtK32c
+2026-12-31 — https://www.youtube.com/watch?v=-Be0qYh0WNI
+2026-12-31 — https://www.youtube.com/watch?v=MZvn1Va6g9Q
+2026-12-31 — https://www.youtube.com/watch?v=ZkLHz0W-_2I
+2026-12-31 — https://www.youtube.com/watch?v=YJulTUDINgg
+2026-12-31 — https://www.youtube.com/watch?v=zrkBOpv0ke8
+2026-12-31 — https://www.youtube.com/watch?v=zoM7gmMeVcY
+2026-12-31 — https://www.youtube.com/watch?v=IBrbfhaZ_NU
+2026-12-31 — https://www.youtube.com/watch?v=Y6c41Vqo-g4
+2026-12-31 — https://www.youtube.com/watch?v=ysS03VxKh5Y
+2026-12-31 — https://dergipark.org.tr/en/download/article-file/5931499
+2026-12-31 — https://dergipark.org.tr/en/download/article-file/4450457
+2026-12-31 — https://openalex.org/W7254191703
+2026-12-31 — https://spir.aoir.org/ojs/index.php/spir/article/download/13922/11927/89940
+2026-12-31 — https://dergipark.org.tr/en/pub/ajit-e/article/1603681
+2026-12-31 — https://www.researchgate.net/publication/328298428_The_Differential_Effects_of_Direct_Address_on_Parasocial_Experience_and_Identification_Empirical_Evidence_for_Conceptual_Difference
+2026-12-31 — https://www.academia.edu/182207357/The_Media_Ecology_of_Micro_Performances_The_TikTok_Method_and_Parasocial_Dramaturgy_in_Short_Form_Video
+2026-12-31 — https://www.diggitmagazine.com/intimate-routines-asymmetrical-bonds-parasocial-relations-jackie-ainas-grwm-videos
+2026-12-31 — https://frameandfocal.com/photography-glossary/wistia-argues-music-will-make-or-break-your-next-video-8125
+2026-12-31 — https://prezi.com/page/17f1dedf-41cb-4d1b-a449-ddaf55983116/the-harmonic-mind
+2026-12-31 — https://prezi.com/page/f374893f-bb8c-4ba1-a667-1066c1be7dd9/the-neural-symphony
+2026-12-31 — https://www.researchgate.net/publication/235338088_THE_EFFECTS_OF_MUSIC_TEMPO_ON_MEMORY_PERFORMANCE_USING_MAINTENANCE_REHEARSAL_AND_IMAGERY
+2026-12-31 — https://link.springer.com/article/10.1007/s11002-024-09757-z
+2026-12-31 — https://research.rug.nl/en/publications/a-meta-analysis-of-the-effects-of-sponsorship-disclosure-in-influ/
+2026-12-31 — https://psycnet.apa.org/record/2022-93451-002
+2026-12-31 — https://www.tandfonline.com/doi/full/10.1080/02650487.2024.2403311
+2026-12-31 — https://dl.acm.org/doi/10.1016/j.chb.2023.107723
+2026-12-31 — https://aisel.aisnet.org/icis2025/da_bus/da_bus/15/
+2026-12-31 — https://jainlab.cise.ufl.edu/research/completed-projects/eye-tracking-for-online-user-experience
+2026-12-31 — https://dl.acm.org/doi/10.1007/978-3-030-23541-3_8
+2026-12-31 — https://www.sciencedirect.com/science/article/abs/pii/S107158190900055X
+2026-12-31 — https://mdpi-res.com/d_attachment/vision/vision-10-00036/article_deploy/vision-10-00036-v2.pdf?version=1782284567
+2026-12-31 — https://www.researchgate.net/publication/272162238_Subtitles_on_the_Moving_Image_An_Overview_of_Eye_Tracking_Studies
+2026-12-31 — https://www.sciencedirect.com/science/article/abs/pii/S1071581915001068
+2026-12-31 — https://psycnet.apa.org/record/2015-40655-008
+2026-12-31 — https://journal.psych.ac.cn/acps/EN/abstract/abstract4491.shtml
+2026-12-31 — https://www.jidmis.org/index.php/jidmis/article/download/5232/2266/10977
+2026-12-31 — https://jmsr-online.com/article/woven-in-memory-netnographic-insights-on-nostalgia-based-branding-in-south-indian-fashion-341/
+2026-12-31 — https://www.mdpi.com/2073-431X/15/4/250
+2026-12-31 — https://www.frontiersin.org/journals/communication/articles/10.3389/fcomm.2026.1911649/full
+2026-12-31 — https://www.frontiersin.org/journals/communication/articles/10.3389/fcomm.2026.1830223/pdf
+2026-12-31 — https://somethingnavy.com/the-role-of-social-media-influencers-in-fashion-why-people-trust-social-media/
+2026-12-31 — https://www.researchgate.net/publication/318514534_Hooked_on_a_feeling_The_effect_of_music_tempo_on_attitudes_and_the_mediating_role_of_consumers'_affective_responses
+2026-12-31 — https://www.hospitalitynet.org:8443/news/4058816/polyu-study-finds-music-tempo-key-to-tourism-commercial-effectiveness
+2026-12-31 — https://mystifyradio.com/en/blog/musica-comportamiento-consumidor-decision-compra-retail-restaurantes/
+2026-12-31 — https://oakgen.ai/blog/background-music-buying-behavior
+2026-12-31 — http://psycnet.apa.org/journals/aca/12/4/399.pdf
+2026-12-31 — https://dornsife.usc.edu/norbert-schwarz/wp-content/uploads/sites/231/2023/11/04_pspr_reber_et_al_beauty.pdf
+2026-12-31 — https://pmc.ncbi.nlm.nih.gov/articles/PMC8004070/table/sensors-21-02193-t005/
+2026-12-31 — https://en.wikipedia.org/wiki/Processing_fluency_theory_of_aesthetic_pleasure
+2026-12-31 — https://thesis.unipd.it/bitstream/20.500.12608/69719/1/Exploring%20the%20Cognitive%20Mechanisms%20Underlying%20Perceptual%20Fluency.pdf
+2026-12-31 — https://dl.acm.org/doi/10.1145/3025453.3025772
+2026-12-31 — https://eric.ed.gov/?id=EJ1244700
+2026-12-31 — https://www.igert.org/highlights/761.html
+2026-12-31 — https://cubix.design/guides/video-caption-readability
+2026-12-31 — https://news.fermi.ai/learning-ai/captions-on-lecture-videos-evidence
+2026-12-31 — https://psycnet.apa.org/record/2014-00054-005
+2026-12-31 — https://www.tandfonline.com/doi/full/10.1080/0907676X.2026.2678403
+2026-12-31 — https://andradepsa.github.io/dragonfly-english/articles/caption-fading-schedule-video-listening-english-word-segmentation/
