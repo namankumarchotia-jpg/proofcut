@@ -127,6 +127,10 @@ describe('batch 10b proof card in sourcing (no network)', () => {
     soundCue: '', safeZoneNote: '', concreteNouns: ['desk'],
   })) as unknown as ReelScene[];
 
+  // fetchImpl must be passed explicitly: stubbing globalThis.fetch
+  // alone does not intercept the DNS-pinned search transport, so
+  // CI (no operator proxy) made ~44 real Openverse/Wikimedia
+  // searches per test and timed out at 5s.
   async function withStubbedFetch<T>(fn: () => Promise<T>): Promise<T> {
     const realFetch = globalThis.fetch;
     const saved = process.env.PIXABAY_API_KEY; delete process.env.PIXABAY_API_KEY;
@@ -142,7 +146,7 @@ describe('batch 10b proof card in sourcing (no network)', () => {
     try {
       const out = await withStubbedFetch(() => sourceRealVisualsForScenes({
         workspace: { id: wsId, materials: [] } as unknown as CreatorWorkspace,
-        scenes: mkScenes(), reelTitle: 'Rent', stockVision: false, buyerDetail: DETAIL,
+        scenes: mkScenes(), reelTitle: 'Rent', stockVision: false, buyerDetail: DETAIL, fetchImpl: globalThis.fetch,
       }));
       assert.deepEqual(out.proofCardScenes, [2]);
       const proof = out.scenes[1];
@@ -162,7 +166,7 @@ describe('batch 10b proof card in sourcing (no network)', () => {
       const out = await withStubbedFetch(() => sourceRealVisualsForScenes({
         workspace: { id: wsId, materials: [] } as unknown as CreatorWorkspace,
         scenes: mkScenes(), reelTitle: 'Rent', stockVision: false,
-        buyerDetail: 'I checked the passbook at the kitchen table.',
+        buyerDetail: 'I checked the passbook at the kitchen table.', fetchImpl: globalThis.fetch,
       }));
       assert.deepEqual(out.proofCardScenes, []);
       assert.ok(out.scenes.every((s) => s.fallbackRung !== 'proof_card'));
@@ -188,7 +192,7 @@ describe('batch 10b proof card in sourcing (no network)', () => {
       };
       const out = await withStubbedFetch(() => sourceRealVisualsForScenes({
         workspace: { id: wsId, materials: [asset] } as unknown as CreatorWorkspace,
-        scenes: mkScenes(), reelTitle: 'Rent', stockVision: false, buyerDetail: DETAIL,
+        scenes: mkScenes(), reelTitle: 'Rent', stockVision: false, buyerDetail: DETAIL, fetchImpl: globalThis.fetch,
       }));
       assert.deepEqual(out.proofCardScenes, []);
       assert.ok(out.scenes.every((s) => s.fallbackRung === 'creator'));
