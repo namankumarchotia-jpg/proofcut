@@ -1,4 +1,19 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { describe, it } from 'node:test';
 import { applyVoiceTempoToWavBase64, auditMeasuredVoicePace, planVoiceTempo } from './voiceChain';
 import { normalizeWavBase64 } from '../src/lib/audioProcessing';
@@ -66,7 +81,7 @@ describe('planVoiceTempo (rapid-list cadence correction)', () => {
 });
 
 describe('applyVoiceTempoToWavBase64', () => {
-  it('shortens a synthetic WAV by the tempo factor', () => {
+  it('shortens a synthetic WAV by the tempo factor', { skip: ffmpegSkip }, () => {
     const sped = applyVoiceTempoToWavBase64(syntheticWavBase64(2), 1.18);
     const report = normalizeWavBase64(sped, { targetRmsDb: -19, peakCeilingDb: -1.5 }).report;
     // 2s / 1.18 ≈ 1.69s (report rounds to 0.1s).

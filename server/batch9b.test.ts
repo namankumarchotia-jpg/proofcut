@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { describe, it } from 'node:test';
 import { buildTextCardFilter, renderRunToServerMp4 } from './serverRender';
 import { resolveMediaPath, sourceRealVisualsForScenes } from './stockMedia';
@@ -148,7 +162,7 @@ describe('batch 9b creator lane planner (pure)', () => {
 });
 
 describe('batch 9b creator lane in sourcing (synthetic files, no network)', () => {
-  it('on-camera clip takes text-card scenes too; zero stock fetches', async () => {
+  it('on-camera clip takes text-card scenes too; zero stock fetches', { skip: ffmpegSkip }, async () => {
     const wsId = `test-batch9b-creator-${process.pid}`;
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', wsId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
@@ -212,7 +226,7 @@ describe('batch 9b creator lane in sourcing (synthetic files, no network)', () =
 });
 
 describe('batch 9b text-card render (synthetic)', () => {
-  it('warm panel + growing rule + beat hairlines in the real render; unused creator disclosed', { timeout: 180_000 }, async () => {
+  it('warm panel + growing rule + beat hairlines in the real render; unused creator disclosed', { skip: ffmpegSkip, timeout: 180_000 }, async () => {
     const creatorId = `synthetic-batch9b-${process.pid}`;
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });

@@ -3,6 +3,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { describe, it } from 'node:test';
 import { rankYouTubeCandidates } from './videoSourcing';
 import { buildCaptionBandFilter, buildMasterAudioChain, loudnessWithinExportBand } from './serverRender';
@@ -29,7 +43,7 @@ describe('batch 7 premise ranking + band filter', () => {
 });
 
 describe('batch 7 visual lane sourcing', () => {
-  it('creator on-camera clip assigned deterministically with distinct segments, no stock search', async () => {
+  it('creator on-camera clip assigned deterministically with distinct segments, no stock search', { skip: ffmpegSkip }, async () => {
     const wsId = 'test-batch7-creator';
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', wsId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
@@ -52,7 +66,7 @@ describe('batch 7 visual lane sourcing', () => {
     }
   });
 
-  it('premise clip opens scene 1 and stock is capped', async () => {
+  it('premise clip opens scene 1 and stock is capped', { skip: ffmpegSkip }, async () => {
     const wsId = 'test-batch7-premise';
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', wsId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
@@ -84,7 +98,7 @@ describe('batch 7 visual lane sourcing', () => {
 });
 
 describe('batch 7 take overflow + quiet LUFS', () => {
-  it('overflow extends scene slot, speech not cut', () => {
+  it('overflow extends scene slot, speech not cut', { skip: ffmpegSkip }, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-b7-'));
     try {
       const wav = path.join(tmp, 'take.wav');
@@ -99,7 +113,7 @@ describe('batch 7 take overflow + quiet LUFS', () => {
     } finally { fs.rmSync(tmp, {recursive:true, force:true}); }
   });
 
-  it('quiet take two-pass chain lands -14..-16 LUFS, TP <= -1', () => {
+  it('quiet take two-pass chain lands -14..-16 LUFS, TP <= -1', { skip: ffmpegSkip }, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-b7-lufs-'));
     try {
       const quiet = path.join(tmp, 'quiet.wav');

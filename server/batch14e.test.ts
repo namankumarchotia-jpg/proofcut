@@ -10,6 +10,20 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,11 +44,13 @@ const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(
 // rung needs a file that passes on-disk verification (ffprobe).
 const clipDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-b14e-'));
 const clipPath = path.join(clipDir, 'clip.mp4');
-execFileSync(
-  'ffmpeg',
-  ['-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=1:r=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clipPath],
-  { stdio: 'ignore', timeout: 30_000 }
-);
+if (hasFfmpeg) {
+  execFileSync(
+    'ffmpeg',
+    ['-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=1:r=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clipPath],
+    { stdio: 'ignore', timeout: 30_000 }
+  );
+}
 
 function workspace(id: string): CreatorWorkspace {
   return { id, materials: [] } as unknown as CreatorWorkspace;
@@ -165,7 +181,7 @@ describe('batch14e rung disclosure summary', () => {
   });
 });
 
-describe('batch14e generic YouTube rung across niches', () => {
+describe('batch14e generic YouTube rung across niches', { skip: ffmpegSkip }, () => {
   it('fires per scene after stock fails (finance, fitness, skincare) with correct labelling', async () => {
     const id = 'test-ws-b14e-niches';
     const ws = workspace(id);
@@ -318,7 +334,7 @@ describe('batch14e generic YouTube rung across niches', () => {
   });
 });
 
-describe('batch14e stock search failure disclosure', () => {
+describe('batch14e stock search failure disclosure', { skip: ffmpegSkip }, () => {
   it('HTTP search failure and thrown search are disclosed, including when YouTube fills the scene', async () => {
     const id = 'test-ws-b14e-searchfail';
     const ws = workspace(id);
@@ -427,7 +443,7 @@ describe('batch14e stock search failure disclosure', () => {
   });
 });
 
-describe('batch14e videoSourcing disclosure + licence honesty', () => {
+describe('batch14e videoSourcing disclosure + licence honesty', { skip: ffmpegSkip }, () => {
   it('YouTube search quota 403 is disclosed as quota, missing key as off', async () => {
     const quota = await searchYouTubeCandidates({
       query: 'cash',
@@ -588,7 +604,7 @@ describe('batch14e videoSourcing disclosure + licence honesty', () => {
   });
 });
 
-describe('batch14e Instagram pasted-URL lane', () => {
+describe('batch14e Instagram pasted-URL lane', { skip: ffmpegSkip }, () => {
   function instagramAsset(wsId: string, addedAt: string): AssetProvenance {
     const asset = youtubeAsset(wsId, 'instagram-ABC123.mp4', {
       title: 'Instagram reel ABC123',

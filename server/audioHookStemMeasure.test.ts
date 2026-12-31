@@ -1,4 +1,19 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -45,7 +60,7 @@ describe('batch27c BGM stem decode', () => {
     assert.match(missing.note, /missing on disk/);
   });
 
-  it('decodes a short stem looped to cover the hook window; evidence measures masking', async () => {
+  it('decodes a short stem looped to cover the hook window; evidence measures masking', { skip: ffmpegSkip }, async () => {
     // 1s stem looped to 5s decode, exactly as render loops music.
     const file = toneWavFile(1);
     const decoded = await decodeBgmStemForHookMeasure({ filePath: file });
@@ -73,7 +88,7 @@ describe('batch27c BGM stem decode', () => {
     assert.ok(!ev.unmeasured.includes('bgmLevelDbfs'));
   });
 
-  it('sync decode matches async for the guided-take re-measure', () => {
+  it('sync decode matches async for the guided-take re-measure', { skip: ffmpegSkip }, () => {
     const file = toneWavFile(2);
     const decoded = decodeBgmStemForHookMeasureSync({ filePath: file });
     assert.ok(decoded.bgmWavBase64, decoded.note);

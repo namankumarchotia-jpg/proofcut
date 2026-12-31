@@ -4,6 +4,21 @@
 // provider quota, real ledger/store or publish. The one real
 // ffmpeg render writes a 1s synthetic clip under os.tmpdir().
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,7 +59,7 @@ const getter = (key: string, base: Record<string, unknown> = {}) => {
   return base;
 };
 
-test('batch83 transitionPresets: render allowlist, bounds, no echo', async () => {
+test('batch83 transitionPresets: render allowlist, bounds, no echo', { skip: ffmpegSkip }, async () => {
   // Arbitrary filterComplex/lavfi/URL inputs refuse pre-ffmpeg.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-b83-'));
   const out = path.join(tmp, 'out.mp4');

@@ -1,6 +1,20 @@
 // @ts-expect-error bun:test types not in tsconfig; runtime is bun test
 import { describe, expect, it } from 'bun:test';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -61,7 +75,7 @@ describe('batch31 night frame sampler (server)', () => {
     expect(result.audit.verdict).toBe('fail'); // partial cannot pass
   });
 
-  it('real ffmpeg extraction measures a generated dark frame', () => {
+  it.skipIf(!hasFfmpeg)('real ffmpeg extraction measures a generated dark frame', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-night-test-'));
     const file = path.join(dir, 'dark.mp4');
     try {

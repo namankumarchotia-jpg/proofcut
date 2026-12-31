@@ -8,6 +8,20 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +66,7 @@ describe('blocker B lane resolver', () => {
   });
 });
 
-describe('blocker B stockMedia rungs', () => {
+describe('blocker B stockMedia rungs', { skip: ffmpegSkip }, () => {
   const clipDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-yt-optin-'));
   const clipPath = path.join(clipDir, 'clip.mp4');
   execFileSync(
