@@ -561,6 +561,16 @@ export interface MultiLlmResult {
 /** Process-wide, so a model that keeps returning 503 is skipped by later runs too. */
 const breaker = new CircuitBreaker();
 
+/**
+ * Test/operator reset for the process-wide breaker. Without this,
+ * failures recorded by earlier tests (or earlier stages) leak into
+ * later ones for the whole cool-down — providerHealth.reset() alone
+ * does not clear this breaker.
+ */
+export function resetMultiLlmCircuitBreaker(): void {
+  breaker.reset();
+}
+
 interface StepOutput {
   text: string;
   inputTokens: number;
