@@ -125,6 +125,11 @@ describe('preprocess result parsing and planning', () => {
       { index: 1, startSec: 0, endSec: 3, durationSec: 3 },
       { index: 2, startSec: 3.033, endSec: 7, durationSec: 3.967 },
     ]);
+    // Real 0.7.4 output starts with a Timecode List preamble line.
+    assert.deepEqual(parsePySceneDetectCsv(`Timecode List:,00:00:03.000\n${csv}`), [
+      { index: 1, startSec: 0, endSec: 3, durationSec: 3 },
+      { index: 2, startSec: 3.033, endSec: 7, durationSec: 3.967 },
+    ]);
     assert.deepEqual(parsePySceneDetectCsv('unexpected,header\n1,2'), []);
     assert.deepEqual(parsePySceneDetectCsv(''), []);
   });
