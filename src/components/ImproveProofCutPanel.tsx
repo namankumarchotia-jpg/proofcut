@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Check, Lightbulb, RotateCcw, X } from 'lucide-react';
 import type { CreatorWorkspace, SetupServiceCheck } from '../types/studio';
 import type { ProductionSubTabId, TabId } from '../lib/uxNav';
-import type { ProofCutMode } from '../lib/personalMode';
 import {
   buildImprovementSuggestions,
   handledSuggestionIds,
@@ -14,7 +13,6 @@ import {
 interface Props {
   workspace: CreatorWorkspace;
   setupChecks: SetupServiceCheck[];
-  mode?: ProofCutMode;
   onNavigate: (tab: TabId, runId?: string, subTab?: ProductionSubTabId) => void;
 }
 
@@ -41,7 +39,7 @@ const SEVERITY_LABEL: Record<string, string> = {
  * that exact signal. Both persist locally per workspace. Nothing
  * here approves, posts, spends or changes a quality gate.
  */
-export function ImproveProofCutPanel({ workspace, setupChecks, mode, onNavigate }: Props) {
+export function ImproveProofCutPanel({ workspace, setupChecks, onNavigate }: Props) {
   const [state, setState] = useState<SuggestionState>(() => loadState(workspace.id));
 
   const suggestions = useMemo(
@@ -51,9 +49,8 @@ export function ImproveProofCutPanel({ workspace, setupChecks, mode, onNavigate 
         providers: setupChecks,
         uploadDrafts: workspace.uploadReels ?? [],
         handledIds: handledSuggestionIds(state),
-        mode,
       }),
-    [workspace, setupChecks, state, mode],
+    [workspace, setupChecks, state],
   );
 
   const handledCount = state.dismissed.length + state.accepted.length;
@@ -103,9 +100,8 @@ export function ImproveProofCutPanel({ workspace, setupChecks, mode, onNavigate 
 
       {suggestions.length === 0 ? (
         <p className="border border-dashed border-[#8B93B8] bg-[#E7EAF6] px-4 py-3 text-sm text-[#454B66]">
-          {mode === 'personal'
-            ? 'Nothing to improve right now — no flagged drafts, failing checks or export problems on record. New suggestions appear here as real signals come in.'
-            : 'Nothing to improve right now — no blocked drafts, failing checks or export problems on record. New suggestions appear here as real signals come in.'}
+          Nothing to improve right now — no blocked drafts, failing checks or export problems
+          on record. New suggestions appear here as real signals come in.
         </p>
       ) : (
         <ul className="space-y-2">

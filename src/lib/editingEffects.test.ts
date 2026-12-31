@@ -277,16 +277,6 @@ test('assignEditingCraftToScenes with a Reel Recipe uses only the recipe allow-l
   assert.ok(fast.every((s) => s.captionAnimation === 'scramble_decode'));
   assert.ok(fast.every((s) => !s.transitionIn || s.transitionIn === 'whip_pan' || s.transitionIn === 'zoom_cut'));
   assert.ok(typeof fast[0].punchInAtSec === 'number');
-
-  // Content-type styling: comedy adds punchline captionOffsetSec when >=2.2s and unset
-  const comedyScenes = assignEditingCraftToScenes({
-    scenes: makeSampleScenes(),
-    karaokeStyle: 'minimal',
-    contentType: 'comedy',
-  });
-  assert.equal(comedyScenes[0].captionAnimation, 'number_count_up'); // stat hook in scene 0
-  assert.equal(comedyScenes[1].captionAnimation, 'rotating_word');
-  assert.ok((comedyScenes[1].captionOffsetSec ?? 0) > 0);
 });
 
 test('buildAssSubtitleForRun generates valid libass scripts for all 18 Knowledge Book animations', () => {

@@ -201,14 +201,8 @@ describe('generated-reel decision transitions', () => {
     assert.equal(decideReelRunDecision('posted_manually', 'reject').ok, false);
     assert.equal(decideReelRunDecision('rejected_by_creator', 'approve').ok, false);
     assert.equal(decideReelRunDecision('blocked_failed_critique', 'approve').ok, false);
-    assert.equal(decideReelRunDecision('blocked_failed_critique', 'approve', 'personal').ok, true);
-    assert.equal(decideReelRunDecision('blocked_failed_lint', 'approve', 'personal').ok, true);
-    assert.equal(decideReelRunDecision('blocked_failed_pacing', 'approve', 'personal').ok, true);
-    assert.equal(decideReelRunDecision('blocked_failed_lint', 'approve', 'agency').ok, false);
     assert.equal(decideReelRunDecision('passed_no_reel', 'approve').ok, false);
-    assert.equal(decideReelRunDecision('passed_no_reel', 'approve', 'personal').ok, false);
     assert.equal(decideReelRunDecision('stopped_cost_limit', 'approve').ok, false);
-    assert.equal(decideReelRunDecision('stopped_cost_limit', 'approve', 'personal').ok, false);
   });
 
   it('posted reels are content-locked', () => {
