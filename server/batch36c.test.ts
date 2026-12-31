@@ -14,6 +14,10 @@ import {
 } from './costLedger';
 
 const NOW_ISO = '2026-12-14T12:00:00.000Z';
+// Live recordCost rejects entries backdated >7 days (batch77), so
+// fixtures that actually record spend must stay near real time;
+// NOW_ISO remains only for pure-read/corrupt-ledger clocks.
+const RECENT_ISO = new Date(Date.now() - 3600_000).toISOString();
 const noCorrupt = (s: string) => expect(s).not.toMatch(/NaN|Infinity/);
 
 describe('batch36c bgmArranger duration/intro', () => {
@@ -230,11 +234,13 @@ describe('batch36c costLedger ledgerSpend', () => {
   });
   test('legit spend exact; offset clock reads UTC window', () => {
     const l = emptyCostLedger();
-    recordCost(l, { at: '2026-12-13T23:30:00-05:00', stage: 'x', costUsd: 2 }); // UTC 12-14 04:30
-    expect(ledgerSpend(l, NOW_ISO).todayUsd).toBe(2);
-    expect(ledgerSpend(l, '2026-12-13T20:00:00-05:00').todayUsd).toBe(2); // UTC 12-14 01:00
-    expect(ledgerSpend(l, '2026-12-13T12:00:00.000Z').todayUsd).toBe(0);
-    expect(ledgerSpend(l, NOW_ISO).totalUsd).toBe(2);
+    const isoDay = new Date(Date.now() - 2 * 86400_000).toISOString().slice(0, 10);
+    recordCost(l, { at: `${isoDay}T23:30:00-05:00`, stage: 'x', costUsd: 2 }); // UTC next day 04:30
+    const utcDay = new Date(`${isoDay}T23:30:00-05:00`).toISOString().slice(0, 10);
+    expect(ledgerSpend(l, `${utcDay}T12:00:00.000Z`).todayUsd).toBe(2);
+    expect(ledgerSpend(l, `${isoDay}T20:00:00-05:00`).todayUsd).toBe(2); // UTC utcDay 01:00
+    expect(ledgerSpend(l, `${isoDay}T12:00:00.000Z`).todayUsd).toBe(0);
+    expect(ledgerSpend(l, `${utcDay}T12:00:00.000Z`).totalUsd).toBe(2);
   });
 });
 
@@ -276,23 +282,23 @@ describe('batch36c costLedger recordCost', () => {
   test('costUnknown preserved for negative/NaN/absurd cost; totals stay lower bound', () => {
     for (const costUsd of [-3, NaN, Infinity, 1e9]) {
       const l = emptyCostLedger();
-      recordCost(l, { at: NOW_ISO, stage: 'x', costUsd });
+      recordCost(l, { at: RECENT_ISO, stage: 'x', costUsd });
       expect(l.totalUsd).toBe(0);
       expect(l.unknownCostEvents).toBe(1);
       expect(l.recentEntries[0].costUnknown).toBe(true);
       expect(l.recentEntries[0].costUsd).toBe(0);
     }
     const l = emptyCostLedger();
-    recordCost(l, { at: NOW_ISO, stage: 'x', costUsd: 0, costUnknown: true });
+    recordCost(l, { at: RECENT_ISO, stage: 'x', costUsd: 0, costUnknown: true });
     expect(l.recentEntries[0].costUnknown).toBe(true);
-    recordCost(l, { at: NOW_ISO, stage: 'y', costUsd: 0.5 });
+    recordCost(l, { at: RECENT_ISO, stage: 'y', costUsd: 0.5 });
     expect(l.recentEntries[0].costUnknown).toBeUndefined();
     expect(l.totalUsd).toBe(0.5);
   });
   test('bidi/invisible/control stripped from stage, ids and provenance', () => {
     const l = emptyCostLedger();
     recordCost(l, {
-      at: NOW_ISO, stage: 'gen\u202eerate\nnow', costUsd: 0.1,
+      at: RECENT_ISO, stage: 'gen\u202eerate\nnow', costUsd: 0.1,
       jobId: 'job\u200b-1', runId: 'run\ufeff-2',
       recipeId: 'fast\u2066cut', techniqueIds: ['beat\u202acut', 'beatcut'],
     });
