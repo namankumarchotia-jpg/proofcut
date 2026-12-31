@@ -16,8 +16,6 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      PROOFCUT_PIXABAY_CACHE_FILE: ${{ runner.temp }}/pixabay_search_cache.json
     steps:
       - name: Checkout
         uses: actions/checkout@v4
