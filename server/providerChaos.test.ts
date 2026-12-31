@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { callMultiLlmChain, providerHealth } from './multiLlm';
+import { callMultiLlmChain, providerHealth, resetMultiLlmCircuitBreaker } from './multiLlm';
 import { plainErrorMessage } from './plainError';
 
 /**
@@ -26,6 +26,7 @@ function ok(text: string): Response {
 
 beforeEach(() => {
   providerHealth.reset();
+  resetMultiLlmCircuitBreaker();
   for (const k of ENV_KEYS) { saved.set(k, process.env[k]); delete process.env[k]; }
   process.env.GROQ_API_KEY = 'chaos-fake-groq-key';
   process.env.OPENROUTER_API_KEY = 'chaos-fake-openrouter-key';

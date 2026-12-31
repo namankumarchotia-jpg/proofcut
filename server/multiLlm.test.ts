@@ -7,6 +7,7 @@ import {
   META_MODEL_API_CHAT_URL,
   META_MODEL_API_MODEL,
   providerHealth,
+  resetMultiLlmCircuitBreaker,
 } from './multiLlm';
 
 const ENV_KEYS = [
@@ -27,6 +28,7 @@ function okJson(text: string): Response {
 
 beforeEach(() => {
   providerHealth.reset();
+  resetMultiLlmCircuitBreaker();
   for (const k of ENV_KEYS) {
     savedEnv.set(k, process.env[k]);
     delete process.env[k];

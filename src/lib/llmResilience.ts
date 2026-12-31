@@ -489,6 +489,12 @@ export class CircuitBreaker {
     const s = this.state(key);
     return { open: s.openedAt !== null, failuresInWindow: s.failures.length };
   }
+
+  /** Explicit reset (tests, or an operator action after fixing a seat). */
+  reset(key?: string): void {
+    if (key === undefined) this.states.clear();
+    else this.states.delete(key);
+  }
 }
 
 // ---------------------------------------------------------------------------

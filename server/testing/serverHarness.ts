@@ -83,7 +83,7 @@ async function freePort(): Promise<number> {
 const BOOT_TIMEOUT_MS = 60_000;
 const CALL_TIMEOUT_MS = 30_000;
 
-export async function startTestServer(env: Record<string, string> = {}): Promise<ServerHarness> {
+async function startTestServerOnce(env: Record<string, string> = {}): Promise<ServerHarness> {
   installExitHandlers();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-harness-'));
   const port = await freePort();
@@ -153,6 +153,21 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
           if (!exited) killGroup(proc.pid);
         }
         if (proc.pid) liveGroups.delete(proc.pid);
+        // Wait until the port refuses connections: a just-killed
+        // server can briefly keep answering on a port the OS then
+        // hands to the next harness, whose health check would pass
+        // against the WRONG server (different auth env -> phantom
+        // 200s in token-gate tests on slow CI runners).
+        const portDeadline = Date.now() + 5_000;
+        while (Date.now() < portDeadline) {
+          const stillUp = await new Promise<boolean>((resolve) => {
+            const sock = net.connect(port, '127.0.0.1');
+            sock.once('connect', () => { sock.destroy(); resolve(true); });
+            sock.once('error', () => resolve(false));
+          });
+          if (!stillUp) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
         fs.rmSync(tmp, { recursive: true, force: true });
       })();
     }
@@ -166,7 +181,10 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
       const r = await fetch(base + '/api/health/live', {
         signal: AbortSignal.timeout(2_000),
       });
-      up = r.ok;
+      // Identity proof: our own listen line for this exact port.
+      // Health alone can be answered by another harness server on
+      // a reused port while this process dies with EADDRINUSE.
+      up = r.ok && bootLog.includes(`running at http://`) && bootLog.includes(`:${port}`) && !exited;
     } catch { /* booting */ }
     if (!up) await new Promise((r) => setTimeout(r, 300));
   }
@@ -199,6 +217,27 @@ export async function startTestServer(env: Record<string, string> = {}): Promise
     },
     stop,
   };
+}
+
+/**
+ * Boot with retry on a fresh port: freePort() releases the port
+ * before the server binds, so a parallel/dying harness can claim
+ * it first and this boot dies with EADDRINUSE. Retrying is the
+ * genuine fix; the identity check in the boot loop ensures a
+ * health response from the wrong server never counts as ours.
+ */
+export async function startTestServer(env: Record<string, string> = {}): Promise<ServerHarness> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      return await startTestServerOnce(env);
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/EADDRINUSE|process exited/.test(msg) || attempt === 5) throw err;
+    }
+  }
+  throw lastError;
 }
 
 /** Live harness process-group ids (orphan assertions in tests). */
