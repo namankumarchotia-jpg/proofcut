@@ -4,6 +4,20 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { applyGuidedTakeToRun, refreshGuidedTakeStaleness, runScriptLines } from './guidedTake';
 import { scriptHashForLines } from '../src/lib/humanVoice';
 import { reelRunApprovalFingerprint } from '../src/lib/approvalIntegrity';
@@ -16,6 +30,7 @@ import type { CreatorWorkspace, ReelRun } from '../src/types/studio';
 let takeBytes: Buffer;
 
 before(() => {
+  if (!hasFfmpeg) return;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-guided-fixture-'));
   const wav = path.join(dir, 'take.wav');
   // 2.4s tone, 0.6s silence, 2.4s tone, 0.6s silence, 2.4s tone.
@@ -82,7 +97,7 @@ function makeWs(run: ReelRun): CreatorWorkspace {
 }
 
 describe('applyGuidedTakeToRun (batch 8)', () => {
-  it('upload replaces voice, persists alignment, resets approval, fixes disclosure', () => {
+  it('upload replaces voice, persists alignment, resets approval, fixes disclosure', { skip: ffmpegSkip }, () => {
     const run = makeRun();
     const ws = makeWs(run);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-guided-'));
@@ -123,7 +138,7 @@ describe('applyGuidedTakeToRun (batch 8)', () => {
     assert.ok(Math.abs(total - result.record.alignment.alignedDurationSec) < 0.6, `${total} vs ${result.record.alignment.alignedDurationSec}`);
   });
 
-  it('take recorded to a different script is refused (409), voice untouched', () => {
+  it('take recorded to a different script is refused (409), voice untouched', { skip: ffmpegSkip }, () => {
     const run = makeRun({ approvalStatus: 'pending_creator_approval' });
     const ws = makeWs(run);
     const result = applyGuidedTakeToRun({
@@ -141,7 +156,7 @@ describe('applyGuidedTakeToRun (batch 8)', () => {
     assert.equal(run.audioVoicePath, 'gemini_tts');
   });
 
-  it('posted run refuses a new take; blocked run stays blocked', () => {
+  it('posted run refuses a new take; blocked run stays blocked', { skip: ffmpegSkip }, () => {
     const posted = makeRun({ approvalStatus: 'posted_manually' });
     const r1 = applyGuidedTakeToRun({
       workspace: makeWs(posted), run: posted, audioBytes: takeBytes, mimeType: 'audio/wav',
@@ -160,7 +175,7 @@ describe('applyGuidedTakeToRun (batch 8)', () => {
     if (r2.ok) assert.equal(r2.approvalReset, false);
   });
 
-  it('script edit after recording marks the take stale', () => {
+  it('script edit after recording marks the take stale', { skip: ffmpegSkip }, () => {
     const run = makeRun({ approvalStatus: 'pending_creator_approval' });
     const result = applyGuidedTakeToRun({
       workspace: makeWs(run), run, audioBytes: takeBytes, mimeType: 'audio/wav',

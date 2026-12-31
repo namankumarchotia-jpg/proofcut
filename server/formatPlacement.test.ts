@@ -1,5 +1,20 @@
 // @ts-expect-error bun:test types not in tsconfig; runtime is bun test
 import { describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -134,7 +149,7 @@ describe('format placement windows', () => {
 });
 
 describe('per-scene placement end-to-end (synthetic)', () => {
-  test('wall title on scene 2 renders; duration unchanged', async () => {
+  test.skipIf(!hasFfmpeg)('wall title on scene 2 renders; duration unchanged', async () => {
     const creatorId = `synthetic-fmtplace-${process.pid}`;
     const scene = (n: number) => ({
       sceneNumber: n, durationSec: 2, visualSourceType: 'text_card',

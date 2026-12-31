@@ -3,6 +3,20 @@ import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import {
   planFormatSeamSplice, remapFormatSeamGraph, selectFormatSeam,
 } from './formatSeamSplice';
@@ -90,7 +104,7 @@ const scene = (n: number) => ({
 const run = { id: 'fmtseam-run', title: 'synthetic', scenes: [scene(1), scene(2)] } as never;
 
 describe('format seam splice end-to-end (synthetic)', () => {
-  test('sorted bars + ASS splice renders through pipeline', async () => {
+  test.skipIf(!hasFfmpeg)('sorted bars + ASS splice renders through pipeline', async () => {
     const workspace = { id: creatorId, materials: [] } as never;
     try {
       const rendered = await renderRunToServerMp4({
@@ -133,7 +147,7 @@ describe('format seam splice end-to-end (synthetic)', () => {
     })).rejects.toThrow(/Format-seam gate refused/);
   });
 
-  test('pip with buyer asset files renders; missing asset blocks', async () => {
+  test.skipIf(!hasFfmpeg)('pip with buyer asset files renders; missing asset blocks', async () => {
     const imgDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'images');
     fs.mkdirSync(imgDir, { recursive: true });
     const materials = [0, 1, 2].map((i) => {

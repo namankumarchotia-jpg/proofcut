@@ -1,5 +1,20 @@
 // @ts-expect-error bun:test types not in tsconfig; runtime is bun test
 import { describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderRunToServerMp4 } from './serverRender';
@@ -69,7 +84,7 @@ describe('batch32 pre-render gate call site (server render)', () => {
     ).rejects.toThrow(/missing a verified visual/);
   });
 
-  test('clean small render splices LUT and reads composite night from rendered pixels', async () => {
+  test.skipIf(!hasFfmpeg)('clean small render splices LUT and reads composite night from rendered pixels', async () => {
     const run = runWith(
       [scene(1, 'synthetic hook caption'), scene(2, 'synthetic second caption')],
       { musicTrack: { bpm: 120, beatTimestampsSec: [] }, targetPacingSec: 2 },

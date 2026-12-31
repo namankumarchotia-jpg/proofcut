@@ -5,6 +5,21 @@
  * (sampleClipFrames uses local ffmpeg on a lavfi clip only).
  */
 import { describe, it } from 'node:test';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
@@ -578,7 +593,7 @@ describe('batch9a premise sourcing vision gate', () => {
 });
 
 describe('batch9a sampleClipFrames (local ffmpeg only)', () => {
-  it('samples jpeg frames from a real clip; empty on missing file', async () => {
+  it('samples jpeg frames from a real clip; empty on missing file', { skip: ffmpegSkip }, async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-batch9a-'));
     const clip = path.join(tmp, 'clip.mp4');
     const { execFileSync } = await import('child_process');

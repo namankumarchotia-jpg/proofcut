@@ -1,4 +1,19 @@
 import { describe, it } from 'node:test';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -499,7 +514,7 @@ describe('videoSourcingStatus', () => {
 });
 
 describe('YouTube rung ordering in sourceRealVisualsForScenes', () => {
-  it('late rung still runs after stock ranking ends at zero overlap', async () => {
+  it('late rung still runs after stock ranking ends at zero overlap', { skip: ffmpegSkip }, async () => {
     const originalFetch = globalThis.fetch;
     // Stock providers return nothing (mocked — no live calls in tests).
     globalThis.fetch = (async () =>

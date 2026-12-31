@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { describe, it } from 'node:test';
 import { buildProofCardFilter, renderRunToServerMp4 } from './serverRender';
 import { sourceRealVisualsForScenes } from './stockMedia';
@@ -158,7 +172,7 @@ describe('batch 10b proof card in sourcing (no network)', () => {
     }
   });
 
-  it('creator material covering every scene wins over the proof card', async () => {
+  it('creator material covering every scene wins over the proof card', { skip: ffmpegSkip }, async () => {
     const wsId = `test-batch10b-creator-${process.pid}`;
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', wsId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
@@ -210,7 +224,7 @@ describe('batch 10b proof-card render (filter, ASS, synthetic pixels)', () => {
     }
   });
 
-  it('renders paper receipt with ink text/bars; plan-less proof scene falls back to text card', { timeout: 180_000 }, async () => {
+  it('renders paper receipt with ink text/bars; plan-less proof scene falls back to text card', { skip: ffmpegSkip, timeout: 180_000 }, async () => {
     const creatorId = `synthetic-batch10b-${process.pid}`;
     fs.mkdirSync(path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media'), { recursive: true });
     try {

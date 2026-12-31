@@ -5,6 +5,21 @@
 // data/test-staging (gitignored) and removed. No network,
 // provider, real store/ledger/media.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -104,7 +119,7 @@ test('batch86 confinedStagedPath: staged ok, symlink escape refused', () => {
   }
 });
 
-test('batch86 audioHookStemMeasure: staged decodes via system ffmpeg, caller binary ignored', async () => {
+test('batch86 audioHookStemMeasure: staged decodes via system ffmpeg, caller binary ignored', { skip: ffmpegSkip }, async () => {
   const dir = stagedDir('b86-stem-');
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'b86-stem-out-'));
   try {

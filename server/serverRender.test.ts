@@ -25,6 +25,20 @@ import {
 import { createDefaultBrandKit } from '../src/lib/desktopFeatures';
 import { buildAssSubtitleForRun } from '../src/lib/assBuilder';
 import { execFileSync } from 'node:child_process';
+
+// CI runners may lack ffmpeg/ffprobe; tests that shell out to them
+// skip there instead of failing. With ffmpeg present nothing skips.
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const ffmpegSkip = !hasFfmpeg && 'ffmpeg/ffprobe not available';
+
 import os from 'node:os';
 import { measureLoudnessWithFfmpeg } from './loudnessMeasure';
 
@@ -112,7 +126,7 @@ describe('server render helpers (pure)', () => {
 });
 
 describe('server render MP4 (synthetic media only)', () => {
-  it('renders 1080x1920 H.264 MP4 with loudnorm audio and probe QA', { timeout: 120_000 }, async () => {
+  it('renders 1080x1920 H.264 MP4 with loudnorm audio and probe QA', { skip: ffmpegSkip, timeout: 120_000 }, async () => {
     const creatorId = `synthetic-render-test-${process.pid}`;
     const scene = (n: number, caption: string) => ({
       sceneNumber: n,
@@ -179,7 +193,7 @@ describe('seamless loop rendering (synthetic media only)', () => {
     assert.equal(planSeamlessLoop({ loopStrategy: 'seamless_loop' } as never, 10, 1).enabled, false);
   });
 
-  it('renders loop blend back to opening frame without extending duration', { timeout: 120_000 }, async () => {
+  it('renders loop blend back to opening frame without extending duration', { skip: ffmpegSkip, timeout: 120_000 }, async () => {
     const creatorId = `synthetic-loop-test-${process.pid}`;
     const scene = (n: number, caption: string) => ({
       sceneNumber: n, durationSec: 2, visualSourceType: 'text_card',
@@ -207,7 +221,7 @@ describe('seamless loop rendering (synthetic media only)', () => {
 });
 
 describe('fast learned pacing survives render (synthetic media only)', () => {
-  it('renders 1.4s scenes at 1.4s, not floored to 1.8s', { timeout: 120_000 }, async () => {
+  it('renders 1.4s scenes at 1.4s, not floored to 1.8s', { skip: ffmpegSkip, timeout: 120_000 }, async () => {
     const creatorId = `synthetic-fast-test-${process.pid}`;
     const scene = (n: number) => ({
       sceneNumber: n, durationSec: 1.4, visualSourceType: 'text_card',
@@ -233,7 +247,7 @@ describe('fast learned pacing survives render (synthetic media only)', () => {
 });
 
 describe('square + landscape export reflow (synthetic media only)', () => {
-  it('renders 1080x1080 and 1920x1080 with measured voice loudness, null music', { timeout: 180_000 }, async () => {
+  it('renders 1080x1080 and 1920x1080 with measured voice loudness, null music', { skip: ffmpegSkip, timeout: 180_000 }, async () => {
     const creatorId = `synthetic-reflow-test-${process.pid}`;
     const run = {
       id: 'synthetic-reflow-run',
@@ -312,7 +326,7 @@ describe('caption backing resolution (live-test defect: floating band)', () => {
 });
 
 describe('batch 3 preset seams (synthetic media only)', () => {
-  it('renders inkblot on matched-noun crossfade + flash pop at payoff', { timeout: 180_000 }, async () => {
+  it('renders inkblot on matched-noun crossfade + flash pop at payoff', { skip: ffmpegSkip, timeout: 180_000 }, async () => {
     const creatorId = `synthetic-preset-test-${process.pid}`;
     const scene = (n: number, nouns: string[]) => ({
       sceneNumber: n, durationSec: 1.6, visualSourceType: 'text_card',
@@ -347,7 +361,7 @@ describe('true-peak master chain (batch 5 human-take defect)', () => {
     assert.match(chain, /alimiter=[^,]*level=false$/);
   });
 
-  it('hot human-take-style mix renders at <= -1 dBTP and -14..-16 LUFS after AAC', { timeout: 120_000 }, () => {
+  it('hot human-take-style mix renders at <= -1 dBTP and -14..-16 LUFS after AAC', { skip: ffmpegSkip, timeout: 120_000 }, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcut-tp-'));
     try {
       // Real recorded take when present (the batch-4 +2.3 dBTP path);
@@ -562,7 +576,7 @@ describe('batch 8 LUFS correction planner (pure)', () => {
 });
 
 describe('batch 8 verdict render: punch fires on video + text-card + image (synthetic)', () => {
-  it('pixel-checks punch visible at each midpoint in the real render path', { timeout: 180_000 }, async () => {
+  it('pixel-checks punch visible at each midpoint in the real render path', { skip: ffmpegSkip, timeout: 180_000 }, async () => {
     const creatorId = `synthetic-batch8-punch-${process.pid}`;
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
@@ -635,7 +649,7 @@ describe('batch 8 verdict render: punch fires on video + text-card + image (synt
 });
 
 describe('batch 8 LUFS centring fixtures through real render (synthetic)', () => {
-  it('quiet take, loud take, music+voice ducking all land -16..-14, TP <= -1', { timeout: 300_000 }, async () => {
+  it('quiet take, loud take, music+voice ducking all land -16..-14, TP <= -1', { skip: ffmpegSkip, timeout: 300_000 }, async () => {
     const creatorId = `synthetic-batch8-lufs-${process.pid}`;
     const mediaDir = path.resolve(process.cwd(), 'data', 'creators', creatorId, 'media');
     fs.mkdirSync(mediaDir, { recursive: true });
