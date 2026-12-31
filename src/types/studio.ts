@@ -542,6 +542,9 @@ export interface ReelRun {
   batchJobId?: string;
   /** Deterministic generation-quality repairs applied once (pacing, caption/voice, lint) — plain-language audit trail, no LLM call. */
   generationRepairs?: string[];
+  /** Supplied-script mode record (lib/suppliedScript): exact caller
+   * lines used verbatim + their script hash. Absent on generated runs. */
+  suppliedScript?: import('../lib/suppliedScript').SuppliedScriptRecord;
   /**
    * Batch 17 failure-floor record (lib/failureFloor): catastrophic
    * guarantee failures block approval. Absent on older runs —
