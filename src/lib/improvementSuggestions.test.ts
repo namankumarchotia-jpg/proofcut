@@ -36,6 +36,27 @@ describe('improvement suggestions engine', () => {
     assert.ok(s.some((x) => x.source === 'pending_draft'));
   });
 
+  test('personal mode downgrades blocked runs and failed uploads to warnings', () => {
+    const s = buildImprovementSuggestions({
+      mode: 'personal',
+      runs: [
+        run({ id: 'b1', title: 'Finance tip', approvalStatus: 'blocked_failed_critique', critique: { verdict: 'FAIL', failedReasons: ['Hook 6/10'] } }),
+      ],
+      uploadDrafts: [
+        { id: 'u1', title: 'Clip 1', status: 'pending_approval', lintPassed: false, blockingIssues: ['Needs check'] },
+      ],
+    });
+    const runItem = s.find((x) => x.id === 'blocked:b1');
+    const uploadItem = s.find((x) => x.id === 'upload-blocked:u1');
+    assert.ok(runItem);
+    assert.equal(runItem.severity, 'worth_fixing');
+    assert.doesNotMatch(runItem.title.toLowerCase(), /blocked/);
+    assert.doesNotMatch(runItem.why.toLowerCase(), /blocked/);
+    assert.ok(uploadItem);
+    assert.equal(uploadItem.severity, 'worth_fixing');
+    assert.doesNotMatch(uploadItem.title.toLowerCase(), /blocked/);
+  });
+
   test('recurring repairs/critique/lint group by normalised signal, singletons ignored', () => {
     const s = buildImprovementSuggestions({
       runs: [

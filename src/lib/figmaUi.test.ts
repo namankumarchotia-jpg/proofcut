@@ -43,6 +43,17 @@ describe('approval confidence', () => {
     assert.deepEqual(rows.map((r) => r.state), ['Pass', 'Check', 'Blocked']);
     assert.ok(confidenceSummary(rows).includes('blocked'));
     assert.ok(confidenceSummary(rows.slice(0, 1)).includes('approval is still required'));
+
+    const personalRows = confidenceRows(
+      [
+        { label: 'Cuts', status: 'pass', detail: 'detected' },
+        { label: 'Licence', status: 'fail', detail: 'unknown' },
+      ],
+      [],
+      'personal',
+    );
+    assert.deepEqual(personalRows.map((r) => r.state), ['Pass', 'Check']);
+    assert.match(confidenceSummary(personalRows), /nothing blocked/);
   });
 });
 

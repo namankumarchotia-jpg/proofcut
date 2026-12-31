@@ -171,6 +171,47 @@ describe('preview-proxy fallback (9 Dec 2026 workaround)', () => {
     assert.doesNotMatch(text, /403 Forbidden/);
     assert.match(text, /preview blocked/);
   });
+
+  it('falls back to WAF-safe b64 POST and then PUT when earlier attempts hit PREVIEW_BLOCKED', async () => {
+    const realFetch = globalThis.fetch;
+    const seen: Array<{ method: string; contentType: string | null; body: string | null }> = [];
+    const payload = { topic: 'index funds', focusPrompt: 'line 1;\n[implemented] "quotes"' };
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/studio/make-reel')) {
+        const headers = new Headers(init?.headers);
+        seen.push({
+          method: init?.method ?? 'GET',
+          contentType: headers.get('content-type'),
+          body: typeof init?.body === 'string' ? init.body : null,
+        });
+        if (seen.length <= 3) {
+          return new Response('<html><body>403 Forbidden</body></html>', { status: 403 });
+        }
+        return new Response(JSON.stringify({ jobId: 'job-b64', status: 'running' }), { status: 202 });
+      }
+      return new Response(JSON.stringify({ jobId: 'job-b64', status: 'done', run: { id: 'r-b64' } }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const res = await makeReelAndWait<{ run: { id: string } }>('creator-a', payload, {
+        pollMs: 1,
+        sleep: async () => {},
+      });
+      assert.equal(res.run.id, 'r-b64');
+      assert.equal(seen.length, 4);
+      assert.equal(seen[0].method, 'POST');
+      assert.equal(seen[0].contentType, 'application/json');
+      assert.equal(seen[1].method, 'POST');
+      assert.match(seen[1].contentType ?? '', /^text\/plain/);
+      assert.equal(seen[2].method, 'POST');
+      assert.match(seen[2].body ?? '', /^b64:[A-Za-z0-9_-]+$/);
+      assert.equal(seen[3].method, 'PUT');
+      assert.match(seen[3].body ?? '', /^b64:[A-Za-z0-9_-]+$/);
+      const decoded = JSON.parse(Buffer.from((seen[3].body ?? '').slice(4), 'base64url').toString('utf8'));
+      assert.deepEqual(decoded, payload);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
 });
 
 describe('structured progress + provider errors (PR-B)', () => {

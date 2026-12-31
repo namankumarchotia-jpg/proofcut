@@ -309,10 +309,10 @@ describe('template drafts with normal topics are approvable (11 Dec P1)', () => 
       }
     });
   }
-  it('guard stays strict: provider copy that copies caption still blocks', () => {
+  it('guard stays strict: visual object-label captions still block', () => {
     const draft = buildUploadReelDraft({
       filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics',
-      copyOverride: { hook: 'Index funds basics explained simply', captions: ['Index funds basics explained simply'], voiceLines: ['Index funds basics explained simply today'] },
+      copyOverride: { hook: 'Watch this closely', captions: ['man · notebook · pen'], voiceLines: ['Start early with low-fee index funds every single month'] },
     });
     assert.equal(draft.lintPassed, false);
   });
@@ -322,7 +322,7 @@ describe('copy edit recomputes lint (11 Dec P1)', () => {
   it('fixing copy clears stale blocking issues and refreshes checks', () => {
     const bad = buildUploadReelDraft({
       filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics',
-      copyOverride: { hook: 'Index funds basics explained simply', captions: ['Index funds basics explained simply'], voiceLines: ['Index funds basics explained simply today'] },
+      copyOverride: { hook: 'Watch this closely', captions: ['man'], voiceLines: ['Start early with low-fee index funds every single month'] },
     });
     assert.equal(bad.lintPassed, false);
     const scenes = bad.scenes.map((sc, i) => i === 0 ? { ...sc, onScreenCaption: 'Watch this closely' } : sc);
@@ -334,10 +334,10 @@ describe('copy edit recomputes lint (11 Dec P1)', () => {
     // Media checks preserved untouched.
     assert.equal(relint.checks.find((c) => c.id === 'vision')?.status, 'warn');
   });
-  it('breaking copy on edit blocks approval again', () => {
+  it('breaking copy with object labels on edit blocks approval again', () => {
     const good = buildUploadReelDraft({ filename: 'clip.mp4', isImage: false, durationSec: 24, topic: 'index funds basics' });
     assert.equal(good.lintPassed, true);
-    const scenes = good.scenes.map((sc, i) => i === 0 ? { ...sc, onScreenCaption: sc.voiceoverLine } : sc);
+    const scenes = good.scenes.map((sc, i) => i === 0 ? { ...sc, onScreenCaption: 'notebook · pen' } : sc);
     const relint = recomputeUploadReelLint({ hook: good.hook, scenes, postCaption: good.postCaption, checks: good.checks });
     assert.equal(relint.lintPassed, false);
     assert.equal(relint.checks.find((c) => c.id === 'caption_voice_guard')?.status, 'fail');

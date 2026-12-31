@@ -197,7 +197,7 @@ export function ThemePicker({
         <span className="font-mono text-[11px] text-[#454B66]">
           {selectedThemeId
             ? `Selected: ${isCustomMode ? customName : THEME_PACKS[selectedThemeId as ThemeId]?.name}`
-            : 'No theme selected yet (generation blocked until chosen).'}
+            : 'No theme selected yet (pick and confirm one below to enable generation).'}
         </span>
         <button
           type="button"

@@ -496,6 +496,42 @@ export function securityHeaders(production: boolean): Record<string, string> {
   return headers;
 }
 
+/**
+ * Resolve security headers for the Express server based on deployment mode.
+ * Packaged Electron desktop mode keeps strict desktop lockdown (`securityHeaders`).
+ * Hosted web previews (e.g. AI Studio) run inside a cross-origin iframe and
+ * route same-origin mutations through an edge proxy that may validate Referer,
+ * so keep same-origin Referer intact, allow iframe embedding + mic for VoiceRecorder.
+ */
+export function resolveServerSecurityHeaders(input: {
+  desktopMode: boolean;
+  production: boolean;
+}): Record<string, string> {
+  if (input.desktopMode) return securityHeaders(input.production);
+  const headers: Record<string, string> = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=()',
+  };
+  if (input.production) {
+    headers['Content-Security-Policy'] = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' blob: data: https:",
+      "connect-src 'self' https: wss:",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self' https://aistudio.google.com https://*.aistudio.google.com https://*.google.com",
+    ].join('; ');
+  }
+  return headers;
+}
+
 /** DevTools are a dev aid; in packaged builds they only widen the
  *  surface (bridge inspection, token-adjacent debugging), so block. */
 export function shouldBlockDevTools(isPackaged: boolean): boolean {

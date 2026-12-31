@@ -396,6 +396,24 @@ export interface RetentionRead {
   summary: string;
 }
 
+export type ContentTypeId =
+  | 'talking_head_finance'
+  | 'list_verdict'
+  | 'tutorial_demo'
+  | 'comedy'
+  | 'travel_cinematic';
+
+export interface VisualSourcingStatus {
+  youtube: {
+    status: 'used' | 'skipped' | 'failed';
+    reason: string;
+  };
+  instagram: {
+    status: 'pasted_only' | 'skipped';
+    reason: string;
+  };
+}
+
 export interface ReelRun {
   id: string;
   creatorId: string;
@@ -494,6 +512,8 @@ export interface ReelRun {
   lastError?: string;
   karaokeStyle?: KaraokeCaptionStyleId;
   captionAnimationDefault?: CaptionAnimationStyleId;
+  contentType?: ContentTypeId;
+  visualSourcingStatus?: VisualSourcingStatus;
   targetPacingSec?: number;
   loopStrategy?: 'seamless_loop' | 'clean_payoff_end';
   beatTimestampsSec?: number[];

@@ -240,6 +240,16 @@ test('buildThumbnailOptionsBlueprint returns 3 distinct options with <=6-word ca
   );
   assert.ok(overlay.split(/\s+/).length <= 6);
 
+  // Never end mid-phrase on a dangling preposition, article, or auxiliary.
+  assert.equal(
+    truncateHookCaptionOverlay('Your index fund is losing to hidden fees', 6),
+    'Your index fund is losing'
+  );
+  assert.equal(
+    truncateHookCaptionOverlay('Stop waiting for a crash. Start investing monthly', 7),
+    'Stop waiting for a crash.'
+  );
+
   const opts = buildThumbnailOptionsBlueprint({
     hook: 'Three followers actually saw my last reel before sleep',
     scenes,

@@ -275,8 +275,14 @@ export function DraftWall({
                   </span>
                 </StageFrame>
               </button>
+              {item.createdAt && (
+                <p className="px-1 font-mono text-[11px] text-[#4E5570]">{item.createdAt}</p>
+              )}
               {item.blocked && item.blocker && (
                 <p className="px-1 text-xs font-medium text-[#991B1B]">Blocked: {item.blocker}</p>
+              )}
+              {!item.blocked && item.blocker && (
+                <p className="px-1 text-xs font-medium text-[#8F210E]">Warning: {item.blocker}</p>
               )}
               {item.evidenceLine && <p className="px-1 text-xs text-[#454B66]">{item.evidenceLine}</p>}
               <div className="flex flex-wrap items-center gap-1.5 px-1">

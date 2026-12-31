@@ -78,6 +78,7 @@ import {
   desktopHandshakeResponse,
   parseCookieHeader,
   resolveBindHost,
+  resolveServerSecurityHeaders,
   securityHeaders,
   verifyDesktopHandshake,
 } from './security';
@@ -167,5 +168,21 @@ describe('bind host + security headers', () => {
     const dev = securityHeaders(false);
     assert.equal(dev['Content-Security-Policy'], undefined);
     assert.equal(dev['X-Content-Type-Options'], 'nosniff');
+  });
+
+  it('resolveServerSecurityHeaders locks desktop mode and keeps web-preview Referer/iframe compatible', () => {
+    const desktopHeaders = resolveServerSecurityHeaders({ desktopMode: true, production: false });
+    assert.equal(desktopHeaders['Referrer-Policy'], 'no-referrer');
+    assert.equal(desktopHeaders['X-Frame-Options'], 'DENY');
+
+    const previewDev = resolveServerSecurityHeaders({ desktopMode: false, production: false });
+    assert.equal(previewDev['Referrer-Policy'], 'strict-origin-when-cross-origin');
+    assert.equal(previewDev['X-Frame-Options'], undefined);
+    assert.equal(previewDev['Cross-Origin-Opener-Policy'], undefined);
+    assert.match(previewDev['Permissions-Policy'], /microphone=\(self\)/);
+
+    const previewProd = resolveServerSecurityHeaders({ desktopMode: false, production: true });
+    assert.match(previewProd['Content-Security-Policy'] ?? '', /frame-ancestors 'self' https:\/\/aistudio\.google\.com/);
+    assert.doesNotMatch(previewProd['Content-Security-Policy'] ?? '', /frame-ancestors 'none'/);
   });
 });
