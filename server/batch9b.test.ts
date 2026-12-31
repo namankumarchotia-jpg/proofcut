@@ -179,7 +179,7 @@ describe('batch 9b creator lane in sourcing (synthetic files, no network)', () =
         visualDescription: 'desk', onScreenCaption: 'rent rises', voiceoverLine: 'rent rises',
         soundCue: '', safeZoneNote: '', concreteNouns: ['desk'],
       })) as ReelScene[];
-      const out = await sourceRealVisualsForScenes({ workspace, scenes, reelTitle: 'Money', visualPolicy: { lane: 'auto' } });
+      const out = await sourceRealVisualsForScenes({ workspace, scenes, reelTitle: 'Money', visualPolicy: { lane: 'auto' }, fetchImpl: globalThis.fetch });
       assert.deepEqual(out.scenes.map((s) => s.fallbackRung), ['creator', 'creator', 'creator', 'creator', 'creator']);
       assert.deepEqual(out.scenes.map((s) => s.visualSourceType), Array(5).fill('creator_original'));
       assert.ok(out.scenes.every((s) => s.visualIntent !== 'textCard'));
@@ -193,6 +193,8 @@ describe('batch 9b creator lane in sourcing (synthetic files, no network)', () =
     }
   });
 
+  // fetchImpl passed explicitly (see batch10b): a globalThis.fetch
+  // stub alone does not intercept the DNS-pinned search transport.
   it('screen lane with no screen material discloses placeholder, invents nothing', async () => {
     const wsId = `test-batch9b-screen-${process.pid}`;
     const realFetch = globalThis.fetch;
@@ -206,7 +208,7 @@ describe('batch 9b creator lane in sourcing (synthetic files, no network)', () =
         soundCue: '', safeZoneNote: '', concreteNouns: ['bank'],
       })) as ReelScene[];
       const out = await sourceRealVisualsForScenes({
-        workspace, scenes, reelTitle: 'Money', visualPolicy: { lane: 'screen' }, stockVision: false,
+        workspace, scenes, reelTitle: 'Money', visualPolicy: { lane: 'screen' }, stockVision: false, fetchImpl: globalThis.fetch,
       });
       assert.ok(out.scenes.every((s) => s.visualSourceType !== 'creator_original'));
       assert.ok(out.visualFallbackNotes.some((n) => /Needs buyer input: screen lane/.test(n)), out.visualFallbackNotes.join(' | '));
