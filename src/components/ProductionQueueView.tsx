@@ -38,13 +38,11 @@ import {
   createDefaultBrandKit,
 } from '../lib/desktopFeatures';
 
-import type { ProofCutMode } from '../lib/personalMode';
 import { PRODUCTION_SUBTABS, countDraftsWaiting, productionSubTab, type ProductionSubTabId as SubTabId } from '../lib/uxNav';
 import { EmptyState } from './UxHelpers';
 
 interface ProductionQueueViewProps {
   workspace: CreatorWorkspace;
-  mode?: ProofCutMode;
   initialSubTab?: SubTabId;
   onWorkspaceUpdated: (ws: CreatorWorkspace) => void;
   onOpenRunInStudio: (runId: string) => void;
@@ -53,7 +51,6 @@ interface ProductionQueueViewProps {
 
 export function ProductionQueueView({
   workspace,
-  mode = 'agency',
   initialSubTab = 'upload',
   onWorkspaceUpdated,
   onOpenRunInStudio,
@@ -842,12 +839,7 @@ export function ProductionQueueView({
       {subTab === 'upload' && (
         <div className="space-y-6">
           <DesktopLocalVideo />
-          <UploadToReelView
-            workspace={workspace}
-            mode={mode}
-            onWorkspaceUpdated={onWorkspaceUpdated}
-            onOpenRunInStudio={onOpenRunInStudio}
-          />
+          <UploadToReelView workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
         </div>
       )}
 

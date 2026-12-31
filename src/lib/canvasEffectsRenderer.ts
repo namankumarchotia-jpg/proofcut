@@ -668,26 +668,6 @@ export function drawAnimatedCaption(params: {
   }
 
   // Line/word rendering for remaining 16 styles
-  // Subtle dark translucent backing strip behind the caption block inside safe margins
-  // so upcoming and spoken words stay readable even over bright green/white footage.
-  if (lines.length > 0) {
-    const padX = 12;
-    const padY = 10;
-    const maxLineW = Math.min(
-      safeMaxW,
-      Math.max(...lines.map((l) => ctx.measureText(l).width), 40)
-    );
-    ctx.save();
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
-    ctx.fillRect(
-      leftPad - padX,
-      startY - fontSize - padY * 0.4,
-      Math.min(safeMaxW + padX * 2, maxLineW + padX * 2),
-      blockHeight + padY
-    );
-    ctx.restore();
-  }
-
   let wordCursor = 0;
   lines.forEach((line, lineIdx) => {
     const lineWords = line.split(/\s+/).filter(Boolean);
@@ -704,12 +684,8 @@ export function drawAnimatedCaption(params: {
       ctx.save();
       ctx.globalAlpha = localLineP;
       const slideY = baseLineY + (1 - localLineP) * 26;
-      ctx.font = baseFont;
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-      ctx.lineWidth = 3.2;
-      ctx.lineJoin = 'round';
-      ctx.strokeText(line, leftPad, slideY);
       ctx.fillStyle = textColor;
+      ctx.font = baseFont;
       ctx.fillText(line, leftPad, slideY);
       ctx.restore();
       wordCursor += lineWords.length;
@@ -780,15 +756,15 @@ export function drawAnimatedCaption(params: {
         ctx.restore();
       }
 
-      // 3. word_stagger vertical pop & fade per word (upcoming words stay clearly legible)
+      // 3. word_stagger vertical pop & fade per word
       let yWordOffset = 0;
-      let wordAlpha = isSpoken ? 1 : Math.max(0.75, styleSpec.inactiveAlpha);
+      let wordAlpha = isSpoken ? 1 : styleSpec.inactiveAlpha;
       if (animation === 'word_stagger') {
         if (!isSpoken) {
-          wordAlpha = Math.max(0.75, styleSpec.inactiveAlpha);
+          wordAlpha = 0.08;
         } else if (isCurrentWord) {
           yWordOffset = Math.max(0, 1 - wordStartFrac * 2.2) * 10;
-          wordAlpha = Math.min(1, 0.82 + wordStartFrac * 0.25);
+          wordAlpha = Math.min(1, 0.4 + wordStartFrac * 2.2);
         }
       }
 
@@ -851,10 +827,6 @@ export function drawAnimatedCaption(params: {
       } else {
         ctx.save();
         ctx.globalAlpha = wordAlpha;
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
-        ctx.lineWidth = 3.2;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(word, x, y + yWordOffset);
         ctx.fillStyle = fillStyleToUse;
         ctx.fillText(word, x, y + yWordOffset);
         ctx.restore();

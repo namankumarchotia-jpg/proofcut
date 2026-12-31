@@ -141,7 +141,7 @@ export const KARAOKE_STYLES: Record<KaraokeCaptionStyleId, KaraokeStyleSpec> = {
     uppercase: false,
     useHighlightBox: false,
     showSpokenSubtitle: true,
-    inactiveAlpha: 0.80,
+    inactiveAlpha: 0.38,
   },
   bold_pop: {
     id: 'bold_pop',
@@ -153,7 +153,7 @@ export const KARAOKE_STYLES: Record<KaraokeCaptionStyleId, KaraokeStyleSpec> = {
     uppercase: true,
     useHighlightBox: true,
     showSpokenSubtitle: false,
-    inactiveAlpha: 0.85,
+    inactiveAlpha: 0.45,
   },
   minimal: {
     id: 'minimal',
@@ -165,7 +165,7 @@ export const KARAOKE_STYLES: Record<KaraokeCaptionStyleId, KaraokeStyleSpec> = {
     uppercase: false,
     useHighlightBox: false,
     showSpokenSubtitle: false,
-    inactiveAlpha: 0.78,
+    inactiveAlpha: 0.32,
   },
   hinglish: {
     id: 'hinglish',
@@ -177,7 +177,7 @@ export const KARAOKE_STYLES: Record<KaraokeCaptionStyleId, KaraokeStyleSpec> = {
     uppercase: false,
     useHighlightBox: true,
     showSpokenSubtitle: true,
-    inactiveAlpha: 0.82,
+    inactiveAlpha: 0.42,
   },
 };
 
