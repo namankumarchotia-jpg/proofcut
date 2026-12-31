@@ -96,7 +96,7 @@ describe('batch77 fix 3: apiAuth/apiGuard desktop bind + getters', () => {
       expect(v?.allowed).toBe(false);
       noEcho(v);
     }
-    for (const key of ['path', 'method', 'origin', 'host', 'secFetchSite']) {
+    for (const key of ['path', 'method', 'origin', 'host', 'forwardedHost', 'allowedOrigin', 'secFetchSite']) {
       const input = getter(key, {
         method: 'POST', path: '/api/x', origin: 'http://localhost', host: 'localhost',
       });

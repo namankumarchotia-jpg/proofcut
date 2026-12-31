@@ -89,6 +89,42 @@ describe('apiGuard cross-site mutation block', () => {
     );
     assert.equal(checkApiRequest({ ...base, method: 'DELETE', origin: 'https://evil.example' }).allowed, false);
   });
+  it('allows same-app preview origin via forwardedHost or exact allowedOrigin while blocking foreign/cross-site origins', () => {
+    const previewOrigin = 'https://ais-dev-example.asia-northeast1.run.app';
+    const previewHost = 'ais-dev-example.asia-northeast1.run.app';
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: previewOrigin, forwardedHost: previewHost }).allowed,
+      true,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: previewOrigin, forwardedHost: `${previewHost}, internal.local` }).allowed,
+      true,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: previewOrigin, forwardedHost: `evil.example, ${previewHost}` }).allowed,
+      false,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: previewOrigin, allowedOrigin: previewOrigin }).allowed,
+      true,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: 'http://ais-dev-example.asia-northeast1.run.app', allowedOrigin: previewOrigin }).allowed,
+      false,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: 'https://other-app.asia-northeast1.run.app', forwardedHost: previewHost, allowedOrigin: previewOrigin }).allowed,
+      false,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: previewOrigin, forwardedHost: previewHost, allowedOrigin: previewOrigin, secFetchSite: 'cross-site' }).allowed,
+      false,
+    );
+    assert.equal(
+      checkApiRequest({ ...base, host: '127.0.0.1:3000', origin: 'https://evil.example', forwardedHost: `${previewHost}:443` }).allowed,
+      false,
+    );
+  });
 });
 
 // ── Batch 8: disclosure repair + guided-take staleness on load ──────

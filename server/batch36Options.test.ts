@@ -169,6 +169,22 @@ describe('batch36 apiGuard + rateLimit', () => {
     expect(normalizeRequestPath('/%61pi//x/')).toBe('/api/x');
     expect(strictCheckApiRequest({ method: ' POST ', path: '/%61pi/x', origin: 'https://evil.example', host: 'localhost' }).verdict).toBe('block');
     expect(strictCheckApiRequest({ method: 'POST', path: '/api/x', origin: 'http://localhost:3000', host: 'localhost:3000' }).verdict).toBe('pass');
+    expect(strictCheckApiRequest({
+      method: 'POST',
+      path: '/api/x',
+      origin: 'https://ais-dev-example.run.app',
+      host: '127.0.0.1:3000',
+      forwardedHost: 'ais-dev-example.run.app',
+      secFetchSite: 'same-origin',
+    }).verdict).toBe('pass');
+    expect(strictCheckApiRequest({
+      method: 'POST',
+      path: '/api/x',
+      origin: 'https://evil.example',
+      host: '127.0.0.1:3000',
+      forwardedHost: 'ais-dev-example.run.app',
+      allowedOrigin: 'https://ais-dev-example.run.app',
+    }).verdict).toBe('block');
     const rl = new RateLimiter(undefined, () => 0);
     let last = strictRateCheck(rl, 'POST', '/api/setup/test/', 'client-1', NOW);
     for (let i = 0; i < 12; i++) last = strictRateCheck(rl, 'POST', '/api/setup/test/', 'client-1', NOW);

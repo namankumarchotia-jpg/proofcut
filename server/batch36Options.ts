@@ -225,6 +225,8 @@ export function strictCheckApiRequest(input: unknown): StrictResult<{ allowed: t
     method, path,
     origin: input.origin as string | null | undefined,
     host: input.host as string | null | undefined,
+    forwardedHost: input.forwardedHost as string | null | undefined,
+    allowedOrigin: input.allowedOrigin as string | null | undefined,
     secFetchSite: input.secFetchSite as string | null | undefined,
   });
   if (!verdict.allowed) return block([verdict.reason]);

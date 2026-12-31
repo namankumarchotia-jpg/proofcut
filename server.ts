@@ -908,11 +908,17 @@ const app = express();
     // substitute for auth on a public host. The normalized path and
     // method feed every guard below so an encoded /%61pi path cannot
     // bypass the token/identity/rate layers either.
+    const rawForwardedHost = req.headers['x-forwarded-host'];
+    const forwardedHost = Array.isArray(rawForwardedHost)
+      ? rawForwardedHost[0]
+      : rawForwardedHost;
     const verdict = strictCheckApiRequest({
       method: req.method,
       path: req.path,
       origin: req.headers.origin,
       host: req.headers.host,
+      forwardedHost,
+      allowedOrigin: process.env.APP_URL ?? null,
       secFetchSite: req.headers['sec-fetch-site'],
     });
     if (verdict.verdict === 'block' || !verdict.value) {

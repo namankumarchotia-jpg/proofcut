@@ -27,6 +27,8 @@ export interface ApiGuardInput {
   path: string;
   origin?: string | null;
   host?: string | null;
+  forwardedHost?: string | null;
+  allowedOrigin?: string | null;
   secFetchSite?: string | null;
 }
 
@@ -101,6 +103,8 @@ export function checkApiRequest(rawInput: ApiGuardInput): ApiGuardVerdict {
       path: rawInput.path,
       origin: rawInput.origin,
       host: rawInput.host,
+      forwardedHost: rawInput.forwardedHost,
+      allowedOrigin: rawInput.allowedOrigin,
       secFetchSite: rawInput.secFetchSite,
     };
   } catch {
@@ -149,7 +153,44 @@ export function checkApiRequest(rawInput: ApiGuardInput): ApiGuardVerdict {
   const originHost = normalizeHost(originUrl.host, originUrl.protocol);
   const host =
     typeof input.host === 'string' ? normalizeHost(input.host, originUrl.protocol) : null;
-  if (!originHost || !host || originHost !== host) {
+  const rawForwarded =
+    typeof input.forwardedHost === 'string' &&
+    input.forwardedHost.length <= 2048 &&
+    !INVISIBLE.test(input.forwardedHost)
+      ? input.forwardedHost.split(',')[0]
+      : null;
+  const forwardedHost = rawForwarded ? normalizeHost(rawForwarded, originUrl.protocol) : null;
+
+  let allowedOriginNormalized: string | null = null;
+  if (
+    typeof input.allowedOrigin === 'string' &&
+    input.allowedOrigin.length <= 2048 &&
+    !INVISIBLE.test(input.allowedOrigin)
+  ) {
+    const trimmedAllowed = input.allowedOrigin.trim();
+    if (trimmedAllowed) {
+      try {
+        const allowedUrl = new URL(trimmedAllowed);
+        if (
+          (allowedUrl.protocol === 'http:' || allowedUrl.protocol === 'https:') &&
+          !allowedUrl.username &&
+          !allowedUrl.password
+        ) {
+          allowedOriginNormalized = allowedUrl.origin;
+        }
+      } catch {
+        allowedOriginNormalized = null;
+      }
+    }
+  }
+
+  const hostMatches = Boolean(originHost && host && originHost === host);
+  const forwardedMatches = Boolean(originHost && forwardedHost && originHost === forwardedHost);
+  const allowedOriginMatches = Boolean(
+    allowedOriginNormalized && originUrl.origin === allowedOriginNormalized,
+  );
+
+  if (!hostMatches && !forwardedMatches && !allowedOriginMatches) {
     return {
       allowed: false,
       reason: 'Cross-origin request to the ProofCut API was blocked. Open ProofCut itself to make changes.',
